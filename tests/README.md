@@ -44,7 +44,9 @@ checks. Use a Python-enabled build for release checks.
    appropriate suite. Both build systems discover these files automatically.
 4. Check the individual ID and the complete suite. Selecting one ID runs the
    mathematical fixture it shares with related IDs and checks refusals for
-   the selected ID. The complete run visits each shared fixture once.
+   the selected ID. The complete run visits each shared fixture twice in separate contexts,
+   first using the published family IDs and then the exact pins. Only the
+   pinned pass records implementation evidence.
 5. Run `python3 tools/check_layout.py` to compare the test and benchmark
    manifests against the library and registry. Configure with
    `-DMESH_CHECK_REGISTRATIONS=ON` to replay successful calls under fault

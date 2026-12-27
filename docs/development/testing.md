@@ -88,8 +88,13 @@ context accounting from process memory.
 
 ## Verify a private release locally
 
-Run `python3 tools/verify_release.py --full` on Linux with GNU Make, CMake,
+From a clean Mesh Git checkout, run `python3 tools/verify_release.py --full`
+on Linux with Git, GNU Make, CMake,
 `cc`, `c++`, `nm` and the Python packages in `tools/manual/requirements.txt`.
+Commit the intended inputs first. The tool pins the current commit, rejects
+tracked edits and selects package files from that commit. Untracked files,
+including matching drafts, are excluded. A source ZIP can build the library
+but cannot establish Git provenance for another release.
 Omit `--full` for the quick benchmark. Both modes build an extracted source
 archive, run the static Make tests, compile individual C11 and C++17 headers,
 link all public symbols, and test the shared CMake Release build and installed

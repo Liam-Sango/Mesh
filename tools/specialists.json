@@ -23,6 +23,7 @@
     "test": "specialists/integer_logic_test.c",
     "fixture": "check_legacy_routes",
     "benchmark": "run_legacy_comparison_work_cap_comparisons",
+    "sweep": {"scale": "bits", "sizes": [6, 11, 16], "limits": ["work", "bytes"], "encodings": ["legacy_affine", "staged_modular"]},
     "variant": 0
   },
   {
@@ -45,6 +46,7 @@
     "test": "specialists/floating_point_test.c",
     "fixture": "check_legacy_routes",
     "benchmark": "run_probability_work_cap_comparisons",
+    "sweep": {"scale": "groups", "sizes": [3, 8, 16], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -67,6 +69,7 @@
     "test": "specialists/linear_algebra_test.c",
     "fixture": "check_legacy_routes",
     "benchmark": "run_legacy_numeric_work_cap_comparisons",
+    "sweep": {"scale": "dimension", "sizes": [3, 6, 9], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -93,6 +96,7 @@
     "test": "specialists/non_linear_test.c",
     "fixture": "check_legacy_routes",
     "benchmark": "run_legacy_comparison_work_cap_comparisons",
+    "sweep": {"scale": "bits", "sizes": [4, 10, 16], "limits": ["work", "bytes"], "encodings": ["legacy_four_control"]},
     "variant": 1
   },
   {
@@ -115,6 +119,7 @@
     "test": "specialists/probabilistics_test.c",
     "fixture": "check_legacy_routes",
     "benchmark": "run_probability_work_cap_comparisons",
+    "sweep": {"scale": "groups", "sizes": [3, 8, 16], "limits": ["work", "bytes", "output"]},
     "variant": 1
   },
   {
@@ -141,6 +146,7 @@
     "test": "specialists/dynamics_test.c",
     "fixture": "check_legacy_routes",
     "benchmark": "run_event_work_cap_comparisons",
+    "sweep": {"scale": "width", "sizes": [6, 11, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -163,6 +169,7 @@
     "test": "specialists/calculus_test.c",
     "fixture": "check_legacy_routes",
     "benchmark": "run_legacy_numeric_work_cap_comparisons",
+    "sweep": {"scale": "dimension", "sizes": [5, 256, 16384], "limits": ["work", "bytes", "output"]},
     "variant": 1
   },
   {
@@ -201,6 +208,7 @@
     "test": "unit/arithmetic_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_dyadic_add_work_cap_comparisons",
+    "sweep": {"scale": "exponent", "sizes": [97, 8197, 4194307], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -235,6 +243,7 @@
     "test": "specialists/discrete_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_unary_fiber_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [6, 11, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -269,6 +278,7 @@
     "test": "specialists/discrete_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_affine_image_work_cap_comparisons",
+    "sweep": {"scale": "cols", "sizes": [8, 12, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -303,6 +313,7 @@
     "test": "specialists/discrete_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_constraint_work_cap_comparisons",
+    "sweep": {"scale": "cols", "sizes": [8, 12, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -337,6 +348,7 @@
     "test": "specialists/discrete_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_control_count_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [7, 10, 14], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -371,6 +383,7 @@
     "test": "specialists/discrete_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_product_count_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [8, 6, 5], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -401,6 +414,7 @@
     "test": "regression/conversion_planner_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_relation_work_cap_comparisons",
+    "sweep": {"scale": "states", "sizes": [4, 8, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -443,6 +457,7 @@
     "test": "specialists/separated_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_cp_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [4, 8, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -473,6 +488,7 @@
     "test": "resources/grouped_scaling_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_grouped_sum_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [4, 7, 13], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -507,6 +523,7 @@
     "test": "specialists/tensor_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_kronecker_trace_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [4, 8, 12], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -549,6 +566,7 @@
     "test": "specialists/tensor_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_tensor_reduction_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [4, 7, 10], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -583,6 +601,7 @@
     "test": "specialists/tensor_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_tensor_reduction_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [4, 7, 10], "limits": ["work", "bytes"]},
     "variant": 1
   },
   {
@@ -621,6 +640,7 @@
     "test": "specialists/matrix_test.c",
     "fixture": "check_low_rank_symbolic_and_calculus",
     "benchmark": "run_work_cap_comparisons",
+    "sweep": {"scale": "n", "sizes": [16, 64], "limits": ["work"]},
     "variant": 0
   },
   {
@@ -655,6 +675,7 @@
     "test": "specialists/matrix_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_csr_work_cap_comparisons",
+    "sweep": {"scale": "rows", "sizes": [7, 31, 97], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -689,6 +710,7 @@
     "test": "specialists/matrix_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_banded_work_cap_comparisons",
+    "sweep": {"scale": "n", "sizes": [9, 27, 192], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -731,6 +753,7 @@
     "test": "specialists/symbolic_test.c",
     "fixture": "check_low_rank_symbolic_and_calculus",
     "benchmark": "run_boolean_mean_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [4, 8, 18], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -781,6 +804,7 @@
     "test": "specialists/symbolic_test.c",
     "fixture": "check_low_rank_symbolic_and_calculus",
     "benchmark": "run_walsh_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [5, 9, 13], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -819,6 +843,7 @@
     "test": "specialists/polynomial_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_sparse_polynomial_work_cap_comparisons",
+    "sweep": {"scale": "degree", "sizes": [7, 23, 524289], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -857,6 +882,7 @@
     "test": "specialists/polynomial_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_continuous_integral_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [2, 4, 7], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -899,6 +925,7 @@
     "test": "specialists/simulation_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_response_observation_work_cap_comparisons",
+    "sweep": {"scale": "dimension", "sizes": [1, 2, 3], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -925,6 +952,7 @@
     "test": "specialists/numeric_test.c",
     "fixture": "check_low_rank_symbolic_and_calculus",
     "benchmark": "run_woodbury_solve_work_cap_comparisons",
+    "sweep": {"scale": "n", "sizes": [2, 3, 4], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -955,6 +983,7 @@
     "test": "specialists/simulation_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_interaction_work_cap_comparisons",
+    "sweep": {"scale": "vertices", "sizes": [6, 12, 24], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -985,6 +1014,7 @@
     "test": "specialists/process_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_recurrence_work_cap_comparisons",
+    "sweep": {"scale": "index", "sizes": [5, 12, 6], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1015,6 +1045,7 @@
     "test": "specialists/weighted_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_automaton_work_cap_comparisons",
+    "sweep": {"scale": "states", "sizes": [16, 128], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1057,6 +1088,7 @@
     "test": "specialists/bdd_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_bdd_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [6, 11, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1087,6 +1119,7 @@
     "test": "specialists/factor_graph_test.c",
     "fixture": "check_factorized_and_process_models",
     "benchmark": "run_factor_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [6, 12, 16], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1117,6 +1150,7 @@
     "test": "specialists/separated_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_tropical_witness_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [4, 8, 12], "limits": ["work", "bytes"], "infeasible_seeds": [1, 2, 3]},
     "variant": 0
   },
   {
@@ -1147,6 +1181,7 @@
     "test": "specialists/dag_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_dag_work_cap_comparisons",
+    "sweep": {"scale": "fanout", "sizes": [2, 3, 4], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1177,6 +1212,7 @@
     "test": "specialists/reachability_test.c",
     "fixture": "check_boolean_counts_and_graphs",
     "benchmark": "run_reachability_work_cap_comparisons",
+    "sweep": {"scale": "vertices", "sizes": [63, 273], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1207,6 +1243,7 @@
     "test": "specialists/process_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_markov_reward_work_cap_comparisons",
+    "sweep": {"scale": "states", "sizes": [2, 3, 5], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -1237,6 +1274,7 @@
     "test": "specialists/process_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_pgf_work_cap_comparisons",
+    "sweep": {"scale": "groups", "sizes": [2, 3, 4], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1267,6 +1305,7 @@
     "test": "specialists/process_test.c",
     "fixture": "check_relations_polynomials_and_probability",
     "benchmark": "run_stats_work_cap_comparisons",
+    "sweep": {"scale": "dimension", "sizes": [2, 3, 4], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1297,6 +1336,7 @@
     "test": "specialists/numeric_test.c",
     "fixture": "check_numerical_and_geometry_routes",
     "benchmark": "run_newton_work_cap_comparisons",
+    "sweep": {"scale": "nodes", "sizes": [4, 9, 32], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1323,6 +1363,7 @@
     "test": "specialists/numeric_test.c",
     "fixture": "check_numerical_and_geometry_routes",
     "benchmark": "run_convolution_work_cap_comparisons",
+    "sweep": {"scale": "left", "sizes": [65, 384], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1353,6 +1394,7 @@
     "test": "specialists/fields_test.c",
     "fixture": "check_numerical_and_geometry_routes",
     "benchmark": "run_piecewise_point_work_cap_comparisons",
+    "sweep": {"scale": "cells", "sizes": [8, 64, 1024], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1383,6 +1425,7 @@
     "test": "specialists/bounds_test.c",
     "fixture": "check_numerical_and_geometry_routes",
     "benchmark": "run_box_dot_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [2, 5, 8], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -1417,6 +1460,7 @@
     "test": "specialists/fields_test.c",
     "fixture": "check_numerical_and_geometry_routes",
     "benchmark": "run_affine3_aabb_work_cap_comparisons",
+    "sweep": {"scale": "active_per_row", "sizes": [1, 2, 3], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -1443,6 +1487,7 @@
     "test": "specialists/expression_test.c",
     "fixture": "check_low_rank_symbolic_and_calculus",
     "benchmark": "run_ad_work_cap_comparisons",
+    "sweep": {"scale": "inputs", "sizes": [3, 4, 6], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -1469,6 +1514,7 @@
     "test": "specialists/expression_test.c",
     "fixture": "check_low_rank_symbolic_and_calculus",
     "benchmark": "run_ad_work_cap_comparisons",
+    "sweep": {"scale": "inputs", "sizes": [3, 4, 6], "limits": ["work", "bytes", "output"]},
     "variant": 1
   },
   {
@@ -1499,6 +1545,7 @@
     "test": "specialists/grid_test.c",
     "fixture": "check_structured_field_routes",
     "benchmark": "run_grid_sample_work_cap_comparisons",
+    "sweep": {"scale": "cells", "sizes": [12, 56, 1274], "limits": ["work", "bytes", "output"]},
     "variant": 0
   },
   {
@@ -1529,6 +1576,7 @@
     "test": "specialists/grid_test.c",
     "fixture": "check_structured_field_routes",
     "benchmark": "run_grid_sample_work_cap_comparisons",
+    "sweep": {"scale": "cells", "sizes": [12, 56, 1274], "limits": ["work", "bytes", "output"]},
     "variant": 1
   },
   {
@@ -1563,6 +1611,7 @@
     "test": "integration/workflow_test.c",
     "fixture": "check_structured_field_routes",
     "benchmark": "run_field_tile_work_cap_comparisons",
+    "sweep": {"scale": "axes", "sizes": [2, 3, 4], "limits": ["work", "bytes"]},
     "variant": 0
   },
   {
@@ -1589,6 +1638,7 @@
     "test": "specialists/numeric_test.c",
     "fixture": "check_low_rank_symbolic_and_calculus",
     "benchmark": "run_ridge_solve_work_cap_comparisons",
+    "sweep": {"scale": "rows", "sizes": [3, 4, 5], "limits": ["work", "bytes", "output"]},
     "variant": 0
   }
 ]

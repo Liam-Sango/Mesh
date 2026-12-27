@@ -39,10 +39,13 @@ Open `build/manual-cmake/docs/html/index.html`. Keep the HTML directory together
 Use a fresh native build when declarations, registrations or compiler settings change. For changed descriptions, regenerate the contract header first so the compiled
 registry contains the revised strings. For new or changed result variants,
 follow [the replay procedure](#refresh-tested-results) before generating pages.
+For a new specialist use the [first replay](#first-replay-for-a-new-specialist)
+instead. Regenerate the linkage test before checking a changed public API.
 From the repository root run the following in order.
 
 ```sh
 python3 tools/mesh_registry_docs.py --contracts-only
+python3 tools/check_abi.py --generate
 make -j1 registry-docs
 python3 tools/mesh_api_docs.py
 make -j1 docs-check
@@ -52,6 +55,37 @@ make -j1 test
 Review generated differences. The registry tool also tracks `include/internal/registry/contracts.h`. A change to the operation contracts can affect library behavior. Treat such a change as a library change and follow the [specialist checklist](implementing-specialists.md). For prose-only changes, verify the header stays unchanged. Do not edit generated reference files directly.
 
 `docs-check` compares registered signatures, type inventories and generated content, then checks local links, reachability from the manual index and the source map. In a native CMake test build without sanitizers, `installed_consumer` compiles consumer examples and checks the installed manual links when Python is available. The [test guide](testing.md) covers registration replay. Link checks cannot verify the meaning of a sentence, the tightness of a cost bound or a promised thread-safety guarantee. Review those against the relevant implementation and tests.
+
+## First replay for a new specialist
+
+Complete the [implementation checklist](implementing-specialists.md#connect-a-new-built-in-id).
+The layout and installed-consumer tests require the generated specialist page
+and coverage row. Generate their inputs in a fresh native build before the
+first full verification. The initial run below defers only these two tests.
+Use a host with every registration available. Stop on failure and inspect the
+independent numerical checks before accepting any snapshot changes.
+
+```sh
+python3 tools/mesh_registry_docs.py --contracts-only
+python3 tools/check_abi.py --generate
+cmake -S . -B build/first -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=ON -DMESH_CHECK_REGISTRATIONS=ON -DMESH_BUILD_BENCHMARKS=ON
+cmake --build build/first -j1
+cmake --build build/first --target mesh_registry_dump -j1
+build/first/mesh_registry_dump > build/first/registry.txt
+ctest --test-dir build/first -j1 -V -E '^(source_layout|installed_consumer)$' > build/first/initial.txt
+python3 tools/mesh_registration_checks.py build/first/registry.txt \
+  build/first/initial.txt --require-oracles --refresh-manual-results
+python3 tools/mesh_registry_docs.py build/first/mesh_registry_dump
+python3 tools/mesh_api_docs.py
+make -j1 docs-check
+ctest --test-dir build/first -j1 -V > build/first/complete.txt
+python3 tools/mesh_registration_checks.py build/first/registry.txt \
+  build/first/complete.txt --require-oracles
+```
+
+Use only the unfiltered second run for verification. Check the new specialist
+in isolation and run the full benchmark suite before interpreting performance.
 
 ## Refresh tested results
 

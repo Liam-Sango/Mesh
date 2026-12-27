@@ -26,7 +26,9 @@ class InventoryTest(unittest.TestCase):
     def test_bad_inventory(self):
         for change in (dict(id='S10'), dict(id='S101'), dict(slug='case-10'),
                        dict(kernel='area/s10_case.c'), dict(test='../outside_test.c'),
-                       dict(variant=-1), dict(variant=65536), dict(variant=True)):
+                       dict(variant=-1), dict(variant=65536), dict(variant=True),
+                       dict(sweep=dict(scale="n", sizes=[1, 1], limits=["work"])),
+                       dict(sweep=dict(scale="n", sizes=[1, 2], limits=["unknown"]))):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 validate(self.entries[:-1] + [dict(self.entries[-1], **change)])
         del self.cases['S100']

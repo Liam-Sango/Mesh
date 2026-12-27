@@ -111,7 +111,7 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     if (!c || !g || g->ctx != c || !out || n != g->slots || (n && !inputs) || !g->noutputs)
         return MESH_INVALID;
     MeshApiStatus s;
-    size_t planning_work, root_work;
+    size_t planning_work, root_work, node_bytes;
     if (!mesh_api_mul_size(g->count, g->count, &root_work) ||
         !mesh_api_mul_size(root_work, g->noutputs, &root_work) ||
         !mesh_api_mul_size(g->count, g->count, &planning_work) ||
@@ -120,7 +120,8 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
         !mesh_api_add_size(planning_work, g->count, &planning_work) ||
         !mesh_api_add_size(planning_work, root_work, &planning_work) ||
         !mesh_api_add_size(planning_work, n, &planning_work) ||
-        !mesh_api_add_size(planning_work, g->count * sizeof(Node), &planning_work))
+        !mesh_api_mul_size(g->count, sizeof(Node), &node_bytes) ||
+        !mesh_api_add_size(planning_work, node_bytes, &planning_work))
         return MESH_BUDGET;
     s = mesh_api_charge(c, planning_work);
     if (s != MESH_OK)
@@ -144,10 +145,10 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     s = MESH_OK;
     if (pol.result_format && !(p->policy.result_format = mesh_plan_copy_string(c, pol.result_format, &s)))
         goto fail;
-    p->nodes = mesh_plan_alloc(c, p->count * sizeof *p->nodes, &s);
+    p->nodes = mesh_plan_alloc(c, node_bytes, &s);
     if (!p->nodes)
         goto fail;
-    memset(p->nodes, 0, p->count * sizeof *p->nodes);
+    memset(p->nodes, 0, node_bytes);
     p->outputs = mesh_plan_alloc(c, p->noutputs * sizeof *p->outputs, &s);
     if (!p->outputs)
         goto fail;
@@ -156,10 +157,14 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     if (s != MESH_OK)
         goto fail;
     for (size_t i = 0; i < p->count; i++) {
-        p->nodes[i] = g->nodes[i];
-        p->nodes[i].req = (MeshRequest){0};
-        if (!g->nodes[i].input) {
-            s = mesh_plan_copy_request(c, &g->nodes[i].req, &p->nodes[i].req);
+        const GraphNode *src = &g->nodes[i];
+        Node *dst = &p->nodes[i];
+        dst->input = src->input;
+        dst->slot = src->slot;
+        dst->ninputs = src->ninputs;
+        memcpy(dst->inputs, src->inputs, sizeof dst->inputs);
+        if (!src->input) {
+            s = mesh_plan_copy_request(c, &src->req, &dst->req);
             if (s != MESH_OK)
                 goto fail;
         }

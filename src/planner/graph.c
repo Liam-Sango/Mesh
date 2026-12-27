@@ -3,23 +3,35 @@
 #include "planner/plan.h"
 #include <string.h>
 
-/* Node IDs are insertion indices. Commit the new array only after allocation succeeds. */
-static MeshApiStatus grow_node(MeshGraph *g, Node node, MeshNodeId *out)
+/* Charge one write per append and the live prefix only when growing.
+ * A failed reservation leaves the previous array and all node IDs intact. */
+static MeshApiStatus grow_node(MeshGraph *g, GraphNode node, MeshNodeId *out)
 {
-    if (!out || g->count >= UINT32_MAX || g->count + 1 > SIZE_MAX / sizeof(Node))
+    const size_t limit = SIZE_MAX / sizeof(GraphNode) < UINT32_MAX
+                             ? SIZE_MAX / sizeof(GraphNode) : UINT32_MAX;
+    if (!out || g->count >= limit)
         return MESH_INVALID;
-    MeshApiStatus alloc_status = mesh_api_charge(g->ctx, (g->count + 1) * sizeof(Node));
-    if (alloc_status != MESH_OK)
-        return alloc_status;
-    Node *p = mesh_plan_alloc(g->ctx, (g->count + 1) * sizeof *p, &alloc_status);
-    if (!p)
-        return alloc_status;
-    if (g->count)
-        memcpy(p, g->nodes, g->count * sizeof *p);
-    p[g->count] = node;
-    if (g->nodes)
-        mesh_api_free(g->ctx, g->nodes, g->count * sizeof *p);
-    g->nodes = p;
+
+    const bool grow = g->count == g->capacity;
+    const size_t writes = grow ? g->count + 1 : 1;
+    MeshApiStatus status = mesh_api_charge(g->ctx, writes * sizeof(GraphNode));
+    if (status != MESH_OK)
+        return status;
+    if (grow) {
+        size_t capacity = g->capacity ? g->capacity : 1;
+        if (g->capacity)
+            capacity = capacity > limit / 2 ? limit : capacity * 2;
+        GraphNode *nodes = mesh_plan_alloc(g->ctx, capacity * sizeof *nodes, &status);
+        if (!nodes)
+            return status;
+        if (g->count) {
+            memcpy(nodes, g->nodes, g->count * sizeof *nodes);
+            mesh_api_free(g->ctx, g->nodes, g->capacity * sizeof *nodes);
+        }
+        g->nodes = nodes;
+        g->capacity = capacity;
+    }
+    g->nodes[g->count] = node;
     *out = (MeshNodeId)g->count++;
     return MESH_OK;
 }
@@ -42,7 +54,7 @@ static MeshApiStatus mesh_graph_input_impl(MeshGraph *g, size_t slot, MeshNodeId
 {
     if (!g || slot != g->slots)
         return MESH_INVALID;
-    MeshApiStatus s = grow_node(g, (Node){.input = true, .slot = slot}, out);
+    MeshApiStatus s = grow_node(g, (GraphNode){.input = true, .slot = slot}, out);
     if (s == MESH_OK)
         g->slots++;
     return s;
@@ -53,7 +65,7 @@ static MeshApiStatus mesh_graph_add_impl(MeshGraph *g, const MeshRequest *r, con
 {
     if (!g || !out || n > MESH_API_INPUTS || (n && !in))
         return MESH_INVALID; /* Edges to earlier nodes preserve topological order by construction. */
-    Node node = {.ninputs = n};
+    GraphNode node = {.ninputs = n};
     for (size_t i = 0; i < n; i++) {
         if (in[i] >= g->count)
             return MESH_INVALID;
@@ -94,7 +106,10 @@ void mesh_graph_release(MeshGraph *g)
     if (!g)
         return;
     MeshContext *c = g->ctx;
-    mesh_plan_free_nodes(c, g->nodes, g->count);
+    for (size_t i = 0; i < g->count; ++i)
+        mesh_plan_free_request(c, &g->nodes[i].req);
+    if (g->nodes)
+        mesh_api_free(c, g->nodes, g->capacity * sizeof *g->nodes);
     if (g->outputs)
         mesh_api_free(c, g->outputs, g->noutputs * sizeof *g->outputs);
     mesh_api_free(c, g, sizeof *g);

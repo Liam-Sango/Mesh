@@ -48,6 +48,19 @@ or ABI change requires a major version change. Private functions, internal
 structs, in-memory handles, and raw native payload bytes have implementation-
 or host-dependent layouts. Shared libraries use ABI major version 1.
 
+## Boundary and resource changes
+
+- S15 can export the last representable flat coordinate of a factored array.
+  S16 accepts a consecutive group ending at the largest 64-bit axis ID.
+  A range that extends past that ID remains invalid.
+- The graph builder stores dependencies and requests separately from the
+  compiled plan. Growing the graph now takes linear total node copying work.
+  Recheck application limits against the [updated snapshot](docs/benchmark-results.md).
+  Plan compilation still has a separate work estimate and search limits.
+- Specialist fixtures exercise both published family IDs and exact pins.
+  Benchmark reports must cover each declared size, seed and boundary probe.
+  Release verification packages a committed Git snapshot.
+
 ## Verification scope
 
 The [test guide](docs/development/testing.md) describes consumer checks,

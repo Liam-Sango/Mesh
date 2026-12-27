@@ -46,12 +46,17 @@ not measure elapsed time.
 
 For the extended historical sweeps, run the C binary without arguments.
 The [quick resource snapshot](../docs/benchmark-results.md) reports a
-separate sweep. The older text transcript is `results-linux-x86_64.txt`.
+separate sweep. Historical excerpts and the full transcript checksum are in `results-linux-x86_64.txt`.
 The JSON runner always measures the current binary.
 
 To add a specialist, place its equal-budget fixture in `specialists/`,
 include it in `suite.c` and add its ID, slug, function and variant in
 `tools/specialists.json`. Refresh `specialists.def` from the repository root
-with `python3 tools/mesh_inventory.py`. Share setup via `support/`. Include at least two sizes,
+with `python3 tools/mesh_inventory.py`. The inventory's `sweep` declares the
+size field (`scale`), distinct `sizes` and expected `limits` for each case.
+List `encodings` when the runner reports alternate representations. For fixed
+infeasible cases, list one `infeasible_seeds` entry per size in size order.
+The parser requires every seed, size and encoding combination exactly once,
+with matching tighter probes. Share setup via `support/`. Include at least two sizes,
 independent reference checks and a tighter-limit probe. Verify quick, full
 and isolated runs before interpreting the results.

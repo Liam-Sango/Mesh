@@ -36,6 +36,40 @@ class ReportTest(unittest.TestCase):
             run.parse(self.raw, self.expected, 3)
         self.assertNotEqual(subprocess.run([BINARY, "--quick", "S00"]).returncode, 0)
 
+    def test_incomplete_evidence(self):
+        lines = self.raw.splitlines()
+        cases = [i for i, line in enumerate(lines) if line.startswith("work_caps_grouped_probability ")]
+        probes = [i for i, line in enumerate(lines) if line.startswith("work_caps_grouped_probability_adjacent ")]
+        for index, replacement in (
+                (cases[1], lines[cases[0]]),
+                (cases[0], lines[cases[0]].replace("seed=1", "seed=2")),
+                (probes[1], lines[probes[0]]),
+                (probes[0], "work_caps_demo_adjacent"),
+                (probes[0], lines[probes[0]].replace("direct_stage=", "ignored=")),
+                (probes[0], lines[probes[0]].replace("work_cap=", "work_cap=1 ignored="))):
+            altered = lines.copy()
+            altered[index] = replacement
+            with self.subTest(index=index, line=replacement[:70]), self.assertRaises(ValueError):
+                run.parse("\n".join(altered), self.expected, 1)
+        # Losing an entire scale still leaves two valid scales and their probes.
+        with self.assertRaises(ValueError):
+            run.parse("\n".join(lines[:cases[-1] - 1]), self.expected, 1)
+        with self.assertRaises(ValueError):
+            run.parse("\n".join(lines[:probes[-1] - 1]), self.expected, 1)
+
+    def test_output_limits_match_measured_size(self):
+        for ident, old, new in (("S05", "output=interval:15", "output=interval:16"),
+                                ("S45", "output_cap=15", "output_cap=16"),
+                                ("S12", "output_pass_bytes=8 output_refusal_bytes=7",
+                                 "output_pass_bytes=99 output_refusal_bytes=98")):
+            with self.subTest(ident=ident):
+                raw = subprocess.check_output([BINARY, "--quick", ident], text=True)
+                expected = {ident: raw.splitlines()[0].split()[2]}
+                run.parse(raw, expected, 1)
+                self.assertIn(old, raw)
+                with self.assertRaises(ValueError):
+                    run.parse(raw.replace(old, new, 1), expected, 1)
+
     def test_full_json(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "result.json"

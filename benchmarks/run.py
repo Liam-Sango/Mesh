@@ -8,6 +8,10 @@ import sys
 from pathlib import Path
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from mesh_inventory import catalogue_entries
+
+
 def value(token):
     sample = re.fullmatch(r"([\d.]+)\[([\d.]+),([\d.]+)\]", token)
     if sample:
@@ -72,6 +76,74 @@ def samples(row, method):
             and k.endswith("_us") and (k == method + "_us" or k.startswith(method + "_"))]
 
 
+def check_output_boundary(measured, probe, suffix):
+    """The refused limit must be exactly one byte below this case's output."""
+    kind, separator, raw = str(measured.get("output", "")).rpartition(":")
+    if not separator or not kind or not raw.isdecimal() or int(raw) <= 0:
+        raise ValueError("missing measured output size")
+    size = int(raw)
+    if suffix == "output":
+        valid = probe.get("output_pass_bytes") == size and probe.get("output_refusal_bytes") == size - 1
+    elif "output_cap" in measured:
+        valid = (measured["output_cap"] == size and probe.get("output_cap") == size - 1
+                 and probe.get("output") == measured["output"])
+    else:
+        valid = probe.get("output") == f"{kind}:{size - 1}"
+    if not valid or probe.get("direct") != "budget" or probe.get("routed") != "budget":
+        raise ValueError(f"invalid output boundary for {measured['case']}")
+
+
+def validate_sweep(identifier, group, spec, seeds):
+    """Match each measured workload with exactly one probe per declared limit."""
+    sizes = spec["sizes"]
+    encodings = spec.get("encodings", [None])
+    required = {(seed, size, encoding, False) for seed in range(1, seeds + 1)
+                for size in sizes for encoding in encodings}
+    # Fixed infeasible fixtures run even in quick mode.
+    for size, seed in zip(sizes, spec.get("infeasible_seeds", [])):
+        required.update((seed, size, encoding, True) for encoding in encodings)
+
+    def key(row):
+        seed, size = row.get("seed"), row.get(spec["scale"])
+        if type(seed) is not int or type(size) is not int:
+            raise ValueError(f"missing seed or scale for {identifier}")
+        return seed, size, row.get("encoding"), row.get("feasible") == "no"
+
+    cases = {key(row): row for row in group["cases"]}
+    if len(cases) != len(group["cases"]) or cases.keys() != required:
+        raise ValueError(f"duplicate, missing or unexpected scale for {identifier}")
+
+    pending = {(case, limit) for case in cases for limit in spec["limits"]}
+    for row in group["boundaries"]:
+        case = key(row)
+        base, suffix = row["case"].rsplit("_", 1)
+        # The original single-limit sweep omits the work label.
+        limit = row.get("limit", "output" if suffix == "output" else None)
+        if limit is None and spec["limits"] == ["work"]:
+            limit = "work"
+        if (case, limit) not in pending or base != cases[case]["case"]:
+            raise ValueError(f"unexpected or duplicate boundary for {identifier}")
+        pending.remove((case, limit))
+        measured = cases[case]
+        if "implementation" in row and row["implementation"] != measured.get("implementation"):
+            raise ValueError(f"boundary implementation mismatch for {identifier}")
+        if limit == "output":
+            check_output_boundary(measured, row, suffix)
+        if suffix == "output":
+            if limit != "output":
+                raise ValueError(f"wrong output probe type for {identifier}")
+            continue
+        methods = ["direct", "routed", *measured["references"]]
+        statuses = [row.get(method) for method in methods]
+        if (not row.get("direct_stage") or not row.get("routed_stage")
+                or "budget" not in statuses or any(s not in ("budget", "ok", "infeasible") for s in statuses)
+                or row.get("work_cap") != measured["work_cap"] - (limit == "work")
+                or row.get("byte_cap") != measured["byte_cap"] - (limit == "bytes")):
+            raise ValueError(f"invalid {limit} boundary for {identifier}")
+    if pending:
+        raise ValueError(f"incomplete boundary sweep for {identifier}")
+
+
 def parse(output, expected, seeds):
     results = {}
     pending = {}
@@ -110,11 +182,9 @@ def parse(output, expected, seeds):
             raise ValueError(f"unrecognized benchmark record {kind}")
     if pending or results.keys() != expected.keys():
         raise ValueError("incomplete specialist report")
+    sweeps = {s["id"]: s["sweep"] for s in catalogue_entries()}
     for identifier, group in results.items():
-        for seed in range(1, seeds + 1):
-            rows = [r for r in group["cases"] if r["seed"] == seed and r.get("feasible") != "no"]
-            if len(rows) < 2 or not group["boundaries"]:
-                raise ValueError(f"incomplete scale or boundary sweep for {identifier}, seed {seed}")
+        validate_sweep(identifier, group, sweeps[identifier], seeds)
     return results
 
 
@@ -142,8 +212,6 @@ def main():
     parser.add_argument("--specialist", type=str.upper, metavar="ID")
     parser.add_argument("--json", type=Path, metavar="FILE")
     args = parser.parse_args()
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-    from mesh_inventory import catalogue_entries
     expected = {s["id"]: s["slug"] for s in catalogue_entries()}
     mode = "full" if args.full else "quick"
     command = [str(args.binary.resolve()), "--" + mode]

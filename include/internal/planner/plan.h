@@ -43,10 +43,19 @@ typedef struct {
     const char *first_space, *second_space;
 } InputSignature;
 
+/* The builder stores only dependencies and owned requests. Conversion
+ * paths, metadata and execution bounds belong to the compiled plan. */
+typedef struct {
+    bool input;
+    size_t slot, ninputs;
+    MeshNodeId inputs[MESH_API_INPUTS];
+    MeshRequest req;
+} GraphNode;
+
 struct MeshGraph {
     MeshContext *ctx;
-    Node *nodes;
-    size_t count, slots;
+    GraphNode *nodes;
+    size_t count, capacity, slots;
     MeshNodeId *outputs;
     size_t noutputs;
 };

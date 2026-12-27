@@ -1,4 +1,5 @@
 #include <mesh/mesh.h>
+static bool use_family;
 static MeshApiStatus reference_call(MeshContext *, const char *, const char *, const MeshRequest *,
                                    const MeshValue *const *, size_t, const MeshPolicy *, MeshValue **);
 #define MESH_REGISTRY_REFERENCE_CALL reference_call
@@ -51,6 +52,9 @@ static MeshApiStatus reference_call(MeshContext *ctx, const char *specialist, co
                                    const MeshRequest *request, const MeshValue *const *inputs,
                                    size_t arity, const MeshPolicy *policy, MeshValue **result)
 {
+    /* Only an exact implementation call may produce a pin receipt. */
+    if (use_family)
+        return mesh_call_specialist(ctx, specialist, request, inputs, arity, policy, result);
     const MeshApiStatus status = mesh_call_specialist(ctx, pin, request, inputs, arity, policy, result);
     if (status != MESH_OK)
         return status;
@@ -225,16 +229,19 @@ int main(int argc, char **argv)
             continue;
 
         /* A fixture may verify several related specialists against the same
-         * data. In a complete run execute it once, then verify every pin. */
+         * data. Run it once per selector mode, then verify every pin. */
         bool ran = false;
         for (size_t j = 0; !selected_id && j < i; ++j)
             if (cases[j].run == test->run)
                 ran = true;
         if (!ran) {
-            MeshContext *ctx = NULL;
-            assert(mesh_context_create(&config, &ctx) == MESH_OK);
-            test->run(ctx);
-            assert(mesh_context_destroy(ctx) == MESH_OK);
+            for (int pass = 0; pass < 2; ++pass) {
+                use_family = pass == 0;
+                MeshContext *ctx = NULL;
+                assert(mesh_context_create(&config, &ctx) == MESH_OK);
+                test->run(ctx);
+                assert(mesh_context_destroy(ctx) == MESH_OK);
+            }
         }
         bool found = false;
         for (size_t j = 0; j < reference_count; ++j)

@@ -1,6 +1,8 @@
 """Build and test a clean private source distribution locally. Never publish it."""
 import argparse
 from hashlib import sha256
+from io import BytesIO
+import stat
 from pathlib import Path
 import subprocess
 import sys
@@ -43,6 +45,26 @@ def archive(directory, root, name, files):
     (directory / (path.name + '.sha256')).write_text(f'{digest}  {path.name}\n', encoding='ascii')
     print(f'{name}: {len(entries)} files, SHA-256 {digest}', flush=True)
     return path
+
+
+def source_package(root, work):
+    """Pin a commit before selecting files. Never glob the live checkout."""
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root)
+
+    if git('rev-parse', '--show-prefix').strip():
+        raise ValueError('Run release verification from a Mesh repository')
+    commit = git('rev-parse', '--verify', 'HEAD^{commit}').decode('ascii').strip()
+    if git('diff', '--name-only', '-z', commit, '--'):
+        raise ValueError('Commit tracked changes before building a private release')
+    print('Source commit', commit, flush=True)
+    snapshot = work / 'snapshot'
+    with ZipFile(BytesIO(git('archive', '--format=zip', commit))) as tree:
+        for info in tree.infolist():
+            if stat.S_ISLNK(info.external_attr >> 16):
+                raise ValueError(f'Unexpected link in source tree: {info.filename}')
+        tree.extractall(snapshot)
+    return archive(work, snapshot, SOURCE, (p for pattern in PATTERNS for p in snapshot.glob(pattern)))
 
 
 def verify(source, work, full):
@@ -91,7 +113,7 @@ def main():
     # files fail before the previous local packages are replaced.
     with tempfile.TemporaryDirectory(dir=dest) as temp:
         work = Path(temp)
-        package = archive(work, ROOT, SOURCE, (p for pattern in PATTERNS for p in ROOT.glob(pattern)))
+        package = source_package(ROOT, work)
         with ZipFile(package) as source_zip:
             source_zip.extractall(work)
         verify(work / SOURCE, work, args.full)

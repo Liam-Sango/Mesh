@@ -49,7 +49,7 @@ request schema, checked description and replay fixture. It does not change
 the family count. For a new family, append the next ID in numeric order
 to `tools/specialists.json`. Use at least two digits, continuing from
 `S99` to `S100`. Supply the slug, kernel and test paths, fixture function,
-benchmark function and variant alongside the mathematical description.
+benchmark function, variant and sweep sizes and limits alongside the mathematical description.
 
 - Add the primary kernel under `src/specialists/<area>/sNN_name.c` and
   list it in `cmake/library.sources`. Keep the
@@ -64,10 +64,12 @@ benchmark function and variant alongside the mathematical description.
   notes in `tools/manual_specialists.json`. Add the example to
   `tools/mesh_registry_docs.py` and describe any new request attributes
   in `tools/mesh_request_schemas.py`.
+- Add the mathematical explanation under `docs/mathematics/`. Set the
+  reference case's `math` file and include the exact ID as a separate word
+  in a level-two heading in that file. Check the generated anchor.
 - Include the fixture in `tests/harness/corpus.c` and the benchmark in
   `benchmarks/suite.c`. Run `python3 tools/mesh_registry_docs.py --contracts-only`
   to regenerate the registry IDs, fixture and benchmark manifests and contracts.
   The layout check expects one entry per specialist in both manifests.
   Add a boundary check and a fixture for each new result variant. Verify
-  the answer against an independent calculation, then [refresh the result
-  tables](documentation.md#refresh-tested-results) and run [the test guide](testing.md).
+  the answer against an independent calculation, then [generate the first result tables](documentation.md#first-replay-for-a-new-specialist) and run [the test guide](testing.md).

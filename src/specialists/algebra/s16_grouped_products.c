@@ -45,7 +45,7 @@ MeshApiStatus mesh_separated_import_grouped(MeshContext *ctx, const void *p, siz
         return s;
     for (size_t i = 0; i < g; i++) {
         MeshAxisGroup a = input_groups[i];
-        if (!a.arity || a.arity > SIZE_MAX || a.count > UINT64_MAX - a.id_base ||
+        if (!a.arity || a.arity > SIZE_MAX || (a.count && a.count - 1 > UINT64_MAX - a.id_base) ||
             axes > UINT64_MAX - a.count || !mesh_api_add_size(sum, (size_t)a.arity, &sum)) {
             s = MESH_INVALID;
             goto done;
@@ -53,7 +53,9 @@ MeshApiStatus mesh_separated_import_grouped(MeshContext *ctx, const void *p, siz
         axes += a.count;
         for (size_t j = 0; j < i; j++) {
             MeshAxisGroup b = input_groups[j];
-            if (a.count && b.count && a.id_base < b.id_base + b.count && b.id_base < a.id_base + a.count) {
+            /* The final axis may be UINT64_MAX, so compare inclusive ends. */
+            if (a.count && b.count && a.id_base <= b.id_base + (b.count - 1) &&
+                b.id_base <= a.id_base + (a.count - 1)) {
                 s = MESH_INVALID;
                 goto done;
             }

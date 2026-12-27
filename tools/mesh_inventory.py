@@ -33,6 +33,24 @@ def validate(entries):
         for key in ('fixture', 'benchmark'):
             if not re.fullmatch(r'[A-Za-z_]\w*', entry[key], re.ASCII):
                 raise ValueError(f'Invalid {key} for {ident}')
+        sweep = entry['sweep']
+        sizes, limits = sweep['sizes'], sweep['limits']
+        if (not re.fullmatch(r'[a-z_][a-z0-9_]*', sweep['scale'])
+                or not isinstance(sizes, list) or len(sizes) < 2
+                or any(type(n) is not int or n <= 0 for n in sizes) or len(set(sizes)) != len(sizes)
+                or not isinstance(limits, list) or 'work' not in limits
+                or len(set(limits)) != len(limits) or set(limits) - {'work', 'bytes', 'output'}):
+            raise ValueError(f'Invalid benchmark sweep for {ident}')
+        if 'encodings' in sweep:
+            names = sweep['encodings']
+            if (not isinstance(names, list) or not names or any(not isinstance(v, str) or not v for v in names)
+                    or len(set(names)) != len(names)):
+                raise ValueError(f'Invalid encodings for {ident}')
+        if 'infeasible_seeds' in sweep:
+            seeds = sweep['infeasible_seeds']
+            if (not isinstance(seeds, list) or len(seeds) != len(sizes)
+                    or any(type(n) is not int or n <= 0 for n in seeds)):
+                raise ValueError(f'Invalid infeasible seeds for {ident}')
         # Variant selectors must fit even the minimum C11 size_t range.
         if type(entry['variant']) is not int or not 0 <= entry['variant'] <= 65535:
             raise ValueError(f'Invalid variant for {ident}')

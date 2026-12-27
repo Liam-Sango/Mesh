@@ -51,6 +51,7 @@ $(BUILD_DIR)/tests/corpus: tests/harness/corpus.c $(wildcard tests/fixtures/*) $
 
 test: corpus $(TEST_PROGRAMS) $(EXAMPLES)
 	python3 tests/integration/inventory_test.py
+	python3 tests/integration/release_snapshot_test.py
 	python3 tools/check_layout.py
 	@set -e; for program in $(TEST_PROGRAMS); do "$$program"; done
 	@set -e; for program in $(EXAMPLES); do "$$program"; done

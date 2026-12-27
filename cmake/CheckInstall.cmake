@@ -56,7 +56,15 @@ file(WRITE "${source}/CMakeLists.txt" [=[
 cmake_minimum_required(VERSION 3.16)
 project(MeshInstalledConsumer LANGUAGES C)
 include(CTest)
-find_package(Mesh 1 CONFIG REQUIRED)
+# A system package must never mask a broken installation.
+unset(Mesh_DIR CACHE)
+find_package(Mesh 1 CONFIG REQUIRED PATHS "${test_prefix}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+get_filename_component(actual_config "${Mesh_CONFIG}" REALPATH)
+get_filename_component(actual_prefix "${test_prefix}" REALPATH)
+file(RELATIVE_PATH relative_config "${actual_prefix}" "${actual_config}")
+if(IS_ABSOLUTE "${relative_config}" OR relative_config MATCHES "^[.][.](/|$)")
+    message(FATAL_ERROR "Mesh resolved outside the test installation: ${actual_config}")
+endif()
 ]=])
 file(GLOB examples "${mesh_source}/examples/*.c")
 list(FILTER examples EXCLUDE REGEX "/vector_adapter\\.c$")
@@ -121,7 +129,7 @@ if(mesh_toolset)
 endif()
 run("${CMAKE_COMMAND}" -S "${source}" -B "${build}" ${generator}
     ${compilers} "-DCMAKE_BUILD_TYPE=${mesh_config}"
-    "-DCMAKE_PREFIX_PATH=${prefix}" -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
+    "-Dtest_prefix=${prefix}" -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
     -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF)
 run("${CMAKE_COMMAND}" --build "${build}" ${config})
 

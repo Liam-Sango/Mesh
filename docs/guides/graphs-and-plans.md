@@ -21,6 +21,17 @@ For one operation, `mesh_call` selects a compatible route. `mesh_call_specialist
    reference per slot, including duplicate output nodes. Release each
    reference separately. A failed run leaves all output slots untouched.
 
+Graph construction stores dependencies and copied requests. The node array
+doubles when full, so the total node copying work grows linearly with the
+number of appends. During growth the old and new arrays both count against
+the live-byte limit. A failed append leaves earlier IDs valid and the output
+slot unchanged. Work already charged remains spent.
+
+Compilation allocates route, conversion and bound information separately.
+It has its own search limits and work estimate, which includes a cubic term
+in the node count. A graph can fit the construction budget and still exceed
+the compilation budget.
+
 ## Reuse a graph when values change
 
 ```sh

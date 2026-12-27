@@ -26,6 +26,14 @@ vector descriptors have the same byte size. Check the
 [public field declarations](../reference/types/formats-structured_fields.md)
 when moving between 32-bit and 64-bit targets.
 
+## Group consecutive axes
+
+For `function.grouped_product@1`, a nonempty group covers IDs from
+`id_base` through `id_base + (count - 1)`, inclusive. Its last ID can be
+`UINT64_MAX`. Adjacent ranges are allowed. Overlapping nonempty ranges
+and IDs outside the unsigned 64-bit range are invalid. A zero-count group
+occupies no IDs but still requires its local table of `arity` entries.
+
 ## Validate before planning
 
 - Confirm domain, axis identity and order. A shape match alone is insufficient.

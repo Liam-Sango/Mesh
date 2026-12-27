@@ -1937,8 +1937,66 @@ static void check_registry(void)
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
+/* Check both sides of a capacity change. A failed growth must leave the
+ * slot reusable, the caller's output untouched and every live byte owned. */
+static void graph_growth(void)
+{
+    FaultAllocator allocator = {0};
+    MeshConfig config = mesh_config_default();
+    config.allocator = (MeshAllocator){ &allocator, test_alloc, test_realloc, test_free };
+    MeshContext *ctx = NULL;
+    MeshGraph *graph = NULL;
+    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    const size_t initial = mesh_context_usage(ctx).live_bytes;
+    assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+    size_t halfway = 0, peak = 0;
+    for (size_t i = 0; i < 4096; ++i) {
+        MeshNodeId id = UINT32_MAX;
+        if (i == 2048) {
+            MeshAccounting before = mesh_context_usage(ctx);
+            halfway = before.charged_work;
+            allocator.fail_on = allocator.calls + 1;
+            assert(mesh_graph_input(graph, i, &id) == MESH_NOMEM);
+            assert(id == UINT32_MAX && mesh_context_usage(ctx).live_bytes == before.live_bytes);
+            allocator.fail_on = 0;
+        }
+        assert(mesh_graph_input(graph, i, &id) == MESH_OK && id == i);
+    }
+    assert(mesh_context_usage(ctx).charged_work <= 3 * halfway);
+    peak = mesh_context_usage(ctx).peak_bytes;
+    mesh_graph_release(graph);
+    assert(mesh_context_usage(ctx).live_bytes == initial);
+    assert(mesh_context_destroy(ctx) == MESH_OK && !allocator.bytes);
+
+    /* One byte below the measured peak must fail when the old and new
+     * buffers would coexist. Retain the old prefix for cleanup. */
+    config.budget.live_bytes = peak - 1;
+    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+    MeshNodeId last = 0;
+    for (size_t i = 0; i < 2048; ++i)
+        assert(mesh_graph_input(graph, i, &last) == MESH_OK);
+    const size_t live = mesh_context_usage(ctx).live_bytes;
+    assert(mesh_graph_input(graph, 2048, &last) == MESH_BUDGET && last == 2047);
+    assert(mesh_context_usage(ctx).live_bytes == live);
+    mesh_graph_release(graph);
+    assert(mesh_context_destroy(ctx) == MESH_OK && !allocator.bytes);
+
+    config.budget.live_bytes = peak;
+    config.budget.work_units = halfway;
+    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+    MeshNodeId id = 0;
+    for (size_t i = 0; i < 2048; ++i)
+        assert(mesh_graph_input(graph, i, &id) == MESH_OK);
+    assert(mesh_graph_input(graph, 2048, &id) == MESH_BUDGET && id == 2047);
+    mesh_graph_release(graph);
+    assert(mesh_context_destroy(ctx) == MESH_OK && !allocator.bytes);
+}
+
 int main(void)
 {
+    graph_growth();
     const size_t allocation_count = run_case(0);
     for (size_t i = 1; i <= allocation_count; ++i) {
         run_case(i);

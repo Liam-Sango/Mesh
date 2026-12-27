@@ -571,7 +571,7 @@ static MeshApiStatus separated_export_value(MeshContext *ctx, const MeshValue *v
     const MeshAttr *start = mesh_native_attr(&req, "offset", MESH_ATTR_U64),
                    *length = mesh_native_attr(&req, "length", MESH_ATTR_U64);
     if (!start || !length || (floating && !mesh_native_nearest_even(&req)) || length->as.u64 > SIZE_MAX ||
-        start->as.u64 > UINT64_MAX - length->as.u64)
+        (length->as.u64 && length->as.u64 - 1 > UINT64_MAX - start->as.u64))
         return MESH_INVALID;
     size_t count = (size_t)length->as.u64, n = v->meta.layout[MESH_PRODUCT_AXES],
            rank = v->meta.layout[MESH_PRODUCT_TERMS], sum = v->meta.layout[MESH_PRODUCT_STRIDE], bytes, bits,
