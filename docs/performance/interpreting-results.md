@@ -1,0 +1,55 @@
+# Interpret benchmark results
+
+A `mesh.benchmark.v1` report groups measurements under `specialists`. Read one case before comparing summary columns. The table ranges span different input sizes and seeds. The maximum peak in one column may come from a different row than the slowest time in another.
+
+## Inspect one case
+
+After [running S20](benchmarking.md), inspect the dimensions, rank and methods together.
+
+```python
+import json
+from pathlib import Path
+
+report = json.loads(Path("build/perf/s20.json").read_text())
+group = report["specialists"]["S20"]
+case = group["cases"][0]
+print(case["n"], case["rank"], case["seed"])
+print(case["references"], case["timing"])
+print(case["work_cap"], case["byte_cap"])
+print({k: v for k, v in case.items() if k.endswith("_us")})
+print(len(group["boundaries"]))
+```
+
+| Field or suffix | Interpretation |
+| --- | --- |
+| `cases` | Common-budget comparisons, including mathematically expected infeasibility where applicable |
+| `boundaries` | Tighter limits. Exclude these probes from speed estimates. |
+| `*_us` | Microseconds. Repeated samples have minimum, median and maximum over seven runs. A single numeric setup field is one observation. |
+| `checked_trial` | Timed trial includes the setup and checks performed inside the fixture. |
+| `job` | Job timing collected as one interval. |
+| `phases` | Separately measured phases. The summary adds medians. This estimate need not equal a median measured end to end. |
+| `*_peak` or `*_peak_bytes` | Mesh peaks cover tracked context storage, including declared resident bytes. A reference peak can be calculated from its array sizes. |
+| `*_upper_bytes` or `*_bytes_upper` | Memory bound, including a shared reference bound in some cases. |
+| `work_cap` and `byte_cap` | Common case ceilings. Work is measured under `mesh.work.v1`. |
+
+## Read the S20 comparison
+
+The S20 fixture applies an `n × n` operator of the stated rank. Its
+`factored` reference uses the supplied factors directly. Its `dense`
+reference constructs a matrix first. Compare the routed time with both
+references from the **same case**, keeping dimensions, rank and seed fixed.
+
+For this fixture, `encode_upper_work` reserves caller-side preparation
+before the context receives its budget. Add that reserve to
+`routed_charged_work` to account for both parts. The corresponding
+`routed_min_work` is the smallest tested allowance that admits the
+whole job. It can exceed the amount ultimately charged because a phase
+can require headroom before execution. The adjacent boundary uses one
+unit below the shared cap. Only methods whose requirement reaches that cap
+must refuse there.
+
+## Make an adoption decision
+
+Compare the best applicable conventional method against the application path you would ship. A workload can be attractive because it fits a larger logical input or a tighter memory envelope even if a small direct loop is faster. Report the largest verified size, the output obtained and the limiting resource. Label extrapolations and distinguish bounds from measured peaks.
+
+[Optimization checklist](optimization.md) · [Limits](../concepts/limitations.md)

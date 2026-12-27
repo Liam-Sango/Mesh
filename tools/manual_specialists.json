@@ -1,0 +1,302 @@
+{
+  "S01": {
+    "title": "Modular affine pipeline",
+    "task": "Count where two integer maps agree",
+    "tradeoff": "Compare their coefficients modulo the requested power of two instead of tabulating every input.",
+    "boundary_check": "Compare two maps at a small width before increasing it. Binding different widths prevents composition even if all coefficients fit."
+  },
+  "S02": {
+    "title": "Grouped Bernoulli moments",
+    "task": "Enclose the mean and variance of weighted binary outcomes",
+    "tradeoff": "Accumulate a contribution per group. Independence is essential for adding variances.",
+    "boundary_check": "Set every probability to zero or one. The variance must enclose zero, and the mean must contain the deterministic weighted sum plus the bias."
+  },
+  "S03": {
+    "title": "Product Rayleigh",
+    "task": "Evaluate a Rayleigh quotient on a product state",
+    "tradeoff": "Use local contractions and multiplicities. Arbitrary coupling can destroy the product identity.",
+    "boundary_check": "Try a zero vector in an active group. Its quotient is undefined even when the other groups have valid nonzero vectors."
+  },
+  "S04": {
+    "title": "Four control XOR",
+    "task": "Compare maps driven by four control bits",
+    "tradeoff": "Inspect the 16 control rows and count the remaining free bits symbolically.",
+    "boundary_check": "At width four, enumerate the sixteen control patterns. At larger widths check that the count scales with the number of untouched assignments."
+  },
+  "S05": {
+    "title": "Independent parity probability",
+    "task": "Find the probability of an odd number of successes",
+    "tradeoff": "Combine independent parity probabilities by repeated squaring. Correlated trials require a different model.",
+    "boundary_check": "One fair trial forces odd parity probability to one half regardless of the other independent groups."
+  },
+  "S06": {
+    "title": "Eight context event count",
+    "task": "Count initial states reaching an event after a transition",
+    "tradeoff": "Summarize the first eight post-step states for each context. Reuse the summary across horizons.",
+    "boundary_check": "Start in the event set and leave it on the first step. Membership at time zero alone must contribute no hit."
+  },
+  "S07": {
+    "title": "Grouped product sensitivity",
+    "task": "Compute a product’s logarithmic derivative at zero",
+    "tradeoff": "Accumulate group contributions without constructing each factor separately.",
+    "boundary_check": "Give an active factor a zero base. The logarithmic derivative cannot use that factor even when its slope is zero."
+  },
+  "S08": {
+    "title": "Symbolic cardinalities",
+    "task": "Keep a count with enormous binary exponents",
+    "tradeoff": "Compare sparse terms before expanding. Materializing even one large power of two can dominate memory.",
+    "boundary_check": "Compare two different sparse encodings of the same integer before materializing. A small term count need not imply a small expanded integer."
+  },
+  "S09": {
+    "title": "Coordinate Boolean functions",
+    "task": "Compose independent bit transformations",
+    "tradeoff": "Compose two-entry truth tables coordinate by coordinate. Cross-coordinate mixing requires a richer format.",
+    "boundary_check": "Fix one coordinate to a constant. Targets with the opposite bit must have zero preimages."
+  },
+  "S10": {
+    "title": "Binary affine maps",
+    "task": "Map labelled Boolean vectors",
+    "tradeoff": "Compose packed binary matrices. Dense elimination can dominate simple applications.",
+    "boundary_check": "Use a matrix with a dependent row. Check the image count against two raised to the rank, then test an inconsistent target."
+  },
+  "S11": {
+    "title": "Binary linear constraints",
+    "task": "Count solutions or find a witness",
+    "tradeoff": "Use elimination to separate constrained and free bits. A witness is cheaper to return than a solution list.",
+    "boundary_check": "Add a contradictory equation. Check that the count becomes zero before asking for a witness."
+  },
+  "S12": {
+    "title": "Shared control XOR maps",
+    "task": "Compare or compose maps driven by shared parity controls",
+    "tradeoff": "Each additional control bit doubles the number of mask rows.",
+    "boundary_check": "Enumerate the shared controls first. Count satisfying assignments of the remaining bits separately for each control value."
+  },
+  "S13": {
+    "title": "Independent finite sets",
+    "task": "Count or intersect independent sets",
+    "tradeoff": "Intersect sorted local choices, then combine cardinalities. Cross-axis restrictions break independence.",
+    "boundary_check": "Make the allowed sets disjoint on just one axis. The intersection count must be zero regardless of other axes."
+  },
+  "S14": {
+    "title": "Semiring relation chains",
+    "task": "Aggregate paths through relation layers",
+    "tradeoff": "Propagate weights through matrices. Large interface widths can erase the gain over path enumeration.",
+    "boundary_check": "Compare power zero with the identity in the chosen semiring. Request both row and column to obtain a scalar instead of a retained relation."
+  },
+  "S15": {
+    "title": "Separated functions",
+    "task": "Contract a sum of product functions",
+    "tradeoff": "Reduce local factors first. Combining two sums may visit every pair of terms.",
+    "boundary_check": "Check a full contraction by enumerating products on a tiny grid. For larger inputs estimate the product of ranks before multiplying functions explicitly."
+  },
+  "S16": {
+    "title": "Repeated product factors",
+    "task": "Sum products with repeated axes",
+    "tradeoff": "Compute a local reduction and raise it to the repeat count. Exact output width may still grow linearly.",
+    "boundary_check": "Use a group with identical local values. Its total still includes the multiplicity of every local choice, even though the representation stores one factor."
+  },
+  "S17": {
+    "title": "Kronecker operator algebra",
+    "task": "Apply an operator given as tensor factors",
+    "tradeoff": "Use small local matrices instead of their Cartesian expansion. Count the new terms before composition.",
+    "boundary_check": "Apply a small operator and its transpose to basis vectors. Check ordered labels as well as the numeric entries."
+  },
+  "S18": {
+    "title": "Tensor train functions",
+    "task": "Sum a chain of tensor cores",
+    "tradeoff": "Propagate a boundary vector along the chain. Bond dimensions determine storage.",
+    "boundary_check": "Contract trains with different internal bond sizes on the same physical axes. Compare with an explicit inner product on a small grid."
+  },
+  "S19": {
+    "title": "Matrix product operators",
+    "task": "Apply an operator with coupled local dimensions",
+    "tradeoff": "Contract paired cores directly. Multiplying bond dimensions can exhaust the rank limit.",
+    "boundary_check": "Apply an identity operator with unit bonds. Confirm the resulting train evaluates to the original function at each small-grid coordinate."
+  },
+  "S20": {
+    "title": "Low rank matrices",
+    "task": "Multiply a vector by a factored matrix",
+    "tradeoff": "Apply the thin factors in sequence. Factor storage can exceed dense storage at high rank.",
+    "boundary_check": "Apply two low-rank factors successively and compare with their composition. Measure intermediate storage before caching a composed operator."
+  },
+  "S21": {
+    "title": "Sparse matrices",
+    "task": "Apply a matrix with irregular sparsity",
+    "tradeoff": "Traverse stored rows. A product can fill previously empty positions.",
+    "boundary_check": "Try a repeated column index in one CSR row. Canonicalize duplicate entries and drop explicit zeros before import."
+  },
+  "S22": {
+    "title": "Banded linear operators",
+    "task": "Work with a narrow diagonal band",
+    "tradeoff": "Visit only the band. Products widen the band and solves require suitable pivots.",
+    "boundary_check": "Test a nonsingular tridiagonal system with a zero first pivot. Nonsingularity alone does not certify the elimination used here."
+  },
+  "S23": {
+    "title": "Sparse Boolean polynomials",
+    "task": "Evaluate a small list of Boolean monomials",
+    "tradeoff": "Store the supports as masks. Pairwise products can create many distinct supports.",
+    "boundary_check": "Check the intended product identity on a Boolean point. Use the documented polynomial convention before integrating off the Boolean cube."
+  },
+  "S24": {
+    "title": "Sparse Walsh spectra",
+    "task": "Compute with a sparse frequency expansion",
+    "tradeoff": "Combine parity masks and coefficients directly. A change of basis can create exponentially many terms.",
+    "boundary_check": "Try inverting a spectrum with a nonzero constant term. The hypercube Laplacian annihilates constants, so this component cannot be recovered."
+  },
+  "S25": {
+    "title": "Univariate polynomials",
+    "task": "Evaluate a polynomial with widely spaced powers",
+    "tradeoff": "Use stored exponents and powering. Large powers on exact inputs may produce very wide integers.",
+    "boundary_check": "Choose a polynomial with a large exponent gap. Compare sparse evaluation with direct powers without allocating every intermediate coefficient."
+  },
+  "S26": {
+    "title": "Separable continuous polynomials",
+    "task": "Integrate a sum of separated polynomials",
+    "tradeoff": "Integrate each factor over its interval and combine the results. General coupled domains need a different decomposition.",
+    "boundary_check": "For a product of two univariate factors, compare the box integral with the product of the two separate integrals."
+  },
+  "S27": {
+    "title": "Rank one response families",
+    "task": "Query a family of rank-one responses",
+    "tradeoff": "Reuse the base solves for multiple parameter queries. Validate the allowed parameter range before asking for extrema.",
+    "boundary_check": "For a small sign family, enumerate configurations and compare observed extrema. A denominator touching zero invalidates the family certificate."
+  },
+  "S28": {
+    "title": "Low rank inverse updates",
+    "task": "Solve a system after a low-rank update",
+    "tradeoff": "Reuse the base operator and solve a smaller correction system. Include certification and base solves in comparisons.",
+    "boundary_check": "Perturb a supplied base solution while keeping the dimensions valid. The exact residual check should detect the change before an update solve."
+  },
+  "S29": {
+    "title": "Bounded depth interactions",
+    "task": "Propagate bounded-depth interactions",
+    "tradeoff": "Accumulate sparse polynomial supports. Dense connectivity can still cause combinatorial growth.",
+    "boundary_check": "Compare with direct solves for all assignments of a small layered system. Include paths that encounter the same Boolean variable twice."
+  },
+  "S30": {
+    "title": "Linear recurrence summary",
+    "task": "Jump to a distant recurrence index",
+    "tradeoff": "Power a transition summary instead of retaining the full sequence. Compare with direct iteration for short jumps.",
+    "boundary_check": "At index zero check the first initial term, a zero prefix and the full initial state. Check the result format again after switching to modular input."
+  },
+  "S31": {
+    "title": "Weighted finite automata",
+    "task": "Aggregate weights over fixed-length words",
+    "tradeoff": "Power the summed transition matrix. Large state counts make each product expensive.",
+    "boundary_check": "At length zero compare the deterministic acceptance flag with the weighted start/end contraction. A weighted machine can count several runs per word."
+  },
+  "S32": {
+    "title": "Ordered decision diagrams",
+    "task": "Count assignments using a decision diagram",
+    "tradeoff": "Reuse shared suffixes. An unfavorable variable order can produce an exponential diagram.",
+    "boundary_check": "Use an edge that skips a variable level. The count must include assignments of the skipped variables."
+  },
+  "S33": {
+    "title": "Bounded width factor graphs",
+    "task": "Eliminate variables in a factor model",
+    "tradeoff": "Bound the largest temporary table in the chosen order. Sparse input alone does not imply small tables.",
+    "boundary_check": "Compare two legal elimination orders on a small graph. Track the largest intermediate table, since the same marginal can require different storage."
+  },
+  "S34": {
+    "title": "Separated tropical optimization",
+    "task": "Find a minimum and its coordinates",
+    "tradeoff": "Minimize local contributions within each term, then compare terms. Include the output coordinates in the budget.",
+    "boundary_check": "Give every term an infeasible coordinate. A minimum of positive infinity has no finite witness."
+  },
+  "S35": {
+    "title": "Directed acyclic path aggregates",
+    "task": "Total the weights of many acyclic paths",
+    "tradeoff": "Accumulate contributions in topological order. Exact counts may need many bits.",
+    "boundary_check": "Use two different paths to the same vertex. Reachability and the sum of path weights answer different questions."
+  },
+  "S36": {
+    "title": "Finite graph reachability",
+    "task": "Find reachable vertices or strongly connected components",
+    "tradeoff": "Use sparse adjacency traversal. Returning a bit or label for each vertex still costs space.",
+    "boundary_check": "Include a cycle and a repeated edge. Verify a source reaches itself and that the cycle belongs to a single strongly connected component."
+  },
+  "S37": {
+    "title": "Finite Markov chains",
+    "task": "Propagate a finite-state probability distribution",
+    "tradeoff": "Use direct row updates for short runs or matrix powering for long ones. Repeated interval operations can widen the enclosure.",
+    "boundary_check": "Condition on nonadjacent states in reversed order. The returned vector keeps the original state order and zeros unselected entries."
+  },
+  "S38": {
+    "title": "Grouped count distributions",
+    "task": "Ask for a count distribution up to a cutoff",
+    "tradeoff": "Truncate generating polynomials at the requested degree. High cutoffs approach full distribution cost.",
+    "boundary_check": "Put all deterministic successes beyond the cutoff. The CDF can return zero immediately, while an explicit prefix still needs all requested positions."
+  },
+  "S39": {
+    "title": "Mergeable sufficient statistics",
+    "task": "Combine grouped sample statistics",
+    "tradeoff": "Merge weighted summaries without retaining observations. A covariance matrix still scales quadratically in dimension.",
+    "boundary_check": "Split the same rows into two batches. Merge their summaries and compare population covariance with a single import."
+  },
+  "S40": {
+    "title": "Polynomial interpolation",
+    "task": "Interpolate from distinct nodes",
+    "tradeoff": "Retain Newton coefficients for repeated evaluation. Include divided-difference setup when comparing a single query.",
+    "boundary_check": "Check the interpolant at every input node. Distinct interval midpoints are insufficient when the node enclosures overlap."
+  },
+  "S41": {
+    "title": "Finite field convolution",
+    "task": "Convolve two modular coefficient sequences",
+    "tradeoff": "Use a supported transform length or a direct product. Account for padding and the complete output.",
+    "boundary_check": "Compare with direct modular convolution near the direct-product threshold. For the transform path budget the padded power-of-two length."
+  },
+  "S42": {
+    "title": "Piecewise polynomial fields",
+    "task": "Query one location in a piecewise field",
+    "tradeoff": "Locate a cell and evaluate its local polynomial. An integral can touch many cells.",
+    "boundary_check": "Evaluate at an interior join from each side. A defined value at the join does not establish differentiability there."
+  },
+  "S43": {
+    "title": "Interval box and affine bounds",
+    "task": "Enclose an affine image of a box",
+    "tradeoff": "Bound each row over independent intervals. Correlations lost in a box can make later bounds loose.",
+    "boundary_check": "Transform all corners of a small box. Rational coordinate extrema should match the hull, while interval endpoints must enclose them."
+  },
+  "S44": {
+    "title": "Structured geometry transforms",
+    "task": "Bound transformed instances of a shape",
+    "tradeoff": "Transform one box per group and combine the bounds. Each box can contain points outside the transformed shape.",
+    "boundary_check": "Use two translated instances with a gap between them. The single bounding box includes the gap and loses information about occupancy."
+  },
+  "S45": {
+    "title": "Forward automatic differentiation",
+    "task": "Compute a directional derivative",
+    "tradeoff": "Propagate a tangent with the primal evaluation. Repeating this for every input can be costly.",
+    "boundary_check": "Use a coordinate basis vector as the direction. Compare the derivative with the corresponding component of the S46 gradient."
+  },
+  "S46": {
+    "title": "Reverse automatic differentiation",
+    "task": "Compute many partial derivatives of a scalar",
+    "tradeoff": "Accumulate adjoints over the shared graph. Save space for intermediate values and the gradient.",
+    "boundary_check": "Use an expression that shares a subexpression. Check that reverse accumulation includes contributions from every use."
+  },
+  "S47": {
+    "title": "Separable grid stencils",
+    "task": "Apply a local stencil over a product grid",
+    "tradeoff": "Operate on one factor at a time. Check boundary semantics and the resulting rank.",
+    "boundary_check": "Apply a single positive offset to an asymmetric row. Compare zero padding and periodic wrap at the last coordinate."
+  },
+  "S48": {
+    "title": "Separable image filters",
+    "task": "Filter a factored image or volume",
+    "tradeoff": "Apply one-dimensional kernels to factors. A general nonseparable kernel needs another representation.",
+    "boundary_check": "Use a single positive offset on an asymmetric signal. Convolution reads the opposite direction from the S47 stencil."
+  },
+  "S49": {
+    "title": "Structured field extraction",
+    "task": "Extract a projected tile",
+    "tradeoff": "Keep the field compact until the requested region. A full-volume tile still requires full-volume output.",
+    "boundary_check": "Compare a small tile against point samples at the same coordinates. Check component selection before projecting a vector field."
+  },
+  "S50": {
+    "title": "Structured least squares",
+    "task": "Solve a ridge regression or evaluate its loss",
+    "tradeoff": "Use the supplied design factors for predictions and residuals. Include the response length and factor preparation.",
+    "boundary_check": "Check the residual of the regularized normal equations on a small example. A positive penalty does not remove interval pivot checks."
+  }
+}

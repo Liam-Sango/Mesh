@@ -1,0 +1,95 @@
+name: Mesh build and verification
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  c11:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            config: Debug
+            shared: 'OFF'
+            warnings: 'ON'
+          - os: ubuntu-latest
+            config: Release
+            shared: 'ON'
+            warnings: 'ON'
+          - os: macos-latest
+            config: Release
+            shared: 'OFF'
+            warnings: 'ON'
+          - os: macos-latest
+            config: Release
+            shared: 'ON'
+            warnings: 'ON'
+          - os: windows-latest
+            config: Release
+            shared: 'OFF'
+            warnings: 'OFF'
+          - os: windows-latest
+            config: Release
+            shared: 'ON'
+            warnings: 'OFF'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B out -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DMESH_WARNINGS_AS_ERRORS=${{ matrix.warnings }} -DMESH_BUILD_BENCHMARKS=ON
+      - name: Build
+        run: cmake --build out --config ${{ matrix.config }} --parallel
+      - name: Test and verify the installed package
+        run: ctest --test-dir out -C ${{ matrix.config }} --output-on-failure
+
+  linux-sanitizers:
+    runs-on: ubuntu-latest
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B out -DCMAKE_BUILD_TYPE=Debug -DMESH_SANITIZE=ON -DMESH_CHECK_REGISTRATIONS=ON -DMESH_WARNINGS_AS_ERRORS=ON -DCMAKE_C_FLAGS=-fno-pie -DCMAKE_CXX_FLAGS=-fno-pie -DCMAKE_EXE_LINKER_FLAGS=-no-pie
+      - name: Build
+        run: cmake --build out --parallel
+      - name: Verify registrations, typed imports and exports
+        run: |
+          if ! ctest --test-dir out -V > "$RUNNER_TEMP/mesh-registration-test.txt" 2>&1; then
+            cat "$RUNNER_TEMP/mesh-registration-test.txt"
+            exit 1
+          fi
+          cmake --build out --target mesh_registry_dump
+          out/mesh_registry_dump > "$RUNNER_TEMP/mesh-registry.txt"
+          python3 tools/mesh_registration_checks.py "$RUNNER_TEMP/mesh-registry.txt" \
+            "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles
+
+  make-and-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile each public header independently
+        run: python3 tools/check_abi.py --cc cc --cxx c++
+      - name: Make, test and build the benchmark
+        run: make -j2 CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror' test benchmark build/make/tools/mesh_registry_dump
+      - name: Verify generated reference
+        run: |
+          python3 tools/mesh_registry_docs.py build/make/tools/mesh_registry_dump --check
+          python3 tools/mesh_api_docs.py --check
+          python3 tools/mesh_api_docs.py --check-installed .
+          python3 tools/mesh_registry_docs.py --examples-c "$RUNNER_TEMP/mesh_registry_examples.c"
+          cc -std=c11 -O2 -Iinclude -I"$RUNNER_TEMP" -Wall -Wextra -Wpedantic -Werror \
+            tests/harness/corpus.c build/make/lib/libmesh.a -lm -o "$RUNNER_TEMP/mesh-registry-examples"
+          "$RUNNER_TEMP/mesh-registry-examples"
+      - name: Run comparative benchmark oracles
+        run: build/make/benchmarks/mesh_benchmark > "$RUNNER_TEMP/mesh-benchmark.txt"
+      - name: Analyze allocator, planner and polynomial entry points
+        run: |
+          for source in api/context registry/extension planner/compile planner/execute planner/request specialists/algebra/s25_univariate specialists/fields/s42_piecewise; do
+            cc -std=c11 -Iinclude -Iinclude/internal -Wall -Wextra -Werror -fanalyzer -c "src/$source.c" -o "$RUNNER_TEMP/mesh-${source##*/}.o"
+          done

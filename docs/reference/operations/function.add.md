@@ -1,0 +1,77 @@
+# function.add
+
+[Operations](index.md) · [Attribute types](../../guides/calling-operations.md) · [Precision](../../guides/precision.md)
+
+Pass operands in the order shown. Availability and nominal outputs come from the build registry. Tables show [tested examples](../../guides/extracting-results.md#read-an-operation-table), not every supported input. Inspect the actual result with `mesh_value_describe`.
+
+## S15.cp.add.v1
+
+[S15](../../specialists/S15.md) · registry default exact · available
+
+concatenate rank terms
+
+**Inputs in order**  `function.cp@1`, `function.cp@1`
+
+**Nominal output**  `function.cp@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| BOOL, BOOL | `function.cp@1` | BOOL | exact |
+| INTERVAL, INTERVAL | `function.cp@1` | INTERVAL | enclosed |
+
+## S18.tt.add.v1
+
+[S18](../../specialists/S18.md) · registry default exact · available
+
+direct sum of intermediate ranks
+
+**Inputs in order**  `function.tt@1`, `function.tt@1`
+
+**Nominal output**  `function.tt@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| BOOL, BOOL | `function.tt@1` | BOOL | exact |
+| INTERVAL, INTERVAL | `function.tt@1` | INTERVAL | enclosed |
+| NAT, NAT | `function.tt@1` | NAT | exact |
+| Q, Q | `function.tt@1` | Q | exact |
+| Z, Z | `function.tt@1` | Z | exact |
+
+## S23.boolean.add.v1
+
+[S23](../../specialists/S23.md) · registry default exact · available
+
+merge supports
+
+**Inputs in order**  `polynomial.boolean_sparse@1`, `polynomial.boolean_sparse@1`
+
+**Nominal output**  `polynomial.boolean_sparse@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| GF2, GF2 | `polynomial.boolean_sparse@1` | GF2 | exact |
+| Q, Q | `polynomial.boolean_sparse@1` | Q | exact |
+| Z, Z | `polynomial.boolean_sparse@1` | Z | exact |
+
+## S26.cp.add.v1
+
+[S26](../../specialists/S26.md) · registry default exact · available
+
+concatenate terms
+
+**Inputs in order**  `function.continuous_cp@1`, `function.continuous_cp@1`
+
+**Nominal output**  `function.continuous_cp@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.continuous_cp@1` | INTERVAL | enclosed |
+| Q, Q | `function.continuous_cp@1` | Q | exact |

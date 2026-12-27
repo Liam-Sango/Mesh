@@ -1,0 +1,93 @@
+# Build and verify the manual
+
+The source checkout contains a complete Markdown edition under `docs/`. Start at [the manual](../index.md). The HTML edition uses the same pages and adds offline search, a contents panel and links to the example sources. No documentation package is required to compile a consumer application.
+
+## Read or build offline
+
+The HTML builder uses Python 3.9 or later and `markdown-it-py` (tested with 3.0.0). In the Python environment used by Make or CMake, run `python3 -m pip install -r tools/manual/requirements.txt` to install the optional renderer. The builder reads only local files. From the repository root, use either build system.
+
+```sh
+make -j1 docs
+```
+
+Open `build/make/docs/html/index.html`. To generate the site with CMake, use a native build with Python available at configure time.
+
+```sh
+cmake -S . -B build/manual-cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build/manual-cmake --target mesh_manual -j1
+```
+
+Open `build/manual-cmake/docs/html/index.html`. Keep the HTML directory together when moving it. Search uses a local index and works from disk. Press `/` to focus search or Escape to dismiss results. No server is required.
+
+## Authoritative inputs
+
+| Content | Input and verification |
+| --- | --- |
+| Public functions and descriptors | The declaration and its immediately preceding `/** ... */` contract in `include/mesh/` supply the reference. The inventory check rejects missing contracts and duplicate declarations. |
+| Public types | Header declarations and the comment immediately above each typedef. The reference includes public callback structure definitions. Review field explanations separately in [configuration](../reference/types/configuration.md). |
+| Requests | The compiled `mesh_registry_dump` supplies actual routes. `tools/mesh_request_schemas.py` describes their accepted attributes. |
+| Specialist explanations | `tools/specialists.json` contains mathematics, operation contracts, kernel, representative test, fixture and benchmark metadata. `tools/manual_specialists.json` holds the task, tradeoff and boundary check. |
+| Example helpers | `tools/mesh_registry_docs.py` shares descriptor checks and helper generation with the test corpus. Verify mathematical answers independently. |
+| Typed import table | `tools/mesh_manual.py` combines example descriptors with alternate types and selector mappings. Check every accepted descriptor size and the stored value against the owning importer. |
+| Tested results | `tools/manual_results.json` records the operand domains, output format, result domain and guarantee from successful registration fixtures for each implementation. |
+| Configuration | The registry dump's `--defaults` mode reads the compiled budget and checks the policy assumptions. The generator compares all eleven numeric limits with the configuration table. |
+| Compatibility | `tools/mesh_manual.py` joins nominal and observed outputs with registered input format IDs and operand slots. It cannot prove dynamic compatibility. |
+| Explanations and tutorials | Edit the handwritten Markdown. Run the referenced C examples and check expected outputs against the underlying mathematics. |
+
+## Regenerate after a change
+
+Use a fresh native build when declarations, registrations or compiler settings change. For changed descriptions, regenerate the contract header first so the compiled
+registry contains the revised strings. For new or changed result variants,
+follow [the replay procedure](#refresh-tested-results) before generating pages.
+From the repository root run the following in order.
+
+```sh
+python3 tools/mesh_registry_docs.py --contracts-only
+make -j1 registry-docs
+python3 tools/mesh_api_docs.py
+make -j1 docs-check
+make -j1 test
+```
+
+Review generated differences. The registry tool also tracks `include/internal/registry/contracts.h`. A change to the operation contracts can affect library behavior. Treat such a change as a library change and follow the [specialist checklist](implementing-specialists.md). For prose-only changes, verify the header stays unchanged. Do not edit generated reference files directly.
+
+`docs-check` compares registered signatures, type inventories and generated content, then checks local links, reachability from the manual index and the source map. In a native CMake test build without sanitizers, `installed_consumer` compiles consumer examples and checks the installed manual links when Python is available. The [test guide](testing.md) covers registration replay. Link checks cannot verify the meaning of a sentence, the tightness of a cost bound or a promised thread-safety guarantee. Review those against the relevant implementation and tests.
+
+## Refresh tested results
+
+When changing operation descriptions in the catalogue or route overrides,
+run `python3 tools/mesh_registry_docs.py --contracts-only` **before** rebuilding.
+This updates the strings that `mesh_registry_describe` exposes. Inspect the
+header diff and rebuild the dump and test binaries together.
+
+Follow [the replay procedure](testing.md#verify-the-result-tables). If new
+fixtures or an intentional change explain a result mismatch, inspect their
+numerical checks first. Only then replace the snapshot on a host where every
+registration is available.
+
+```sh
+python3 tools/mesh_registration_checks.py build/replay/registry.txt \
+  build/replay/replay.txt --require-oracles --refresh-manual-results
+python3 tools/mesh_registry_docs.py build/replay/mesh_registry_dump
+python3 tools/mesh_api_docs.py
+make -j1 docs-check
+```
+
+Review the snapshot and Markdown differences together. Rows omit timing,
+memory, test order and duplicate observations. They describe examples, not
+an exhaustive type system. Document encoding and attribute exceptions in the
+route descriptions even if several cases share the same domain signature.
+Normal verification compares the snapshot without rewriting it.
+
+## Shipping documentation
+
+CMake installs the Markdown edition, release notes, rights notice and linked examples. HTML is a separate optional build output. The research manuscript and historical verification reports are kept separately from the library and its installed manual.
+
+## Regenerate linkage checks and inventories
+
+After changing the public API or header list, run
+`python3 tools/check_abi.py --generate` and review the generated C++ consumer.
+After changing specialist metadata or reference pins, the `--contracts-only`
+step also regenerates the private registry ID list and both test and benchmark
+manifests. Commit the generated files alongside their inputs so ordinary
+library builds can continue without Python.

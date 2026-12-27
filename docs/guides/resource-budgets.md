@@ -1,0 +1,51 @@
+# Set and diagnose resource budgets
+
+Start with a representative small input. Measure the cost of import, planning, execution, observation and cleanup. Size a production context for the lifetime of that context, including how many times a plan will run.
+
+```c
+MeshConfig cfg = mesh_config_default();
+cfg.budget.live_bytes = 64u * 1024u * 1024u;
+cfg.budget.resident_bytes = 8u * 1024u * 1024u;
+cfg.budget.output_bytes = 1024u * 1024u;
+MeshContext *ctx = NULL;
+MeshApiStatus status = mesh_context_create(&cfg, &ctx);
+```
+
+This reserves 8 MiB of the 64 MiB limit for data owned by the host. Less than 56 MiB remains for values because the context and execution state also need storage. Use `mesh_context_usage(ctx)` only after checking creation succeeded. Destroy the context after releasing its objects.
+
+## Locate the pressure point
+
+| Symptom | Inspect | Try |
+| --- | --- | --- |
+| Import fails immediately | Descriptor size, initial live bytes, coefficient width | Check units and the largest bound before increasing memory. |
+| Compilation fails | Candidate limit, conversions, intermediate rank | Constrain output format, simplify the graph or check compatible direct edges. |
+| Later runs fail | Work already charged and bytes already emitted | Size the context for the batch or retire it after a bounded number of requests. |
+| Export fails after successful execution | Remaining output allowance and requested shape | Select a smaller region if the caller can use it. |
+| Live storage stays high after cleanup | Retained handles, tuple children, explanations and wrapper ownership | Record every acquisition and release. |
+
+At each boundary, compare `charged_work` and `emitted_bytes` from two
+`mesh_context_usage(ctx)` snapshots. Their differences describe the phase.
+`peak_bytes` is the highest live storage seen since context creation.
+Subtracting peaks does not measure a phase’s temporary storage.
+
+## What a failed run leaves behind
+
+A failed `mesh_plan_run` leaves caller output slots unchanged. The same rule
+applies to the result of a single routed or pinned call. Before a retry,
+take another usage snapshot and inspect these counters separately.
+
+| Counter | Effect of a failed plan run |
+| --- | --- |
+| `charged_work` | Work already charged remains spent, including checks before a rejection. |
+| `emitted_bytes` | The run restores the pre-run count. Prior successful emissions still count. |
+| `live_bytes` | Temporary values and staged references are released. Caller-owned inputs and the plan remain live. |
+| `peak_bytes` | The high-water mark can increase even if all temporary allocations are released. |
+
+A later export is a separate call. An export refusal does not undo the
+successful calculation. Release the result when finished or retry with a
+smaller supported region. Releasing a blob frees its storage without refunding
+a successful emission.
+
+A work unit is a library accounting quantity. Do not convert it to seconds using a fixed ratio.
+
+[Default limits](../reference/types/configuration.md) · [Measurement protocol](../performance/methodology.md)

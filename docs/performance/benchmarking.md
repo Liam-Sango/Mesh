@@ -1,0 +1,39 @@
+# Run a reproducible comparison
+
+Use the development benchmark when deciding whether to factor a workload around Mesh. Run from the source root with a C11 compiler and Python 3. Use a separate optimized build for performance work. The runner is excluded from the installed runtime.
+
+[See a checked resource snapshot](../benchmark-results.md) before running your own comparison.
+
+## Run a single specialist
+
+```sh
+cmake -S . -B build/perf -DCMAKE_BUILD_TYPE=Release -DMESH_BUILD_BENCHMARKS=ON
+cmake --build build/perf --target mesh_benchmark -j1
+python3 benchmarks/run.py --binary build/perf/mesh_benchmark --quick --specialist S20 --json build/perf/s20.json
+```
+
+On a multi-configuration generator select Release at build time and supply the actual executable path. Omit `--specialist S20` to cover all 50. Use `--full` for three deterministic seeds at each ordinary scale. Quick uses one. Additional fixed infeasibility cases are intentional.
+
+## Run the suite with Make
+
+```sh
+make -j1 BUILD_DIR=build/perf-make CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic' benchmark-quick
+make -j1 BUILD_DIR=build/perf-make CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic' benchmark-full JSON=build/perf-make/results.json
+```
+
+Add `SPECIALIST=S20` to either target to isolate the same family. Use one compiler and optimization level throughout a comparison. A raw run of the C executable without arguments also exercises extended development sweeps. It produces a different format.
+
+## Understand the experiment
+
+The benchmark compares a pinned Mesh call, normal routing and two conventional methods selected for the task. Baselines vary by specialist. Inspect `references` instead of assuming that the second method is always dense. The fixture chooses common work and live-byte ceilings for each case and checks the requested answer. Tighter probes exercise refusal behavior. These ceilings vary by input shape and are not a universal hardware budget.
+
+## Keep the report
+
+The Python runner writes JSON after validation. Without `--json`, it writes
+beside the benchmark executable. The filename combines the mode with the
+selected ID or `all`, for example `quick-S20.json` or `full-all.json`.
+A later run with the same output path replaces that report.
+
+Check the process exit status before reading a file from an earlier run. Archive the JSON with source revision, compiler and flags, host, power settings and workload notes. Repeat timing runs on a quiet machine.
+
+[Interpret a report](interpreting-results.md) · [Design an application measurement](methodology.md)

@@ -1,0 +1,1594 @@
+[
+  {
+    "id": "S01",
+    "slug": "modular-affine-pipeline",
+    "package": "discrete",
+    "format": "legacy.integer_affine",
+    "semantics": "Compose x ↦ ax+b modulo 2^n or count where two maps agree. The legacy comparison takes bits as a query. A modular pipeline stores its width.",
+    "coefficient_domains": "Checked i64 coefficients, residues modulo 2^n",
+    "guard": "Composed coefficients must fit signed 64-bit integers. Width-bound maps must have equal widths.",
+    "resource_bound": "A pipeline of p stages takes O(p) work. Comparison uses fixed-width differences and returns symbolic counts.",
+    "acceptance_oracle": "At width 8, 9x+1 and 5x+5 agree on 4 inputs and differ on 252. Input 0 witnesses disagreement.",
+    "operations": [
+      {
+        "request": "map.compose",
+        "contract": "outer(c,d), inner(a,b) -> (c*a,c*b+d), checked i64"
+      },
+      {
+        "request": "map.compare",
+        "contract": "two maps; bits=n -> exact agreement/disagreement as symbolic counts and witness when different"
+      }
+    ],
+    "kernel": "legacy/s01_integer_logic.c",
+    "test": "specialists/integer_logic_test.c",
+    "fixture": "check_legacy_routes",
+    "benchmark": "run_legacy_comparison_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S02",
+    "slug": "grouped-bernoulli-moments",
+    "package": "probability",
+    "format": "legacy.fp_groups",
+    "semantics": "Compute the mean and variance of a bias plus independent weighted Bernoulli trials.",
+    "coefficient_domains": "finite binary64 input -> intervals",
+    "guard": "Supply finite weights and bias, probabilities in [0,1] and independent trials. The floating-point environment must support outward bounds.",
+    "resource_bound": "O(g) interval operations for g groups, independent of their repeat counts.",
+    "acceptance_oracle": "With bias 1 and three trials of weight 2 and probability 1/4, the intervals contain mean 5/2 and variance 9/4.",
+    "operations": [
+      {
+        "request": "distribution.moments12",
+        "contract": "groups -> (mean,variance) enclosure; mean=bias+sum m*w*p, variance=sum m*w^2*p*(1-p)"
+      }
+    ],
+    "kernel": "legacy/s02_floating_point.c",
+    "test": "specialists/floating_point_test.c",
+    "fixture": "check_legacy_routes",
+    "benchmark": "run_probability_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S03",
+    "slug": "product-rayleigh",
+    "package": "linear",
+    "format": "legacy.linear_groups",
+    "semantics": "Evaluate the Rayleigh quotient of a product vector for a sum of symmetric 2×2 operators acting on separate axes.",
+    "coefficient_domains": "finite binary64 -> intervals",
+    "guard": "Each active vector must be nonzero. Inputs and resulting bounds must be finite.",
+    "resource_bound": "O(g) local quotients for g groups. Each multiplicity scales one local result.",
+    "acceptance_oracle": "Two copies of v = (1,2) and A = [[8,1],[1,2]] give a quotient enclosing 8.",
+    "operations": [
+      {
+        "request": "linear.rayleigh",
+        "contract": "groups -> enclosure of sum m*(v^T A v)/(v^T v)"
+      }
+    ],
+    "kernel": "legacy/s03_linear_algebra.c",
+    "test": "specialists/linear_algebra_test.c",
+    "fixture": "check_legacy_routes",
+    "benchmark": "run_legacy_numeric_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S04",
+    "slug": "four-control-xor",
+    "package": "discrete",
+    "format": "legacy.nonlinear_map",
+    "semantics": "Use four parity bits to select one of 16 masks and XOR it into the first four bits.",
+    "coefficient_domains": "GF2",
+    "guard": "Each mask fits four bits. Comparison requires a width of at least four.",
+    "resource_bound": "Compose or compare 16 rows. Agreement counts keep the free dimensions symbolic.",
+    "acceptance_oracle": "Toggle bit 2 when both low control bits are set. At width 8 this agrees with identity on 192 inputs and differs on 64, including input 3.",
+    "operations": [
+      {
+        "request": "map.compose",
+        "contract": "shared parity layout -> H(s) xor G(s xor H(s))"
+      },
+      {
+        "request": "map.compare",
+        "contract": "bits=n -> agreement contexts * 2^(n-4), disagreement, witness"
+      }
+    ],
+    "kernel": "legacy/s04_non_linear.c",
+    "test": "specialists/non_linear_test.c",
+    "fixture": "check_legacy_routes",
+    "benchmark": "run_legacy_comparison_work_cap_comparisons",
+    "variant": 1
+  },
+  {
+    "id": "S05",
+    "slug": "independent-parity-probability",
+    "package": "probability",
+    "format": "legacy.parity_groups",
+    "semantics": "Enclose the probability of an odd number of successes across independent Bernoulli groups.",
+    "coefficient_domains": "finite binary64 -> intervals",
+    "guard": "Use finite probabilities in [0,1] and independent trials.",
+    "resource_bound": "Binary powering processes at most 64 repeat-count bits per group.",
+    "acceptance_oracle": "For three trials with p = 1/4, the odd probability enclosure contains 7/16.",
+    "operations": [
+      {
+        "request": "distribution.parity_odd",
+        "contract": "grouped trials -> probability enclosure using p⊕q=p(1-q)+q(1-p)"
+      }
+    ],
+    "kernel": "legacy/s05_probabilistics.c",
+    "test": "specialists/probabilistics_test.c",
+    "fixture": "check_legacy_routes",
+    "benchmark": "run_probability_work_cap_comparisons",
+    "variant": 1
+  },
+  {
+    "id": "S06",
+    "slug": "eight-context-event-count",
+    "package": "discrete",
+    "format": "legacy.dynamics",
+    "semantics": "Count inputs that first visit an event in steps 1 through the horizon. Three parity bits select one of eight contexts.",
+    "coefficient_domains": "exact symbolic count",
+    "guard": "Transition destinations range from 0 to 7. Time zero is excluded.",
+    "resource_bound": "Summarizing takes 64 transition lookups. Each horizon query tests eight first-hit times.",
+    "acceptance_oracle": "With next = [1,2,3,4,4,7,7,7], event {4} and horizon 100, five contexts hit. With m free bits the count is 5 × 2^m.",
+    "operations": [
+      {
+        "request": "dynamics.summarize",
+        "contract": "next[8], event mask -> first-hit table in 1..8 or never"
+      },
+      {
+        "request": "dynamics.event_count",
+        "contract": "summary; horizon T -> c*2^m, T=0 gives 0"
+      }
+    ],
+    "kernel": "legacy/s06_dynamics.c",
+    "test": "specialists/dynamics_test.c",
+    "fixture": "check_legacy_routes",
+    "benchmark": "run_event_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S07",
+    "slug": "grouped-product-sensitivity",
+    "package": "calculus",
+    "format": "legacy.calculus_groups",
+    "semantics": "For F(t) = ∏ (base_i + t slope_i)^m_i, enclose the normalized derivative F′(0)/F(0).",
+    "coefficient_domains": "finite binary64 -> intervals",
+    "guard": "Every active group needs a finite positive base and finite slope.",
+    "resource_bound": "O(g) interval operations for g groups. The product itself is never formed.",
+    "acceptance_oracle": "The groups (count, base, slope) = (2,2,4) and (3,3,−3) give a result enclosing 1. The empty product gives zero.",
+    "operations": [
+      {
+        "request": "calculus.log_derivative_at_zero",
+        "contract": "group model -> enclosure of sum m*slope/base"
+      }
+    ],
+    "kernel": "legacy/s07_calculus.c",
+    "test": "specialists/calculus_test.c",
+    "fixture": "check_legacy_routes",
+    "benchmark": "run_legacy_numeric_work_cap_comparisons",
+    "variant": 1
+  },
+  {
+    "id": "S08",
+    "slug": "symbolic-cardinalities",
+    "package": "arithmetic",
+    "format": "count.dyadic_sparse",
+    "semantics": "Store a signed sum of integer multiples of powers of two. Convert integral scalars to rational values or enclose exact scalars in binary64.",
+    "coefficient_domains": "Integer counts, integral and rational scalars, binary64 enclosures",
+    "guard": "Sparse terms need strictly increasing unsigned exponents and nonzero coefficients. Different term lists may have equal value.",
+    "resource_bound": "Merging lists visits O(s+t) terms plus coefficient arithmetic. Comparison may require expansion. Materialization charges for the expanded bit width.",
+    "acceptance_oracle": "The value 5 × 2^1000000 − 4 uses two sparse terms. Its expanded integer cannot fit in 100 bytes.",
+    "operations": [
+      {
+        "request": "count.add",
+        "contract": "concatenate and merge equal exponents"
+      },
+      {
+        "request": "count.subtract",
+        "contract": "exact signed expression; count caller must prove nonnegative"
+      },
+      {
+        "request": "count.scale_pow2",
+        "contract": "shift exponents, checked overflow"
+      },
+      {
+        "request": "count.materialize",
+        "contract": "explicit signed bigint under bit/output cap"
+      },
+      {
+        "request": "count.compare",
+        "contract": "exact comparison via bounded materialization or disjoint-leading-bit certificate; otherwise refuse"
+      }
+    ],
+    "kernel": "arithmetic/s08_arithmetic.c",
+    "test": "unit/arithmetic_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_dyadic_add_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S09",
+    "slug": "coordinate-boolean-functions",
+    "package": "discrete",
+    "format": "bool.unary_product",
+    "semantics": "Each output coordinate uses its own Boolean truth table (f_i(0), f_i(1)).",
+    "coefficient_domains": "GF2",
+    "guard": "Match ordered axis IDs and supply one bit per axis for point or target queries.",
+    "resource_bound": "One byte per table plus axis labels. Local composition and count queries use O(n) work. Conversion to packed affine rows needs n ceil(n/64) matrix words.",
+    "acceptance_oracle": "Tables [(0,1),(1,1),(1,0)] have four image values. Target 011 in axis order has two preimages.",
+    "operations": [
+      {
+        "request": "map.compose",
+        "contract": "coordinatewise truth-table composition"
+      },
+      {
+        "request": "map.evaluate",
+        "contract": "bit vector -> bit vector"
+      },
+      {
+        "request": "map.image_count",
+        "contract": "2^(number of nonconstant tables)"
+      },
+      {
+        "request": "map.preimage_count",
+        "contract": "target -> 0 or 2^(number of constant tables)"
+      }
+    ],
+    "kernel": "discrete/s09_unary_maps.c",
+    "test": "specialists/discrete_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_unary_fiber_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S10",
+    "slug": "binary-affine-maps",
+    "package": "discrete",
+    "format": "bool.affine",
+    "semantics": "Evaluate or compose affine maps x ↦ Ax XOR b and count images or preimages by rank.",
+    "coefficient_domains": "GF2",
+    "guard": "Matrix rows and bias need zero padding. Inner axis labels must match in order.",
+    "resource_bound": "An m×n matrix needs m ceil(n/64) words. Elimination uses at most m min(m,n) packed row additions.",
+    "acceptance_oracle": "For A = [[1,1,0],[0,0,1]] and b = (0,1), rank two gives four image values, each with two preimages.",
+    "operations": [
+      {
+        "request": "map.evaluate",
+        "contract": "A,b,x -> Ax xor b"
+      },
+      {
+        "request": "map.compose",
+        "contract": "outer and inner -> matrix product and shifted bias"
+      },
+      {
+        "request": "map.image_count",
+        "contract": "2^rank(A)"
+      },
+      {
+        "request": "map.preimage_count",
+        "contract": "consistent target -> 2^(n-rank(A)), else 0"
+      }
+    ],
+    "kernel": "discrete/s10_affine_maps.c",
+    "test": "specialists/discrete_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_affine_image_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S11",
+    "slug": "binary-linear-constraints",
+    "package": "discrete",
+    "format": "bool.constraints",
+    "semantics": "Solve Ax=b over GF(2), intersect constraints by stacking rows or eliminate hidden variables.",
+    "coefficient_domains": "GF2",
+    "guard": "Use distinct variable IDs and equation IDs within their respective lists. An inconsistent system has count zero and no witness.",
+    "resource_bound": "For m equations and n variables, elimination uses at most m min(m,n) packed row additions and O(m(1+ceil(n/64))) scratch words.",
+    "acceptance_oracle": "Over four variables, x₀ XOR x₁ = 1 and x₂ = 0 admit four assignments. Adding x₂ = 1 leaves none.",
+    "operations": [
+      {
+        "request": "constraints.intersect",
+        "contract": "stack rows and rhs"
+      },
+      {
+        "request": "constraints.count",
+        "contract": "rank and consistency -> count"
+      },
+      {
+        "request": "constraints.witness",
+        "contract": "one solution by back substitution"
+      },
+      {
+        "request": "constraints.project",
+        "contract": "eliminate hidden coordinates, return affine description over retained coordinates"
+      }
+    ],
+    "kernel": "discrete/s11_constraints.c",
+    "test": "specialists/discrete_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_constraint_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S12",
+    "slug": "shared-control-xor-maps",
+    "package": "discrete",
+    "format": "bool.control_xor",
+    "semantics": "Compute x XOR H(Lx) with k control rows and 2^k masks of n bits each.",
+    "coefficient_domains": "GF2",
+    "guard": "L must have full row rank. Direct composition needs matching controls and ordered axes. The mask table must fit the limits.",
+    "resource_bound": "Composition visits 2^k contexts and computes a control image per mask. Constraint counting solves one system per context.",
+    "acceptance_oracle": "On five bits with two independent controls, toggle coordinate 2 only for control 11. Exactly eight inputs differ from identity.",
+    "operations": [
+      {
+        "request": "map.compose",
+        "contract": "shared L -> J(s)=H(s) xor G(s xor LH(s))"
+      },
+      {
+        "request": "map.evaluate",
+        "contract": "x -> F_H(x)"
+      },
+      {
+        "request": "map.compare",
+        "contract": "shared L -> equal rows*2^(n-k), witness via constraints"
+      },
+      {
+        "request": "map.count_constraints",
+        "contract": "linear input/output constraints -> sum disjoint per-context solution counts"
+      }
+    ],
+    "kernel": "discrete/s12_control_xor.c",
+    "test": "specialists/discrete_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_control_count_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S13",
+    "slug": "independent-finite-sets",
+    "package": "discrete",
+    "format": "set.product",
+    "semantics": "Represent a Cartesian product by sorted lists of allowed values per axis.",
+    "coefficient_domains": "Unsigned indices and natural counts",
+    "guard": "Values must be unique and in range. An empty local list makes the product empty. Intersection needs matching axes and arities.",
+    "resource_bound": "Intersection merges sorted lists. Counting multiplies their lengths exactly. Coordinatewise mapping may take quadratic work in local list length.",
+    "acceptance_oracle": "The product {0,1} × {1} × {0,1} has four points. Intersecting it with {0} × {1} × {1} leaves one.",
+    "operations": [
+      {
+        "request": "set.intersect",
+        "contract": "per-axis intersection"
+      },
+      {
+        "request": "set.contains",
+        "contract": "coordinate membership"
+      },
+      {
+        "request": "set.count",
+        "contract": "product of cardinalities"
+      },
+      {
+        "request": "set.map_coordinatewise",
+        "contract": "apply a local map and deduplicate each image"
+      }
+    ],
+    "kernel": "discrete/s13_product_sets.c",
+    "test": "specialists/discrete_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_product_count_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S14",
+    "slug": "semiring-relation-chains",
+    "package": "graphs",
+    "format": "relation.chain",
+    "semantics": "Compose rectangular transition matrices over a semiring. Natural entries count weighted paths with multiplicity.",
+    "coefficient_domains": "Bool, N, Q>=0, min-plus",
+    "guard": "Match intermediate state labels in order. Power needs matching row and column spaces. Use positive infinity for an absent min-plus edge.",
+    "resource_bound": "Multiplying m×n and n×p matrices uses O(mnp) scalar operations. Binary powering uses O(log(T+1)) matrix products for exponent T.",
+    "acceptance_oracle": "Squaring a 2×2 all-ones matrix gives all twos over N and all true over Boolean arithmetic. Power zero gives the identity.",
+    "operations": [
+      {
+        "request": "relation.compose",
+        "contract": "semiring matrix multiply"
+      },
+      {
+        "request": "relation.power",
+        "contract": "binary exponentiation for square relation"
+      },
+      {
+        "request": "relation.endpoint",
+        "contract": "Return the scalar entry at row and col, or retain the relation when neither is supplied."
+      }
+    ],
+    "kernel": "discrete/s14_relations.c",
+    "test": "regression/conversion_planner_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_relation_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S15",
+    "slug": "separated-functions",
+    "package": "tensor",
+    "format": "function.cp",
+    "semantics": "Represent a function as a sum of products of local tables, one table per axis in each term.",
+    "coefficient_domains": "Bool, N, Z, Q, interval, min-plus",
+    "guard": "Align ordered axes, arities and arithmetic domains. Boolean sum uses OR. Min-plus sum takes a minimum.",
+    "resource_bound": "For at least one axis, rank R uses R Σ d_i entries. Multiplication pairs terms. Contraction takes O(R S Σ d_i) scalar work for ranks R and S.",
+    "acceptance_oracle": "The function (1,2) ⊗ (3,4) + (2,0) ⊗ (1,1) has values [5,6,6,8] and total 25. Fixing the first axis at index zero gives total 11.",
+    "operations": [
+      {
+        "request": "function.evaluate",
+        "contract": "index tuple -> f(x)"
+      },
+      {
+        "request": "function.sum",
+        "contract": "all indices -> sum_r product_i sum_x a[r,i](x)"
+      },
+      {
+        "request": "function.condition",
+        "contract": "fix axes, fold scalar factors"
+      },
+      {
+        "request": "function.add",
+        "contract": "concatenate rank terms"
+      },
+      {
+        "request": "function.multiply",
+        "contract": "pairwise products of factors, rank <= R*S"
+      },
+      {
+        "request": "function.contract",
+        "contract": "Full inner product over all coordinates of the two CP functions."
+      }
+    ],
+    "kernel": "algebra/s15_separated_functions.c",
+    "test": "specialists/separated_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_cp_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S16",
+    "slug": "repeated-product-factors",
+    "package": "tensor",
+    "format": "function.grouped_product",
+    "semantics": "Store one local table for each range of identical axes. Evaluate using coordinate multiplicities.",
+    "coefficient_domains": "N, Z, Q, interval, Bool",
+    "guard": "Counts in each group must sum to its repeat count. Contraction requires aligned groups. An empty product equals one.",
+    "resource_bound": "For g groups of arity at most d and repeat count at most m, powering costs O(g d (1+log(m+1))) scalar operations. Exact coefficients can grow with m.",
+    "acceptance_oracle": "Eight copies of (1,3) sum to 4^8 = 65536. A point with three ones has value 27.",
+    "operations": [
+      {
+        "request": "function.sum",
+        "contract": "product over groups (sum local coefficients)^m"
+      },
+      {
+        "request": "function.evaluate_counts",
+        "contract": "query multiplicities for each local value -> product of powers"
+      },
+      {
+        "request": "function.contract",
+        "contract": "grouped matching factors -> local contraction powers"
+      }
+    ],
+    "kernel": "algebra/s16_grouped_products.c",
+    "test": "resources/grouped_scaling_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_grouped_sum_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S17",
+    "slug": "kronecker-operator-algebra",
+    "package": "linear",
+    "format": "linear.kronecker_sum",
+    "semantics": "Store a sum of tensor products of local matrices. Each term can act on every axis.",
+    "coefficient_domains": "Z, Q, interval",
+    "guard": "Match the contracted axes and dimensions. Trace requires square local matrices.",
+    "resource_bound": "R terms occupy R Σ m_i n_i coefficients. Apply and composition pair terms and multiply local factors.",
+    "acceptance_oracle": "The trace of diag(1,2) ⊗ diag(3,4) is 21. Applying it to an all-ones vector gives [3,4,6,8].",
+    "operations": [
+      {
+        "request": "linear.apply",
+        "contract": "on CP vector, local matvec per pair of terms"
+      },
+      {
+        "request": "linear.compose",
+        "contract": "local matrix products, pairwise terms"
+      },
+      {
+        "request": "linear.transpose",
+        "contract": "transpose local matrices"
+      },
+      {
+        "request": "linear.trace",
+        "contract": "sum of products of local traces"
+      }
+    ],
+    "kernel": "linear/s17_kronecker.c",
+    "test": "specialists/tensor_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_kronecker_trace_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S18",
+    "slug": "tensor-train-functions",
+    "package": "tensor",
+    "format": "function.tt",
+    "semantics": "Evaluate a chain of matrix slices G₁[x₁] … Gₙ[xₙ] with scalar boundaries.",
+    "coefficient_domains": "Z, Q, interval, Bool, N",
+    "guard": "Use positive bond ranks with both boundary ranks equal to one. Match axes and arities for paired operations.",
+    "resource_bound": "Core storage is Σ d_i r_(i−1) r_i. Summation scans the cores. Multiplication multiplies corresponding bond ranks.",
+    "acceptance_oracle": "Using rows [1,0], [0,1] in the first core and columns [2,3], [5,7] in the second gives values [2,5,3,7] and total 17.",
+    "operations": [
+      {
+        "request": "function.evaluate",
+        "contract": "selected matrix-chain product"
+      },
+      {
+        "request": "function.sum",
+        "contract": "product of local matrix sums"
+      },
+      {
+        "request": "function.condition",
+        "contract": "contract fixed cores into neighbors"
+      },
+      {
+        "request": "function.add",
+        "contract": "direct sum of intermediate ranks"
+      },
+      {
+        "request": "function.multiply",
+        "contract": "Kronecker-product cores"
+      },
+      {
+        "request": "function.contract",
+        "contract": "inner product via transfer matrices"
+      }
+    ],
+    "kernel": "linear/s18_tensor_train.c",
+    "test": "specialists/tensor_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_tensor_reduction_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S19",
+    "slug": "matrix-product-operators",
+    "package": "linear",
+    "format": "linear.mpo",
+    "semantics": "Represent an operator as cores ordered by previous bond, output coordinate, input coordinate and next bond.",
+    "coefficient_domains": "Z, Q, interval",
+    "guard": "Boundary ranks must be one. Match physical axes for composition. Trace needs square local dimensions.",
+    "resource_bound": "Store Σ m_i n_i r_(i−1) r_i coefficients. Application and composition contract local coordinates and multiply bond ranks.",
+    "acceptance_oracle": "An operator with rank-one bonds and local identity matrices preserves every value of the input tensor train.",
+    "operations": [
+      {
+        "request": "linear.apply",
+        "contract": "MPO times TT -> TT by contracting local input axis, ranks multiply"
+      },
+      {
+        "request": "linear.compose",
+        "contract": "contract shared local axis; ranks multiply"
+      },
+      {
+        "request": "linear.transpose",
+        "contract": "swap local input/output axes"
+      },
+      {
+        "request": "linear.trace",
+        "contract": "sum diagonal local slices, chain contraction"
+      }
+    ],
+    "kernel": "linear/s19_matrix_product.c",
+    "test": "specialists/tensor_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_tensor_reduction_work_cap_comparisons",
+    "variant": 1
+  },
+  {
+    "id": "S20",
+    "slug": "low-rank-matrices",
+    "package": "linear",
+    "format": "linear.low_rank",
+    "semantics": "Store an N×M matrix as UVᵀ with U of shape N×r and V of shape M×r.",
+    "coefficient_domains": "Z, Q, interval",
+    "guard": "Supply compatible factors, dimensions and arithmetic. Mesh checks the resulting rank and coefficient bounds.",
+    "resource_bound": "Storage and matrix-vector work scale with (N+M)r. Composition with rank s forms the r×s cross product and uses O((N+M)rs) arithmetic.",
+    "acceptance_oracle": "For U = (1,2)ᵀ and V = (3,4)ᵀ, the trace is 11. Applying UVᵀ to (5,6)ᵀ gives (39,78)ᵀ.",
+    "operations": [
+      {
+        "request": "linear.apply",
+        "contract": "U*(V^T*x)"
+      },
+      {
+        "request": "linear.transpose",
+        "contract": "swap U,V"
+      },
+      {
+        "request": "linear.compose",
+        "contract": "U*(V^T*P)*Q^T"
+      },
+      {
+        "request": "linear.trace",
+        "contract": "sum_j V[:,j]^T U[:,j] for square"
+      },
+      {
+        "request": "linear.add",
+        "contract": "concatenate factors"
+      }
+    ],
+    "kernel": "linear/s20_low_rank.c",
+    "test": "specialists/matrix_test.c",
+    "fixture": "check_low_rank_symbolic_and_calculus",
+    "benchmark": "run_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S21",
+    "slug": "sparse-matrices",
+    "package": "linear",
+    "format": "linear.csr",
+    "semantics": "Store sorted nonzeros by row. Column-compressed input converts to the same row representation.",
+    "coefficient_domains": "Z, Q, GF2, interval",
+    "guard": "Offsets must be monotone. Each row needs strictly increasing in-range column indices and no explicit zeros.",
+    "resource_bound": "Applying an N×M matrix with k entries costs O(N+M+k), including the input labels. Composition also charges for sparse accumulation, sorting and possible fill.",
+    "acceptance_oracle": "Applying [[2,0,3],[0,4,0]] to [1,2,3] gives [11,8].",
+    "operations": [
+      {
+        "request": "linear.apply",
+        "contract": "row dot products"
+      },
+      {
+        "request": "linear.transpose",
+        "contract": "count/scatter transpose"
+      },
+      {
+        "request": "linear.add",
+        "contract": "row merge"
+      },
+      {
+        "request": "linear.compose",
+        "contract": "sparse product, checked symbolic fill bound or bounded incremental accumulator"
+      }
+    ],
+    "kernel": "linear/s21_sparse.c",
+    "test": "specialists/matrix_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_csr_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S22",
+    "slug": "banded-linear-operators",
+    "package": "linear",
+    "format": "linear.banded",
+    "semantics": "Store a square matrix in row bands with fixed lower and upper bandwidths.",
+    "coefficient_domains": "Z, Q, interval",
+    "guard": "Boundary padding must be zero. The tridiagonal solve needs rational or interval coefficients and a provably nonzero pivot at every step.",
+    "resource_bound": "For band width b, storage and application cost O(Nb). Multiplication costs O(N b₁ b₂). The tridiagonal solve takes O(N) scalar operations.",
+    "acceptance_oracle": "A 3×3 tridiagonal matrix with diagonal 2 and neighboring entries −1 sends [1,1,1] to [1,0,1].",
+    "operations": [
+      {
+        "request": "linear.apply",
+        "contract": "iterate stored bands"
+      },
+      {
+        "request": "linear.compose",
+        "contract": "bandwidths add, clipped at dimension"
+      },
+      {
+        "request": "linear.transpose",
+        "contract": "swap lower/upper bands"
+      },
+      {
+        "request": "linear.solve_tridiagonal",
+        "contract": "Thomas elimination on nonzero pivots (exact Q or certified interval)"
+      }
+    ],
+    "kernel": "linear/s22_banded.c",
+    "test": "specialists/matrix_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_banded_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S23",
+    "slug": "sparse-boolean-polynomials",
+    "package": "symbolic",
+    "format": "polynomial.boolean_sparse",
+    "semantics": "Represent a Boolean function by square-free monomials. Differentiation uses its multilinear extension.",
+    "coefficient_domains": "Z, Q, GF2",
+    "guard": "Use increasing axis IDs and strictly sorted packed supports with zero padding and nonzero coefficients. Expectation and integration use integer or rational inputs.",
+    "resource_bound": "For s terms on n axes, masks use s ceil(n/64) words. A product with t terms produces up to st candidates before sorting and merging.",
+    "acceptance_oracle": "For f = 2x₀x₁ + 3x₁, the independent fair mean and unit-square integral both equal 2. The derivative in x₀ is 2x₁.",
+    "operations": [
+      {
+        "request": "function.evaluate",
+        "contract": "Boolean point"
+      },
+      {
+        "request": "function.add",
+        "contract": "merge supports"
+      },
+      {
+        "request": "function.multiply",
+        "contract": "union supports and merge products"
+      },
+      {
+        "request": "calculus.partial",
+        "contract": "derivative of canonical continuous multilinear extension (not Boolean finite derivative)"
+      },
+      {
+        "request": "distribution.expectation",
+        "contract": "independent Bernoulli probabilities -> sum c_S product p_i"
+      },
+      {
+        "request": "calculus.box_integral",
+        "contract": "continuous extension over rational box"
+      }
+    ],
+    "kernel": "algebra/s23_boolean_polynomial.c",
+    "test": "specialists/symbolic_test.c",
+    "fixture": "check_low_rank_symbolic_and_calculus",
+    "benchmark": "run_boolean_mean_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S24",
+    "slug": "sparse-walsh-spectra",
+    "package": "symbolic",
+    "format": "function.walsh",
+    "semantics": "Expand a function in Walsh characters χ_S(x) = (−1)^(S·x). Coefficients use the uniform mean convention.",
+    "coefficient_domains": "Q, Z, interval",
+    "guard": "Hypercube inversion requires rational coefficients and zero constant term. Noise needs a ratio in [−1,1], with denominator one for integer coefficients.",
+    "resource_bound": "Inner mean scans two sorted mask lists. Multiplication generates at most st candidates. Basis conversion expands a degree-k mask into 2^k candidates.",
+    "acceptance_oracle": "On three bits, 3 + 2χ_{0} has total 24 and mean square 13. Inverting the Laplacian on 2χ_{0} gives χ_{0}.",
+    "operations": [
+      {
+        "request": "function.evaluate",
+        "contract": "signed sum"
+      },
+      {
+        "request": "function.sum",
+        "contract": "2^n*c_empty"
+      },
+      {
+        "request": "function.multiply",
+        "contract": "XOR support convolution"
+      },
+      {
+        "request": "function.inner_mean",
+        "contract": "matching supports multiply and sum"
+      },
+      {
+        "request": "spectral.hypercube_laplacian",
+        "contract": "coefficient times 2*|S|"
+      },
+      {
+        "request": "spectral.hypercube_inverse",
+        "contract": "divide nonempty support by 2*|S|, require zero DC"
+      },
+      {
+        "request": "spectral.noise",
+        "contract": "coefficient times rho^|S|"
+      },
+      {
+        "request": "function.pullback",
+        "contract": "affine Boolean map, support A^T*S, sign from b"
+      }
+    ],
+    "kernel": "algebra/s24_walsh.c",
+    "test": "specialists/symbolic_test.c",
+    "fixture": "check_low_rank_symbolic_and_calculus",
+    "benchmark": "run_walsh_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S25",
+    "slug": "univariate-polynomials",
+    "package": "symbolic",
+    "format": "polynomial.univariate",
+    "semantics": "Represent a univariate polynomial by strictly increasing unsigned 64-bit exponents and nonzero coefficients.",
+    "coefficient_domains": "Z, Q, interval",
+    "guard": "Exponent sums and integration increments must fit u64. Use exact rational points or enclosing interval arithmetic as appropriate.",
+    "resource_bound": "Evaluation powers each term independently in O(1+log(j+1)) scalar operations for exponent j. Multiplication inserts up to st candidates and may move quadratically many entries.",
+    "acceptance_oracle": "For p = 1 + 2x + x², p(2) = 9, the integral from 0 to 1 is 7/3 and the derivative is 2 + 2x.",
+    "operations": [
+      {
+        "request": "polynomial.evaluate",
+        "contract": "Evaluate each sparse term by powering its argument."
+      },
+      {
+        "request": "math.add",
+        "contract": "merge exponents"
+      },
+      {
+        "request": "math.multiply",
+        "contract": "exponent addition plus convolution"
+      },
+      {
+        "request": "calculus.partial",
+        "contract": "d/dx"
+      },
+      {
+        "request": "calculus.definite_integral",
+        "contract": "Evaluate the antiderivative difference exactly over Q or with outward interval bounds."
+      }
+    ],
+    "kernel": "algebra/s25_univariate.c",
+    "test": "specialists/polynomial_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_sparse_polynomial_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S26",
+    "slug": "separable-continuous-polynomials",
+    "package": "calculus",
+    "format": "function.continuous_cp",
+    "semantics": "Represent a sum of products of univariate polynomials, one per axis per term.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Match ordered axes. Q functions accept point and endpoint vectors over Q, Z or NAT. Interval functions require interval vectors. Respect any supplied bounds.",
+    "resource_bound": "Integration computes one univariate integral per factor. Multiplication pairs terms and charges for sparse polynomial products.",
+    "acceptance_oracle": "The integral of (1+x)(1+y²) over the unit square is 2. Differentiating in x gives 1+y².",
+    "operations": [
+      {
+        "request": "function.evaluate",
+        "contract": "Supply a point in axis order. Q functions accept Q, Z or NAT coordinates. Interval functions require interval coordinates."
+      },
+      {
+        "request": "function.add",
+        "contract": "concatenate terms"
+      },
+      {
+        "request": "function.multiply",
+        "contract": "pairwise local polynomial products"
+      },
+      {
+        "request": "calculus.partial",
+        "contract": "differentiate one local factor"
+      },
+      {
+        "request": "calculus.box_integral",
+        "contract": "Sum products of local definite integrals over the box. Use ordered endpoint vectors over Q, Z or NAT for Q functions and interval vectors for interval functions."
+      }
+    ],
+    "kernel": "algebra/s26_continuous.c",
+    "test": "specialists/polynomial_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_continuous_integral_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S27",
+    "slug": "rank-one-response-families",
+    "package": "simulation",
+    "format": "system.rank1_family",
+    "semantics": "Solve (A₀ + t uuᵀ)x = f for t = a₀ + Σ a_i z_i with z_i in {−1,+1}. Store the response as p + q/D.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Certify positive base pivots and a strictly positive denominator for all signs. Energy maxima require a positive semidefinite form.",
+    "resource_bound": "Base factorization costs O(N³). A linear observation costs O(N) plus parameter storage. Energy construction uses O(N²) arithmetic and may need an O(N³) definiteness check.",
+    "acceptance_oracle": "With A₀ = [2], u = f = [1] and t = 1 + z, the responses are 1/2 and 1/4. The maximum squared response is 1/4.",
+    "operations": [
+      {
+        "request": "system.solve_family",
+        "contract": "Factor the symmetric base and solve for the forcing and update direction to construct a compact response."
+      },
+      {
+        "request": "function.evaluate",
+        "contract": "Evaluate the response or sensitivity at a sign configuration and return a vector."
+      },
+      {
+        "request": "system.observe",
+        "contract": "Use the original response and n coefficients labelled 0 through n−1 to form a linear observable. Q accepts Q, Z or NAT. Interval requires interval. Sensitivities cannot be used as responses here."
+      },
+      {
+        "request": "system.energy",
+        "contract": "Use the original response and a symmetric n×n matrix in row-major order with IDs 0 through n²−1. Q accepts Q, Z or NAT. Interval requires interval. A sensitivity is ineligible."
+      },
+      {
+        "request": "function.extrema",
+        "contract": "Return a scalar for min or max, a pair for both, or a value and sign configuration for a witness. Energy supports a maximum with a positive semidefinite form."
+      },
+      {
+        "request": "calculus.sensitivity",
+        "contract": "derivative wrt a_i in compact form"
+      }
+    ],
+    "kernel": "simulation/s27_response.c",
+    "test": "specialists/simulation_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_response_observation_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S28",
+    "slug": "low-rank-inverse-updates",
+    "package": "simulation",
+    "format": "system.woodbury",
+    "semantics": "Solve (A₀ + UCVᵀ)x = f using the supplied solutions W = A₀⁻¹U and x₀ = A₀⁻¹f.",
+    "coefficient_domains": "Q input, exact Q or interval execution",
+    "guard": "Import checks base nonsingularity and both residuals exactly, even for interval execution. The correction system needs certified nonzero pivots.",
+    "resource_bound": "Base validation includes O(N³) work. A rank-r correction uses O(Nr²+r³) operations and O(Nr+r²) additional coefficients.",
+    "acceptance_oracle": "With A₀ = I₂, U = V = (1,0)ᵀ, C = [2] and f = (3,4)ᵀ, the solution is (1,4)ᵀ.",
+    "operations": [
+      {
+        "request": "system.solve_updated",
+        "contract": "solve small r×r correction"
+      },
+      {
+        "request": "system.observe",
+        "contract": "apply observation to correction without dense inverse"
+      }
+    ],
+    "kernel": "linear/s28_woodbury.c",
+    "test": "specialists/numeric_test.c",
+    "fixture": "check_low_rank_symbolic_and_calculus",
+    "benchmark": "run_woodbury_solve_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S29",
+    "slug": "bounded-depth-interactions",
+    "package": "simulation",
+    "format": "system.nilpotent_family",
+    "semantics": "Solve (I−N)x = f with Boolean edge variables. Strict layers imply that N^(d+1) vanishes at depth d.",
+    "coefficient_domains": "Q, Z",
+    "guard": "Every edge must increase the layer. Rows and layers must be ordered. Repeated variables collapse by x² = x.",
+    "resource_bound": "Each component has at most Σ binom(n,j) supports for j from 0 to min(n,d). The path count can tighten this bound. Merging and coefficient growth also cost work.",
+    "acceptance_oracle": "For N₀₁ = z₀, N₁₂ = z₁, N₀₂ = z₂ and f = (0,0,1), the first component is z₂ + z₀z₁. Its fair independent mean is 3/4.",
+    "operations": [
+      {
+        "request": "system.solve_family",
+        "contract": "propagate sparse Boolean-polynomial vector through d layers"
+      },
+      {
+        "request": "function.evaluate",
+        "contract": "config -> response vector"
+      },
+      {
+        "request": "distribution.expectation",
+        "contract": "independent probabilities, apply monomial expectations"
+      }
+    ],
+    "kernel": "simulation/s29_interaction.c",
+    "test": "specialists/simulation_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_interaction_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S30",
+    "slug": "linear-recurrence-summary",
+    "package": "arithmetic",
+    "format": "sequence.linear_recurrence",
+    "semantics": "Use an augmented companion matrix to compute a recurrence term, an exclusive prefix or d consecutive terms.",
+    "coefficient_domains": "Checked i64, Z, Q, GF(2), modular, interval",
+    "guard": "Supply a positive order d, d coefficients and d initial terms. Modular inputs need canonical residues and modulus at least two.",
+    "resource_bound": "Powering uses O(d²) cells and O(d³ log(n+1)) scalar work for positive n. Exact coefficient sizes can grow with n.",
+    "acceptance_oracle": "With Fibonacci seeds 0 and 1, term 10 equals 55. The first ten terms, indexed 0 through 9, sum to 88.",
+    "operations": [
+      {
+        "request": "sequence.term",
+        "contract": "index n -> companion power applied to state"
+      },
+      {
+        "request": "sequence.prefix_sum",
+        "contract": "augmented recurrence returning sum of first n terms"
+      },
+      {
+        "request": "sequence.advance",
+        "contract": "Return the next state starting at index n as a numeric vector, or a U64 vector for modular input."
+      }
+    ],
+    "kernel": "process/s30_recurrence.c",
+    "test": "specialists/process_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_recurrence_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S31",
+    "slug": "weighted-finite-automata",
+    "package": "graphs",
+    "format": "automata.weighted",
+    "semantics": "Evaluate a word, repeat a word or sum over all words of a given length. Natural weights sum run weights.",
+    "coefficient_domains": "Bool, N, Q>=0, min-plus",
+    "guard": "A deterministic machine needs one destination per symbol and state. Weighted inputs need start and end vectors and a matrix per symbol.",
+    "resource_bound": "For N states and word length L, deterministic evaluation costs O(L). Repetition uses O(N) scratch. Weighted powering uses dense matrix products costing O(N³) each.",
+    "acceptance_oracle": "A binary automaton accepting words with an even number of ones accepts 16 words of length five.",
+    "operations": [
+      {
+        "request": "automata.evaluate_word",
+        "contract": "Follow the word from the start state for a deterministic machine. Weighted machines contract the ordered transition product with the start and end weights."
+      },
+      {
+        "request": "automata.total_length",
+        "contract": "Count accepted words of the specified length for a deterministic machine. For weighted input, power the sum of symbol matrices and contract the endpoints."
+      },
+      {
+        "request": "automata.repeat_word",
+        "contract": "Power the word transition map or weighted matrix. Zero repetitions use the identity."
+      }
+    ],
+    "kernel": "process/s31_automata.c",
+    "test": "specialists/weighted_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_automaton_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S32",
+    "slug": "ordered-decision-diagrams",
+    "package": "discrete",
+    "format": "bool.robdd",
+    "semantics": "Represent Boolean functions by reduced ordered binary decision diagrams with terminals 0 and 1.",
+    "coefficient_domains": "Boolean",
+    "guard": "Children must precede parents and move to later levels. Duplicate nodes and equal branches are invalid.",
+    "resource_bound": "Apply admits up to (U+2)(V+2) pairs for U and V decision nodes. Linear uniqueness scans can make work quadratic in this pair bound.",
+    "acceptance_oracle": "On four axes, x₀ OR x₂ accepts 12 assignments. The first witness in axis order is 0010.",
+    "operations": [
+      {
+        "request": "predicate.and",
+        "contract": "memoized apply"
+      },
+      {
+        "request": "predicate.or",
+        "contract": "memoized apply"
+      },
+      {
+        "request": "predicate.not",
+        "contract": "terminal complement and re-reduce"
+      },
+      {
+        "request": "function.condition",
+        "contract": "restrict variable"
+      },
+      {
+        "request": "constraints.count",
+        "contract": "account for skipped variable levels via powers of 2"
+      },
+      {
+        "request": "constraints.witness",
+        "contract": "deterministic satisfying path"
+      }
+    ],
+    "kernel": "discrete/s32_bdd.c",
+    "test": "specialists/bdd_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_bdd_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S33",
+    "slug": "bounded-width-factor-graphs",
+    "package": "probability",
+    "format": "factor.graph",
+    "semantics": "Multiply scoped factor tables and eliminate selected axes in the supplied order.",
+    "coefficient_domains": "Boolean, N, min-plus, nonnegative Q or interval weights, signed Q or interval observables",
+    "guard": "Use at most 63 axes. Intermediate tables must fit max_terms. Signed observable input requires one factor whose scope fits a weight factor for expectation.",
+    "resource_bound": "Each eliminated bucket enumerates the product of its axis arities. Each visit scans factor slots. Witnesses also retain choices for traceback.",
+    "acceptance_oracle": "For f(x,y) = [[1,2],[3,4]] and g(y) = [2,1], summing their product over y gives [4,10]. The total is 14.",
+    "operations": [
+      {
+        "request": "function.sum",
+        "contract": "eliminate all variables (semiring)"
+      },
+      {
+        "request": "function.marginal",
+        "contract": "retain requested scope"
+      },
+      {
+        "request": "constraints.witness",
+        "contract": "min-plus argmin traceback or Boolean witness"
+      }
+    ],
+    "kernel": "discrete/s33_factor_graph.c",
+    "test": "specialists/factor_graph_test.c",
+    "fixture": "check_factorized_and_process_models",
+    "benchmark": "run_factor_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S34",
+    "slug": "separated-tropical-optimization",
+    "package": "optimization",
+    "format": "function.cp_tropical",
+    "semantics": "Minimize a sum of independent local costs within each term and take the best term.",
+    "coefficient_domains": "Min-plus rationals with positive infinity, including i64 input",
+    "guard": "Use the positive infinity sentinel for infeasible choices. A witness requires a finite optimum.",
+    "resource_bound": "For at least one axis, R terms take O(R Σ d_i) comparisons and additions. A witness includes a term index and one coordinate per axis.",
+    "acceptance_oracle": "With terms [(3,1),(0,2)] and [(0,5),(3,4)], the first term gives the minimum 1 at (1,0).",
+    "operations": [
+      {
+        "request": "function.extrema",
+        "contract": "Return the min-plus minimum alone or a tuple of minimum, winning term and minimizing coordinates for a finite witness."
+      },
+      {
+        "request": "function.condition",
+        "contract": "restrict allowed axes"
+      },
+      {
+        "request": "function.evaluate",
+        "contract": "minimum over terms"
+      }
+    ],
+    "kernel": "algebra/s34_tropical.c",
+    "test": "specialists/separated_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_tropical_witness_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S35",
+    "slug": "directed-acyclic-path-aggregates",
+    "package": "graphs",
+    "format": "graph.dag",
+    "semantics": "Aggregate weighted paths over a topologically ordered DAG. Parallel edges contribute separately.",
+    "coefficient_domains": "Checked i64, Boolean, N, nonnegative Q, min-plus",
+    "guard": "Edges must point forward and be sorted by source. MeshDagInput path totals require nonnegative weights and at most 60 edges. This ceiling does not apply to MeshNumericDagInput. Numeric shortest path needs min-plus.",
+    "resource_bound": "One forward pass takes O(V+E) scalar work. Exact path totals can require growing coefficient widths.",
+    "acceptance_oracle": "Two unit-weight paths s → a → t and s → b → t give a natural path total of 2 and a min-plus distance of 2.",
+    "operations": [
+      {
+        "request": "graph.path_total",
+        "contract": "For MeshDagInput sum path products with nonnegative weights and checked i64 arithmetic. At most 60 edges are admitted."
+      },
+      {
+        "request": "graph.shortest_path",
+        "contract": "For MeshDagInput return a signed i64 distance and a vertex path. Equal distances keep the first predecessor."
+      },
+      {
+        "request": "graph.reachability",
+        "contract": "MeshDagInput follows every stored edge, including edges with zero or negative weight."
+      }
+    ],
+    "kernel": "process/s35_dag.c",
+    "test": "specialists/dag_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_dag_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S36",
+    "slug": "finite-graph-reachability",
+    "package": "graphs",
+    "format": "graph.csr",
+    "semantics": "Find reachable vertices, a shortest unweighted witness or strongly connected components in a directed graph.",
+    "coefficient_domains": "Vertex indices, packed reachability bits and component labels",
+    "guard": "Use valid CSR offsets and endpoints. Cycles and repeated edges are allowed. The source reaches itself.",
+    "resource_bound": "Breadth-first search and component labeling each take O(V+E) work and space, plus explicit output.",
+    "acceptance_oracle": "With edges 0 → 1, 1 → 0 and 1 → 2, all vertices are reachable from 0. The strongly connected components are {0,1} and {2}.",
+    "operations": [
+      {
+        "request": "graph.reachability",
+        "contract": "Use breadth-first search to return a packed reachable bitset including the source."
+      },
+      {
+        "request": "graph.witness_path",
+        "contract": "BFS predecessor chain to target"
+      },
+      {
+        "request": "graph.scc",
+        "contract": "strongly connected components"
+      }
+    ],
+    "kernel": "discrete/s36_reachability.c",
+    "test": "specialists/reachability_test.c",
+    "fixture": "check_boolean_counts_and_graphs",
+    "benchmark": "run_reachability_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S37",
+    "slug": "finite-markov-chains",
+    "package": "probability",
+    "format": "distribution.markov",
+    "semantics": "Advance a row distribution by a stochastic transition matrix, condition on selected states or evaluate a signed reward.",
+    "coefficient_domains": "Unsigned rational probabilities, exact Q or interval execution",
+    "guard": "Initial and transition rows must sum to one exactly. Enclosed execution starts from validated rational input. Conditioning requires positive selected mass.",
+    "resource_bound": "For w states, a direct step uses O(w²) arithmetic. Binary powering uses O(w³ log(k+1)) operations for k positive steps.",
+    "acceptance_oracle": "Starting from [1,0] with transition rows [1/2,1/2] and [0,1], three steps give [1/8,7/8].",
+    "operations": [
+      {
+        "request": "distribution.evolve",
+        "contract": "pi times P raised to the requested number of steps (matrix power, not transpose)"
+      },
+      {
+        "request": "distribution.expectation",
+        "contract": "evolved distribution dot reward"
+      },
+      {
+        "request": "distribution.condition",
+        "contract": "Normalize on an event of positive mass. Preserve state order and length, with zeros outside the event."
+      }
+    ],
+    "kernel": "process/s37_markov.c",
+    "test": "specialists/process_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_markov_reward_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S38",
+    "slug": "grouped-count-distributions",
+    "package": "probability",
+    "format": "distribution.bernoulli_pgf",
+    "semantics": "Compute probabilities for grouped independent Bernoulli counts from ∏ ((1−p_i)+p_i z)^m_i.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Use probabilities in [0,1]. The cutoff k includes the coefficient of degree k.",
+    "resource_bound": "Each truncated polynomial holds at most k+1 coefficients. A convolution costs O((k+1)²) operations. Powering uses logarithmically many convolutions per group.",
+    "acceptance_oracle": "Three fair trials give the prefix [1/8,3/8,3/8] through degree two. Its cumulative probability is 7/8.",
+    "operations": [
+      {
+        "request": "distribution.prefix_pmf",
+        "contract": "compute coefficients 0..K by truncated multiplication/powering"
+      },
+      {
+        "request": "distribution.cdf_prefix",
+        "contract": "Return cumulative probability through k. Certain successes shift the cutoff. Outside the possible count range the CDF can return zero or one without polynomial scratch."
+      },
+      {
+        "request": "distribution.moments12",
+        "contract": "Return mean and variance in that order. The tuple has domain Z. Its two scalar children are rational for Q input and enclosed for interval input."
+      }
+    ],
+    "kernel": "process/s38_grouped_counts.c",
+    "test": "specialists/process_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_pgf_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S39",
+    "slug": "mergeable-sufficient-statistics",
+    "package": "probability",
+    "format": "stats.weighted_summary",
+    "semantics": "Accumulate total weight, weighted feature sums and weighted outer products. Decode the mean and population covariance.",
+    "coefficient_domains": "Checked i64 accumulation with rational moments, Q, interval",
+    "guard": "Weights are nonnegative. Zero-weight or zero-repeat groups contribute nothing. Decoding requires positive total weight.",
+    "resource_bound": "For k groups of d features, accumulation uses O(kd²) arithmetic and O(d²) summary entries. Merging takes O(d²) arithmetic. The summarize operation retains the imported summary in constant time.",
+    "acceptance_oracle": "With unit weights on 1 and 3, the mean is 2 and the population variance is 1.",
+    "operations": [
+      {
+        "request": "stats.summarize",
+        "contract": "Retain the summary already accumulated during import."
+      },
+      {
+        "request": "stats.merge",
+        "contract": "add summaries"
+      },
+      {
+        "request": "distribution.moments12",
+        "contract": "Return the mean vector and row-major population covariance vector. The Z tuple holds Q vectors for integer or Q input and interval vectors for interval input."
+      }
+    ],
+    "kernel": "process/s39_statistics.c",
+    "test": "specialists/process_test.c",
+    "fixture": "check_relations_polynomials_and_probability",
+    "benchmark": "run_stats_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S40",
+    "slug": "polynomial-interpolation",
+    "package": "calculus",
+    "format": "polynomial.newton",
+    "semantics": "Interpolate data by Newton divided differences, then evaluate by nested multiplication or convert to monomials.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Use matching nonempty node and value vectors. Nodes must be distinct rationals or pairwise disjoint intervals.",
+    "resource_bound": "For n nodes, construction and conversion take O(n²) operations. Storage and evaluation are O(n).",
+    "acceptance_oracle": "Interpolating values [1,4,9] at nodes [0,1,2] gives p(3) = 16.",
+    "operations": [
+      {
+        "request": "polynomial.interpolate",
+        "contract": "nodes,values -> Newton code"
+      },
+      {
+        "request": "polynomial.evaluate",
+        "contract": "nested Newton evaluation"
+      },
+      {
+        "request": "polynomial.to_monomial",
+        "contract": "convert via successive linear products"
+      }
+    ],
+    "kernel": "linear/s40_interpolation.c",
+    "test": "specialists/numeric_test.c",
+    "fixture": "check_numerical_and_geometry_routes",
+    "benchmark": "run_newton_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S41",
+    "slug": "finite-field-convolution",
+    "package": "spectral",
+    "format": "signal.modular",
+    "semantics": "Transform residues by a radix-2 number-theoretic transform or compute linear convolution modulo 998244353.",
+    "coefficient_domains": "Prime field modulo 998244353",
+    "guard": "Use canonical residues. Transform length must be a power of two from 1 through 2^23. Generator 3 supplies the roots.",
+    "resource_bound": "Length L uses O(L log L) operations and O(L) storage. Convolution uses direct products for nm ≤ 64 and otherwise pads for three transforms.",
+    "acceptance_oracle": "Convolving [1,2,3] with [4,5] gives [4,13,22,15] modulo 998244353.",
+    "operations": [
+      {
+        "request": "signal.convolve",
+        "contract": "For nonempty signals use direct products when the lengths multiply to at most 64. Otherwise pad for two forward transforms and one inverse transform."
+      },
+      {
+        "request": "spectral.ntt",
+        "contract": "Use the forward or inverse transform modulo 998244353 with generator 3."
+      }
+    ],
+    "kernel": "linear/s41_convolution.c",
+    "test": "specialists/numeric_test.c",
+    "fixture": "check_numerical_and_geometry_routes",
+    "benchmark": "run_convolution_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S42",
+    "slug": "piecewise-polynomial-fields",
+    "package": "calculus",
+    "format": "field.piecewise_polynomial",
+    "semantics": "Evaluate or integrate global-coordinate polynomials on half-open cells with a closed final endpoint.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Breakpoints must increase strictly. Interval locations must be singletons. At an interior join, derivative order k requires agreement through all orders 0 to k.",
+    "resource_bound": "Point lookup uses binary search plus local evaluation and any derivative checks. Integration scans intersected cells after locating its start.",
+    "acceptance_oracle": "A field equal to 1 on [0,1) and 2 on [1,2] integrates to 3 over [0,2]. Its value at 1 is 2.",
+    "operations": [
+      {
+        "request": "function.evaluate",
+        "contract": "locate interval and evaluate local polynomial"
+      },
+      {
+        "request": "calculus.definite_integral",
+        "contract": "split at breakpoints, integrate intersected cells"
+      },
+      {
+        "request": "calculus.partial",
+        "contract": "derivative within cells (not distributional derivative at breaks)"
+      }
+    ],
+    "kernel": "fields/s42_piecewise.c",
+    "test": "specialists/fields_test.c",
+    "fixture": "check_numerical_and_geometry_routes",
+    "benchmark": "run_piecewise_point_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S43",
+    "slug": "interval-box-and-affine-bounds",
+    "package": "numerical",
+    "format": "bounds.box",
+    "semantics": "Intersect boxes, bound a dot product or take a coordinatewise hull of an affine image.",
+    "coefficient_domains": "Q, finite binary64 intervals",
+    "guard": "Use ordered endpoints. Interval inputs must be finite singletons. A box can lose correlations between output coordinates.",
+    "resource_bound": "A box needs O(n) entries. Bounding an m×n affine transform takes O(mn) scalar operations.",
+    "acceptance_oracle": "On [−1,2] × [0,3], the affine expression 2x₀ − x₁ + 1 has exact range [−4,5].",
+    "operations": [
+      {
+        "request": "bounds.intersect",
+        "contract": "coordinatewise interval intersection, empty flag"
+      },
+      {
+        "request": "bounds.affine",
+        "contract": "rowwise min/max of linear form over box"
+      },
+      {
+        "request": "bounds.dot",
+        "contract": "Bound independent component products using all four endpoint pairs."
+      }
+    ],
+    "kernel": "linear/s43_bounds.c",
+    "test": "specialists/bounds_test.c",
+    "fixture": "check_numerical_and_geometry_routes",
+    "benchmark": "run_box_dot_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S44",
+    "slug": "structured-geometry-transforms",
+    "package": "geometry",
+    "format": "geometry.affine3",
+    "semantics": "Transform 3D column vectors or bound transformed boxes, including repeated groups of identical instances.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Use axis labels 0, 1, 2 and consistent units. Each instance group needs a positive repeat count.",
+    "resource_bound": "Each transform uses a fixed number of scalar operations. Group bounds take linear work in the group count.",
+    "acceptance_oracle": "The map x ↦ 2x + (1,0,−1) sends the unit cube to [1,3] × [0,2] × [−1,1].",
+    "operations": [
+      {
+        "request": "map.compose",
+        "contract": "affine transform composition"
+      },
+      {
+        "request": "map.evaluate",
+        "contract": "point -> transformed point"
+      },
+      {
+        "request": "geometry.aabb_transform",
+        "contract": "Compute the coordinate hull over Q or an outward enclosure with interval arithmetic."
+      },
+      {
+        "request": "geometry.instance_bounds",
+        "contract": "Return one enclosing box spanning all transformed instance groups."
+      }
+    ],
+    "kernel": "fields/s44_geometry.c",
+    "test": "specialists/fields_test.c",
+    "fixture": "check_numerical_and_geometry_routes",
+    "benchmark": "run_affine3_aabb_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S45",
+    "slug": "forward-automatic-differentiation",
+    "package": "calculus",
+    "format": "expression.dag",
+    "semantics": "Propagate a point and tangent through a scalar expression with arithmetic and signed integer powers.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Operands must precede their uses. A divisor or a base raised to a negative power must exclude zero.",
+    "resource_bound": "Evaluate each active node once. Arithmetic nodes take constant scalar work and power nodes take logarithmic work in the exponent magnitude.",
+    "acceptance_oracle": "At (2,3), f(x,y) = xy + x² has value 10 and directional derivative 7 along (1,0).",
+    "operations": [
+      {
+        "request": "expression.evaluate",
+        "contract": "topological evaluate"
+      },
+      {
+        "request": "calculus.directional_derivative",
+        "contract": "value+tangent using chain/product/quotient rules"
+      }
+    ],
+    "kernel": "algebra/s45_forward_ad.c",
+    "test": "specialists/expression_test.c",
+    "fixture": "check_low_rank_symbolic_and_calculus",
+    "benchmark": "run_ad_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S46",
+    "slug": "reverse-automatic-differentiation",
+    "package": "calculus",
+    "format": "expression.dag",
+    "semantics": "Accumulate adjoints backward from one scalar output to form the gradient or a scaled gradient.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Use matching input labels and a scalar seed for the vector-Jacobian product. Divisors and negative-power bases must exclude zero.",
+    "resource_bound": "Storage scales with nodes plus inputs. Reverse propagation visits active uses and accumulates contributions, including repeated uses of one slot.",
+    "acceptance_oracle": "At (2,3), xy + x² has gradient [7,2]. At x = 2 the derivative of (x+x)² is 16.",
+    "operations": [
+      {
+        "request": "calculus.gradient",
+        "contract": "evaluate forward then reverse topological accumulate gradient for named inputs"
+      },
+      {
+        "request": "calculus.vjp",
+        "contract": "seed scalar output cotangent and return scaled gradients"
+      }
+    ],
+    "kernel": "algebra/s46_reverse_ad.c",
+    "test": "specialists/expression_test.c",
+    "fixture": "check_low_rank_symbolic_and_calculus",
+    "benchmark": "run_ad_work_cap_comparisons",
+    "variant": 1
+  },
+  {
+    "id": "S47",
+    "slug": "separable-grid-stencils",
+    "package": "simulation",
+    "format": "linear.grid_stencil",
+    "semantics": "Sum axis-local stencils on a Cartesian grid. Offset s reads the input at j+s.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Choose zero padding or periodic wrap. Supply positive spacings and include physical scaling in the weights.",
+    "resource_bound": "Each axis stores its taps. For d axes, application increases CP rank by at most a factor of d and TT bond ranks by at most a factor of two.",
+    "acceptance_oracle": "On a 2×2 grid of ones, summing the action of [[2,−1],[−1,2]] along both axes gives 2 in every cell.",
+    "operations": [
+      {
+        "request": "linear.apply",
+        "contract": "apply to CP/TT via local stencil actions and sum terms"
+      },
+      {
+        "request": "linear.rayleigh",
+        "contract": "product vector local contractions (general local dimension)"
+      },
+      {
+        "request": "linear.to_kronecker",
+        "contract": "construct sum-of-products description without dense grid"
+      }
+    ],
+    "kernel": "fields/s47_stencil.c",
+    "test": "specialists/grid_test.c",
+    "fixture": "check_structured_field_routes",
+    "benchmark": "run_grid_sample_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S48",
+    "slug": "separable-image-filters",
+    "package": "geometry",
+    "format": "field.separable_discrete",
+    "semantics": "Apply a product of one-dimensional convolution kernels to a CP function or a two- or three-dimensional separated field.",
+    "coefficient_domains": "Q, interval",
+    "guard": "Supply two or three axes with matching lengths and IDs. Offset s reads j−s with zero padding or periodic wrap.",
+    "resource_bound": "Rank R filtering takes O(R Σ N_i (1 + k_i)) work for lengths N_i and tap counts k_i, including writes on axes with no taps. The output preserves rank.",
+    "acceptance_oracle": "Filtering [1,2] ⊗ [3,4] by yᵢ = xᵢ + xᵢ₋₁ on both axes with zero padding gives [1,3] ⊗ [3,7].",
+    "operations": [
+      {
+        "request": "signal.filter",
+        "contract": "apply axis convolutions to factors, preserve term count"
+      },
+      {
+        "request": "function.sum",
+        "contract": "Sum over all axes and return a scalar."
+      },
+      {
+        "request": "function.evaluate",
+        "contract": "sample selected point"
+      }
+    ],
+    "kernel": "fields/s48_filter.c",
+    "test": "specialists/grid_test.c",
+    "fixture": "check_structured_field_routes",
+    "benchmark": "run_grid_sample_work_cap_comparisons",
+    "variant": 1
+  },
+  {
+    "id": "S49",
+    "slug": "structured-field-extraction",
+    "package": "geometry",
+    "format": "field.cp_or_tt",
+    "semantics": "Extract a labelled CP or tensor-train component, sum selected axes, fix coordinates or emit points or a tile.",
+    "coefficient_domains": "Z, Q, interval",
+    "guard": "Components need unique labels and matching format, ordered axes, arities, domain and context. Samples and tiles must fit the output budget.",
+    "resource_bound": "A wrapper retains its components. Samples and tiles pay for each emitted value. Projection contracts only the specified axes.",
+    "acceptance_oracle": "Summing the last axis of [1,2] ⊗ [3,4] ⊗ [5,6] gives [[33,44],[66,88]]. The original value at (0,0,0) is 15.",
+    "operations": [
+      {
+        "request": "field.sample_points",
+        "contract": "evaluate listed coordinates"
+      },
+      {
+        "request": "field.slice",
+        "contract": "fix coordinates, return compact remaining field"
+      },
+      {
+        "request": "field.project",
+        "contract": "aggregate selected axes, return compact remaining field"
+      },
+      {
+        "request": "field.materialize_tile",
+        "contract": "explicit bounded rectangular tile in row-major order"
+      }
+    ],
+    "kernel": "fields/s49_field_extraction.c",
+    "test": "integration/workflow_test.c",
+    "fixture": "check_structured_field_routes",
+    "benchmark": "run_field_tile_work_cap_comparisons",
+    "variant": 0
+  },
+  {
+    "id": "S50",
+    "slug": "structured-least-squares",
+    "package": "optimization",
+    "format": "linear.design_low_rank",
+    "semantics": "For X = UVᵀ, minimize ‖Xw−y‖² + λ‖w‖² using a reduced system in the r factor columns.",
+    "coefficient_domains": "Q, interval",
+    "guard": "The penalty must be strictly positive. Interval elimination requires certified nonzero pivots.",
+    "resource_bound": "With N rows and M columns, solving takes O((N+M)r²+r³) arithmetic and O((N+M)r+r²) coefficients.",
+    "acceptance_oracle": "For U = (1,2)ᵀ, V = (1,1)ᵀ, y = (1,2)ᵀ and λ = 1, the solution is (5/11,5/11)ᵀ.",
+    "operations": [
+      {
+        "request": "optimization.ridge_solve",
+        "contract": "lambda>0: solve (lambda I+ (U^T U)*(V^T V)) z=U^T y, return w=V z"
+      },
+      {
+        "request": "optimization.loss",
+        "contract": "evaluate residual norm and penalty with factors"
+      }
+    ],
+    "kernel": "linear/s50_ridge.c",
+    "test": "specialists/numeric_test.c",
+    "fixture": "check_low_rank_symbolic_and_calculus",
+    "benchmark": "run_ridge_solve_work_cap_comparisons",
+    "variant": 0
+  }
+]

@@ -1,0 +1,45 @@
+# Out-of-tree builds, local installs and private release archives
+/build/
+/out/
+/cmake-build-*/
+/install/
+
+# Accidental in-source CMake, testing and compiler output
+/CMakeCache.txt
+/CMakeFiles/
+/CTestTestfile.cmake
+/CTestConfiguration.ini
+/Testing/
+/cmake_install.cmake
+/install_manifest*.txt
+/compile_commands.json
+*.o
+*.obj
+*.d
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.gcda
+*.gcno
+*.profraw
+*.profdata
+
+# Python documentation tools
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local editor and OS state
+/.vscode/
+/.idea/
+/.cache/
+*.kate-swp
+*.swp
+*~
+.DS_Store
+Thumbs.db

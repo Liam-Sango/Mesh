@@ -1,0 +1,128 @@
+CFLAGS ?= -std=c11 -Wall -Wextra -Wpedantic
+FPFLAGS ?= -fno-fast-math -ffp-contract=off -frounding-math
+# Keep generated files separate from CMake and local release packages.
+BUILD_DIR ?= build/make
+OBJ_DIR := $(BUILD_DIR)/obj
+LIB_DIR := $(BUILD_DIR)/lib
+PREFIX ?= /usr/local
+INSTALL ?= install
+DOC_INSTALL_DIR ?= $(PREFIX)/share/doc/Mesh
+EXAMPLE_INSTALL_DIR ?= $(DOC_INSTALL_DIR)/examples
+
+# Shared with CMake. Private headers are visible only to library sources.
+LIB_SOURCES := $(shell cat cmake/library.sources)
+ifeq ($(strip $(LIB_SOURCES)),)
+$(error Missing or empty cmake/library.sources)
+endif
+LIB_OBJECTS := $(LIB_SOURCES:src/%.c=$(OBJ_DIR)/%.o)
+TEST_SOURCES := $(wildcard tests/*/*_test.c)
+TEST_NAMES := $(TEST_SOURCES:tests/%.c=%)
+TEST_PROGRAMS := $(addprefix $(BUILD_DIR)/tests/,$(TEST_NAMES))
+TEST_OBJECTS := $(TEST_PROGRAMS:$(BUILD_DIR)/tests/%=$(OBJ_DIR)/tests/%.o)
+EXAMPLE_NAMES := grouped_moments vector_quickstart reusable_graph workflow_fields workflow_simulation workflow_learning workflow_search workflow_software application
+EXAMPLES := $(addprefix $(BUILD_DIR)/examples/,$(EXAMPLE_NAMES))
+EXAMPLE_OBJECTS := $(EXAMPLES:$(BUILD_DIR)/examples/%=$(OBJ_DIR)/examples/%.o) $(OBJ_DIR)/examples/vector_adapter.o
+BENCHMARK := $(BUILD_DIR)/benchmarks/mesh_benchmark
+REGISTRY_DUMP := $(BUILD_DIR)/tools/mesh_registry_dump
+DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BUILD_DIR)/benchmarks/suite.d $(REGISTRY_DUMP).d
+LIBRARY := $(LIB_DIR)/libmesh.a
+
+.PHONY: all test install benchmark registry-docs clean
+
+.DELETE_ON_ERROR:
+
+all: $(LIBRARY)
+
+# Recreate the archive when files move so removed object members cannot linger.
+$(LIBRARY): $(LIB_OBJECTS) cmake/library.sources
+	@mkdir -p $(@D)
+	$(RM) $@.tmp
+	$(AR) rcs $@.tmp $(LIB_OBJECTS)
+	mv $@.tmp $@
+
+.PHONY: corpus
+corpus: $(BUILD_DIR)/tests/corpus
+	$< $(SPECIALIST)
+
+$(BUILD_DIR)/tests/corpus: tests/harness/corpus.c $(wildcard tests/fixtures/*) $(LIBRARY) tools/mesh_registry_docs.py tools/specialists.json tools/mesh_request_schemas.py tools/mesh_inventory.py
+	@mkdir -p $(@D)
+	python3 tools/mesh_registry_docs.py --examples-c $(@D)/mesh_registry_examples.c
+	$(CC) $(CPPFLAGS) -Iinclude -I$(@D) $(CFLAGS) $(FPFLAGS) $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
+
+test: corpus $(TEST_PROGRAMS) $(EXAMPLES)
+	python3 tests/integration/inventory_test.py
+	python3 tools/check_layout.py
+	@set -e; for program in $(TEST_PROGRAMS); do "$$program"; done
+	@set -e; for program in $(EXAMPLES); do "$$program"; done
+
+install: all
+	$(INSTALL) -d "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/include"
+	$(INSTALL) -d "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)"
+	$(INSTALL) -d "$(DESTDIR)$(DOC_INSTALL_DIR)"
+	$(INSTALL) -m 644 LICENSE "$(DESTDIR)$(DOC_INSTALL_DIR)/"
+	$(INSTALL) -m 644 $(LIBRARY) "$(DESTDIR)$(PREFIX)/lib/libmesh.a"
+	cp -R include/mesh "$(DESTDIR)$(PREFIX)/include/"
+	$(INSTALL) -m 644 examples/*.c examples/*.h "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)/"
+
+benchmark: $(BENCHMARK)
+
+.PHONY: benchmark-quick benchmark-full
+benchmark-quick benchmark-full: $(BENCHMARK)
+	python3 benchmarks/run.py --binary "$<" --$(@:benchmark-%=%) $(if $(SPECIALIST),--specialist $(SPECIALIST)) $(if $(JSON),--json "$(JSON)")
+
+.PHONY: docs docs-check
+docs: docs-check
+	python3 tools/build_manual.py --output "$(BUILD_DIR)/docs/html"
+
+docs-check: $(REGISTRY_DUMP)
+	python3 tools/mesh_registry_docs.py $(REGISTRY_DUMP) --check
+	python3 tools/mesh_api_docs.py --check
+	python3 tools/mesh_api_docs.py --check-installed .
+	python3 tools/check_abi.py
+	python3 tools/check_layout.py
+
+registry-docs: $(REGISTRY_DUMP)
+	python3 tools/mesh_registry_docs.py $(REGISTRY_DUMP)
+
+$(BENCHMARK): benchmarks/suite.c $(LIBRARY)
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) $(FPFLAGS) -MMD -MP -MF $(BUILD_DIR)/benchmarks/suite.d $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
+
+$(REGISTRY_DUMP): tools/mesh_registry_dump.c $(LIBRARY)
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) $(FPFLAGS) -MMD -MP $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
+
+$(EXAMPLES): $(BUILD_DIR)/examples/%: $(OBJ_DIR)/examples/%.o $(LIBRARY)
+	@mkdir -p $(@D)
+	$(CC) $(LDFLAGS) -o $@ $(filter %.o,$^) $(LIBRARY) $(LDLIBS) -lm
+
+$(BUILD_DIR)/examples/application: $(OBJ_DIR)/examples/vector_adapter.o
+
+$(OBJ_DIR)/examples/%.o: examples/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) $(FPFLAGS) -MMD -MP -c $< -o $@
+
+$(TEST_PROGRAMS): $(BUILD_DIR)/tests/%: $(OBJ_DIR)/tests/%.o $(LIBRARY)
+	@mkdir -p $(@D)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
+
+ifeq ($(OS),Windows_NT)
+THREADFLAGS ?=
+else
+THREADFLAGS ?= -pthread
+endif
+$(BUILD_DIR)/tests/integration/portability_test: LDLIBS += $(THREADFLAGS)
+$(OBJ_DIR)/tests/integration/portability_test.o: CPPFLAGS += $(THREADFLAGS)
+
+$(OBJ_DIR)/tests/%.o: tests/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) -UNDEBUG $(FPFLAGS) -MMD -MP -c $< -o $@
+
+$(OBJ_DIR)/%.o: src/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -Iinclude -Iinclude/internal $(CFLAGS) $(FPFLAGS) -MMD -MP -c $< -o $@
+
+clean:
+	$(RM) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(REGISTRY_DUMP) $(DEP_FILES)
+
+-include $(DEP_FILES)

@@ -1,0 +1,246 @@
+cmake_minimum_required(VERSION 3.20)
+project(Mesh VERSION 1.0.0 LANGUAGES C)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    include(CTest)
+endif()
+
+option(BUILD_SHARED_LIBS "Build Mesh as a shared library" OFF)
+option(MESH_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(MESH_SANITIZE "Enable address and undefined-behavior sanitizers" OFF)
+option(MESH_BUILD_BENCHMARKS "Build the comparative benchmark" OFF)
+option(MESH_CHECK_REGISTRATIONS "Replay public call, import and export fixtures with fault and budget checks" OFF)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+if(MSVC)
+    add_compile_options(/W4 /fp:strict)
+    if(MESH_WARNINGS_AS_ERRORS)
+        add_compile_options(/WX)
+    endif()
+elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-Wall -Wextra -Wpedantic -fno-fast-math -ffp-contract=off -frounding-math)
+    if(MESH_WARNINGS_AS_ERRORS)
+        add_compile_options(-Werror)
+    endif()
+endif()
+
+if(MESH_SANITIZE)
+    if(MSVC OR NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        message(FATAL_ERROR "MESH_SANITIZE requires a GNU-compatible ASan and UBSan toolchain")
+    endif()
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
+# Both build systems consume the same explicit list of library translation units.
+set(mesh_manifest "${CMAKE_CURRENT_SOURCE_DIR}/cmake/library.sources")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${mesh_manifest}")
+file(STRINGS "${mesh_manifest}" mesh_sources)
+add_library(mesh ${mesh_sources})
+target_include_directories(mesh PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include/internal")
+add_library(Mesh::mesh ALIAS mesh)
+target_compile_features(mesh PUBLIC c_std_11)
+target_include_directories(mesh PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
+if(NOT MSVC)
+    target_link_libraries(mesh PUBLIC m)
+endif()
+set_target_properties(mesh PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR})
+if(BUILD_SHARED_LIBS)
+    set_target_properties(mesh PROPERTIES C_VISIBILITY_PRESET hidden)
+    target_compile_definitions(mesh PRIVATE MESH_BUILDING_LIBRARY PUBLIC MESH_SHARED)
+endif()
+
+# A host using add_subdirectory needs only the library. Do not register
+# Mesh tests, command-line development tools or install rules in its project.
+if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    return()
+endif()
+
+set(mesh_examples grouped_moments vector_quickstart reusable_graph workflow_fields
+    workflow_simulation workflow_learning workflow_search workflow_software application)
+
+add_executable(mesh_registry_dump EXCLUDE_FROM_ALL tools/mesh_registry_dump.c)
+target_link_libraries(mesh_registry_dump PRIVATE Mesh::mesh)
+if(BUILD_TESTING AND MESH_CHECK_REGISTRATIONS)
+    add_library(mesh_registration_checks OBJECT tests/harness/registration_checks.c)
+    target_include_directories(mesh_registration_checks PRIVATE "${PROJECT_SOURCE_DIR}/tests/harness" "${CMAKE_CURRENT_SOURCE_DIR}/include/internal")
+    target_link_libraries(mesh_registration_checks PRIVATE Mesh::mesh)
+endif()
+function(mesh_attach_registration_checks test_name)
+    if(TARGET mesh_registration_checks)
+        set(replay_header "${PROJECT_SOURCE_DIR}/tests/harness/replay.h")
+        if(MSVC)
+            target_compile_options(${test_name} PRIVATE "/FI${replay_header}")
+        else()
+            target_compile_options(${test_name} PRIVATE -include "${replay_header}")
+        endif()
+        target_link_libraries(${test_name} PRIVATE mesh_registration_checks)
+    endif()
+endfunction()
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    set(registry_generator "${PROJECT_SOURCE_DIR}/tools/mesh_registry_docs.py")
+    set(registry_example_source "${PROJECT_BINARY_DIR}/mesh_registry_examples.c")
+    file(GLOB registry_format_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/mesh/formats/*.h")
+    add_custom_command(OUTPUT "${registry_example_source}"
+        COMMAND "${Python3_EXECUTABLE}" "${registry_generator}" --examples-c "${registry_example_source}"
+        DEPENDS "${registry_generator}" ${registry_format_headers}
+                tools/specialists.json tools/mesh_request_schemas.py tools/mesh_inventory.py
+        VERBATIM)
+    if(BUILD_TESTING)
+        add_custom_target(mesh_registry_examples_source DEPENDS "${registry_example_source}")
+        add_executable(mesh_registry_examples tests/harness/corpus.c)
+        add_dependencies(mesh_registry_examples mesh_registry_examples_source)
+        target_include_directories(mesh_registry_examples PRIVATE "${PROJECT_BINARY_DIR}")
+        # Replay registration evidence once, in the complete registry test.
+        set(corpus_target mesh_registry_examples)
+        mesh_attach_registration_checks(mesh_registry_examples)
+        if(TARGET mesh_registration_checks)
+            target_compile_definitions(mesh_registry_examples PRIVATE MESH_REFERENCE_RECEIPTS)
+            add_executable(mesh_corpus tests/harness/corpus.c)
+            add_dependencies(mesh_corpus mesh_registry_examples_source)
+            target_include_directories(mesh_corpus PRIVATE "${PROJECT_BINARY_DIR}")
+            target_link_libraries(mesh_corpus PRIVATE Mesh::mesh)
+            set(corpus_target mesh_corpus)
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "tests/fixtures/specialists.def")
+        file(STRINGS "tests/fixtures/specialists.def" specialist_cases REGEX "^CASE")
+        foreach(row IN LISTS specialist_cases)
+            string(REGEX MATCH "S[0-9]+" specialist "${row}")
+            add_test(NAME corpus_${specialist} COMMAND ${corpus_target} "${specialist}")
+            set_tests_properties(corpus_${specialist} PROPERTIES LABELS "specialists;corpus;${specialist}")
+        endforeach()
+        add_test(NAME source_layout COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/check_layout.py")
+        add_test(NAME inventory_boundary COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/inventory_test.py")
+        set_tests_properties(source_layout inventory_boundary PROPERTIES LABELS reference)
+        # Check the declarations against the actual file delivered to consumers.
+        set(abi_check "${PROJECT_SOURCE_DIR}/tools/check_abi.py")
+        set(abi_options)
+        if(MSVC)
+            list(APPEND abi_options --mode msvc --tool "${CMAKE_LINKER}")
+        elseif(APPLE)
+            list(APPEND abi_options --mode darwin --tool "${CMAKE_NM}")
+        elseif(CMAKE_NM)
+            list(APPEND abi_options --tool "${CMAKE_NM}")
+        endif()
+        if(BUILD_SHARED_LIBS AND (MSVC OR APPLE OR (UNIX AND CMAKE_NM)))
+            list(APPEND abi_options --library "$<TARGET_FILE:mesh>")
+        endif()
+        add_test(NAME public_abi COMMAND "${Python3_EXECUTABLE}" "${abi_check}" ${abi_options})
+        set_tests_properties(public_abi PROPERTIES LABELS "headers;integration")
+        add_test(NAME registry_examples COMMAND mesh_registry_examples)
+        set_tests_properties(registry_examples PROPERTIES LABELS "reference;oracle")
+    else()
+        add_library(mesh_registry_examples OBJECT EXCLUDE_FROM_ALL "${registry_example_source}")
+    endif()
+    target_link_libraries(mesh_registry_examples PRIVATE Mesh::mesh)
+    add_custom_target(mesh_manual
+        COMMAND "${Python3_EXECUTABLE}" "${registry_generator}" "$<TARGET_FILE:mesh_registry_dump>" --check
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/mesh_api_docs.py" --check
+        COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/build_manual.py"
+                --output "${PROJECT_BINARY_DIR}/docs/html"
+        DEPENDS mesh_registry_dump
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        VERBATIM)
+    add_custom_target(mesh_registry_docs
+        COMMAND "${Python3_EXECUTABLE}" "${registry_generator}" "$<TARGET_FILE:mesh_registry_dump>"
+        DEPENDS mesh_registry_dump mesh_registry_examples
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        VERBATIM)
+endif()
+
+if(MESH_BUILD_BENCHMARKS)
+    add_executable(mesh_benchmark benchmarks/suite.c)
+    target_link_libraries(mesh_benchmark PRIVATE Mesh::mesh)
+    if(BUILD_TESTING AND Python3_Interpreter_FOUND)
+        add_test(NAME benchmark_report COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_report_test.py" "$<TARGET_FILE:mesh_benchmark>")
+        set_tests_properties(benchmark_report PROPERTIES LABELS "integration;benchmarks")
+    endif()
+endif()
+
+if(BUILD_TESTING)
+    find_package(Threads REQUIRED)
+    foreach(suite unit specialists integration regression resources)
+        file(GLOB cases CONFIGURE_DEPENDS "tests/${suite}/*_test.c")
+        foreach(source IN LISTS cases)
+            get_filename_component(test_name "${source}" NAME_WE)
+            add_executable(${test_name} "${source}")
+            target_link_libraries(${test_name} PRIVATE Mesh::mesh)
+            if(NOT test_name STREQUAL "portability_test")
+                mesh_attach_registration_checks(${test_name})
+            endif()
+            if(MSVC)
+                target_compile_options(${test_name} PRIVATE /UNDEBUG)
+            else()
+                target_compile_options(${test_name} PRIVATE -UNDEBUG)
+            endif()
+            add_test(NAME ${test_name} COMMAND ${test_name})
+            set_tests_properties(${test_name} PROPERTIES LABELS "${suite}")
+        endforeach()
+    endforeach()
+    target_link_libraries(portability_test PRIVATE Threads::Threads)
+    foreach(example IN LISTS mesh_examples)
+        add_executable(mesh_example_${example} "examples/${example}.c")
+        if(example STREQUAL "application")
+            target_sources(mesh_example_${example} PRIVATE examples/vector_adapter.c)
+        endif()
+        target_link_libraries(mesh_example_${example} PRIVATE Mesh::mesh)
+        add_test(NAME example_${example} COMMAND mesh_example_${example})
+        set_tests_properties(example_${example} PROPERTIES LABELS integration)
+    endforeach()
+    include(CheckLanguage)
+    check_language(CXX)
+    if(CMAKE_CXX_COMPILER)
+        enable_language(CXX)
+        add_executable(mesh_headers_test tests/integration/headers_test.cpp)
+        target_compile_features(mesh_headers_test PRIVATE cxx_std_17)
+        target_link_libraries(mesh_headers_test PRIVATE Mesh::mesh)
+        add_test(NAME public_cpp_headers COMMAND mesh_headers_test)
+        set_tests_properties(public_cpp_headers PROPERTIES LABELS headers)
+    endif()
+    if(NOT CMAKE_CROSSCOMPILING AND NOT MESH_SANITIZE)
+        add_test(NAME installed_consumer COMMAND "${CMAKE_COMMAND}"
+            "-Dmesh_build=${PROJECT_BINARY_DIR}" "-Dmesh_source=${PROJECT_SOURCE_DIR}"
+            "-Dmesh_config=$<CONFIG>" "-Dmesh_generator=${CMAKE_GENERATOR}"
+            "-Dmesh_platform=${CMAKE_GENERATOR_PLATFORM}" "-Dmesh_toolset=${CMAKE_GENERATOR_TOOLSET}"
+            "-Dmesh_compiler=${CMAKE_C_COMPILER}" "-Dmesh_bindir=${CMAKE_INSTALL_BINDIR}"
+            "-Dmesh_cxx_compiler=${CMAKE_CXX_COMPILER}"
+            "-Dmesh_includedir=${CMAKE_INSTALL_INCLUDEDIR}"
+            "-Dmesh_docdir=${CMAKE_INSTALL_DOCDIR}"
+            "-Dmesh_python=${Python3_EXECUTABLE}"
+            "-Dmesh_registry_examples=${registry_example_source}"
+            "-Dmesh_ctest=${CMAKE_CTEST_COMMAND}"
+            -P "${PROJECT_SOURCE_DIR}/cmake/CheckInstall.cmake")
+        set_tests_properties(installed_consumer PROPERTIES LABELS "headers;integration")
+    endif()
+endif()
+
+set(mesh_config_dir "${CMAKE_INSTALL_LIBDIR}/cmake/Mesh")
+configure_package_config_file(cmake/MeshConfig.cmake.in
+    "${PROJECT_BINARY_DIR}/MeshConfig.cmake" INSTALL_DESTINATION "${mesh_config_dir}")
+write_basic_package_version_file("${PROJECT_BINARY_DIR}/MeshConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion)
+install(TARGETS mesh EXPORT MeshTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(EXPORT MeshTargets NAMESPACE Mesh:: DESTINATION "${mesh_config_dir}")
+install(FILES "${PROJECT_BINARY_DIR}/MeshConfig.cmake" "${PROJECT_BINARY_DIR}/MeshConfigVersion.cmake"
+    DESTINATION "${mesh_config_dir}")
+install(DIRECTORY include/mesh DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+install(FILES LICENSE README.md RELEASE_NOTES.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+install(DIRECTORY docs/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs"
+    FILES_MATCHING PATTERN "*.md")
+install(DIRECTORY examples/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/examples"
+    FILES_MATCHING PATTERN "*.c" PATTERN "*.h")
+install(FILES tests/integration/extension_test.c DESTINATION "${CMAKE_INSTALL_DOCDIR}/tests/integration")
