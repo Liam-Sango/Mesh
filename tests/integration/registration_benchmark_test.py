@@ -27,13 +27,28 @@ RUN = [sys.executable, str(BENCH / "run.py"), "--registrations", "--binary", str
 
 
 class RecountTests(unittest.TestCase):
+    def test_fixed_price_is_independent_of_debit_argument(self):
+        from registrations.price_build import instrument
+        rule = {1: ("dense_visit", "6")}
+        source = "return dense_visit(ctx, 6);"
+        observed = instrument(source, rule)
+        self.assertIn("mesh_recount_expected(6)", observed)
+        self.assertIn("mesh_api_v2(ctx)", observed)
+        self.assertIn("( 6)", observed)
+        for bad in ("return visit(ctx, 6);", source + source, source.replace("6", "7"), ""):
+            with self.assertRaises(ValueError):
+                instrument(bad, rule)
+
     def test_enrollment_repricing(self):
         source = "src/registry/modules.c"
-        row = dict(pin="example", shape="small", variant="", charged=25, repriced=3,
+        row = dict(pin="example", shape="small", variant="", charged=25, repriced=3, structural=3, unpriced_visits=4,
                    sites=[[source, 10, 3, 18, 6], [source, 13, 1, 1, 1]])
         expected = dict(visits=3, right_edges=1, units=19)
         verify_enrollment(row, expected, [10, 13])
-        self.assertEqual(row["unrepriced"], 3)
+        self.assertEqual(row["unrepriced"], 0)
+        for change in (dict(structural=4), dict(structural=2), dict(unpriced_visits=5)):
+            with self.assertRaises(ValueError):
+                verify_enrollment(dict(row, **change), expected, [10, 13])
         for sites in (row["sites"][:1], [[source, 10, 3, 19, 7], row["sites"][1]]):
             with self.assertRaises(ValueError):
                 verify_enrollment(dict(row, sites=sites), expected, [10, 13])
@@ -46,9 +61,11 @@ class RecountTests(unittest.TestCase):
         site = ["example.c", 2, 3, 12, 4]
         row = dict(ref, charged=12, scoped=9, peak=10, issued=10, released=1,
                    debits="abc", opened=1, multiplies=3, divisions=0, shifts=0,
-                   linear_limb_ops=0, limb_passes=0, repriced=12, sites=[site])
+                   linear_limb_ops=0, limb_passes=0, repriced=12, structural=0,
+                   structural_visits=0, unpriced_visits=0, sites=[site])
         verify_recount(row, ref)
         for change in (dict(sites=[]), dict(sites=[site, site]), dict(debits="changed"),
+                       dict(structural_visits=1), dict(unpriced_visits=1), dict(structural=-1),
                        dict(issued=11), dict(opened=0), dict(repriced=13), dict(repriced=0),
                        dict(operand_exports=[]), dict(capacity_witness={}), dict(success={})):
             with self.subTest(change=change), self.assertRaises(ValueError):
@@ -177,6 +194,8 @@ class RegistrationTests(unittest.TestCase):
             self.assertLessEqual(cost["visits"], 9)
             self.assertTrue((ROOT / row["dispatch"]["source"]).is_file())
             pin = row["implementation"]
+            self.assertTrue(all((ROOT / note).is_file() for note in row["bound_notes"]))
+            self.assertGreaterEqual(len(row["bound_notes"]), 3)
             self.assertEqual(row["version"], 2)
             self.assertEqual(set(row["policies"]), {"incremental", "guaranteed"})
             self.assertEqual(row["oracle"], registry[pin]["contract_evidence"])

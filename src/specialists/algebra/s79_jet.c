@@ -194,6 +194,10 @@ static MeshApiStatus compose(MeshContext *ctx, size_t d, size_t p, size_t n, uin
     MeshApiStatus s = mesh_api_alloc(ctx, bytes, &scratch);
     if (s != MESH_OK)
         return s;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx))
+        mesh_recount_expected((sizeof(MeshNum) * n + 3) / 4 + n);
+#endif
     s = poly_pass(ctx, bytes, n, 1);
     if (s != MESH_OK) {
         mesh_api_free(ctx, scratch, bytes);
@@ -207,6 +211,10 @@ static MeshApiStatus compose(MeshContext *ctx, size_t d, size_t p, size_t n, uin
         --k;
         if (k != p) {
             s = jet_convolution(ctx, d, n, basis, dst, g, temp, false, true);
+#ifdef MESH_BENCH_RECOUNT
+            if (s == MESH_OK && mesh_api_v2(ctx))
+                mesh_recount_expected(n + 2 * ((sizeof(MeshNum) * n + 3) / 4));
+#endif
             if (s == MESH_OK)
                 s = poly_pass(ctx, bytes, n, 2);
             if (s != MESH_OK)
@@ -251,6 +259,10 @@ static MeshApiStatus derivative(MeshContext *ctx, size_t d, size_t index,
     if (s != MESH_OK)
         return s;
     uint64_t *alpha = buffer;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx))
+        mesh_recount_expected(d * (sizeof *alpha / 4));
+#endif
     s = poly_pass(ctx, bytes, 0, 1);
     if (s == MESH_OK)
         memset(alpha, 0, bytes);
@@ -317,10 +329,18 @@ static MeshApiStatus compute(MeshContext *ctx, enum JetOperation op, const MeshV
         return s;
     uint64_t *basis = buffer;
     const size_t row_bytes = d * sizeof *basis;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx))
+        mesh_recount_expected(d * (sizeof *basis / 4));
+#endif
     s = poly_pass(ctx, row_bytes, 0, 1);
     if (s == MESH_OK)
         memset(basis, 0, row_bytes);
     for (size_t i = 1; i < n && s == MESH_OK; ++i) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(1 + d * (sizeof *basis / 4));
+#endif
         s = poly_pass(ctx, row_bytes, 1, 1);
         if (s == MESH_OK) {
             memcpy(basis + i * d, basis + (i - 1) * d, row_bytes);
@@ -365,6 +385,10 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
             s = derivative(ctx, meta[0]->layout[0], (size_t)index->as.u64, in[0]->data.native.payload, out);
     } else {
         MeshValue *v = NULL;
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(result.info.stored_bytes / sizeof(MeshNum));
+#endif
         s = poly_visit(ctx, result.layout[2]); /* destruction visits */
         if (s == MESH_OK)
             s = mesh_native_new(ctx, &result, result.info.stored_bytes, &v);

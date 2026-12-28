@@ -317,6 +317,14 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route,
     if (s != MESH_OK)
         return s;
     const bool apply = meta.kind == MESH_KIND_NUM_VECTOR;
+#ifdef MESH_BENCH_RECOUNT
+    size_t coefficient_bytes;
+    if (apply)
+        coefficient_bytes = a->data.native.bytes - a->meta.layout[STEPS] * sizeof(Step);
+    else
+        coefficient_bytes = meta.info.stored_bytes - meta.layout[STEPS] * sizeof(Step);
+    mesh_recount_expected((coefficient_bytes / sizeof(MeshNum)) * 16);
+#endif
     s = mesh_api_charge(ctx, 16 * (apply ? a->meta.info.terms_upper : meta.info.terms_upper));
     if (s != MESH_OK)
         return s;

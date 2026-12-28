@@ -194,6 +194,11 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     const size_t d = right ? in[last]->layout[0] : in[last]->layout[MESH_VECTOR_LENGTH];
     const size_t n = right ? d : in[last - 1]->layout[MESH_VECTOR_LENGTH];
     const MeshNum *u = NULL, *rows = NULL;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_expected(right ? 2 * (in[last]->info.terms_upper - 1) :
+                         inputs[last - 1]->meta.info.terms_upper +
+                         inputs[last]->meta.info.terms_upper);
+#endif
     s = mesh_api_charge(ctx, n + d);
     if (s == MESH_OK && right)
         u = right->direction;

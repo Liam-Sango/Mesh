@@ -12,6 +12,7 @@
 #include "api/blob.h"
 #include "registry/modules.h"
 #include "registry/work_v2.h"
+#include "specialists/discrete/discrete_module.h"
 #endif
 
 static void failed_creation(void)
@@ -317,6 +318,25 @@ static void series_work(MeshWorkPolicy policy, bool width_failure)
 }
 
 #ifndef MESH_SHARED
+static void intersection_bound(void)
+{
+    const MeshBuiltinRoute route = {.operation_id = "set.intersect", .input_count = 2,
+                                    .output = MESH_KIND_PRODUCT_SET};
+    const MeshRequest request = {.operation_id = "set.intersect"};
+    MeshMetadata left = {0}, right = {0}, out;
+    left.layout[MESH_SET_AXES] = right.layout[MESH_SET_AXES] = 1;
+    left.layout[MESH_SET_CAPACITY] = right.layout[MESH_SET_CAPACITY] = 1;
+    const MeshMetadata *inputs[] = {&left, &right};
+    MeshApiBound equal, unequal;
+    assert(mesh_discrete_probe_product(&route, inputs, &request, &out, &equal) == MESH_OK);
+    right.layout[MESH_SET_CAPACITY] = 1000001;
+    assert(mesh_discrete_probe_product(&route, inputs, &request, &out, &unequal) == MESH_OK);
+    assert(unequal.work == equal.work + 1000000 && unequal.live_bytes == equal.live_bytes);
+    assert(out.layout[MESH_SET_CAPACITY] == 1);
+    right.layout[MESH_SET_CAPACITY] = SIZE_MAX;
+    assert(mesh_discrete_probe_product(&route, inputs, &request, &out, &unequal) == MESH_RANGE);
+}
+
 static void work_state(const MeshContext *ctx, size_t consumed, size_t reserved, size_t available)
 {
     const MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
@@ -576,6 +596,7 @@ int main(void)
     (void)incremental;
 #ifndef MESH_SHARED
     enrollment_tree(0, sizeof work_pins / sizeof *work_pins, 6, initial_work);
+    intersection_bound();
     nested_work(initial_work);
     destroy_after_overrun();
     diagnostic_overflow(initial_work);

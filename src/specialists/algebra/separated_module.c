@@ -475,6 +475,10 @@ static MeshApiStatus separated_run(MeshContext *ctx, const MeshBuiltinRoute *rou
         return s;
     MeshNum total = {0}, prod = {0}, local = {0}, tmp = {0};
     if (ind && !sel) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(ind->as.u64_list.length);
+#endif
         s = mesh_api_charge(ctx, n);
         if (s != MESH_OK)
             goto done;

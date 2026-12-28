@@ -596,6 +596,10 @@ MeshApiStatus mesh_separated_run_transform(MeshContext *ctx, const MeshBuiltinRo
     if (s != MESH_OK)
         return s;
     MeshValue *v = NULL;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx))
+        mesh_recount_expected(a->meta.layout[MESH_PRODUCT_AXES] + 1);
+#endif
     s = mesh_api_charge(ctx, n + 1);
     if (s != MESH_OK)
         goto done;
@@ -996,6 +1000,14 @@ MeshApiStatus mesh_separated_run_distribution(MeshContext *ctx, const MeshBuilti
         return s;
     if (metered)
         mesh_api_work_stage(ctx, "CP distribution validation");
+#ifdef MESH_BENCH_RECOUNT
+    if (metered) {
+        size_t expected = 1 + n;
+        for (size_t row = 0; row < rank; ++row)
+            expected += sum;
+        mesh_recount_expected(expected);
+    }
+#endif
     s = mesh_api_charge(ctx, count + n + 1);
     if (s != MESH_OK)
         goto done;
@@ -1049,6 +1061,12 @@ MeshApiStatus mesh_separated_run_distribution(MeshContext *ctx, const MeshBuilti
         mesh_api_work_stage(ctx, "CP distribution result");
     if (metered) {
         /* Reserve cleanup visits before exposing initialized slots. */
+#ifdef MESH_BENCH_RECOUNT
+        size_t expected = 0;
+        for (size_t row = 0; row < rank; ++row)
+            expected += sum;
+        mesh_recount_expected(expected + n * (sizeof(uint64_t) / 2));
+#endif
         s = mesh_api_charge(ctx, count + mesh_api_byte_work(n * (2 * sizeof(uint64_t))));
         if (s != MESH_OK)
             goto done;

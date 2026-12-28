@@ -17,6 +17,9 @@ static struct {
     RecountSite sites[512];
     size_t depth, count, committed, held, peak, issued, released, scoped, opened;
     size_t multiply, shift, divide, linear, passes, repriced, pending;
+    size_t structural, structural_visits, unpriced_visits;
+    size_t gates, capacity;
+    bool expecting;
     uint64_t fingerprint;
 } audit;
 
@@ -33,11 +36,37 @@ static size_t checked_sum(size_t left, size_t right)
     return left + right;
 }
 
+/* Each external gate observes the same prefix as the shadow ledger.
+ * A nested debit consumes an existing reservation, never a second peak. */
+static void recount_gate(size_t committed, size_t work)
+{
+    if (!audit.fixture)
+        return;
+    if (audit.depth || audit.held || audit.committed != committed || !work)
+        fail(audit.fixture, "invalid admission prefix");
+    size_t required = checked_sum(audit.committed, work);
+    if (required > audit.capacity)
+        audit.capacity = required;
+    ++audit.gates;
+}
+
 static size_t checked_product(size_t left, size_t right)
 {
     if (left && right > SIZE_MAX / left)
         fail(audit.fixture, "recount product overflow");
     return left * right;
+}
+
+/* A zero-price event still has to match its own debit. Do not carry
+ * expectations across a second event or into result verification. */
+void mesh_recount_expected(size_t expected)
+{
+    if (!audit.fixture)
+        return;
+    if (audit.expecting || audit.pending)
+        fail(audit.fixture, "overlapping tariff events");
+    audit.expecting = true;
+    audit.pending = expected;
 }
 
 void mesh_recount_price(char primitive, size_t left, size_t right, size_t charged)
@@ -66,7 +95,7 @@ void mesh_recount_price(char primitive, size_t left, size_t right, size_t charge
         price = checked_sum(3 + (left - 1) / 32, (result_bits - 1) / 32);
         ++audit.shift;
     }
-    if (!price || audit.pending || price != charged)
+    if (!price || audit.pending || audit.expecting || price != charged)
         fail(audit.fixture, "independent arithmetic price");
     audit.pending = price;
     audit.repriced = checked_sum(audit.repriced, price);
@@ -114,8 +143,17 @@ void mesh_recount_debit(size_t work, const char *file, unsigned line)
 {
     if (!audit.fixture)
         return;
-    if (audit.pending && audit.pending != work)
-        fail(audit.fixture, "arithmetic charge mismatch");
+    if ((audit.expecting || audit.pending) && audit.pending != work) {
+        fprintf(stderr, "%s:%u expected %zu, charged %zu\n", file, line, audit.pending, work);
+        fail(audit.fixture, "tariff mismatch");
+    }
+    if (audit.expecting) {
+        audit.structural = checked_sum(audit.structural, audit.pending);
+        ++audit.structural_visits;
+        audit.expecting = false;
+    } else if (!audit.pending) {
+        ++audit.unpriced_visits;
+    }
     audit.pending = 0;
     if (audit.depth) {
         RecountFrame *frame = &audit.stack[audit.depth - 1];
@@ -149,7 +187,9 @@ static void recount_fixture(const Fixture *fixture, const char *variant, uint64_
     audit.fixture = fixture;
     PhaseSweep trace = {.target = SIZE_MAX, .balanced = true};
     const Trial trial = replay_observed(fixture, unlimited, &trace);
-    if (!trace.balanced || !balanced_trial(&trial) || trial.status != MESH_OK || audit.depth || audit.held || audit.pending ||
+    if (!trace.balanced || !balanced_trial(&trial) || trial.status != MESH_OK ||
+        audit.depth || audit.held || audit.pending || audit.expecting ||
+        audit.gates != trace.count || audit.capacity != trace.maximum_capacity || audit.capacity < audit.committed ||
         audit.committed != trial.usage.charged_work || audit.scoped != trial.work.scoped_work ||
         audit.peak != trial.work.peak_reserved_work || audit.issued != trial.work.issued_work ||
         audit.released != trial.work.released_work || audit.fingerprint != trial.debit_fingerprint)
@@ -159,6 +199,8 @@ static void recount_fixture(const Fixture *fixture, const char *variant, uint64_
     fputs(",\"variant\":", stdout);
     print_string(variant);
     print_operands(fixture);
+    printf(",\"structural\":%zu,\"structural_visits\":%zu,\"unpriced_visits\":%zu",
+           audit.structural, audit.structural_visits, audit.unpriced_visits);
     print_trial("success", &trial);
     fputs(",\"result\":", stdout);
     print_info(fixture->replay_meta);

@@ -169,8 +169,13 @@ MeshApiStatus mesh_field_wrapper_import(MeshContext *c, const void *data, size_t
         return s;
     mesh_api_work_stage(c, "field component storage");
     MeshValue *v = NULL;
-    if (s == MESH_OK)
+    if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(c))
+            mesh_recount_expected((m.info.stored_bytes - sizeof(Field)) / sizeof(Component));
+#endif
         s = visit(c, x->component_count);
+    }
     if (s == MESH_OK)
         s = mesh_native_new(c, &m, bytes, &v);
     if (s != MESH_OK)

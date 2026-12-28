@@ -57,6 +57,14 @@ MeshApiStatus mesh_structured_numeric_small_solve(MeshContext *ctx, MeshDomain d
         if (pivot == n)
             return MESH_GUARANTEE;
         if (pivot != k) {
+#ifdef MESH_BENCH_RECOUNT
+            if (mesh_api_v2(ctx)) {
+                size_t swaps = 0;
+                for (size_t j = 0; j < n; ++j)
+                    ++swaps;
+                mesh_recount_expected(swaps);
+            }
+#endif
             s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, n) : MESH_OK;
             if (s != MESH_OK)
                 return s;

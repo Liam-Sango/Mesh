@@ -12,12 +12,16 @@ if __package__ in (None, ""):
 
 from inventory.catalogue import read_json, require, unique_object
 from registrations.phase_sweep import fingerprint, key
-from registrations.work_contracts import enrollment_costs
+from registrations.work_contracts import records
 from registrations.report import oracle, programs, select, unsigned, validate
 from reporting.evidence import provenance, publish
 
 
 PRIMITIVES = ("multiplies", "divisions", "shifts", "linear_limb_ops", "limb_passes")
+
+
+PRICES = (*PRIMITIVES, "repriced", "structural", "structural_visits", "unpriced_visits")
+TOTALS = ("charged", *PRICES, "enrollment_units", "unrepriced")
 
 
 def verify(row, reference):
@@ -29,19 +33,23 @@ def verify(row, reference):
                         ("peak", "peak_reserved"), ("issued", "reserved_units"),
                         ("released", "released_units"), ("debits", "debit_fingerprint")):
         require(row[field] == trial[name], f"changed {name}")
-    require(all(unsigned(row[name]) for name in ("opened", *PRIMITIVES, "repriced")),
+    require(all(unsigned(row.get(name)) for name in ("opened", *PRICES)),
             "invalid recount totals")
     require(sum(row[k] for k in PRIMITIVES) <= row["repriced"] <= row["charged"] and
             bool(row["repriced"]) == any(row[k] for k in PRIMITIVES) and
             (row["opened"] or not row["issued"]) and
             row["issued"] == row["released"] + row["scoped"], "unbalanced recount")
-    sites, total = set(), 0
+    sites, total, events = set(), 0, 0
     for path, line, visits, units, maximum in row["sites"]:
         require(isinstance(path, str) and path and all(unsigned(x) for x in (line, visits, units, maximum))
                 and line and visits and maximum <= units <= visits * maximum
                 and (path, line) not in sites, "invalid debit site")
         sites.add((path, line))
         total += units
+        events += visits
+    require(events == sum(row[k] for k in PRIMITIVES) + row["structural_visits"] + row["unpriced_visits"],
+            "missing or duplicated debit visits")
+    require(not row["structural"] or row["structural_visits"], "missing structural visits")
     require(total == row["charged"], "missing or duplicated site work")
 
 
@@ -98,31 +106,38 @@ def verify_enrollment(row, expected, lines):
         require(seen.get(line) == ((count, count * price, price) if count else None),
                 f"{key(row)}: incorrect enrollment charge")
     row["enrollment_units"] = expected["units"]
-    row["unrepriced"] = row["charged"] - row["repriced"] - row["enrollment_units"]
-    require(row["unrepriced"] >= 0, "overlapping price coverage")
+    row["unrepriced"] = row["charged"] - row["repriced"] - row["structural"] - row["enrollment_units"]
+    require(row["unpriced_visits"] == expected["visits"] + expected["right_edges"],
+            f"{key(row)}: unexpected unpriced debit visits")
+    require(row["unrepriced"] == 0, f"{key(row)}: missing or overlapping price coverage")
 
 
-def summarize(cases):
+def summarize(cases, contracts):
     """Retain separate observed maxima for every registration and its residual."""
     grouped = defaultdict(list)
     for row in cases:
         grouped[row["pin"]].append(row)
     summary = {}
     for pin, rows in sorted(grouped.items()):
-        totals = {k: sum(r[k] for r in rows) for k in ("charged", "repriced", "enrollment_units", "unrepriced", *PRIMITIVES)}
+        totals = {k: sum(r[k] for r in rows) for k in TOTALS}
         gates = [r["capacity_witness"] for r in rows]
         observed = max(g["committed"] + g["required"] for g in gates)
+        contract = contracts[pin]
+        witness = next(r for r in rows if sum(r["capacity_witness"][k] for k in ("committed", "required")) == observed)
         summary[pin] = dict(cases=len(rows), totals=totals, maximum_observed_capacity=observed,
+                            capacity_case={k: witness[k] for k in ("source", "shape", "variant", "capacity_witness")},
+                            contract={k: contract[k] for k in ("operation", "source", "dispatch", "bound_notes",
+                                                              "proof_dependencies", "review")},
                             maximum_observed_charge=max(r["charged"] for r in rows),
                             distinct_sites=len({(s[0], s[1]) for r in rows for s in r["sites"]}))
     return summary
 
 
 def run(directory, evidence):
-    result = dict(schema="mesh.work-recount.v1", provenance=provenance(Path(__file__), sys.argv),
+    result = dict(schema="mesh.work-recount.v2", provenance=provenance(Path(__file__), sys.argv),
                   sites=["source", "line", "visits", "total", "maximum"], binaries={}, policies={})
     pins = select()
-    costs = enrollment_costs(sorted(pins))
+    contracts = {r["implementation"]: r for r in records()}
     lines = enrollment_sites()
     previous = None
     for policy in ("guaranteed", "incremental"):
@@ -136,20 +151,21 @@ def run(directory, evidence):
             digest, rows = capture(directory, source, group, report)
             require(result["binaries"].setdefault(source, digest) == digest, "different builds across policies")
             for row in rows:
-                verify_enrollment(row, costs[row["pin"]], lines)
+                verify_enrollment(row, contracts[row["pin"]]["enrollment"], lines)
             cases.extend(rows)
         require(len(cases) == 2737 and {r["pin"] for r in cases} == set(pins), "incomplete recount")
-        totals = {k: sum(r[k] for r in cases) for k in ("charged", "repriced", "enrollment_units", "unrepriced", *PRIMITIVES)}
+        totals = {k: sum(r[k] for r in cases) for k in TOTALS}
         prices = {(r["source"], *key(r), tuple(r["operand_exports"])):
-                  tuple(r[k] for k in (*PRIMITIVES, "repriced")) for r in cases}
+                  tuple(r[k] for k in PRICES) for r in cases}
         require(len(prices) == len(cases), "duplicate case")
         if previous is not None:
             require(prices.keys() == previous.keys(), "policy cases changed")
             result["policy_price_differences"] = sum(previous[k] != prices[k] for k in prices)
+            require(not result["policy_price_differences"], "tariffs differ between policies")
         previous = prices
         require(all(totals[k] for k in PRIMITIVES), "missing arithmetic hook coverage")
         result["policies"][policy] = dict(baseline=fingerprint(path), cases=cases, totals=totals,
-                                          registrations=summarize(cases))
+                                          registrations=summarize(cases, contracts))
         print(policy, len(pins), "registrations", len(cases), "cases", totals, flush=True)
         del report
     return result

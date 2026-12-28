@@ -152,9 +152,12 @@ MeshApiStatus mesh_discrete_probe_product(const MeshBuiltinRoute *r, const MeshM
     }
     if (r->output == MESH_KIND_CP)
         bits = 1;
+    /* An intersection can exhaust either sorted stream. Output storage
+     * stays bounded by the left capacity even when the right is larger. */
+    const size_t scan = r->input_count == 2 ? in[1]->layout[MESH_SET_CAPACITY] : cap;
     if (!mesh_num_bound(MESH_DOMAIN_NAT, bits, &work, &scratch) || !mesh_api_mul_size(work, n + 1, &work) ||
         !mesh_api_add_size(work, bytes, &work) || !mesh_api_add_size(work, cap, &work) ||
-        !mesh_api_mul_size(cap, map ? cap : 1, &bits) || !mesh_api_add_size(work, bits, &work) ||
+        !mesh_api_mul_size(scan, map ? cap : 1, &bits) || !mesh_api_add_size(work, bits, &work) ||
         !mesh_api_add_size(work, 4096, &work) || !mesh_api_mul_size(bytes, 2, &bytes) ||
         !mesh_api_add_size(scratch, bytes, &scratch) || !mesh_api_add_size(scratch, 4096, &scratch))
         return MESH_RANGE;

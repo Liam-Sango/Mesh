@@ -44,6 +44,9 @@ MeshApiStatus mesh_instances_import(MeshContext *c, const void *data, size_t siz
     m.layout[MESH_INSTANCE_GROUPS] = x->group_count;
     m.info.domain = first->meta.info.domain;
     m.info.guarantee = first->meta.info.guarantee;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_expected(m.info.stored_bytes / sizeof(Group));
+#endif
     MeshApiStatus s = mesh_api_charge(c, x->group_count);
     MeshValue *v = NULL;
     if (s == MESH_OK)
@@ -88,6 +91,23 @@ MeshApiStatus mesh_instances_import(MeshContext *c, const void *data, size_t siz
         mesh_value_release(v);
     return s;
 }
+#ifdef MESH_BENCH_RECOUNT
+static size_t instance_merge_price(MeshDomain domain, size_t bits, size_t count)
+{
+    size_t scalar = 256;
+    if (domain != MESH_DOMAIN_INTERVAL && domain != MESH_DOMAIN_BOOL && domain != MESH_DOMAIN_GF2) {
+        const size_t words = (bits >> 5) + 2;
+        const bool rational = domain == MESH_DOMAIN_Q || domain == MESH_DOMAIN_MINPLUS;
+        scalar = 48 * words * words;
+        if (rational && bits >= 26)
+            scalar = bits < 32 ? 224 : scalar + 128 * bits * words;
+    }
+    /* Lower and upper endpoints in three dimensions, with one comparison and
+     * one copy allowed per endpoint, plus per-group overhead. */
+    return count * (512 + 2 * 3 * 2 * scalar);
+}
+#endif
+
 static const MeshBuiltinRoute *hull_route(void)
 {
     for (size_t i = 0; i < mesh_structured_fields_module.route_count; ++i)
@@ -143,6 +163,10 @@ MeshApiStatus mesh_instances_run(MeshContext *c, const MeshBuiltinRoute *r, cons
         !mesh_api_mul_size(sw, 12, &work) || !mesh_api_add_size(work, 512, &work) ||
         !mesh_api_mul_size(work, im[0]->layout[MESH_INSTANCE_GROUPS], &work))
         return MESH_RANGE;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_expected(instance_merge_price(m.info.domain, m.info.coefficient_bits_upper,
+                                             im[0]->info.stored_bytes / sizeof(Group)));
+#endif
     s = mesh_api_charge(c, work);
     MeshValue *result = NULL, *hull = NULL;
     if (s == MESH_OK)

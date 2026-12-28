@@ -919,6 +919,15 @@ MeshApiStatus mesh_tensor_run_mpo_transfer(MeshContext *ctx, const MeshValue *co
         if (s != MESH_OK)
             goto done;
         const size_t used = lu * lo * lv;
+#ifdef MESH_BENCH_RECOUNT
+        if (metered) {
+            size_t slots = 0;
+            for (size_t i = 0; i < mesh_tensor_ranks(u)[k]; ++i)
+                for (size_t j = 0; j < mesh_tensor_mpo_ranks(op)[k]; ++j)
+                    slots += (size_t)mesh_tensor_ranks(v)[k];
+            mesh_recount_expected(slots);
+        }
+#endif
         s = tensor_step(ctx, used);
         if (s != MESH_OK)
             goto done;

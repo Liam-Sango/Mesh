@@ -178,6 +178,10 @@ static MeshApiStatus compute(DensePoly *p, const MeshBuiltinRoute *route, const 
     const MeshNum *data;
     POLY_TRY(poly_view(p, in[build ? 0 : 1], &data));
     if (build) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(p->ctx))
+            mesh_recount_expected(meta->info.stored_bytes / sizeof(MeshNum));
+#endif
         POLY_TRY(poly_visit(p->ctx, meta->info.terms_upper)); /* release visits */
         POLY_TRY(mesh_native_new(p->ctx, meta, meta->info.stored_bytes, value));
         MeshNum *tree = (*value)->data.native.payload;

@@ -274,9 +274,16 @@ static bool same_text(const char *a, const char *b)
     return a == b || (a && b && !strcmp(a, b));
 }
 
+#ifdef MESH_BENCH_RECOUNT
+static void recount_gate(size_t committed, size_t work);
+#endif
+
 static bool observe_gate(void *user, const MeshWorkLedger *ledger,
                          const char *gate, size_t committed, size_t work)
 {
+#ifdef MESH_BENCH_RECOUNT
+    recount_gate(committed, work);
+#endif
     PhaseSweep *sweep = user;
     const size_t index = sweep->count++;
     const WorkGate event = {gate, ledger->phase, ledger->node, committed, work,

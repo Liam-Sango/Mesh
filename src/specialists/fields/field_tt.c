@@ -161,8 +161,13 @@ static void *array(MeshContext *ctx, size_t count, size_t width, MeshApiStatus *
     *s = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, bytes);
     if (*s == MESH_OK)
         *s = mesh_api_alloc(ctx, bytes, &out);
-    if (*s == MESH_OK)
+    if (*s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected((count * width - 1) / 4 + 1);
+#endif
         *s = visit(ctx, mesh_api_byte_work(bytes));
+    }
     if (*s == MESH_OK)
         memset(out, 0, bytes);
     else {
@@ -172,10 +177,16 @@ static void *array(MeshContext *ctx, size_t count, size_t width, MeshApiStatus *
     return out;
 }
 
-static MeshNum *number_array(MeshContext *ctx, size_t count, MeshApiStatus *s)
+static MeshNum *number_array(MeshContext *ctx, size_t rows, size_t columns, MeshApiStatus *s)
 {
-    if (*s == MESH_OK)
+    const size_t count = rows * columns;
+    if (*s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(columns * rows);
+#endif
         *s = visit(ctx, count);
+    }
     return array(ctx, count, sizeof(MeshNum), s);
 }
 
@@ -222,7 +233,7 @@ static MeshApiStatus prepare(MeshContext *ctx, MeshDomain d, Prepared *p, const 
     p->removed = array(ctx, n, sizeof *p->removed, &s);
     p->offset = array(ctx, n, sizeof *p->offset, &s);
     if (query->axes && query->axes->as.u64_list.length)
-        p->summed = number_array(ctx, tt->coefficient_count, &s);
+        p->summed = number_array(ctx, tt->coefficient_count, 1, &s);
     if (s != MESH_OK)
         return s;
     for (size_t k = 0; query->axes && k < query->axes->as.u64_list.length; ++k) {
@@ -299,8 +310,13 @@ static MeshApiStatus sample(MeshContext *ctx, MeshDomain d, const Prepared *p, c
         }
         /* Only the current left bond is populated. Clearing the maximum
          * rank at every axis can exceed a bound based on core lengths. */
-        if (s == MESH_OK)
+        if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+            if (mesh_api_v2(ctx))
+                mesh_recount_expected((size_t)tt->ranks[i]);
+#endif
             s = visit(ctx, left);
+        }
         if (s != MESH_OK)
             break;
         clear(ctx, a, left);
@@ -354,8 +370,8 @@ static MeshApiStatus sample_output(MeshContext *ctx, const MeshMetadata *meta, c
         }
     }
     mesh_api_work_stage(ctx, "TT field sampling");
-    MeshNum *a = number_array(ctx, rank, &s);
-    MeshNum *b = number_array(ctx, rank, &s);
+    MeshNum *a = number_array(ctx, rank, 1, &s);
+    MeshNum *b = number_array(ctx, rank, 1, &s);
     uint64_t *coordinates = points ? NULL : array(ctx, query->kept, sizeof *coordinates, &s);
     MeshValue *result = NULL;
     MeshNum *values;
@@ -395,13 +411,23 @@ static MeshApiStatus sample_output(MeshContext *ctx, const MeshMetadata *meta, c
 }
 
 static MeshApiStatus gap(MeshContext *ctx, MeshDomain d, const Prepared *p, size_t first, size_t end,
-                         size_t square, MeshNum *a, MeshNum *b, MeshNum **out)
+                         size_t rank, MeshNum *a, MeshNum *b, MeshNum **out)
 {
+    const size_t square = rank * rank;
     const MeshTensorTrainView *tt = &p->train;
     const size_t rows = (size_t)tt->ranks[first];
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx))
+        mesh_recount_expected(rank * rank);
+#endif
     MeshApiStatus s = visit(ctx, square);
-    if (s == MESH_OK)
+    if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(rank * rank);
+#endif
         s = visit(ctx, square);
+    }
     if (s != MESH_OK)
         return s;
     clear(ctx, a, square);
@@ -423,8 +449,13 @@ static MeshApiStatus gap(MeshContext *ctx, MeshDomain d, const Prepared *p, size
                 }
             }
         }
-        if (s == MESH_OK)
+        if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+            if (mesh_api_v2(ctx))
+                mesh_recount_expected(rank * rank);
+#endif
             s = visit(ctx, square);
+        }
         if (s != MESH_OK)
             break;
         clear(ctx, a, square);
@@ -441,9 +472,23 @@ static MeshApiStatus new_train(MeshContext *ctx, const MeshMetadata *meta, const
                                const uint64_t *dims, const uint64_t *ranks, MeshValue **out,
                                MeshNum **cells)
 {
+#ifdef MESH_BENCH_RECOUNT
+    const size_t axes = meta->layout[MESH_TRAIN_AXES];
+    size_t entries = 0;
+    if (mesh_api_v2(ctx)) {
+        for (size_t i = 0; i < axes; ++i)
+            entries += (size_t)(ranks[i] * dims[i] * ranks[i + 1]);
+        mesh_recount_expected(axes ? entries : 1);
+    }
+#endif
     MeshApiStatus s = visit(ctx, meta->layout[MESH_TRAIN_CELLS]);
-    if (s == MESH_OK)
+    if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(6 * axes + 2);
+#endif
         s = visit(ctx, 2 * (3 * meta->layout[MESH_TRAIN_AXES] + 1));
+    }
     if (s == MESH_OK)
         s = mesh_tensor_tt_new(ctx, meta, ids, dims, ranks, out, cells);
     return s;
@@ -457,8 +502,8 @@ static MeshApiStatus project_scalar(MeshContext *ctx, const MeshMetadata *meta, 
     MeshValue *value = NULL;
     MeshNum *coefficient = NULL;
     MeshApiStatus s = new_train(ctx, meta, NULL, NULL, &one, &value, &coefficient);
-    MeshNum *a = number_array(ctx, rank, &s);
-    MeshNum *b = number_array(ctx, rank, &s);
+    MeshNum *a = number_array(ctx, rank, 1, &s);
+    MeshNum *b = number_array(ctx, rank, 1, &s);
     if (s == MESH_OK)
         s = sample(ctx, d, p, NULL, a, b, coefficient);
     free_nums(ctx, a, rank);
@@ -483,9 +528,9 @@ static MeshApiStatus project(MeshContext *ctx, const MeshMetadata *meta, const P
     uint64_t *dims = array(ctx, kept, sizeof *dims, &s);
     uint64_t *ranks = array(ctx, kept + 1, sizeof *ranks, &s);
     size_t *old = array(ctx, kept, sizeof *old, &s);
-    MeshNum *a = number_array(ctx, square, &s);
-    MeshNum *b = number_array(ctx, square, &s);
-    MeshNum *tail = number_array(ctx, rank, &s);
+    MeshNum *a = number_array(ctx, rank, rank, &s);
+    MeshNum *b = number_array(ctx, rank, rank, &s);
+    MeshNum *tail = number_array(ctx, rank, 1, &s);
     MeshValue *value = NULL;
     size_t count = 0, output_rank = 1;
     if (s != MESH_OK)
@@ -517,7 +562,7 @@ static MeshApiStatus project(MeshContext *ctx, const MeshMetadata *meta, const P
         s = new_train(ctx, &actual, ids, dims, ranks, &value, &result);
     const size_t suffix = old[kept - 1] + 1;
     if (s == MESH_OK)
-        s = gap(ctx, d, p, suffix, tt->axis_count, square, a, b, &carry);
+        s = gap(ctx, d, p, suffix, tt->axis_count, rank, a, b, &carry);
     for (size_t i = 0; s == MESH_OK && i < tt->ranks[suffix]; ++i)
         s = mesh_num_copy(ctx, &carry[i], &tail[i]);
 
@@ -529,7 +574,7 @@ static MeshApiStatus project(MeshContext *ctx, const MeshMetadata *meta, const P
         const size_t left = (size_t)tt->ranks[k], right = (size_t)tt->ranks[k + 1];
         const size_t nl = (size_t)ranks[j], nr = (size_t)ranks[j + 1], dim = (size_t)dims[j];
         const MeshNum *source = tt->coefficients + p->offset[k];
-        s = gap(ctx, d, p, first, k, square, a, b, &carry);
+        s = gap(ctx, d, p, first, k, rank, a, b, &carry);
         for (size_t l = 0; s == MESH_OK && l < nl; ++l) {
             for (size_t x = 0; s == MESH_OK && x < dim; ++x) {
                 for (size_t r = 0; s == MESH_OK && r < right; ++r) {

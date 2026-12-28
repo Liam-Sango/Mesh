@@ -90,6 +90,18 @@ def enrollment_costs(pins):
     return costs
 
 
+def bound_notes(pin, source):
+    """Resolve bridge and native dependencies separately, even for shared kernels."""
+    group = source.parent.name
+    group = {"fields": "field", "process": "simulation", "core": "legacy"}.get(group, group)
+    notes = ["planner-work-bounds", "scalar-work-bounds", group + "-tariffs"]
+    if pin.startswith("B") and group != "legacy":
+        notes.append("legacy-tariffs")
+    paths = [f"docs/development/{note}.md" for note in notes]
+    require(all((ROOT / path).is_file() for path in paths), f"{pin}: missing bound notes")
+    return paths
+
+
 def records():
     registry = select()
     designs = catalogue(registry, GRIDS)
@@ -111,7 +123,7 @@ def records():
                    operation=entry["operation"], inputs=entry["inputs"], output=entry["output"],
                    guarantee=entry["guarantee"], semantics=entry["contract"],
                    source=source.relative_to(ROOT).as_posix(),
-                   dispatch=dispatch[pin], enrollment=enrollment[pin],
+                   dispatch=dispatch[pin], enrollment=enrollment[pin], bound_notes=bound_notes(pin, source),
                    policies=["guaranteed", "incremental"],
                    phases=["signature and conversion checks", "runtime probe",
                            PHASES.get(owner, "native kernel"), "validate and publish"],

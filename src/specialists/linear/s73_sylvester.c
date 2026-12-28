@@ -206,6 +206,13 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshApiStatus s = probe(route, in, req, &meta, &bound);
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
+#ifdef MESH_BENCH_RECOUNT
+    if (s == MESH_OK) {
+        const size_t a = meta.kind == MESH_KIND_SYLVESTER ? meta.layout[0] : in[0]->layout[0];
+        mesh_recount_expected(meta.kind == MESH_KIND_SYLVESTER
+                                  ? a * (a + a + a + 1) : a * in[1]->layout[0]);
+    }
+#endif
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, meta.info.terms_upper);
     if (s != MESH_OK)

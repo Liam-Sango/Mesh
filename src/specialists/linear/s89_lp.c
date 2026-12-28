@@ -44,6 +44,13 @@ static MeshApiStatus lp_plan(MeshContext *ctx, const MeshMetadata *problem,
         return MESH_RANGE;
     const size_t m = (n - 2 * d) / (d + 1), rows = m + 2 * d;
     size_t bases = 1;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx)) {
+        const size_t binomial_update = 12;
+        const size_t euclid_iteration = 3;
+        mesh_recount_expected(d * (binomial_update + euclid_iteration * 2 * sizeof(size_t) * CHAR_BIT));
+    }
+#endif
     MeshApiStatus status = dense_visit(ctx, d * BASIS_COUNT_STEP_WORK);
     if (status != MESH_OK)
         return status;
@@ -224,6 +231,25 @@ MeshApiStatus mesh_lp_solve(MeshContext *ctx, const MeshLpPlan *plan, const Mesh
 {
     const size_t d = plan->dimension;
     const MeshNum *data;
+#ifdef MESH_BENCH_RECOUNT
+    const size_t data_cells = problem->meta.layout[MESH_VECTOR_LENGTH];
+    size_t expected;
+    if (data_cells == 2 * d) {
+        expected = 6 * data_cells;
+    } else {
+        const size_t general = (data_cells - 2 * d) / (d + 1);
+        const size_t rows = general + d + d;
+        size_t combinations = 1;
+        for (size_t i = 1; i <= d; ++i) {
+            const size_t divisor = (size_t)mesh_num_gcd_u64(combinations, i);
+            combinations = (combinations / divisor) * ((rows - d + i) / (i / divisor));
+        }
+        const size_t augmented = d * (d + 1);
+        const size_t per_basis = 2 * (rows * (d + 1) + augmented * (d + 1) + d + d + 2);
+        expected = data_cells + combinations * per_basis;
+    }
+    mesh_recount_expected(expected);
+#endif
     MeshApiStatus s = mesh_api_charge(ctx, plan->steps);
     if (s == MESH_OK)
         s = dense_entries(problem, &data);

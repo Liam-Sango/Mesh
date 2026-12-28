@@ -591,6 +591,10 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
         s = mesh_api_alloc(ctx, selection_bytes, (void **)&selection);
         if (s != MESH_OK)
             goto done;
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(selection_bytes / sizeof *selection);
+#endif
         s = tensor_step(ctx, n);
         if (s != MESH_OK)
             goto done;
@@ -711,6 +715,10 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
                 }
             }
         }
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(ctx))
+            mesh_recount_expected(mesh_tensor_ranks(v)[k]);
+#endif
         s = tensor_step(ctx, left);
         if (s != MESH_OK)
             goto done;

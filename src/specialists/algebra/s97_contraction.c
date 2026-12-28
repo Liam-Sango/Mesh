@@ -326,6 +326,12 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         return s;
     const size_t n = p.n, bytes = (p.cells - 20) * sizeof(MeshNum);
     const MeshNum *data, *box;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx)) {
+        const size_t entries = in[0]->layout[MESH_VECTOR_LENGTH] + in[1]->layout[MESH_VECTOR_LENGTH];
+        mesh_recount_expected(entries + (p.rows + n) * (n * n));
+    }
+#endif
     s = mesh_api_charge(ctx, (p.rows + n) * (n + 2) + p.rows * n * n + n * n * n);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &data);

@@ -207,11 +207,20 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
     MeshValue *v = NULL;
     if (axisbytes)
         s = mesh_api_alloc(c, axisbytes, (void **)&array);
-    if (s == MESH_OK && factorbytes)
+    if (s == MESH_OK && factorbytes) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(c))
+            mesh_recount_expected(rank * sum);
+#endif
         s = visit(c, count);
+    }
     if (s == MESH_OK && factorbytes) {
         s = mesh_api_alloc(c, factorbytes, (void **)&factors);
         if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+            if (mesh_api_v2(c))
+                mesh_recount_expected((rank * sum * sizeof(MeshNum) - 1) / 4 + 1);
+#endif
             s = visit(c, mesh_api_byte_work(factorbytes));
             if (s != MESH_OK) {
                 mesh_api_free(c, factors, factorbytes);
@@ -290,10 +299,20 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
         mesh_num_clear(c, &local);
         mesh_num_clear(c, &scale);
     }
-    if (s == MESH_OK)
+    if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(c))
+            mesh_recount_expected((n - k) * (2 * sizeof(uint64_t) / 4));
+#endif
         s = visit(c, mesh_api_byte_work(axisbytes));
-    if (s == MESH_OK)
+    }
+    if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(c))
+            mesh_recount_expected(rank * sum);
+#endif
         s = visit(c, count);
+    }
     if (s == MESH_OK)
         s = mesh_separated_cp_new(c, &m, array, array ? array + n - k : NULL, factors, &v);
     if (s == MESH_OK) {
@@ -460,10 +479,18 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
         goto done;
     }
     if (sb) {
+#ifdef MESH_BENCH_RECOUNT
+        if (mesh_api_v2(c))
+            mesh_recount_expected(im[0]->layout[MESH_PRODUCT_TERMS]);
+#endif
         s = visit(c, rank);
         if (s == MESH_OK)
             s = mesh_api_alloc(c, sb, (void **)&scale);
         if (s == MESH_OK) {
+#ifdef MESH_BENCH_RECOUNT
+            if (mesh_api_v2(c))
+                mesh_recount_expected((rank * sizeof(MeshNum) - 1) / 4 + 1);
+#endif
             s = visit(c, mesh_api_byte_work(sb));
             if (s != MESH_OK) {
                 mesh_api_free(c, scale, sb);

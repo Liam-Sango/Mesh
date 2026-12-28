@@ -449,6 +449,18 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         uint64_t *ranks = NULL;
         MeshNum *space = NULL;
         s = mesh_tensor_tt_view(in, &a);
+#ifdef MESH_BENCH_RECOUNT
+        if (s == MESH_OK) {
+            /* The proposal reserves one maximum-rank workspace for every core. */
+            const size_t ceiling = in->meta.info.rank_upper;
+            size_t envelopes = 0;
+            for (size_t k = 0; k < a.axis_count; ++k) {
+                const size_t core = (size_t)a.ranks[k] * a.arities[k] * a.ranks[k + 1];
+                envelopes += ceiling * (core + ceiling * ceiling);
+            }
+            mesh_recount_expected(envelopes * 4096);
+        }
+#endif
         if (s == MESH_OK)
             s = mesh_api_charge(ctx, ws.charge);
         if (s == MESH_OK)

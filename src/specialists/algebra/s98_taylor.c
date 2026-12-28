@@ -282,6 +282,14 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     Flow f = {.ctx = ctx, .n = meta[0]->layout[MESH_VECTOR_LENGTH] - 3,
               .m = meta[1]->layout[MESH_VECTOR_LENGTH], .bits = result.info.coefficient_bits_upper};
     const MeshNum *state = NULL;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx)) {
+        const MeshAttr *steps = mesh_native_attr(req, "steps", MESH_ATTR_U64);
+        const size_t cells = f.n + 3 + f.m;
+        const size_t pass_work = cells * (f.m > 3 ? 128u : 32u);
+        mesh_recount_expected(pass_work + pass_work * (size_t)steps->as.u64);
+    }
+#endif
     f.status = mesh_api_charge(ctx, visits);
     if (f.status == MESH_OK)
         f.status = dense_entries(in[0], &state);

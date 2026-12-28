@@ -367,6 +367,60 @@ static void check_interval_stencil_bridge(void)
     puts("registration_oracle S47.grid.rayleigh.v1 inputs=7,7 domain=7 case=interval-rayleigh-corners checks=4");
 }
 
+static void check_rayleigh_distinct_axis_denominators(void)
+{
+    const MeshContextConfigV2 config = {
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION, .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2, .work_policy = MESH_WORK_GUARANTEED, .work_limit = SIZE_MAX,
+    };
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    const uint32_t one = 1, p = 65537, q = 65539;
+    const MeshNumberInput unit = {.numerator = {1, 1, &one}};
+    const MeshNumberInput weights[] = {
+        {.numerator = {1, 1, &one}, .denominator = {1, 1, &p}},
+        {.numerator = {1, 1, &one}, .denominator = {1, 1, &q}},
+    };
+    const uint64_t ids[] = {0, 1}, extents[] = {2, 2};
+    const int64_t offset = 0;
+    const MeshGridKernelAxis axes[] = {
+        {.axis_id = ids[0], .length = extents[0], .spacing = unit, .tap_count = 1,
+         .offsets = &offset, .weights = &weights[0]},
+        {.axis_id = ids[1], .length = extents[1], .spacing = unit, .tap_count = 1,
+         .offsets = &offset, .weights = &weights[1]},
+    };
+    const MeshGridKernelInput spec = {MESH_DOMAIN_Q, MESH_BOUNDARY_ZERO, 2, axes};
+    const MeshNumberInput factors[] = {unit, unit, unit, unit};
+    const MeshCpInput cp = {MESH_DOMAIN_Q, ids, extents, 2, 1, factors, 4};
+    MeshValue *grid = import(ctx, "linear.grid_stencil@1", &spec, sizeof spec);
+    MeshValue *vector = import(ctx, "function.cp@1", &cp, sizeof cp);
+    const MeshValue *inputs[] = {grid, vector};
+
+    MeshGraph *graph = NULL;
+    MeshNodeId input_nodes[2], output_node;
+    const MeshRequest rayleigh = {.operation_id = "linear.rayleigh"};
+    assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+    assert(mesh_graph_input(graph, 0, &input_nodes[0]) == MESH_OK);
+    assert(mesh_graph_input(graph, 1, &input_nodes[1]) == MESH_OK);
+    assert(mesh_graph_add(graph, &rayleigh, input_nodes, 2, &output_node) == MESH_OK);
+    assert(mesh_graph_set_outputs(graph, &output_node, 1) == MESH_OK);
+    MeshPlan *plan = NULL;
+    assert(mesh_plan_compile(ctx, graph, inputs, 2, NULL, &plan) == MESH_OK);
+    MeshValue *quotient = NULL;
+    assert(mesh_plan_run(ctx, plan, inputs, 2, &quotient, 1) == MESH_OK);
+    MeshBlob text = {0};
+    assert(mesh_value_export(ctx, quotient, "text/canonical", NULL, 0, &text) == MESH_OK);
+    assert(!strcmp(text.data, "131076/4295229443"));
+
+    mesh_blob_release(ctx, &text);
+    mesh_value_release(quotient);
+    mesh_plan_release(plan);
+    mesh_graph_release(graph);
+    mesh_value_release(vector);
+    mesh_value_release(grid);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 static void check_stencil_rank(MeshGridBoundary boundary, size_t cap)
 {
     const int factors[] = {1, -2, 2, 0, 1, 0, 1, -1, 2, 3, 2, 1, 1, -1, 2};

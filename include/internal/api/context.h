@@ -78,6 +78,7 @@ void mesh_api_free(MeshContext *ctx, void *data, size_t bytes);
  * registration harness and never contributes to the enforcement ledger. */
 MeshApiStatus mesh_recount_charge(MeshContext *ctx, size_t work, const char *file, unsigned line);
 #define mesh_api_charge(ctx, work) mesh_recount_charge((ctx), (work), __FILE__, __LINE__)
+void mesh_recount_expected(size_t expected);
 void mesh_recount_debit(size_t work, const char *file, unsigned line);
 void mesh_recount_scope(const MeshWorkScope *scope, size_t amount, bool opening);
 void mesh_recount_price(char primitive, size_t left, size_t right, size_t charged);

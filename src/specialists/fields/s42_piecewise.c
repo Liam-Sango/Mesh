@@ -103,6 +103,9 @@ MeshApiStatus mesh_piecewise_import(MeshContext *c, const void *data, size_t siz
     MeshApiStatus s = pw_meta(x->domain, x->cell_count, 0, 0, 0, &m);
     if (s != MESH_OK)
         return s;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_expected(1 + m.layout[PW_CELLS]);
+#endif
     s = mesh_api_charge(c, x->cell_count + 1);
     MeshValue *v = NULL;
     if (s == MESH_OK)

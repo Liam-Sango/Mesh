@@ -83,6 +83,7 @@ int main(void)
     check_stencil_bridge(MESH_BOUNDARY_PERIODIC);
     check_stencil_caps();
     check_interval_stencil_bridge();
+    check_rayleigh_distinct_axis_denominators();
     check_stencil_rank(MESH_BOUNDARY_ZERO, 5);
     check_stencil_rank(MESH_BOUNDARY_ZERO, 6);
     check_stencil_rank(MESH_BOUNDARY_PERIODIC, 5);

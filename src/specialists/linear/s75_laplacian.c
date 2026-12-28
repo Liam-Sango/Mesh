@@ -307,6 +307,9 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     size_t source = load ? anchor : (size_t)mesh_native_attr(req, "source", MESH_ATTR_U64)->as.u64;
     size_t sink = load ? anchor : (size_t)mesh_native_attr(req, "sink", MESH_ATTR_U64)->as.u64;
     MeshValue *rhs = NULL, *x = NULL;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_expected(net->factor->meta.layout[PATTERN_N] * 64 + 64);
+#endif
     s = mesh_api_charge(ctx, (n + 1) * 64);
     if (s == MESH_OK)
         s = make_load(ctx, load, anchor, source, sink, n, &rhs);

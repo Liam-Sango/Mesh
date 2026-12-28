@@ -331,6 +331,28 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshApiStatus s = plan(route, inputs, req, &meta, &bound, &traversal);
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
+#ifdef MESH_BENCH_RECOUNT
+    if (s == MESH_OK) {
+        size_t expected;
+        if (meta.kind == MESH_KIND_REDUCED) {
+            const size_t r = in[1]->meta.layout[MESH_MATRIX_COLUMNS];
+            const size_t stored = meta.info.stored_bytes / sizeof(MeshNum);
+            const size_t a = in[0]->meta.layout[MESH_CSR_NNZ];
+            const size_t v = in[1]->meta.layout[MESH_CSR_NNZ];
+            const size_t w = in[2]->meta.layout[MESH_CSR_NNZ];
+            expected = 32 * (stored + r * (a + v + w + w));
+        } else {
+            const size_t n = in[1]->meta.layout[MESH_VECTOR_LENGTH];
+            const size_t r = in[2]->meta.layout[MESH_VECTOR_LENGTH];
+            const size_t steps = (size_t)mesh_native_attr(req, "steps", MESH_ATTR_U64)->as.u64;
+            const size_t lifts = meta.kind == MESH_KIND_NUM_Q ? steps + 1
+                                : !strcmp(route->operation_id, "reduced.lift");
+            const size_t passes = n + r * (1 + steps * r + lifts * n);
+            expected = 32 * passes + r * sizeof(MeshNum) + r * sizeof(MeshNum);
+        }
+        mesh_recount_expected(expected);
+    }
+#endif
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, traversal);
     if (s != MESH_OK)

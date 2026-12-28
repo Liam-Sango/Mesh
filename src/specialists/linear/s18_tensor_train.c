@@ -292,6 +292,11 @@ MeshApiStatus mesh_tensor_publish_cell_bounds(MeshContext *ctx, MeshValue *value
     size_t bits = 0, retained;
     if (!mesh_api_add_size(sizeof *value, value->data.native.bytes, &retained))
         return MESH_RANGE;
+#ifdef MESH_BENCH_RECOUNT
+    const size_t header_bytes = (const unsigned char *)entries -
+                                (const unsigned char *)value->data.native.payload;
+    mesh_recount_expected((value->data.native.bytes - header_bytes) / sizeof *entries);
+#endif
     MeshApiStatus status = mesh_api_charge(ctx, count);
     if (status != MESH_OK)
         return status;
@@ -630,6 +635,14 @@ MeshApiStatus mesh_tensor_run_contract(MeshContext *ctx, const MeshValue *v, con
         if (s != MESH_OK)
             goto done;
         const size_t used = lv * lw;
+#ifdef MESH_BENCH_RECOUNT
+        if (metered) {
+            size_t slots = 0;
+            for (size_t i = 0; i < mesh_tensor_ranks(v)[k]; ++i)
+                slots += (size_t)mesh_tensor_ranks(w)[k];
+            mesh_recount_expected(slots);
+        }
+#endif
         s = tensor_step(ctx, used);
         if (s != MESH_OK)
             goto done;
@@ -1358,6 +1371,15 @@ MeshApiStatus mesh_tensor_run_tt_distribution(MeshContext *ctx, const MeshBuilti
     }
     if (metered)
         mesh_api_work_stage(ctx, "TT distribution result");
+#ifdef MESH_BENCH_RECOUNT
+    if (metered) {
+        size_t slots = 0;
+        for (size_t k = 0; k < n; ++k)
+            slots += mesh_tensor_dims(v)[k] * mesh_tensor_ranks(v)[k] * mesh_tensor_ranks(v)[k + 1];
+        const size_t words = 1 + n + n + n;
+        mesh_recount_expected((n ? slots : 1) + words * (sizeof(uint64_t) / 4));
+    }
+#endif
     s = tensor_step(ctx, count + mesh_api_byte_work((n * 3 + 1) * sizeof(uint64_t)));
     if (s != MESH_OK)
         goto done;

@@ -35,6 +35,10 @@ static void *array(MeshContext *ctx, size_t count, size_t width, MeshApiStatus *
         return NULL;
     }
     void *out = NULL;
+#ifdef MESH_BENCH_RECOUNT
+    if (mesh_api_v2(ctx))
+        mesh_recount_expected(count * width);
+#endif
     *status = mesh_api_charge(ctx, bytes);
     if (*status == MESH_OK)
         *status = mesh_api_alloc(ctx, bytes, &out);

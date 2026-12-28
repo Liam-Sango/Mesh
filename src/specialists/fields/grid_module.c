@@ -24,6 +24,9 @@ void *mesh_grid_array(MeshContext *ctx, size_t count, size_t width, MeshApiStatu
         return NULL;
     }
     void *storage = NULL;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_expected(count * width);
+#endif
     *status = mesh_api_charge(ctx, bytes);
     if (*status == MESH_OK)
         *status = mesh_api_alloc(ctx, bytes, &storage);
@@ -65,6 +68,10 @@ static MeshApiStatus import_kernel(MeshContext *ctx, MeshKind kind, const MeshGr
     size_t work;
     if (!mesh_api_mul_size(n, n, &work))
         return MESH_BUDGET;
+#ifdef MESH_BENCH_RECOUNT
+    /* A visit for each axis and two visits for each unordered pair. */
+    mesh_recount_expected(n + n * (n - 1));
+#endif
     MeshApiStatus status = mesh_api_charge(ctx, work);
     MeshMetadata meta = mesh_api_metadata(kind, sizeof(Kernel), n, n);
     meta.info.domain = spec->domain;
@@ -310,15 +317,15 @@ static MeshApiStatus kernel_probe(const MeshBuiltinRoute *route, const MeshMetad
             /* In each local Rayleigh quotient the common denominator of
              * the squared vector cancels. Lift the sum of local quotients
              * with at most two copies of each vector denominator and one
-             * copy of each stencil denominator. The local summand counts
-             * contribute at most sum + taps bits across the axes. */
+             * copy of each stencil denominator across all axes. The local
+             * summand counts contribute at most sum + total taps bits. */
             size_t axis_bits = 0;
             for (size_t axes = n ? n - 1 : 0; axes; axes >>= 1)
                 ++axis_bits;
-            if (!mesh_api_mul_size(bits, taps, &bits) ||
+            if (!mesh_api_mul_size(bits, a->info.terms_upper, &bits) ||
                 !mesh_api_mul_size(b->info.coefficient_bits_upper, sum, &temp) ||
                 !mesh_api_mul_size(temp, 2, &temp) || !mesh_api_add_size(bits, temp, &bits) ||
-                !mesh_api_add_size(bits, sum, &bits) || !mesh_api_add_size(bits, taps, &bits) ||
+                !mesh_api_add_size(bits, sum, &bits) || !mesh_api_add_size(bits, a->info.terms_upper, &bits) ||
                 !mesh_api_add_size(bits, axis_bits, &bits))
                 return MESH_BUDGET;
         } else if (!mesh_api_add_size(bits, b->info.coefficient_bits_upper, &bits) ||
@@ -328,7 +335,10 @@ static MeshApiStatus kernel_probe(const MeshBuiltinRoute *route, const MeshMetad
         if (route->output == MESH_KIND_NUM_Q) {
             if (b->layout[MESH_PRODUCT_TERMS] != 1)
                 return MESH_INVALID;
-            if (!mesh_api_add_size(sum, n, &temp) || !mesh_api_mul_size(temp, per, &operations))
+            /* Each tap contributes a multiply and an add. Each position
+             * adds two more products, and each axis divides and accumulates. */
+            if (!mesh_api_add_size(taps, 2, &temp) || !mesh_api_mul_size(temp, sum, &operations) ||
+                !mesh_api_add_size(operations, n, &operations) || !mesh_api_mul_size(operations, 2, &operations))
                 return MESH_BUDGET;
             cells = 0;
             *out = mesh_native_scalar_metadata(d, bits);
@@ -366,7 +376,8 @@ static MeshApiStatus kernel_probe(const MeshBuiltinRoute *route, const MeshMetad
         return status;
     if (!mesh_num_bound(d, bits, &per, &widths) || !mesh_api_mul_size(widths, 14, &widths) ||
         !mesh_api_add_size(cells, n, &temp) || !mesh_api_add_size(operations, temp, &operations) ||
-        !mesh_api_mul_size(operations, 4, &operations) || !mesh_api_mul_size(operations, per, &bound->work) ||
+        (route->output != MESH_KIND_NUM_Q && !mesh_api_mul_size(operations, 4, &operations)) ||
+        !mesh_api_mul_size(operations, per, &bound->work) ||
         !mesh_api_add_size(bound->work, scratch, &bound->work) ||
         !mesh_api_add_size(bound->work, out->retained_bytes, &bound->work) ||
         !mesh_api_add_size(bound->work, 1024, &bound->work) ||

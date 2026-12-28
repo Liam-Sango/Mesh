@@ -421,15 +421,18 @@ for this observer. Independent source-level tariff review remains necessary.
 
 Keep the ordinary policy captures from the commands above. Build a
 separate static fixture set using the same toolchain, architecture and
-optimization flags. Add the recount definition only to this second build.
+optimization flags. Prepare a fresh directory under the checkout's
+`build/` tree. The generator copies the current Git working files, including
+uncommitted edits, and inserts observers into that copy only.
 The instrumentation requires the registration probe and is unsuitable
 for installation, shared libraries or timing.
 
 ```sh
-make -j1 BUILD_DIR=build/recount \
-    CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -DMESH_BENCH_RECOUNT' \
+python3 benchmarks/registrations/price_build.py build/recount
+make -C build/recount -j1 BUILD_DIR=out \
+    CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -include audit.h -DMESH_BENCH_RECOUNT' \
     benchmark-pin-build
-python3 benchmarks/registrations/recount.py build/recount/benchmarks \
+python3 benchmarks/registrations/recount.py build/recount/out/benchmarks \
     --evidence build/pins --json build/pins/recount.json
 ```
 
@@ -454,8 +457,23 @@ for observed integer products, shifts, long divisions, linear limb
 operations and limb buffer passes. The separate `enrollment_units`
 subtotal uses the independently constructed registry search tree. Each
 prepared call must pay for the expected number of comparisons and right
-edges at the two corresponding sites. `unrepriced` includes direct and
-composite charges without a second pricing formula. It does not measure
-unbilled work. An omitted operation can escape both the debit trace and
-the pricing hooks. Neither a matching trace nor the maximum observed
-reservation proves a worst-case bound over all legal operands.
+edges at the two corresponding sites.
+
+The `mesh.work-recount.v2` report separates the `structural` subtotal
+from arithmetic and enrollment. The frozen `fixed_tariffs.tsv` records
+source path, line, helper and unit price. It was transcribed from the
+implementation and detects changes to those prices. Review any moved
+site against its caller before adjusting the table. The variable rules in
+`price_build.py` and the conditional C observers derive expected amounts
+from storage dimensions, metadata and runtime branches. They share some
+inputs with the implementation. A changed tariff needs a fresh capture.
+Do not regenerate the schedule from the build under test.
+
+Each accepted debit must have one observer, including zero-unit debits.
+Only the two registry sites are priced offline. The runner rejects nonzero
+`unrepriced`, unmatched visits, unbalanced prefixes and unequal policy
+subtotals. Each registration includes its dispatch record, work-bound
+notes and a witness for the largest observed admission requirement.
+A skipped operation can escape both the debit and its observer. These
+checks establish trace agreement on the prepared fixtures. They cannot
+establish that every loop is billed or that a maximum holds for unseen inputs.
