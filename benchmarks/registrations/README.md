@@ -109,8 +109,38 @@ that the capture is complete.
 
 ```sh
 python3 benchmarks/registrations/resources.py build/pins/all.json \
-  --json build/pins/resources.json --require-fit
+  --json build/pins/resources.json --require-fit --require-complete
 ```
+
+Use `--baseline old.json` to compare matching pin, source and shape keys.
+With a baseline, `--require-complete` also rejects missing or added fixtures.
+If an estimate changes the reported coefficient width, inspect unmatched
+shapes and use the paired timing comparator's `--compare-widths` option
+for unambiguous width changes.
+
+Each replay starts with prepared inputs and fresh work and emission counters.
+The following trials run outside the timing samples.
+
+| Trial | Work units | Live memory | Output |
+| --- | ---: | --- | --- |
+| `fixed` | Configured | Configured increment | Configured |
+| `work_only` | Configured | Unrestricted | Unrestricted |
+| `default_budget` | 100,000,000 | 256 MiB total | 16 MiB |
+| `high_capacity` | 1,000,000,000 | 512 MiB total | 64 MiB |
+
+The last two trials omit contexts already over the total live limit.
+These trials change only the three listed limits. They exclude setup work
+and do not simulate a full application session. The audit reports measured
+statuses separately from projections based on individual limits. Historical
+captures without these trials have projections only for the missing profiles.
+
+For each successful calibration, `work_units` includes `reserved_units`.
+The difference is charged directly. `inner_units` counts debits within
+reservations. The audit calls the balance `unspent_units`. It can cover
+fixed loop costs and stays charged. The admission gap instead compares the
+successful work threshold with the total charge. Neither quantity measures
+elapsed time. The audit groups these observations by registration, specialist,
+operation, source and scale.
 
 The audit validates the capture and checks that successful byte-boundary,
 work-boundary and combined-budget replays reproduce the original allocation,

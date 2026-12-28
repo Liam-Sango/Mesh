@@ -381,12 +381,37 @@ static MeshApiStatus divide_exact(MeshContext *ctx, const MeshInteger *n, const 
     return status;
 }
 
+static uint64_t short_magnitude(const MeshInteger *n)
+{
+    const uint32_t *p = digits(n);
+    return p[0] | (n->size == 2 ? (uint64_t)p[1] << 32 : 0);
+}
+
 static MeshApiStatus reduce_fraction(MeshContext *ctx, MeshNum *n)
 {
     if (!n->numerator.sign || is_one(&n->denominator))
         integer_clear(ctx, &n->denominator);
     if (!n->denominator.sign)
         return MESH_OK;
+    /* Each pair of Euclidean steps at least halves the smaller magnitude.
+     * Prepay 128 remainders and two exact divisions. A normalized two-limb
+     * value may still own a larger heap allocation after cancellation. */
+    if (n->numerator.size <= 2 && n->denominator.size <= 2) {
+        MeshApiStatus status = mesh_api_charge(ctx, 130);
+        if (status != MESH_OK)
+            return status;
+        const uint64_t num = short_magnitude(&n->numerator);
+        const uint64_t den = short_magnitude(&n->denominator);
+        const uint64_t gcd = mesh_num_gcd_u64(num, den);
+        const int sign = n->numerator.sign;
+        integer_clear(ctx, &n->numerator);
+        integer_clear(ctx, &n->denominator);
+        n->numerator = integer_u64(num / gcd);
+        n->numerator.sign = sign;
+        if (den != gcd)
+            n->denominator = integer_u64(den / gcd);
+        return MESH_OK;
+    }
     MeshInteger a = {0}, b = {0}, rem = {0};
     MeshApiStatus status = copy_integer(ctx, &n->numerator, &a);
     if (status == MESH_OK)
@@ -1024,7 +1049,11 @@ bool mesh_num_bound(MeshDomain domain, size_t bits, size_t *work, size_t *scratc
     size_t result, cost;
     if (!mesh_api_mul_size(words, words, &cost) || !mesh_api_mul_size(cost, 48, &result))
         return false;
-    if (rational_domain(domain)) {
+    /* For operands up to 31 bits even an unreduced cross-sum fits
+     * 2*31+1 bits. Three single-limb products (6 each), an addition
+     * (at most 11) and short reduction (130) fit the 192-unit floor.
+     * Keep the original scratch envelope for temporaries. */
+    if (rational_domain(domain) && bits > 31) {
         if (!mesh_api_mul_size(words, bits, &cost) || !mesh_api_mul_size(cost, 128, &cost) ||
             !mesh_api_add_size(result, cost, &result))
             return false;

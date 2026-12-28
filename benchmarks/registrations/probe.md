@@ -12,6 +12,13 @@ Each successful untimed trial checks public result metadata and internal layout,
 
 When invoked directly without environment overrides, the probe defaults to 50,000 work units, 65,536 live bytes above the resident baseline, and 65,536 emitted bytes. The report runner supplies its own limits, recorded in the report. Set the direct probe limits with `MESH_BENCH_WORK_CAP`, `MESH_BENCH_BYTE_CAP`, and `MESH_BENCH_OUTPUT_CAP`. The work and live-byte probes vary one ceiling at a time. They execute native calls at adjacent integer limits and record a successful admission and the lower refusal. Every trial records status, accounting, allocation calls and the limits supplied to the library. Observations are single JSON objects following `mesh_pin ` on stdout. Treat the observations as valid only after the oracle executable exits successfully.
 
+A complete current capture includes reservation and inner debit counters
+on each trial, a work-only replay and two total-budget profiles. The
+[resource audit](README.md#audit-resource-admission) describes their
+scope, including when starting residency prevents a profile replay.
+The validator accepts older captures without this block and rejects
+partial diagnostics within a capture.
+
 With a grid label the probe also exports the observed interval endpoints
 of enclosed scalar, tuple and numeric vector results. This inspection runs
 after timing. Each `memory_trial` executes independently with only the live

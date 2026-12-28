@@ -8,7 +8,9 @@ static void check_probability_bound(void) {
   }
   const MeshTtInput schema = {MESH_DOMAIN_Q, ids, dims, ranks, 2, coefficients, 4};
   const MeshRequest request = {.operation_id = "distribution.expectation"};
-  for (size_t cap = 41; cap <= 42; ++cap) {
+  /* Each train needs 1 + ceil(log2(6)) + ceil(log2(35)) + 2 = 12 bits.
+   * The paired numerator and single mass together need 36 bits. */
+  for (size_t cap = 35; cap <= 36; ++cap) {
     MeshConfig config = mesh_config_default();
     config.budget.work_units = 5000000;
     config.budget.max_coefficient_bits = cap;
@@ -20,7 +22,7 @@ static void check_probability_bound(void) {
     MeshValue *result = NULL;
     const char *pin = "S18.tt.expectation.v1";
     MeshApiStatus status = mesh_call_specialist(ctx, pin, &request, args, 2, NULL, &result);
-    if (cap == 41) {
+    if (cap == 35) {
       assert(status == MESH_BUDGET && !result);
     } else {
       /* Independent two-axis enumeration gives sum 2/7 and sum of squares 481/22050. */

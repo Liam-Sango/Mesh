@@ -42,6 +42,7 @@ typedef struct {
     MeshAccounting usage;
     size_t allocations;
     Caps caps;
+    size_t reserved, inner;
 } Trial;
 
 typedef struct {
@@ -118,6 +119,7 @@ static void reset_usage(const Fixture *fixture)
     MeshContext *ctx = fixture->ctx;
     ctx->emitted_bytes = 0;
     ctx->execution->usage.work = 0;
+    ctx->execution->reserved_total = ctx->execution->undebited_total = 0;
     ctx->execution->usage.peak_bytes = fixture->execution.usage.live_bytes;
 }
 
@@ -197,7 +199,9 @@ static Trial replay(const Fixture *fixture, Caps caps)
     reset(fixture, caps, &allocations);
     MeshValue *result = fixture->expected;
     const MeshApiStatus status = invoke(fixture, &result);
-    const Trial trial = {status, mesh_context_usage(fixture->ctx), allocations.calls, caps};
+    const MeshExecution *exec = fixture->ctx->execution;
+    const Trial trial = {status, mesh_context_usage(fixture->ctx), allocations.calls, caps,
+                         exec->reserved_total, exec->reserved_total - exec->undebited_total};
     if (mesh_context_diagnostic(fixture->ctx).code != status || trial.usage.charged_work > caps.work ||
         trial.usage.peak_bytes > caps.live || trial.usage.emitted_bytes > caps.output)
         fail(fixture, "trial diagnostics or limits");
@@ -242,6 +246,7 @@ static void reset_verification_budget(MeshContext *ctx)
     ctx->config.budget.output_bytes = extra;
     ctx->execution->limits = (MeshLimits){ctx->config.budget.work_units, live_limit};
     ctx->execution->usage.work = 0;
+    ctx->execution->reserved_total = ctx->execution->undebited_total = 0;
     ctx->emitted_bytes = 0;
 }
 
@@ -638,6 +643,7 @@ static void print_trial(const char *label, const Trial *trial)
 {
     printf(",\"%s\":{\"status\":", label);
     print_string(mesh_status_string(trial->status));
+    printf(",\"reserved_units\":%zu,\"inner_units\":%zu", trial->reserved, trial->inner);
     printf(",\"status_code\":%d,\"work_units\":%zu,\"live_bytes\":%zu,\"peak_bytes\":%zu,"
            "\"output_bytes\":%zu,\"alloc_calls\":%zu,\"work_limit\":%zu,\"live_limit\":%zu,\"output_limit\":%zu}",
            (int)trial->status, trial->usage.charged_work, trial->usage.live_bytes, trial->usage.peak_bytes,
@@ -734,6 +740,15 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     }
     check_cleanup(&fixture, NULL);
     const Trial fixed = replay(&fixture, fixed_caps);
+    const Trial work_only = cap_trial(&fixture, true, fixed_caps.work);
+    /* Total live caps include the prepared operands. Never run a context
+     * whose starting residency already exceeds its limit. */
+    const Caps profiles[] = {{100000000, 256u << 20, 16u << 20},
+                             {1000000000, 512u << 20, 64u << 20}};
+    Trial measured[2] = {0};
+    for (size_t i = 0; i < 2; ++i)
+        if (live <= profiles[i].live)
+            measured[i] = replay(&fixture, profiles[i]);
     if (fixed.status != MESH_OK && fixed.status != MESH_BUDGET)
         fail(&fixture, "fixed budget status");
     Trial work_admission, work_refusal, byte_admission, byte_refusal;
@@ -789,6 +804,10 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     printf(",\"memory_trial\":{\"executed\":%s,\"duration_ns\":%" PRIu64 ",\"limit\":%zu}",
            admitted == MESH_OK ? "true" : "false", duration, extra);
     print_trial("success", &success);
+    print_trial("work_only", &work_only);
+    for (size_t i = 0; i < 2; ++i)
+        if (live <= profiles[i].live)
+            print_trial(i ? "high_capacity" : "default_budget", &measured[i]);
     print_trial("fixed", &fixed);
     print_trial("work_admission", &work_admission);
     print_trial("work_refusal", &work_refusal);

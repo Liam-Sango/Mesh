@@ -643,8 +643,21 @@ MeshApiStatus mesh_tensor_probe_mpo_transfer(const MeshMetadata *const *in, cons
         if (!bits)
             bits = 1;
     }
-    if (!mesh_num_bound(in[0]->info.domain, bits, &sw, &scratch) || !mesh_api_add_size(ops, 1, &ops) ||
-        !mesh_api_mul_size(ops, sw, &bound->work) || !mesh_api_add_size(bound->work, 4096, &bound->work) ||
+    if (!mesh_num_bound(in[0]->info.domain, bits, &sw, &scratch) || !mesh_api_add_size(ops, 1, &ops))
+        return MESH_RANGE;
+    if (in[0]->info.domain == MESH_DOMAIN_Z || in[0]->info.domain == MESH_DOMAIN_NAT) {
+        /* Each partial product lies within the lifted width. A multiply
+         * of w-limb integers charges at most w*w + 4*w + 1 including
+         * reserve. Addition costs at most 4*w + 3 before compaction.
+         * Compacting to inline storage can cost another w + 1 for
+         * w >= 2. A product compacted this way has at most three
+         * input limbs in total. The common ceiling covers both cases
+         * and the single-unit destination initialization. */
+        const size_t words = bits / 32 + 1;
+        if (!mesh_api_mul_size(words, words + 4, &sw) || !mesh_api_add_size(sw, 3, &sw))
+            return MESH_RANGE;
+    }
+    if (!mesh_api_mul_size(ops, sw, &bound->work) || !mesh_api_add_size(bound->work, 4096, &bound->work) ||
         !mesh_api_mul_size(rank, 2, &tmp) || !mesh_api_mul_size(tmp, sizeof(MeshNum), &heap) ||
         !mesh_api_add_size(scratch, heap, &scratch) ||
         !mesh_num_heap_bound(in[0]->info.domain, bits, tmp, &heap) ||

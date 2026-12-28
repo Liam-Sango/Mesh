@@ -41,8 +41,19 @@ static inline MeshApiStatus dense_check(MeshContext *ctx, const MeshNum *x, cons
     return s == MESH_OK && cmp ? MESH_GUARANTEE : s;
 }
 
-static inline MeshApiStatus dense_bound(const MeshMetadata *out, size_t bits, size_t steps,
-                                       size_t cells, MeshApiBound *bound)
+/* Accumulate each phase at its own width. Q operations on integers with
+ * no division take the integer path through rational_compute: denominators
+ * are one and fraction reduction does no division. */
+static inline bool dense_cost_add(MeshDomain domain, size_t bits, size_t steps, size_t *work)
+{
+    size_t unit, scratch, cost;
+    return mesh_num_bound(domain, bits, &unit, &scratch) &&
+           mesh_api_mul_size(steps, unit, &cost) &&
+           mesh_api_add_size(*work, cost, work);
+}
+
+static inline MeshApiStatus dense_bound_with_work(const MeshMetadata *out, size_t bits, size_t work,
+                                                 size_t cells, MeshApiBound *bound)
 {
     size_t unit, scratch, heap, bytes;
     if (!out->info.bounds_known ||
@@ -53,10 +64,18 @@ static inline MeshApiStatus dense_bound(const MeshMetadata *out, size_t bits, si
         !mesh_api_add_size(heap, bytes, &bytes) ||
         !mesh_api_add_size(scratch, bytes, &bytes) ||
         !mesh_api_add_size(bytes, out->retained_bytes, &bound->live_bytes) ||
-        !mesh_api_mul_size(steps, unit, &bound->work) ||
-        !mesh_api_add_size(bound->work, out->info.stored_bytes, &bound->work))
+        !mesh_api_add_size(work, out->info.stored_bytes, &bound->work))
         return MESH_RANGE;
     return MESH_OK;
+}
+
+static inline MeshApiStatus dense_bound(const MeshMetadata *out, size_t bits, size_t steps,
+                                       size_t cells, MeshApiBound *bound)
+{
+    size_t work = 0;
+    if (!dense_cost_add(MESH_DOMAIN_Q, bits, steps, &work))
+        return MESH_RANGE;
+    return dense_bound_with_work(out, bits, work, cells, bound);
 }
 
 /* Preserve the planner's upper bound during admission, then publish the

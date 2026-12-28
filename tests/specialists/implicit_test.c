@@ -139,7 +139,7 @@ int main(void)
     assert(mesh_context_usage(ctx).live_bytes == live);
     assert(mesh_context_destroy(ctx) == MESH_OK);
 
-    cfg.budget.work_units = 100000;
+    cfg.budget.work_units = 10000;
     assert(mesh_context_create(&cfg, &ctx) == MESH_OK);
     MeshValue *system = coordinates(ctx, 8, (int[]){0, 1, 2, 0, 0, -1, 0, 1}, NULL);
     MeshValue *z = coordinates(ctx, 1, (int[]){1}, NULL);

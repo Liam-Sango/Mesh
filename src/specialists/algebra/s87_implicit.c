@@ -21,10 +21,12 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
     if (!degree || req->attr_count != 1 || !degree->as.u64 || degree->as.u64 > INT64_MAX ||
         degree->as.u64 > SIZE_MAX || !length || !n || !p || pair % 2)
         return MESH_INVALID;
+    bool integral = true;
     size_t width = 1;
     for (size_t i = 0; i < 3; ++i) {
         if (in[i]->info.domain != Q)
             return MESH_UNSUPPORTED;
+        integral &= in[i]->integer_entries;
         if (width < in[i]->info.coefficient_bits_upper)
             width = in[i]->info.coefficient_bits_upper;
     }
@@ -35,31 +37,63 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
         return MESH_INVALID;
     const size_t rows = length / stride, d = (size_t)degree->as.u64;
     const size_t logd = mesh_api_ceil_log2(d) + 1;
-    /* Clear the augmented Jacobian with one denominator covering every
-     * coefficient, every variable to degree d and every direction entry.
-     * A differentiated monomial contributes at most d summands. */
     size_t bits, minor, rhs_minor, update;
-    if (!mesh_api_mul_size(vars, d, &bits) || !mesh_api_add_size(bits, rows, &bits) ||
-        !mesh_api_add_size(bits, p, &bits) || !mesh_api_mul_size(bits, width, &bits) ||
-        !mesh_api_add_size(bits, mesh_api_ceil_log2(rows) + logd + 1, &bits) ||
+    if (integral) {
+        /* A primal term has one coefficient and at most d coordinates.
+         * A derivative replaces one coordinate by a seed and introduces
+         * at most d copies of that magnitude. */
+        const size_t coordinate = in[1]->info.coefficient_bits_upper > in[2]->info.coefficient_bits_upper
+                                      ? in[1]->info.coefficient_bits_upper
+                                      : in[2]->info.coefficient_bits_upper;
+        if (!mesh_api_mul_size(d, coordinate ? coordinate : 1, &bits) ||
+            !mesh_api_add_size(bits, in[0]->info.coefficient_bits_upper, &bits))
+            return MESH_RANGE;
+    } else {
+        /* A common denominator clears all coefficients, each coordinate
+         * to degree d, and every direction entry. Each summand consumes
+         * those same factors in its numerator and denominator. */
+        if (!mesh_api_mul_size(vars, d, &bits) || !mesh_api_add_size(bits, rows, &bits) ||
+            !mesh_api_add_size(bits, p, &bits) || !mesh_api_mul_size(bits, width, &bits))
+            return MESH_RANGE;
+    }
+    if (!mesh_api_add_size(bits, mesh_api_ceil_log2(rows) + logd + 1, &bits) ||
         !mesh_structured_numeric_small_system_bounds(n, bits, bits, &minor, &rhs_minor, &update))
         return MESH_RANGE;
-    /* Cramer ratios fit in minor bits. Allow products of minors and a
-     * common denominator in elimination, back substitution and residuals. */
+
+    /* Cramer's ratios share the determinant denominator. A residual sum
+     * therefore grows by one entry width and the term count, with the
+     * augmented Jacobian's common scale needed for fractional inputs. */
     size_t scratch;
     if (!mesh_api_add_size(minor, bits, &scratch) ||
-        !mesh_api_add_size(scratch, update, &scratch) ||
-        !mesh_api_add_size(scratch, mesh_api_ceil_log2(n) + 2, &scratch))
+        !mesh_api_add_size(scratch, mesh_api_ceil_log2(n + 1) + 1, &scratch) ||
+        (!integral && !mesh_api_add_size(scratch, update, &scratch)))
         return MESH_RANGE;
-    size_t square, cells, solve, steps;
-    if (!mesh_api_mul_size(n, n, &square) || !mesh_api_add_size(square, n, &cells) ||
-        !mesh_api_mul_size(cells, 2, &cells) || !mesh_api_add_size(cells, 16, &cells) ||
-        !mesh_api_mul_size(square, n, &solve) || !mesh_api_mul_size(solve, 16, &solve) ||
-        !mesh_api_mul_size(length, n + 1, &steps) ||
-        !mesh_api_mul_size(steps, 20 + 4 * logd, &steps) || !mesh_api_add_size(steps, solve, &steps))
+    if (scratch < update)
+        scratch = update;
+
+    size_t square, cells, solve, solve_tail, steps, row_steps, scans, work;
+    const size_t factors = d < vars ? d : vars;
+    if (!mesh_api_mul_size(n, n, &square) ||
+        !mesh_api_add_size(square, n, &cells) ||
+        !mesh_api_mul_size(cells, 2, &cells) ||
+        !mesh_api_mul_size(cells, sizeof(MeshNum), &work) ||
+        !mesh_api_add_size(cells, 16, &cells) ||
+        !mesh_api_mul_size(square, n, &solve) ||
+        !mesh_api_mul_size(solve, 2, &solve) ||
+        !mesh_api_mul_size(cells - 16, 4, &solve_tail) ||
+        !mesh_api_add_size(solve, solve_tail, &solve) ||
+        !mesh_api_mul_size(factors, 12 + 4 * logd, &row_steps) ||
+        !mesh_api_add_size(row_steps, 3, &row_steps) ||
+        !mesh_api_mul_size(rows, n + 1, &steps) ||
+        !mesh_api_mul_size(steps, row_steps, &steps) ||
+        !mesh_api_mul_size(length, n + 2, &scans) ||
+        !mesh_api_add_size(scans, n + pair, &scans) ||
+        !mesh_api_add_size(work, scans, &work) ||
+        !dense_cost_add(integral ? MESH_DOMAIN_Z : Q, bits, steps, &work) ||
+        !dense_cost_add(Q, scratch, solve, &work))
         return MESH_RANGE;
     MeshApiStatus s = mesh_vector_metadata(Q, n, minor, out);
-    return s == MESH_OK ? dense_bound(out, scratch, steps, cells, bound) : s;
+    return s == MESH_OK ? dense_bound_with_work(out, scratch, work, cells, bound) : s;
 }
 
 /* Stream two S45 nodes per nonconstant factor. Slots 0 and 1 borrow the

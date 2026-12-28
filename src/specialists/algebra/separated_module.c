@@ -374,9 +374,12 @@ static MeshApiStatus separated_probe(const MeshBuiltinRoute *route, const MeshMe
     bits = mesh_separated_fixed_cp_width(domain);
     if (!bits) {
         const MeshMetadata *right = route->input_count == 2 ? in[1] : NULL;
-        if (domain == MESH_DOMAIN_Q || (eval && (domain == MESH_DOMAIN_Z || domain == MESH_DOMAIN_NAT)) ||
-            (domain == MESH_DOMAIN_Z && in[0]->factor_table_bits_upper &&
-             (!right || right->factor_table_bits_upper))) {
+        /* Integer reductions use one coefficient per axis, including
+         * contractions. No denominator or per-axis machine-word padding
+         * is needed for a signed sum of bounded magnitudes. */
+        if (domain == MESH_DOMAIN_Q ||
+            ((right || eval) && (domain == MESH_DOMAIN_Z || domain == MESH_DOMAIN_NAT)) ||
+            (domain == MESH_DOMAIN_Z && in[0]->factor_table_bits_upper)) {
             if (!mesh_separated_reduction_width(in[0], right, eval, &bits))
                 return MESH_RANGE;
         } else {

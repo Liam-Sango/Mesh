@@ -45,6 +45,7 @@ MeshStatus mesh_execution_begin_work(MeshExecution *execution, size_t ceiling)
     }
     const MeshStatus status = mesh_execution_charge(execution, ceiling);
     if (status == MESH_STATUS_OK) {
+        execution->reserved_total += ceiling;
         execution->reserved_work = ceiling;
         execution->work_reserved = true;
     }
@@ -53,6 +54,7 @@ MeshStatus mesh_execution_begin_work(MeshExecution *execution, size_t ceiling)
 
 void mesh_execution_end_work(MeshExecution *execution)
 {
+    execution->undebited_total += execution->reserved_work;
     execution->work_reserved = false;
     execution->reserved_work = 0;
 }

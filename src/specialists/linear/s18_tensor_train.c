@@ -235,8 +235,10 @@ MeshApiStatus mesh_tensor_probe_contract(const MeshMetadata *const *in, const Me
     size_t ops, bits, sw, scratch, pair, heap, twice;
     const MeshDomain domain = in[0]->info.domain;
     /* Two products and an accumulation per visit, plus at most one
-     * destination initialization. Boolean steps need no limb arithmetic. */
-    if (!mesh_api_mul_size(visits, domain == MESH_DOMAIN_BOOL ? 4 : 8, &ops))
+     * destination initialization. Keep additional headroom for rational
+     * reduction and interval enclosure operations. */
+    const size_t per_visit = domain == MESH_DOMAIN_Q || domain == MESH_DOMAIN_INTERVAL ? 8 : 4;
+    if (!mesh_api_mul_size(visits, per_visit, &ops))
         return MESH_RANGE;
     if (domain == MESH_DOMAIN_BOOL || domain == MESH_DOMAIN_INTERVAL) {
         bits = domain == MESH_DOMAIN_BOOL ? 1 : 64;
@@ -918,14 +920,19 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
     MeshDomain result = d == MESH_DOMAIN_INTERVAL ? MESH_DOMAIN_INTERVAL : MESH_DOMAIN_Q;
     size_t n = in[0]->layout[MESH_TRAIN_AXES], c = in[0]->layout[MESH_TRAIN_CELLS],
            rank = in[0]->layout[MESH_TRAIN_MAX_RANK],
-           orank = expectation ? in[1]->layout[MESH_TRAIN_MAX_RANK] : 1, bits = 64, ops, sw, scratch, heap,
-           tmp;
+           orank = expectation ? in[1]->layout[MESH_TRAIN_MAX_RANK] : 1, bits = 64, transfer_bits = 64,
+           mass_bits = 0, ops, sw, scratch, heap, tmp;
     if (result == MESH_DOMAIN_Q) {
-        size_t mass_bits = 0, numerator_bits = in[0]->info.coefficient_bits_upper;
-        if ((!reuse_mass && !mesh_tensor_tt_reduction_bits(in[0], NULL, &mass_bits)) ||
-            (expectation && !mesh_tensor_tt_reduction_bits(in[0], in[1], &numerator_bits)) ||
+        size_t numerator_bits = in[0]->info.coefficient_bits_upper;
+        if ((!reuse_mass && !mesh_tensor_tt_effective_bits(in[0], &mass_bits)) ||
+            (expectation && !tt_product_bits(in[0], in[1], &numerator_bits)) ||
             !mesh_api_add_size(mass_bits, numerator_bits, &bits))
             return MESH_RANGE;
+        transfer_bits = mass_bits > numerator_bits ? mass_bits : numerator_bits;
+        if (n && !transfer_bits)
+            transfer_bits = 1;
+        /* Both transfers are bounded by their lifted path expansions.
+         * mesh_num_bound accounts for unreduced cross-products. */
     }
     if (n && !bits)
         bits = 1; /* Initial transfer boundary. */
@@ -934,13 +941,18 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
      * dominates the single-train mass pass, for which only one rank pair
      * per left-train cell is needed. */
     const size_t visits = expectation ? paired_cell_visits(in[0], in[1]) : c;
-    if (!mesh_api_mul_size(visits, 16, &ops) || !mesh_api_add_size(ops, scan, &ops) ||
-        !mesh_api_add_size(ops, 1, &ops) ||
-        !mesh_num_bound(result, bits, &sw, &scratch) || !mesh_api_mul_size(ops, sw, &bound->work) ||
+    if (!mesh_api_mul_size(visits, expectation ? 4 : 3, &ops) ||
+        (!reuse_mass && expectation && !mesh_api_mul_size(c, 3, &tmp)) ||
+        (!reuse_mass && expectation && !mesh_api_add_size(ops, tmp, &ops)) ||
+        (!expectation && !mesh_api_add_size(ops, c, &ops)) ||
+        !mesh_api_add_size(ops, 8, &ops) ||
+        !mesh_num_bound(result, transfer_bits, &sw, &scratch) || !mesh_api_mul_size(ops, sw, &bound->work) ||
+        !mesh_api_add_size(bound->work, scan, &bound->work) ||
         !mesh_api_add_size(bound->work, 4096, &bound->work) || !mesh_api_mul_size(rank, orank, &tmp) ||
         !mesh_api_mul_size(tmp, 2, &tmp) || !mesh_api_add_size(tmp, 12, &tmp) ||
         !mesh_api_mul_size(tmp, sizeof(MeshNum), &heap) || !mesh_api_add_size(scratch, heap, &scratch) ||
-        !mesh_num_heap_bound(result, bits, tmp, &heap) || !mesh_api_add_size(scratch, heap, &scratch))
+        !mesh_num_heap_bound(result, transfer_bits, tmp, &heap) ||
+        !mesh_api_add_size(scratch, heap, &scratch))
         return MESH_RANGE;
     if (expectation)
         *out = mesh_native_scalar_metadata(result, bits);
@@ -948,6 +960,11 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
         *out = mesh_api_metadata(MESH_KIND_TT, in[0]->info.stored_bytes, n, n);
         memcpy(out->layout, in[0]->layout, sizeof out->layout);
         out->layout[MESH_TT_LIFTED_WIDTH] = 0;
+        /* Dividing the first core scales every nonempty path by one
+         * common factor. Its numerator and denominator each add at
+         * most the mass width to the lifted transfer bound. */
+        if (result == MESH_DOMAIN_Q)
+            (void)mesh_api_add_size(mass_bits, mass_bits, &out->layout[MESH_TT_LIFTED_WIDTH]);
         out->info.domain = result;
         out->info.guarantee = result == MESH_DOMAIN_INTERVAL ? MESH_PRECISION_ENCLOSED : MESH_PRECISION_EXACT;
         out->info.rank_upper = rank;

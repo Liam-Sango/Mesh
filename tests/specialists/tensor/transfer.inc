@@ -268,7 +268,7 @@ static void check_f03_value(MeshContext *ctx, const MeshValue *value,
 }
 
 static void check_f03_plans(MeshContext *ctx, const MeshValue *v, const MeshAttr *selection,
-                            MeshPrecision precision, bool tight_cap) {
+                            MeshPrecision precision, bool only_materialized) {
   const MeshValue *values[] = {v};
   MeshGraph *graph = NULL;
   MeshNodeId slot, outputs[2];
@@ -286,14 +286,11 @@ static void check_f03_plans(MeshContext *ctx, const MeshValue *v, const MeshAttr
     assert(mesh_graph_set_outputs(graph, outputs, count) == MESH_OK);
     MeshPlan *plan = NULL;
     const MeshApiStatus status = mesh_plan_compile(ctx, graph, values, 1, &policy, &plan);
-    if (tight_cap && mode != 0) {
-      assert(status == MESH_BUDGET && !plan);
-      continue;
-    }
+
     assert(status == MESH_OK);
     MeshBlob explanation = {0};
     assert(mesh_plan_explain(ctx, plan, &explanation) == MESH_OK);
-    assert((strstr(explanation.data, "fusion=F03") != NULL) == (mode == 0));
+    assert((strstr(explanation.data, "fusion=F03") != NULL) == (mode == 0 && !only_materialized));
     MeshValue *result[2] = {0};
     assert(mesh_plan_run(ctx, plan, values, 1, result, count) == MESH_OK);
     const int64_t restricted_dense[] = {6, 2};
@@ -389,8 +386,10 @@ static void check_f03(void) {
       assert(status == MESH_OK);
       check_f03_value(ctx, result, MESH_PRECISION_EXACT, 8);
       mesh_value_release(result);
-      check_f03_plans(ctx, v, selection, MESH_PRECISION_EXACT, true);
     }
+    /* The materialized one-axis train now fits both caps. At 14 bits
+     * planning must fall back from the 15-bit direct aggregate. */
+    check_f03_plans(ctx, v, selection, MESH_PRECISION_EXACT, cap == 14);
     mesh_value_release(v);
     assert(mesh_context_destroy(ctx) == MESH_OK);
   }

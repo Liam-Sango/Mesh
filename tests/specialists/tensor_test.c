@@ -620,19 +620,26 @@ int main(void) {
   mesh_value_release(tv);
   mesh_value_release(mv);
   assert(mesh_context_destroy(ctx) == MESH_OK);
-  config = mesh_config_default();
-  config.budget.work_units = 20000;
-  ctx = NULL;
-  v = NULL;
-  assert(mesh_context_create(&config, &ctx) == MESH_OK);
-  assert(mesh_value_import(ctx, "function.tt@1", &tt, sizeof tt, &v) ==
-         MESH_OK);
-  const MeshValue *limited_args[] = {v};
-  MeshValue *unchanged_result = v;
-  assert(mesh_call(ctx, &sum, limited_args, 1, NULL, &unchanged_result) ==
-             MESH_BUDGET &&
-         unchanged_result == v);
-  mesh_value_release(v);
-  assert(mesh_context_destroy(ctx) == MESH_OK);
+  /* The lifted integer sum fits the former refusal budget. A smaller
+   * allowance must still reject it without publishing a result. */
+  for (size_t cap = 10000; cap <= 20000; cap += 10000) {
+    config = mesh_config_default();
+    config.budget.work_units = cap;
+    ctx = NULL;
+    v = NULL;
+    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    assert(mesh_value_import(ctx, "function.tt@1", &tt, sizeof tt, &v) == MESH_OK);
+    const MeshValue *limited_args[] = {v};
+    MeshValue *result = v;
+    MeshApiStatus status = mesh_call(ctx, &sum, limited_args, 1, NULL, &result);
+    if (cap == 10000)
+      assert(status == MESH_BUDGET && result == v);
+    else {
+      assert(status == MESH_OK);
+      mesh_value_release(result);
+    }
+    mesh_value_release(v);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+  }
   return 0;
 }

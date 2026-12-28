@@ -117,6 +117,10 @@ bool mesh_plan_metadata_within(const MeshMetadata *actual, const MeshMetadata *l
            actual->factor_table_bits_upper <= limit->factor_table_bits_upper &&
            ((actual->kind != MESH_KIND_POLY_BOOL && actual->kind != MESH_KIND_WALSH) ||
             actual->layout[MESH_SYMBOLIC_CANDIDATES] <= limit->layout[MESH_SYMBOLIC_CANDIDATES]) &&
+           (actual->kind != MESH_KIND_HAAR ||
+            (actual->layout[MESH_HAAR_SIZE] == limit->layout[MESH_HAAR_SIZE] &&
+             actual->layout[MESH_HAAR_COEFFICIENT_BITS] <= limit->layout[MESH_HAAR_COEFFICIENT_BITS] &&
+             actual->layout[MESH_HAAR_ERROR_BITS] <= limit->layout[MESH_HAAR_ERROR_BITS])) &&
            (actual->kind != MESH_KIND_RELATION || a->domain != MESH_DOMAIN_Q ||
             mesh_plan_relation_bounds_fit(actual, limit)) &&
            (actual->kind != MESH_KIND_TT || a->domain != MESH_DOMAIN_Q ||

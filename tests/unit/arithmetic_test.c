@@ -111,6 +111,43 @@ static void test_counts(MeshContext *ctx)
     mesh_value_release(huge);
 }
 
+/* Consecutive Fibonacci numbers exercise a long Euclidean chain. The
+ * negative numerator also exceeds the signed machine integer range. */
+static void check_short_reduction(void)
+{
+    const uint64_t a = UINT64_C(12200160415121876738), b = UINT64_C(7540113804746346429);
+    const uint32_t num[] = {(uint32_t)a, (uint32_t)(a >> 32)};
+    const uint32_t den[] = {(uint32_t)b, (uint32_t)(b >> 32)};
+    const MeshNumberInput input = {.numerator = {-1, 2, num}, .denominator = {1, 2, den}};
+    size_t charge = 0;
+    for (size_t run = 0; run < 3; ++run) {
+        MeshConfig config = mesh_config_default();
+        if (run)
+            config.budget.work_units = 2 * charge - (run == 2);
+        MeshContext *ctx = NULL;
+        assert(mesh_context_create(&config, &ctx) == MESH_OK);
+        MeshValue *first = NULL;
+        assert(mesh_value_import(ctx, "scalar.rational@1", &input, sizeof input, &first) == MESH_OK);
+        const MeshAccounting prior = mesh_context_usage(ctx);
+        if (!run)
+            charge = prior.charged_work;
+        assert(charge && prior.charged_work == charge);
+        MeshValue *second = first;
+        MeshApiStatus status = mesh_value_import(ctx, "scalar.rational@1", &input, sizeof input, &second);
+        if (run == 2) {
+            assert(status == MESH_BUDGET && second == first);
+        } else {
+            assert(status == MESH_OK && mesh_context_usage(ctx).charged_work == 2 * charge);
+            mesh_value_release(second);
+        }
+        assert(mesh_context_usage(ctx).live_bytes == prior.live_bytes);
+        if (!run)
+            check_text(ctx, first, "-12200160415121876738/7540113804746346429");
+        mesh_value_release(first);
+        assert(mesh_context_destroy(ctx) == MESH_OK);
+    }
+}
+
 static void test_scalars(MeshContext *ctx)
 {
     const uint32_t limbs[] = {0, 0, 1};
@@ -780,6 +817,7 @@ int main(void)
     assert(mesh_context_create(NULL, &ctx) == MESH_OK);
     test_counts(ctx);
     test_scalars(ctx);
+    check_short_reduction();
     test_bit_imports(ctx);
     check_integral_promotions(ctx);
     check_interval_promotions(ctx);

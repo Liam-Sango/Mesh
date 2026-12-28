@@ -2,7 +2,7 @@
  * stores the total sum, while details have binary heap labels 1..N-1.
  * Children therefore recover their sums as (sum +/- detail)/2. */
 #include "api/native.h"
-#include "core/vector.h"
+#include "specialists/linear/dense_q.h"
 
 #include <string.h>
 
@@ -41,17 +41,24 @@ static void destroy(MeshValue *value)
         mesh_num_clear(value->context, &h->entries[i].value);
 }
 
-static MeshApiStatus field_meta(size_t n, size_t count, size_t bits, MeshMetadata *out)
+
+static MeshApiStatus field_meta(size_t n, size_t count, size_t bits, size_t error_bits,
+                                bool integral, MeshMetadata *out)
 {
-    size_t bytes, heap;
+    size_t bytes, heap, error_heap;
     if (!mesh_api_mul_size(count, sizeof(Coefficient), &bytes) ||
         !mesh_api_add_size(bytes, sizeof(Haar), &bytes) ||
-        !mesh_num_heap_bound(Q, bits, count + 1, &heap))
+        !mesh_num_heap_bound(Q, bits, count, &heap) ||
+        !mesh_num_heap_bound(Q, error_bits, 1, &error_heap) ||
+        !mesh_api_add_size(heap, error_heap, &heap))
         return MESH_RANGE;
     *out = mesh_api_metadata(MESH_KIND_HAAR, bytes, 0, 0);
-    out->layout[0] = n;
+    out->layout[MESH_HAAR_SIZE] = n;
+    out->layout[MESH_HAAR_COEFFICIENT_BITS] = bits;
+    out->layout[MESH_HAAR_ERROR_BITS] = error_bits;
+    out->integer_entries = integral;
     out->info.terms_upper = count;
-    out->info.coefficient_bits_upper = bits;
+    out->info.coefficient_bits_upper = bits > error_bits ? bits : error_bits;
     return mesh_api_add_size(out->retained_bytes, heap, &out->retained_bytes) ? MESH_OK : MESH_RANGE;
 }
 
@@ -79,59 +86,101 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
     if (!n || (n & (n - 1)) || count > n)
         return MESH_INVALID;
     const size_t depth = mesh_api_ceil_log2(n);
-    size_t bits = in->info.coefficient_bits_upper;
-    size_t visits = count;
+    const bool integral = in->integer_entries;
+    const size_t input_bits = vector ? in->info.coefficient_bits_upper
+                                     : in->layout[MESH_HAAR_COEFFICIENT_BITS];
+    size_t bits = input_bits, error_bits = vector ? 0 : in->layout[MESH_HAAR_ERROR_BITS];
+    size_t visits = count, work = 0, temporary = bits;
     MeshApiStatus s;
-    if (route->output == MESH_KIND_HAAR) {
-        if (vector && !attr) {
-            /* Every partial sum clears at most n input denominators. */
-            if (!mesh_api_mul_size(n, bits, &bits) || !mesh_api_add_size(bits, depth, &bits))
+    if (vector) {
+        if (!dense_cost_add(MESH_DOMAIN_Z, bits, count, &work))
+            return MESH_RANGE;
+        if (!attr) {
+            /* Disjoint child subtrees share at most the product of their
+             * original denominators. Charge each level at its own width. */
+            for (size_t width = 2, level = 1; level <= depth; width *= 2, ++level) {
+                bits = input_bits;
+                if ((!integral && !mesh_api_mul_size(width, bits, &bits)) ||
+                    !mesh_api_add_size(bits, level, &bits) ||
+                    !dense_cost_add(integral ? MESH_DOMAIN_Z : Q, bits, 2 * (n / width), &work))
+                    return MESH_RANGE;
+            }
+            temporary = bits;
+        }
+        s = field_meta(n, count, bits, 0, integral, out);
+    } else if (route->output == MESH_KIND_HAAR) {
+        size_t square_bits;
+        if (!mesh_api_mul_size(bits, 2, &square_bits))
+            return MESH_RANGE;
+        if (integral) {
+            /* All earlier and new weighted squares share the denominator N. */
+            const size_t magnitude = square_bits > error_bits ? square_bits : error_bits;
+            if (!mesh_api_add_size(magnitude, 2 * depth + 2, &error_bits))
                 return MESH_RANGE;
-        } else if (!vector) {
+        } else {
             /* Clear each squared denominator, the previous loss denominator
              * and one common factor N for all dyadic weights. */
-            size_t factors;
-            if (!mesh_api_mul_size(count, 2, &factors) ||
-                !mesh_api_add_size(factors, 1, &factors) ||
-                !mesh_api_mul_size(factors, bits, &bits) ||
-                !mesh_api_add_size(bits, 2 * depth + 2, &bits))
+            if (!mesh_api_mul_size(count, square_bits, &square_bits) ||
+                !mesh_api_add_size(square_bits, error_bits, &error_bits) ||
+                !mesh_api_add_size(error_bits, 2 * depth + 2, &error_bits))
                 return MESH_RANGE;
         }
-        s = field_meta(n, count, bits, out);
+        const size_t compare_bits = bits > 64 ? bits : 64;
+        if (!mesh_api_add_size(compare_bits, 64, &temporary) ||
+            !dense_cost_add(MESH_DOMAIN_Z, temporary, count, &work))
+            return MESH_RANGE;
+        if (temporary < error_bits)
+            temporary = error_bits;
+        /* Even an empty field copies the prior loss. Each integer copy
+         * charges one plus its limb count, and the cutoff costs one. */
+        const size_t previous = in->layout[MESH_HAAR_ERROR_BITS];
+        const size_t copy_work = 2 * (previous / 32 + (previous % 32 != 0)) + 3;
+        size_t steps;
+        if (!mesh_api_mul_size(count, 4, &steps) ||
+            !mesh_api_add_size(work, copy_work, &work) ||
+            !dense_cost_add(Q, error_bits, steps, &work))
+            return MESH_RANGE;
+        s = field_meta(n, count, bits, error_bits, integral, out);
     } else if (route->output == MESH_KIND_NUM_VECTOR || attr) {
         if (attr && attr->as.u64 >= n)
             return MESH_RANGE;
-        /* One path combines the root sum with at most depth details
-         * and divides by powers of two no larger than N. */
-        if (!mesh_api_mul_size(depth + 1, bits, &bits) ||
-            !mesh_api_add_size(bits, depth + mesh_api_ceil_log2(depth + 1) + 2, &bits))
+        /* The weights on one path sum to one. A shared dyadic factor
+         * handles every level, with at most one denominator per detail. */
+        const size_t terms = count < depth + 1 ? count : depth + 1;
+        if ((!integral && !mesh_api_mul_size(terms, bits, &bits)) ||
+            !mesh_api_add_size(bits, depth + 2, &bits))
             return MESH_RANGE;
+        temporary = bits;
+        size_t steps, children = depth;
         if (attr) {
             visits = (depth + 1) * (mesh_api_ceil_log2(count) + 2);
             *out = mesh_native_scalar_metadata(Q, bits);
             s = MESH_OK;
         } else {
             visits = n;
+            children = 2 * (n - 1);
             s = mesh_vector_metadata(Q, n, bits, out);
         }
+        if (!mesh_api_mul_size(children, 2, &steps) ||
+            !mesh_api_add_size(steps, 3, &steps) ||
+            !dense_cost_add(Q, bits, steps, &work))
+            return MESH_RANGE;
     } else {
         visits = 1;
-        *out = mesh_native_scalar_metadata(Q, bits);
+        temporary = error_bits;
+        *out = mesh_native_scalar_metadata(Q, error_bits);
         s = MESH_OK;
+        if (!dense_cost_add(MESH_DOMAIN_Z, error_bits, 2, &work))
+            return MESH_RANGE;
     }
     if (s != MESH_OK)
         return s;
-    size_t unit, scratch, heap, charges;
-    const size_t width = bits < 64 ? 64 : bits;
-    if (!out->info.bounds_known || !mesh_num_bound(Q, width, &unit, &scratch) ||
-        !mesh_num_heap_bound(Q, width, depth + 10, &heap) ||
-        !mesh_api_add_size(visits, 1, &charges) ||
-        !mesh_api_mul_size(charges, 10, &charges) ||
-        !mesh_api_mul_size(charges, unit, &bound->work) ||
-        !mesh_api_add_size(bound->work, out->info.stored_bytes, &bound->work) ||
-        !mesh_api_add_size(out->retained_bytes, scratch, &bound->live_bytes) ||
-        !mesh_api_add_size(bound->live_bytes, visits, &bound->live_bytes) ||
-        !mesh_api_add_size(bound->live_bytes, heap, &bound->live_bytes))
+    size_t structural;
+    if (!mesh_api_mul_size(visits + 1, 16, &structural) ||
+        !mesh_api_add_size(work, structural, &work))
+        return MESH_RANGE;
+    s = dense_bound_with_work(out, temporary, work, vector ? depth + 2 : 2, bound);
+    if (s != MESH_OK || !mesh_api_add_size(bound->live_bytes, visits, &bound->live_bytes))
         return MESH_RANGE;
     return MESH_OK;
 }
@@ -292,7 +341,7 @@ static MeshApiStatus discard(MeshContext *ctx, const MeshNum *d, size_t length, 
 }
 
 static MeshApiStatus threshold(MeshContext *ctx, const Haar *src, size_t count, size_t n,
-                               uint64_t limit, size_t bits, MeshValue **out)
+                               uint64_t limit, const MeshMetadata *plan, MeshValue **out)
 {
     MeshNum cutoff = {0}, loss = {0};
     unsigned char *keep = NULL;
@@ -324,7 +373,8 @@ static MeshApiStatus threshold(MeshContext *ctx, const Haar *src, size_t count, 
     }
     MeshMetadata meta;
     if (s == MESH_OK)
-        s = field_meta(n, retained, bits, &meta);
+        s = field_meta(n, retained, plan->layout[MESH_HAAR_COEFFICIENT_BITS],
+                       plan->layout[MESH_HAAR_ERROR_BITS], plan->integer_entries, &meta);
     if (s == MESH_OK)
         s = mesh_native_new(ctx, &meta, meta.info.stored_bytes, out);
     if (s == MESH_OK) {
@@ -368,7 +418,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = construct(ctx, in, &meta, req->attr_count != 0, &result);
     else if (meta.kind == MESH_KIND_HAAR)
         s = threshold(ctx, h, count, n, mesh_native_attr(req, "limit", MESH_ATTR_U64)->as.u64,
-                      meta.info.coefficient_bits_upper, &result);
+                      &meta, &result);
     else if (index)
         s = point(ctx, h->entries, count, n, (size_t)index->as.u64, &result);
     else if (meta.kind == MESH_KIND_NUM_VECTOR)
@@ -381,13 +431,16 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     }
     if (meta.kind == MESH_KIND_HAAR) {
         const Haar *field = result->data.native.payload;
-        size_t bits = mesh_num_bits(Q, &field->squared_error);
+        size_t bits = 0;
+        const size_t error_bits = mesh_num_bits(Q, &field->squared_error);
         for (size_t i = 0; i < result->meta.info.terms_upper; ++i) {
             size_t width = mesh_num_bits(Q, &field->entries[i].value);
             if (width > bits)
                 bits = width;
         }
-        result->meta.info.coefficient_bits_upper = bits;
+        result->meta.layout[MESH_HAAR_COEFFICIENT_BITS] = bits;
+        result->meta.layout[MESH_HAAR_ERROR_BITS] = error_bits;
+        result->meta.info.coefficient_bits_upper = bits > error_bits ? bits : error_bits;
     }
     *out = result;
     return MESH_OK;

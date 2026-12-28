@@ -14,6 +14,9 @@ struct MeshExecution {
     const MeshAllocator *allocator;
     size_t reserved_work;
     bool work_reserved;
+    /* Completed reservation diagnostics. Both sums are bounded by usage.work.
+     * A kernel can account for implicit loop costs without explicit debits. */
+    size_t reserved_total, undebited_total;
 };
 
 /* The allocator descriptor outlives the execution. Managed jobs charge the

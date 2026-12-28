@@ -401,14 +401,25 @@ static MeshApiStatus tensor_probe(const MeshBuiltinRoute *route, const MeshMetad
         return mesh_tensor_probe_transform(route, in, req, out, bound);
     if (route->input_count == 2)
         return mesh_tensor_probe_contract(in, req, out, bound);
-    size_t n = in[0]->layout[MESH_TRAIN_AXES], count = in[0]->layout[MESH_TRAIN_CELLS],
-           rank = in[0]->layout[MESH_TRAIN_MAX_RANK], bits, growth, ops, sw, scratch, heap, twice_rank;
+    const size_t n = in[0]->layout[MESH_TRAIN_AXES], count = in[0]->layout[MESH_TRAIN_CELLS],
+                 rank = in[0]->layout[MESH_TRAIN_MAX_RANK];
+    size_t bits, visits = count, ops, sw, scratch, heap, twice_rank;
     const bool conditioned = !strcmp(route->operation_id, "function.sum_conditioned");
     size_t selection_bytes = 0, selection_work = 0;
     if (!strcmp(route->operation_id, "function.evaluate")) {
         const MeshAttr *a = mesh_native_attr(req, "indices", MESH_ATTR_U64_LIST);
         if (!a || req->attr_count != 1 || a->as.u64_list.length != n || (n && !a->as.u64_list.data))
             return MESH_INVALID;
+        /* One coordinate per core, with rank-one boundary bonds. */
+        if (n == 1) {
+            visits = 1;
+        } else if (n > 1) {
+            size_t pair, interior, endpoint, selected;
+            if (mesh_tensor_local_bond_pairs(in[0], &pair) &&
+                mesh_api_mul_size(n - 2, pair, &interior) && mesh_api_mul_size(rank, 2, &endpoint) &&
+                mesh_api_add_size(interior, endpoint, &selected) && selected < visits)
+                visits = selected;
+        }
     } else if (conditioned) {
         const MeshAttr *axes, *indices;
         if (!mesh_tensor_tt_condition_attributes(req, n, &axes, &indices))
@@ -425,19 +436,18 @@ static MeshApiStatus tensor_probe(const MeshBuiltinRoute *route, const MeshMetad
     const MeshDomain domain = in[0]->info.domain;
     if (domain == MESH_DOMAIN_INTERVAL || domain == MESH_DOMAIN_BOOL) {
         bits = domain == MESH_DOMAIN_INTERVAL ? 64 : 1;
-    } else if (conditioned || domain == MESH_DOMAIN_Q) {
+    } else {
         if (!mesh_tensor_tt_effective_bits(in[0], &bits))
             return MESH_RANGE;
         if (n && !bits)
             bits = 1; /* Initial transfer boundary. */
-    } else if (!mesh_api_add_size(n, 2, &growth) ||
-               !mesh_api_add_size(in[0]->info.coefficient_bits_upper, 64, &bits) ||
-               !mesh_api_mul_size(bits, growth, &bits)) {
-        return MESH_RANGE;
     }
+    /* mesh_num_bound takes the width of the reduced operands. It
+     * already allows for cross-products during fraction reduction. */
     if (!mesh_api_mul_size(rank, 2, &twice_rank) ||
-        !mesh_num_bound(in[0]->info.domain, bits, &sw, &scratch) || !mesh_api_mul_size(count, 4, &ops) ||
-        !mesh_api_add_size(ops, n + 1, &ops) || !mesh_api_mul_size(ops, sw, &bound->work) ||
+        !mesh_num_bound(domain, bits, &sw, &scratch) || !mesh_api_mul_size(visits, 3, &ops) ||
+        !mesh_api_add_size(ops, 2, &ops) || !mesh_api_mul_size(ops, sw, &bound->work) ||
+        !mesh_api_add_size(bound->work, visits, &bound->work) ||
         !mesh_api_add_size(bound->work, selection_work, &bound->work) ||
         !mesh_api_add_size(bound->work, 4096, &bound->work) ||
         !mesh_api_mul_size(rank, 2 * sizeof(MeshNum), &heap) || !mesh_api_add_size(scratch, heap, &scratch) ||

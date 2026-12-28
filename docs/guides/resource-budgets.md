@@ -28,6 +28,29 @@ At each boundary, compare `charged_work` and `emitted_bytes` from two
 `peak_bytes` is the highest live storage seen since context creation.
 Subtracting peaks does not measure a phase’s temporary storage.
 
+## Work admission and reservations
+
+The default context allows 100,000,000 cumulative work units. Imports,
+planning, execution and exports share that allowance. Compiling a plan
+checks that a run fits the remaining budget. Each run checks again because
+intervening calls may have used some of it. A successful check alone spends
+no units. A plan can require more headroom than the eventual charge because
+the planner must cover every operand accepted by its signature.
+
+Under `mesh.work.v1`, a kernel can prepay a ceiling. Its internal charges
+draw from that ceiling, and an excessive debit fails even when the context
+has spare capacity. The whole reservation stays charged on return, including
+on failure. Some loops are covered by the fixed reservation without a debit
+per iteration. Subtracting internal debits from the reservation therefore
+does not measure wasted work or an amount safe to refund.
+
+Bounds and charges can change as algorithms change. For example, a short
+rational reduction can use machine-word Euclidean division, while larger
+operands require multiprecision division. An imported rational vector whose
+canonical entries are all integers can avoid denominator growth in some
+plans. A different input may invalidate that proof. Recompile on
+`MESH_STALE_PLAN` and remeasure representative workloads after upgrades.
+
 ## Admission and observed memory
 
 A pinned call still builds a plan. The planner estimates temporary storage

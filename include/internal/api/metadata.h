@@ -8,6 +8,9 @@
 #include <mesh/mesh.h>
 #include <mesh/core/core.h>
 
+/* Haar coefficient and accumulated error widths vary independently. */
+enum { MESH_HAAR_SIZE, MESH_HAAR_COEFFICIENT_BITS, MESH_HAAR_ERROR_BITS };
+
 typedef enum {
     MESH_KIND_AFFINE, MESH_KIND_MOMENTS_MODEL, MESH_KIND_LINEAR_MODEL,
     MESH_KIND_NONLINEAR, MESH_KIND_PARITY_MODEL, MESH_KIND_DYNAMICS_MODEL,

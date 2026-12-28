@@ -238,12 +238,13 @@ static void walsh_inner_bound(void)
     mesh_value_release(one);
     mesh_value_release(all);
     assert(mesh_context_destroy(ctx) == MESH_OK);
-    for (size_t cap = 29; cap <= 30; ++cap) {
+    /* The 256 products of two 8-bit coefficients sum to a 24-bit integer. */
+    for (size_t cap = 23; cap <= 24; ++cap) {
         config.budget.max_coefficient_bits = cap;
         assert(mesh_context_create(&config, &ctx) == MESH_OK);
         all = import_symbolic(ctx, "function.walsh@1", &complete);
         const MeshValue *pair[] = {all, all};
-        if (cap == 29)
+        if (cap == 23)
             rejected(ctx, "S24.walsh.inner_mean.v1", &request, pair, 2, NULL, all, MESH_BUDGET);
         else
             expect_fraction(ctx, invoke(ctx, "S24.walsh.inner_mean.v1", &request, pair, 2, NULL), terms * 255 * 255, 1);

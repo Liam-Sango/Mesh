@@ -63,13 +63,15 @@ MeshApiStatus mesh_symbolic_run_walsh(MeshContext *ctx, const MeshBuiltinRoute *
             goto done;
         if (sum) {
             if (p->terms && mesh_symbolic_weight(mesh_symbolic_masks(p), p->words) == 0) {
-                s = mesh_num_i64(ctx, d, 2, &base);
-                if (s != MESH_OK)
-                    goto done;
-                s = mesh_num_pow(ctx, d, &base, p->n, &factor);
-                if (s != MESH_OK)
-                    goto done;
-                s = mesh_num_mul(ctx, d, &mesh_symbolic_coeff(p)[0], &factor, &tmp);
+                if (d == MESH_DOMAIN_INTERVAL) {
+                    s = mesh_num_i64(ctx, d, 2, &base);
+                    if (s == MESH_OK)
+                        s = mesh_num_pow(ctx, d, &base, p->n, &factor);
+                    if (s == MESH_OK)
+                        s = mesh_num_mul(ctx, d, &mesh_symbolic_coeff(p)[0], &factor, &tmp);
+                } else {
+                    s = mesh_num_shift(ctx, &mesh_symbolic_coeff(p)[0], p->n, &tmp);
+                }
                 if (s != MESH_OK)
                     goto done;
                 mesh_num_clear(ctx, &total);
@@ -158,11 +160,16 @@ MeshApiStatus mesh_symbolic_run_walsh(MeshContext *ctx, const MeshBuiltinRoute *
         mesh_num_clear(ctx, &factor);
         if (s != MESH_OK)
             goto done;
-        if (!mesh_num_is_zero(d, &part))
-            s = mesh_symbolic_insert(ctx, o, mesh_symbolic_masks(p) + i * p->words, &part);
-        mesh_num_clear(ctx, &part);
-        if (s != MESH_OK)
-            goto done;
+        if (mesh_num_is_zero(d, &part)) {
+            mesh_num_clear(ctx, &part);
+            continue;
+        }
+        /* Diagonal spectral operations keep the input support order. */
+        if (p->words)
+            memcpy(mesh_symbolic_masks(o) + o->terms * o->words,
+                   mesh_symbolic_masks(p) + i * p->words, p->words * sizeof(uint64_t));
+        mesh_symbolic_coeff(o)[o->terms++] = part;
+        part = (MeshNum){0};
     }
     mesh_symbolic_finalize(v);
     *out = v;
@@ -207,9 +214,7 @@ MeshApiStatus mesh_symbolic_run_pullback(MeshContext *ctx, const MeshBuiltinRout
     if (s != MESH_OK)
         return s;
     MeshValue *v = NULL;
-    MeshNum neg = {0};
-    uint64_t *mask = NULL;
-    size_t stride = cols / 64 + (cols % 64 != 0), mask_bytes = stride * sizeof(uint64_t);
+    const size_t stride = cols / 64 + (cols % 64 != 0);
     s = mesh_symbolic_new(ctx, &meta, &v);
     if (s != MESH_OK)
         goto done;
@@ -220,14 +225,8 @@ MeshApiStatus mesh_symbolic_run_pullback(MeshContext *ctx, const MeshBuiltinRout
     o->domain = p->domain;
     if (cols)
         memcpy(mesh_symbolic_axes(o), input_ids, cols * sizeof(uint64_t));
-    if (mask_bytes) {
-        s = mesh_api_alloc(ctx, mask_bytes, (void **)&mask);
-        if (s != MESH_OK)
-            goto done;
-    }
     for (size_t i = 0; i < p->terms; i++) {
-        if (mask_bytes)
-            memset(mask, 0, mask_bytes);
+        uint64_t *mask = mesh_symbolic_masks(o) + i * stride;
         bool sign = false;
         for (size_t j = 0; j < rows; j++)
             if ((mesh_symbolic_masks(p)[i * p->words + j / 64] >> (j % 64)) & 1u) {
@@ -236,24 +235,19 @@ MeshApiStatus mesh_symbolic_run_pullback(MeshContext *ctx, const MeshBuiltinRout
                     mask[k] ^= matrix[j * stride + k];
             }
         const MeshNum *c = &mesh_symbolic_coeff(p)[i];
-        if (sign) {
-            s = mesh_num_neg(ctx, p->domain, c, &neg);
-            if (s != MESH_OK)
-                goto done;
-            c = &neg;
-        }
-        s = mesh_symbolic_insert(ctx, o, mask, c);
-        mesh_num_clear(ctx, &neg);
+        MeshNum *dest = &mesh_symbolic_coeff(o)[i];
+        s = sign ? mesh_num_neg(ctx, p->domain, c, dest) : mesh_num_copy(ctx, c, dest);
         if (s != MESH_OK)
             goto done;
+        ++o->terms;
     }
+    s = mesh_symbolic_canonicalize_candidates(ctx, o);
+    if (s != MESH_OK)
+        goto done;
     mesh_symbolic_finalize(v);
     *out = v;
     v = NULL;
 done:
-    mesh_num_clear(ctx, &neg);
-    if (mask)
-        mesh_api_free(ctx, mask, mask_bytes);
     if (v)
         mesh_value_release(v);
     mesh_api_end_kernel(ctx);

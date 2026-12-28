@@ -174,17 +174,9 @@ static MeshApiStatus import_symbolic(MeshContext *ctx, const char *id, const voi
             s = MESH_INVALID;
             goto done;
         }
-        if (i) {
-            int cmp = 0;
-            for (size_t j = 0; j < words; j++)
-                if (m[j] != m[j - words]) {
-                    cmp = m[j] > m[j - words] ? 1 : -1;
-                    break;
-                }
-            if (cmp <= 0) {
-                s = MESH_INVALID;
-                goto done;
-            }
+        if (i && (!words || mesh_symbolic_mask_compare(m - words, m, words) >= 0)) {
+            s = MESH_INVALID;
+            goto done;
         }
     }
     MeshMetadata meta = mesh_api_metadata(kind, bytes, x->axis_count, x->term_count);
@@ -474,9 +466,9 @@ static bool expansion_width(const MeshMetadata *input, bool to_walsh, size_t *bi
         !mesh_api_add_size(denominator_log, 1, denominator_bits))
         return false;
     if (terms == 1) {
+        /* The common-denominator field encodes 1 + ceil(log2(D)).
+         * For D = 7 that is four, even though D fits in three bits. */
         *bits = *raw_bits = shifted;
-        if (*denominator_bits > shifted)
-            *denominator_bits = shifted;
         return true;
     }
     /* Each support gets at most one summand from each input term. Q
@@ -592,27 +584,37 @@ static MeshApiStatus probe_pullback(const MeshMetadata *const *in, const MeshReq
 {
     if (req->attr_count || !rhs || in[0]->layout[MESH_SYMBOLIC_AXES] != rhs->layout[MESH_AFFINE_OUTPUTS])
         return MESH_INVALID;
-    size_t n = rhs->layout[MESH_AFFINE_INPUTS], t = in[0]->layout[MESH_SYMBOLIC_TERMS], words, bytes, bits, w,
-           scratch, ops;
+    const size_t n = rhs->layout[MESH_AFFINE_INPUTS], t = in[0]->layout[MESH_SYMBOLIC_TERMS],
+                 rows = in[0]->layout[MESH_SYMBOLIC_AXES], degree = in[0]->layout[MESH_SYMBOLIC_DEGREE],
+                 input_bits = in[0]->info.coefficient_bits_upper;
     const MeshDomain domain = in[0]->info.domain;
-    if (domain == MESH_DOMAIN_INTERVAL)
-        bits = 64;
-    else if (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, 64, &bits))
-        return MESH_RANGE;
-    if (domain == MESH_DOMAIN_Q && (!mesh_api_add_size(t, 1, &ops) || !mesh_api_mul_size(bits, ops, &bits)))
-        return MESH_RANGE;
-    if (!sizes(n, t, &words, &bytes) || !mesh_num_bound(in[0]->info.domain, bits, &w, &scratch) ||
-        !mesh_api_add_size(t, 1, &ops) || !mesh_api_mul_size(ops, ops, &ops) ||
-        !mesh_api_add_size(n, in[0]->layout[MESH_SYMBOLIC_AXES], &w) ||
-        !mesh_api_add_size(w, words + 4, &w) || !mesh_api_mul_size(ops, w, &ops) ||
-        !mesh_num_bound(in[0]->info.domain, bits, &w, &scratch) || !mesh_api_mul_size(ops, w, &b->work) ||
-        !mesh_api_add_size(bytes, scratch, &b->live_bytes) ||
-        !mesh_api_add_size(b->live_bytes, 4096, &b->live_bytes))
-        return MESH_RANGE;
-    /* Non-product transforms copy one packed support beside the output. */
-    size_t mask;
-    if (!mesh_api_mul_size(words, sizeof(uint64_t), &mask) ||
-        !mesh_api_add_size(b->live_bytes, mask, &b->live_bytes))
+    size_t words, bytes, bits = input_bits, raw_bits, denominator_bits = 0, denominator_log, scan, xor_work;
+    if (domain == MESH_DOMAIN_INTERVAL) {
+        bits = raw_bits = 64;
+    } else {
+        if (!mesh_api_add_size(bits, mesh_api_ceil_log2(t), &bits))
+            return MESH_RANGE;
+        if (domain == MESH_DOMAIN_Q) {
+            /* The pullback changes only signs and supports. Every
+             * collision sum still uses the source common denominator. */
+            if (!symbolic_denominator_log(in[0], &denominator_log) ||
+                !mesh_api_add_size(denominator_log, 1, &denominator_bits) ||
+                (t > 1 && !mesh_api_add_size(bits, denominator_log, &bits)))
+                return MESH_RANGE;
+        }
+        raw_bits = bits;
+        if (domain == MESH_DOMAIN_Q && t > 1 &&
+            (!mesh_api_add_size(raw_bits, input_bits < denominator_bits ? input_bits : denominator_bits,
+                                &raw_bits) ||
+             !mesh_api_add_size(raw_bits, 1, &raw_bits)))
+            return MESH_RANGE;
+    }
+    if (!sizes(n, t, &words, &bytes) || !symbolic_product_bound(domain, n, words, t, t, bytes, raw_bits, b) ||
+        !mesh_api_mul_size(degree, words, &xor_work) || !mesh_api_add_size(rows, xor_work, &scan) ||
+        !mesh_api_mul_size(scan, t, &scan) ||
+        /* The output-axis comparison also runs for empty spectra. */
+        !mesh_api_add_size(scan, rows, &scan) || !mesh_api_mul_size(scan, 16, &scan) ||
+        !mesh_api_add_size(b->work, scan, &b->work))
         return MESH_RANGE;
     *out = mesh_api_metadata(MESH_KIND_WALSH, bytes, n, n);
     out->layout[MESH_SYMBOLIC_AXES] = n;
@@ -623,6 +625,7 @@ static MeshApiStatus probe_pullback(const MeshMetadata *const *in, const MeshReq
     out->info.guarantee = in[0]->info.guarantee;
     out->info.terms_upper = t;
     out->info.coefficient_bits_upper = bits;
+    out->factor_table_bits_upper = denominator_bits;
     return symbolic_bound(out, b);
 }
 
@@ -640,6 +643,9 @@ static MeshApiStatus probe_walsh(const MeshBuiltinRoute *r, const MeshMetadata *
         return MESH_INVALID;
     const size_t other_terms = inner ? rhs->layout[MESH_SYMBOLIC_TERMS] : 0;
     const size_t matches = t < other_terms ? t : other_terms;
+    const size_t degree = in[0]->layout[MESH_SYMBOLIC_DEGREE];
+    const MeshDomain domain = in[0]->info.domain;
+    size_t raw_bits = 0;
     if (inverse && in[0]->info.domain != MESH_DOMAIN_Q)
         return MESH_UNSUPPORTED;
     if (noise) {
@@ -651,33 +657,44 @@ static MeshApiStatus probe_walsh(const MeshBuiltinRoute *r, const MeshMetadata *
             return MESH_UNSUPPORTED;
     } else if (req->attr_count)
         return MESH_INVALID;
-    if (in[0]->info.domain == MESH_DOMAIN_INTERVAL) {
-        bits = 64;
+    if (domain == MESH_DOMAIN_INTERVAL) {
+        raw_bits = bits = 64;
+    } else if (inner) {
+        size_t product_bits = 0;
+        if (matches && !mesh_api_add_size(bits, rhs->info.coefficient_bits_upper, &product_bits))
+            return MESH_RANGE;
+        if (!mesh_api_add_size(product_bits, mesh_api_ceil_log2(matches), &bits))
+            return MESH_RANGE;
+        raw_bits = bits;
+        if (domain == MESH_DOMAIN_Q && matches > 1) {
+            size_t left, right, common;
+            if (!symbolic_denominator_log(in[0], &left) || !symbolic_denominator_log(rhs, &right) ||
+                !mesh_api_add_size(left, right, &common) ||
+                !mesh_api_add_size(bits, common, &bits) || !mesh_api_add_size(common, 1, &common))
+                return MESH_RANGE;
+            if (!mesh_api_add_size(bits, product_bits < common ? product_bits : common, &raw_bits) ||
+                !mesh_api_add_size(raw_bits, 1, &raw_bits))
+                return MESH_RANGE;
+        }
+    } else if (sum) {
+        if (t && !mesh_api_add_size(bits, n, &bits))
+            return MESH_RANGE;
+        raw_bits = bits;
     } else {
-        if (inner && !mesh_api_add_size(bits, rhs->info.coefficient_bits_upper, &bits))
-            return MESH_RANGE;
-        if (sum && !mesh_api_add_size(bits, n, &bits))
-            return MESH_RANGE;
-        size_t extra = u64_bits(n) + 2;
-        if (inner && !mesh_api_add_size(extra, mesh_api_ceil_log2(matches), &extra))
-            return MESH_RANGE;
+        size_t extra = u64_bits(degree) + 1, setup_bits = extra;
         if (noise) {
             int64_t x = mesh_native_attr(req, "numerator", MESH_ATTR_I64)->as.i64;
             uint64_t mag = x < 0 ? (uint64_t)(-(x + 1)) + 1 : (uint64_t)x,
                      den = mesh_native_attr(req, "denominator", MESH_ATTR_U64)->as.u64;
-            extra = u64_bits(mag);
-            if (u64_bits(den) > extra)
-                extra = u64_bits(den);
-            if (!mesh_api_mul_size(extra, n, &extra))
+            setup_bits = u64_bits(mag) > u64_bits(den) ? u64_bits(mag) : u64_bits(den);
+            if (!mesh_api_mul_size(setup_bits, degree, &extra))
                 return MESH_RANGE;
         }
         if (!mesh_api_add_size(bits, extra, &bits))
             return MESH_RANGE;
-        if (inner && in[0]->info.domain == MESH_DOMAIN_Q &&
-            (!mesh_api_add_size(matches, 1, &ops) || !mesh_api_mul_size(bits, ops, &bits)))
-            return MESH_RANGE;
+        raw_bits = bits > setup_bits ? bits : setup_bits;
     }
-    if (!sizes(n, t, &words, &bytes) || !mesh_num_bound(in[0]->info.domain, bits, &w, &scratch) ||
+    if (!sizes(n, sum || inner ? 0 : t, &words, &bytes) || !mesh_num_bound(domain, raw_bits, &w, &scratch) ||
         !mesh_api_mul_size(scratch, 8, &b->live_bytes) ||
         !mesh_api_add_size(b->live_bytes, bytes, &b->live_bytes) ||
         !mesh_api_add_size(b->live_bytes, 4096, &b->live_bytes))
@@ -693,9 +710,19 @@ static MeshApiStatus probe_walsh(const MeshBuiltinRoute *r, const MeshMetadata *
             !mesh_api_add_size(b->work, steps, &b->work) ||
             !mesh_api_add_size(b->work, axes_work, &b->work) || !mesh_api_add_size(b->work, 1024, &b->work))
             return MESH_RANGE;
-    } else if (!mesh_api_add_size(n, t, &ops) || !mesh_api_add_size(ops, 4, &ops) ||
-               !mesh_api_mul_size(ops, ops, &ops) || !mesh_api_mul_size(ops, w, &b->work)) {
-        return MESH_RANGE;
+    } else {
+        const size_t pow_steps = 2 * u64_bits(sum ? n : degree) + 3;
+        size_t scan;
+        if (sum) {
+            ops = domain == MESH_DOMAIN_INTERVAL ? pow_steps + 4 : 3;
+        } else if (!mesh_api_mul_size(t, noise ? pow_steps + 1 : 2, &ops) ||
+                   !mesh_api_add_size(ops, 4, &ops)) {
+            return MESH_RANGE;
+        }
+        if (!mesh_api_mul_size(sum ? 1 : t, words, &scan) || !mesh_api_mul_size(scan, 640, &scan) ||
+            !mesh_api_mul_size(ops, w, &b->work) || !mesh_api_add_size(b->work, scan, &b->work) ||
+            !mesh_api_add_size(b->work, bytes, &b->work) || !mesh_api_add_size(b->work, 4096, &b->work))
+            return MESH_RANGE;
     }
     if (sum || inner)
         *out = mesh_api_metadata(mesh_num_kind(in[0]->info.domain), 0, 0, 0);

@@ -20,6 +20,12 @@ from .contracts import catalogue, check_reference
 from .analysis import show, summary as analyze
 
 SCHEMA = "mesh.registration-benchmark.v2"
+BASE_TRIALS = ("success", "fixed", "work_admission", "work_refusal", "byte_admission", "byte_refusal")
+# Total live limits, including the resident fixture. Default mirrors mesh_config_default().
+TOTAL_PROFILES = {"default_budget": (100_000_000, 256 << 20, 16 << 20),
+                  "high_capacity": (1_000_000_000, 512 << 20, 64 << 20)}
+REPLAY_COUNTERS = ("work_units", "reserved_units", "inner_units", "live_bytes", "peak_bytes",
+                   "output_bytes", "alloc_calls")
 # A fixture executable can share a generator and conventional routines across
 # related families. Every registration in a family must emit all three points.
 GRID_OWNERS = {
@@ -217,11 +223,16 @@ def validate_clock(source, clock):
 
 
 def validate_trial(t, floor, pin):
-    require(t["status_code"] in (0, 4) and t["status"] == ("ok" if t["status_code"] == 0 else BUDGET),
+    require(unsigned(t["status_code"]) and t["status_code"] in (0, 4) and
+            t["status"] == ("ok" if t["status_code"] == 0 else BUDGET),
             f"{pin}: unexpected status")
     require(all(unsigned(t[k]) for k in ("work_units", "live_bytes", "peak_bytes", "output_bytes",
                                          "alloc_calls", "work_limit", "live_limit", "output_limit")),
             f"{pin}: invalid resource counter")
+    if "reserved_units" in t or "inner_units" in t:
+        require(unsigned(t.get("reserved_units")) and unsigned(t.get("inner_units")) and
+                t["inner_units"] <= t["reserved_units"] <= t["work_units"],
+                f"{pin}: invalid reservation counters")
     require(floor <= t["live_bytes"] <= t["peak_bytes"] <= t["live_limit"] and
             t["work_units"] <= t["work_limit"] and t["output_bytes"] <= t["output_limit"],
             f"{pin}: observed resource limit violation")
@@ -275,7 +286,7 @@ def validate_measurement(row, registration, limits, clock):
             and all(unsigned(v["elapsed_ns"]) for v in throughput), f"{pin}: incomplete throughput probes")
     floor = row["baseline_live_bytes"]
     require(unsigned(floor), f"{pin}: invalid initial residency")
-    for key in ("success", "fixed", "work_admission", "work_refusal", "byte_admission", "byte_refusal"):
+    for key in BASE_TRIALS:
         validate_trial(row[key], floor, pin)
     success = row["success"]
     require(trial["executed"] == (row["byte_admission"]["live_limit"] <= row["fixed"]["live_limit"]),
@@ -286,6 +297,28 @@ def validate_measurement(row, registration, limits, clock):
         raise ValueError(f"{pin}: inconsistent memory-only refusal")
     require(success["status"] == "ok", f"{pin}: failed calibration")
     fixed = row["fixed"]
+    # Earlier v2 captures contain only the two single-resource boundaries.
+    profiles = {"work_only": (limits["work"], success["live_limit"], success["output_limit"]), **TOTAL_PROFILES}
+    if any("reserved_units" in row[k] for k in BASE_TRIALS) or any(k in row for k in profiles):
+        for key in BASE_TRIALS:
+            require("reserved_units" in row[key], f"{pin}: incomplete accounting diagnostics")
+        for key, caps in profiles.items():
+            if floor > caps[1]:
+                require(key not in row, f"{pin}: impossible starting residency")
+                continue
+            require(key in row, f"{pin}: missing {key} trial")
+            measured = row[key]
+            validate_trial(measured, floor, pin)
+            require("reserved_units" in measured and
+                    tuple(measured[k] for k in ("work_limit", "live_limit", "output_limit")) == caps,
+                    f"{pin}: invalid {key} trial")
+        require((row["work_only"]["status"] == "ok") ==
+                (row["work_admission"]["work_limit"] <= limits["work"]), f"{pin}: work threshold drift")
+    # A successful pinned replay must reproduce the calibrated resource path.
+    for key in (*BASE_TRIALS, *profiles):
+        if key in row and row[key]["status"] == "ok":
+            require(all(row[key].get(k) == success.get(k) for k in REPLAY_COUNTERS),
+                    f"{pin}: {key} replay changed resource usage")
     require(fixed["live_limit"] == min(success["live_limit"], floor + limits["bytes"]) and
             fixed["work_limit"] == limits["work"] and fixed["output_limit"] == limits["output"],
             f"{pin}: incorrect fixed limits")
@@ -323,6 +356,7 @@ def validate(report, generating=False):
                     all(len(pair) == 2 and all(map(unsigned, pair)) for pair in phases.values()) and
                     phases["imports"][0] > 0, f"{source}: invalid phase totals")
     total = dict(observations=0, references=0, fixed={"ok": 0, BUDGET: 0})
+    diagnostics = set()
     for pin, registration in selected.items():
         record = records[pin]
         if generating:
@@ -339,6 +373,7 @@ def validate(report, generating=False):
                     f"{pin}: missing or duplicate observation in {source}")
             for row in measurements:
                 validate_measurement(row, registration, report["budget"], clock)
+                diagnostics.add("reserved_units" in row["success"])
                 total["observations"] += 1
                 total["fixed"][row["fixed"]["status"]] += 1
             if source in GRIDS.values():
@@ -366,6 +401,7 @@ def validate(report, generating=False):
                 require(any([i["domain"] for i in r["inputs"]] == contract["operand_domains"] and
                             r["result"]["domain"] == contract["result_domain"] for r in measurements),
                         f"{pin}: no measurement matches the oracle domains")
+    require(len(diagnostics) == 1, "mixed legacy and instrumented trials")
     if generating:
         report["analysis"] = analyze(records, SCALES, report["budget"], report["binaries"])
     require(report["analysis"] == analyze(records, SCALES, report["budget"], report["binaries"]), "inconsistent pin, budget or grid summary")

@@ -352,7 +352,11 @@ static void run(bool tt, Job job, size_t index)
     if (job == UNIT_EXPECT) {
         const MeshRequest normalize = {"distribution.normalize", NULL, 0};
         const MeshValue *input[] = {left};
-        check(ctx, mesh_call(ctx, &normalize, input, 1, NULL, &normalized));
+        /* The next call is pinned. Keep preparation in its input format
+         * even when another representation has a cheaper normalization. */
+        MeshPolicy preparation = mesh_policy_default();
+        preparation.result_format = tt ? "function.tt@1" : "function.cp@1";
+        check(ctx, mesh_call(ctx, &normalize, input, 1, &preparation, &normalized));
     }
 
     uint64_t coordinates[AXES];

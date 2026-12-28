@@ -173,6 +173,7 @@ int main(void)
     check_bridge_candidate_replay();
     symbolic_fault_sweeps();
     check_rectangular_walsh_pullback();
+    check_multiword_walsh_pullback();
     check_walsh_merge_width();
     check_signed_conversions();
     check_zero_axis_conversions();

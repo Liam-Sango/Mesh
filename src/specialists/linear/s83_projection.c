@@ -27,26 +27,76 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
     if (!q || !a || q % n || a % n || r > n)
         return MESH_INVALID;
 
-    /* The square of the product of all input denominators clears both
-     * energies. Each projected entry sums n*r triple products. */
-    size_t bits, steps, entries, width = inputs[0]->info.coefficient_bits_upper;
-    if (width < inputs[1]->info.coefficient_bits_upper)
-        width = inputs[1]->info.coefficient_bits_upper;
-    if (!mesh_api_add_size(q, a, &entries) ||
-        !mesh_api_add_size(width, 2, &width) ||
-        !mesh_api_mul_size(entries, width, &bits) ||
-        !mesh_api_mul_size(bits, 2, &bits) ||
-        !mesh_api_mul_size(entries, r, &steps) ||
-        !mesh_api_mul_size(steps, 12, &steps))
+    const bool integral = inputs[0]->integer_entries && inputs[1]->integer_entries;
+    const size_t basis_bits = inputs[0]->info.coefficient_bits_upper;
+    const size_t input_bits = inputs[1]->info.coefficient_bits_upper;
+    const size_t logn = mesh_api_ceil_log2(n), logr = mesh_api_ceil_log2(r);
+    const size_t m = a / n;
+    size_t gram_bits, dot_bits, result_bits, kernel_bits;
+    if (!mesh_api_mul_size(integral ? 1 : n, basis_bits, &gram_bits) ||
+        !mesh_api_mul_size(gram_bits, 2, &gram_bits) ||
+        !mesh_api_add_size(gram_bits, logn, &gram_bits) ||
+        !mesh_api_add_size(basis_bits, input_bits, &dot_bits) ||
+        !mesh_api_mul_size(integral ? 1 : n, dot_bits, &dot_bits) ||
+        !mesh_api_add_size(dot_bits, logn, &dot_bits))
         return MESH_RANGE;
-    if (route->output == MESH_KIND_NUM_Q)
-        *out = mesh_native_scalar_metadata(Q, bits);
-    else {
-        MeshApiStatus s = mesh_vector_metadata(Q, a, bits, out);
-        if (s != MESH_OK)
-            return s;
+
+    const bool residual = route->output == MESH_KIND_NUM_Q;
+    if (residual) {
+        /* The squared global denominator clears the whole energy
+         * difference, including each partially accumulated column. */
+        size_t lifted_basis, lifted_input;
+        if (!mesh_api_mul_size(integral ? 1 : q, basis_bits, &lifted_basis) ||
+            !mesh_api_mul_size(integral ? 1 : a, input_bits, &lifted_input) ||
+            !mesh_api_add_size(lifted_basis, lifted_input, &result_bits) ||
+            !mesh_api_mul_size(result_bits, 2, &result_bits) ||
+            !mesh_api_add_size(result_bits, 2 * logn + logr + mesh_api_ceil_log2(m) + 1,
+                               &result_bits))
+            return MESH_RANGE;
+    } else {
+        /* One projected entry uses a column of A and every basis entry,
+         * with the requested row of the basis appearing a second time. */
+        size_t basis_count, lifted_basis, lifted_input;
+        if (!mesh_api_add_size(q, r, &basis_count) ||
+            !mesh_api_mul_size(integral ? 2 : basis_count, basis_bits, &lifted_basis) ||
+            !mesh_api_mul_size(integral ? 1 : n, input_bits, &lifted_input) ||
+            !mesh_api_add_size(lifted_basis, lifted_input, &result_bits) ||
+            !mesh_api_add_size(result_bits, logn + logr, &result_bits))
+            return MESH_RANGE;
     }
-    return dense_bound(out, bits, steps, r, bound);
+
+    const MeshDomain arithmetic = integral ? MESH_DOMAIN_Z : Q;
+    size_t work, gram_steps, dot_steps, result_steps;
+    if (!mesh_api_add_size(q, a, &work) ||
+        !mesh_api_mul_size(r + 1, q, &gram_steps) ||
+        !mesh_api_add_size(gram_steps, gram_steps / n, &gram_steps) ||
+        !mesh_api_mul_size(a, r, &dot_steps) ||
+        !mesh_api_mul_size(dot_steps, 2, &dot_steps))
+        return MESH_RANGE;
+    if (residual) {
+        /* Two ops per term in the input norm and captured column
+         * energies, followed by subtraction and a scalar copy. */
+        if (!mesh_api_mul_size(m, r, &result_steps) ||
+            !mesh_api_add_size(result_steps, a, &result_steps) ||
+            !mesh_api_mul_size(result_steps, 2, &result_steps) ||
+            !mesh_api_add_size(result_steps, 2, &result_steps))
+            return MESH_RANGE;
+        *out = mesh_native_scalar_metadata(Q, result_bits);
+    } else {
+        result_steps = dot_steps;
+        MeshApiStatus status = mesh_vector_metadata(Q, a, result_bits, out);
+        if (status != MESH_OK)
+            return status;
+        out->integer_entries = integral;
+    }
+    kernel_bits = gram_bits > dot_bits ? gram_bits : dot_bits;
+    if (result_bits > kernel_bits)
+        kernel_bits = result_bits;
+    if (!dense_cost_add(arithmetic, gram_bits, gram_steps, &work) ||
+        !dense_cost_add(arithmetic, dot_bits, dot_steps, &work) ||
+        !dense_cost_add(arithmetic, result_bits, result_steps, &work))
+        return MESH_RANGE;
+    return dense_bound_with_work(out, kernel_bits, work, r, bound);
 }
 
 static MeshApiStatus orthogonal(MeshContext *ctx, const MeshNum *q, size_t n, size_t r)

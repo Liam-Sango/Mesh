@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "benchmarks"
 sys.path.insert(0, str(BENCH))
 from registrations.analysis import time_comparison
-from registrations.resources import audit
+from registrations.resources import audit, projection, work_attribution
 from registrations.contracts import catalogue
 from registrations.report import BUDGET, GRIDS, GRID_OWNERS, programs, select, validate
 from registrations.sources import check_sources
@@ -49,19 +49,88 @@ class RegistrationTests(unittest.TestCase):
         result = audit(self.report)
         self.assertEqual(result["registrations"], 4)
         self.assertEqual(result["fixtures"], validate(self.report)["observations"])
+        self.assertFalse(result["coverage"]["complete"])
+        self.assertEqual(result["coverage"]["available_registrations"], 394)
+        self.assertEqual(result["workloads"]["operation"]["count.add"]["fixtures"], result["fixtures"])
+        profiles = result["overview"]["profiles"]
+        self.assertEqual(profiles["constrained"]["limits"]["live_scope"], "increment_above_resident")
+        self.assertEqual(profiles["default"]["limits"]["bytes"], 256 << 20)
+        self.assertEqual(profiles["high_capacity"]["limits"]["work"], 1_000_000_000)
+        self.assertEqual(profiles["constrained"]["measured_agreements"], result["fixtures"])
         self.assertEqual(result["summary"]["grid"]["fits"], 12)
         self.assertEqual({row["kind"] for row in result["rows"]}, {"oracle", "grid"})
         gaps = [row["gap_bytes"] for row in result["rows"]]
         self.assertEqual(gaps, sorted(gaps, reverse=True))
         for row in result["rows"]:
             self.assertEqual(row["gap_bytes"], row["admitted_extra_bytes"] - row["peak_extra_bytes"])
-        for label in ("work_admission", "byte_admission", "fixed"):
+        for label in ("work_admission", "byte_admission", "fixed", "work_only", "default_budget", "high_capacity"):
             corrupted = copy.deepcopy(self.report)
             row = corrupted["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"][0]
             self.assertEqual(row[label]["status"], "ok")
             row[label]["alloc_calls"] += 1
             with self.assertRaisesRegex(ValueError, "replay changed resource usage"):
                 audit(corrupted)
+
+    def test_resource_attribution_and_baseline(self):
+        point = dict(work=19, admitted_work=23, baseline_live_bytes=9, peak_extra_bytes=8,
+                     admitted_extra_bytes=11, output_bytes=3)
+        limits = dict(work=20, bytes=17, output=2, live_scope="total")
+        self.assertEqual(projection(point, limits),
+                         dict(fits=False, blockers=["work_admission", "live_admission", "output_charge"]))
+        self.assertTrue(projection(point, dict(limits, work=23, bytes=11, output=3,
+                                              live_scope="increment_above_resident"))["fits"])
+        self.assertEqual(work_attribution(dict(work_units=19, reserved_units=12, inner_units=8)),
+                         dict(direct_units=7, reserved_units=12, inner_units=8, unspent_units=4))
+        self.assertIsNone(work_attribution(dict(work_units=19))["direct_units"])
+
+        baseline = copy.deepcopy(self.report)
+        row = baseline["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"][0]
+        for label in ("success", "work_admission", "byte_admission", "fixed",
+                      "work_only", "default_budget", "high_capacity"):
+            if label in row and row[label]["status"] == "ok":
+                row[label]["alloc_calls"] += 1
+        validate(baseline, generating=True)
+        result = audit(self.report, baseline)
+        comparison = result["baseline_comparison"]
+        self.assertEqual(comparison["matched_fixtures"], result["fixtures"])
+        self.assertEqual(comparison["matched_registrations"], result["registrations"])
+        self.assertEqual(comparison["baseline_only"], [])
+        self.assertEqual(comparison["candidate_only"], [])
+        self.assertEqual(comparison["delta_counts"]["allocations"], 1)
+        self.assertEqual(len(comparison["changes"]), 1)
+        self.assertEqual(comparison["changes"][0]["deltas"], {"allocations": -1})
+
+    def test_legacy_resource_baseline(self):
+        legacy = copy.deepcopy(self.report)
+        for record in legacy["registrations"].values():
+            for data in record["sources"].values():
+                for row in data["observations"]:
+                    for key in ("work_only", "default_budget", "high_capacity"):
+                        del row[key]
+                    for key in ("success", "fixed", "work_admission", "work_refusal", "byte_admission", "byte_refusal"):
+                        del row[key]["reserved_units"], row[key]["inner_units"]
+        old = audit(legacy)
+        self.assertEqual(old["overview"]["work_attribution"]["missing"], old["fixtures"])
+        self.assertEqual(old["overview"]["measured_work_only"], {"unobserved": old["fixtures"]})
+        paired = audit(self.report, legacy)["baseline_comparison"]
+        self.assertEqual(paired["changes"], [])
+        self.assertEqual(paired["profiles"]["constrained"]["measured_pairs"], old["fixtures"])
+        self.assertEqual(paired["profiles"]["default"]["measured_pairs"], 0)
+        row = legacy["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"][0]
+        row["fixed"].update(reserved_units=0, inner_units=0)
+        with self.assertRaisesRegex(ValueError, "incomplete accounting"):
+            validate(legacy)
+
+    def test_partial_resource_diagnostics(self):
+        for field in ("work_only", "default_budget", "high_capacity", "inner_units", "reserved_units"):
+            report = copy.deepcopy(self.report)
+            row = report["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"][0]
+            if field.endswith("_units"):
+                del row["work_refusal"][field]
+            else:
+                del row[field]
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                validate(report)
 
     def test_structured_admission(self):
         # Exercise both classes of fixture. The widest Walsh expansion is

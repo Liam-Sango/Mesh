@@ -82,6 +82,7 @@ static MeshAllocator begin_trial(const Fixture *fixture, TrialAllocator *allocat
     ctx->config.budget.live_bytes = live;
     execution->limits = (MeshLimits){work, live};
     execution->usage.work = 0;
+    execution->reserved_total = execution->undebited_total = 0;
     execution->usage.peak_bytes = fixture->live;
     ctx->emitted_bytes = fixture->emitted;
     return original_allocator;
@@ -95,6 +96,8 @@ static Trial end_trial(const Fixture *fixture, MeshAllocator original_allocator,
     const size_t expected_output = status == MESH_OK ? fixture->emitted_on_success : fixture->emitted;
     if (usage.live_bytes != fixture->live || usage.emitted_bytes != expected_output ||
         ctx->handles != fixture->handles || allocator->outstanding || ctx->execution->work_reserved ||
+        ctx->execution->undebited_total > ctx->execution->reserved_total ||
+        ctx->execution->reserved_total > usage.charged_work ||
         usage.charged_work > work || usage.peak_bytes > live)
         fail(fixture, "accounting or cleanup", allocator->fail_on, status);
     ctx->config.allocator = original_allocator;

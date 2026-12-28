@@ -286,6 +286,53 @@ static void check_rectangular_walsh_pullback(void)
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
+static void check_multiword_walsh_pullback(void)
+{
+    /* y = (x[0], x[64], 1 XOR x[0]). The constant cancels against
+     * character 5. Characters 1 and 4 collide across character 2. */
+    uint64_t axes[65], point[65] = {0};
+    for (size_t i = 0; i < 65; ++i)
+        axes[i] = i;
+    const uint64_t ids[] = {71, 72, 73}, matrix[] = {1, 0, 0, 1, 1, 0}, bias = 4;
+    const MeshAffineGF2Input affine = {3, 65, axes, ids, matrix, &bias};
+    const uint64_t masks[] = {0, 1, 2, 4, 5};
+    const uint32_t one = 1, denominators[] = {3, 5, 7, 3, 3};
+    MeshNumberInput coefficients[5] = {0};
+    for (size_t i = 0; i < 5; ++i) {
+        coefficients[i].numerator = (MeshIntegerInput){1, 1, &one};
+        coefficients[i].denominator = (MeshIntegerInput){1, 1, &denominators[i]};
+    }
+    const MeshSymbolicInput spectrum = {3, 5, ids, masks, coefficients, MESH_DOMAIN_Q};
+    MeshContext *ctx = NULL;
+    MeshValue *map = NULL;
+    assert(mesh_context_create(NULL, &ctx) == MESH_OK);
+    assert(mesh_value_import(ctx, "bool.affine@1", &affine, sizeof affine, &map) == MESH_OK);
+    MeshValue *source = import_symbolic(ctx, "function.walsh@1", &spectrum);
+    const MeshValue *args[] = {source, map};
+    const MeshRequest pull = {.operation_id = "function.pullback"};
+    MeshValue *result = invoke(ctx, "S24.walsh.pullback.v1", &pull, args, 2, NULL);
+    MeshValueInfo info;
+    assert(mesh_value_describe(result, &info) == MESH_OK && info.terms_upper == 2);
+    for (unsigned i = 0; i < 4; ++i) {
+        point[0] = i & 1;
+        point[64] = i >> 1;
+        const int numerator = (point[0] ? 14 : -14) + (point[64] ? -15 : 15);
+        expect_fraction(ctx, pinned_point(ctx, "S24.walsh.evaluate.v1", result, point, 65, NULL), numerator, 105);
+    }
+    /* A sorted merge must find the second-word character first. */
+    const uint64_t singleton[] = {0, 1};
+    const MeshSymbolicInput probe = {65, 1, axes, singleton, coefficients + 2, MESH_DOMAIN_Q};
+    MeshValue *other = import_symbolic(ctx, "function.walsh@1", &probe);
+    const MeshValue *pair[] = {result, other};
+    const MeshRequest inner = {.operation_id = "function.inner_mean"};
+    expect_fraction(ctx, invoke(ctx, "S24.walsh.inner_mean.v1", &inner, pair, 2, NULL), 1, 49);
+    mesh_value_release(other);
+    mesh_value_release(result);
+    mesh_value_release(source);
+    mesh_value_release(map);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 static void check_walsh_merge_width(void)
 {
     /* A sum of 32 singleton characters has polynomial constant 32,

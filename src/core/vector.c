@@ -87,6 +87,9 @@ static MeshApiStatus import_vector(MeshContext *ctx, const char *format_id, cons
     status = mesh_vector_new(ctx, &meta, &value, &ids, &entries);
     if (status != MESH_OK)
         return status;
+    /* A canonical Q denominator of one is stored as an absent denominator.
+     * Record the proof during import so planning never scans operand data. */
+    value->meta.integer_entries = spec->domain == MESH_DOMAIN_Q;
     size_t bits = 0, heap = 0;
     for (size_t i = 0; status == MESH_OK && i < spec->length; ++i) {
         ids[i] = spec->axis_ids ? spec->axis_ids[i] : i;
@@ -98,6 +101,8 @@ static MeshApiStatus import_vector(MeshContext *ctx, const char *format_id, cons
         if (status == MESH_OK)
             status = mesh_num_import(ctx, spec->domain, &spec->entries[i], &entries[i]);
         if (status == MESH_OK) {
+            if (entries[i].denominator.sign)
+                value->meta.integer_entries = false;
             const size_t width = mesh_num_bits(spec->domain, &entries[i]);
             if (width > bits)
                 bits = width;
