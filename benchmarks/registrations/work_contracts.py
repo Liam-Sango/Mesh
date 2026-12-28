@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "benchmarks"))
 
-from registrations.sources import ORACLE_FIXTURES
+from registrations.sources import complete_coverage
 from inventory.catalogue import read_json, require
 from registrations.contracts import catalogue
 from registrations.lifecycle import balanced_contexts, balanced_event, refusal, refusal_event
@@ -257,7 +257,8 @@ def reconcile(directory):
     identities = None
     for policy in ("guaranteed", "incremental"):
         report = read_json(directory / (policy + ".json"))
-        validate(report)
+        summary = validate(report)
+        require(complete_coverage(report["registrations"]), f"{policy}: incomplete oracle inventory")
         require(report["provenance"]["library"] == life["library"],
                 "lifecycle and prepared calls used different libraries")
         require(report["work_policy"] == policy and contracts.keys() == report["registrations"].keys(),
@@ -290,7 +291,7 @@ def reconcile(directory):
             contract.setdefault("observations", {})[policy] = dict(
                 grid_call_work=grid["calls"][pin], prepared=fixtures, budget=report["budget"])
         current = (seen, capture_identity(report))
-        require(len(seen) == ORACLE_FIXTURES + len(contracts) * len(SCALES) and (identities is None or identities == current),
+        require(len(seen) == summary["observations"] and (identities is None or identities == current),
                 "missing or changed case, budget or executable across policies")
         identities = current
         del report

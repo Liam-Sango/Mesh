@@ -474,17 +474,17 @@ def validate_reference_dimensions(ref, row, source, pin):
 def validate_grid(pin, design, data, registration, budget, clock):
     measurements, refs = data["observations"], data["references"]
     for rows, field in ((measurements, "variant"), (refs, "scale")):
-        labels = [r[field] for r in rows]
-        require(len(labels) == len(SCALES) and all(labels.count(scale) == 1 for scale in SCALES),
-                f"{pin}: incomplete scale grid")
+        # Native grids publish each list in generator order. Sorting here
+        # would hide a label swap on a context or fixed-width fixture.
+        require(tuple(r[field] for r in rows) == SCALES,
+                f"{pin}: incomplete or reordered scale grid")
     signatures = {tuple((v["format"], v["domain"], v["guarantee"])
                         for v in [*row["inputs"], row["result"]]) for row in measurements}
     guarantee = {"exact": 0, "enclosed": 1}[registration["guarantee"]]
     require(len(signatures) == 1 and measurements[0]["result"]["guarantee"] == guarantee,
             f"{pin}: grid domain or guarantee changed")
     require(not data["receipts"], f"{pin}: misplaced oracle receipt")
-    points = {row["variant"]: row for row in measurements}
-    for ref in refs:
+    for point, ref in zip(measurements, refs):
         require(ref["pin"] == pin and ref["statistics"] == series(ref, clock), f"{pin}: bad reference record")
         check_reference(pin, design, ref, SCALES)
         trial = ref["memory_trial"]
@@ -495,7 +495,7 @@ def validate_grid(pin, design, data, registration, budget, clock):
                 unsigned(trial["bytes"]) and trial["bytes"] == required and
                 trial["executed"] is (required <= trial["limit"]) and
                 (trial["executed"] or trial["duration_ns"] == 0), f"{pin}: reference admission")
-        validate_reference_dimensions(ref, points[ref["scale"]], design["grid"], pin)
+        validate_reference_dimensions(ref, point, design["grid"], pin)
 
 
 def validate_oracles(pin, data, contract):

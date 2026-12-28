@@ -119,8 +119,10 @@ python3 benchmarks/registrations/resources.py build/pins/all.json \
 ```
 
 Use `--baseline old.json` to compare matching pin, source and shape keys.
-`--require-complete` requires all 394 registrations, the frozen total
-of 1,555 oracle observations and three paired levels per registration.
+`--require-complete` requires all 394 registrations, the expected number
+of oracle observations for each pin (1,555 in total) and three paired
+levels per registration. Mesh and reference lists must both follow the
+generator order of small, medium and large.
 With a baseline it also rejects missing, added or excluded fixture pairs.
 If an estimate changes the reported coefficient width, inspect unmatched
 shapes and use the paired timing comparator's `--compare-widths` option
@@ -289,6 +291,11 @@ preparation and reuse costs use the family and `--workflows` runs. Use
 Add the registration and an independent test receipt first. Update
 [the inventory](../inventory/README.md) and run
 `python3 benchmarks/registrations/sources.py` to refresh `sources.list`.
+When oracle shapes change, review the affected entries in
+`oracle_counts.json` against the fixture source. Count distinct prepared
+observations per pin, excluding the three grid calls. The complete
+inventory check uses this independent list so a new observation for
+one pin cannot mask lost coverage for another.
 For a new comparative grid add a standalone source named `*_grid.c`, emit
 one reference record and one `GRID_CAPACITY` trial per pin and scale,
 map the supported owners in `report.py` and add the intended cases to

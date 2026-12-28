@@ -10,7 +10,7 @@ if __package__ in (None, ""):
 from inventory.catalogue import read_json, require
 from registrations.analysis import observation
 from registrations.sources import complete_coverage
-from registrations.report import SCALES, BASE_TRIALS, BUDGET, RESOURCES, TOTAL_PROFILES, select, validate
+from registrations.report import BASE_TRIALS, BUDGET, RESOURCES, TOTAL_PROFILES, select, validate
 from reporting.evidence import publish
 
 
@@ -250,7 +250,7 @@ def audit(report, baseline=None):
     for (field, value), group in sorted(groups.items()):
         workloads[field][value] = summarize(group, limits, by_workload=True)
     oracles, grids = (sum(summary[kind].values()) for kind in ("oracle", "grid"))
-    coverage = dict(complete=complete_coverage(registrations, available, oracles, grids, SCALES),
+    coverage = dict(complete=complete_coverage(report["registrations"]),
                     selected_registrations=registrations, available_registrations=available,
                     oracle_fixtures=oracles, grid_fixtures=grids)
     result = dict(schema="mesh.registration-resources.v2", scope="prepared_call", selection=report["selection"],

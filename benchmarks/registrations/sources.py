@@ -7,14 +7,20 @@ ROOT = HERE.parents[1]
 MANIFEST = HERE / "sources.list"
 
 
-# Frozen separately from the measured reports. Update this count when
-# reviewing changes to the oracle corpus, including supplemental shapes.
-ORACLE_FIXTURES = 1555
+def oracle_counts():
+    """Reviewed numbers of distinct prepared oracle shapes, grouped by pin."""
+    from inventory.catalogue import read_json, require
+
+    counts = read_json(HERE / "oracle_counts.json")
+    require(all(type(n) is int and n > 0 for n in counts.values()), "invalid oracle counts")
+    return counts
 
 
-def complete_coverage(registrations, available, oracle_count, grid_count, scales):
-    return (registrations == available and oracle_count == ORACLE_FIXTURES
-            and grid_count == available * len(scales))
+def complete_coverage(records):
+    """Grid levels are validated separately. Never trade cases between pins."""
+    actual = {pin: sum(len(group["observations"]) for name, group in row["sources"].items()
+                       if name != row["design"]["grid"]) for pin, row in records.items()}
+    return actual == oracle_counts()
 
 
 def oracle_sources():

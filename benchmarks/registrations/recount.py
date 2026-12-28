@@ -10,11 +10,11 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from registrations.sources import ORACLE_FIXTURES
+from registrations.sources import complete_coverage
 from inventory.catalogue import read_json, require, unique_object
 from registrations.phase_sweep import key
 from registrations.work_contracts import capture_identity, records
-from registrations.report import SCALES, oracle, programs, select, unsigned, validate
+from registrations.report import oracle, programs, select, unsigned, validate
 from reporting.evidence import fingerprint, native_environment, provenance, publish
 
 
@@ -150,7 +150,8 @@ def run(directory, evidence):
     for policy in ("guaranteed", "incremental"):
         path = evidence / (policy + ".json")
         report = read_json(path)
-        validate(report)
+        summary = validate(report)
+        require(complete_coverage(report["registrations"]), f"{policy}: incomplete oracle inventory")
         require(report["work_policy"] == policy and pins.keys() == report["registrations"].keys(),
                 "wrong policy or registration inventory")
         identity = capture_identity(report)
@@ -163,7 +164,7 @@ def run(directory, evidence):
             for row in rows:
                 verify_enrollment(row, contracts[row["pin"]]["enrollment"], lines)
             cases.extend(rows)
-        require(len(cases) == ORACLE_FIXTURES + len(pins) * len(SCALES) and {r["pin"] for r in cases} == set(pins), "incomplete recount")
+        require(len(cases) == summary["observations"] and {r["pin"] for r in cases} == set(pins), "incomplete recount")
         totals = {k: sum(r[k] for r in cases) for k in TOTALS}
         prices = price_stream(cases)
         if previous is not None:

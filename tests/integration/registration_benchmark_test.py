@@ -79,13 +79,19 @@ class RecountTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             capture_identity(report)
 
-    def test_complete_corpus_requires_oracles_and_all_scales(self):
-        from registrations.sources import complete_coverage
-        scales = ("small", "medium", "large")
-        self.assertTrue(complete_coverage(394, 394, 1555, 1182, scales))
-        for dimensions in ((393, 1555, 1182), (394, 1554, 1182), (394, 1555, 1181)):
-            selected, oracles, grid = dimensions
-            self.assertFalse(complete_coverage(selected, 394, oracles, grid, scales))
+    def test_complete_corpus_cannot_trade_oracles_between_pins(self):
+        from registrations.sources import complete_coverage, oracle_counts
+        expected = oracle_counts()
+        self.assertEqual(set(expected), set(select()))
+        self.assertEqual(sum(expected.values()), 1555)
+        records = {pin: dict(design=dict(grid="grid"), sources={
+            "grid": dict(observations=[1, 2, 3]), "oracle": dict(observations=[0] * n)
+        }) for pin, n in expected.items()}
+        self.assertTrue(complete_coverage(records))
+        first, second = list(records)[:2]
+        records[first]["sources"]["oracle"]["observations"].pop()
+        records[second]["sources"]["oracle"]["observations"].append(0)
+        self.assertFalse(complete_coverage(records))
 
     def test_enrollment_repricing(self):
         source = "src/registry/modules.c"
@@ -592,6 +598,18 @@ class RegistrationTests(unittest.TestCase):
                 ref[field] += "_changed"
             with self.subTest(field=field), self.assertRaises(ValueError):
                 validate(report, generating=True)
+
+    def test_scale_order_without_layout_checks(self):
+        pin = "S02.moments.v1"
+        path = Path(self.folder.name) / "moments.json"
+        subprocess.run([*RUN, "--operation", pin, "--json", path], check=True)
+        original = json.loads(path.read_bytes())
+        for field, label in (("observations", "variant"), ("references", "scale")):
+            changed = copy.deepcopy(original)
+            rows = changed["registrations"][pin]["sources"]["probability_grid"][field]
+            rows[0][label], rows[1][label] = rows[1][label], rows[0][label]
+            with self.assertRaisesRegex(ValueError, "reordered scale grid"):
+                validate(changed, generating=True)
 
     def test_reject_spurious_oracle_evidence(self):
         for change in ("duplicate", "foreign_source", "unmeasured_domains", "false_variant"):

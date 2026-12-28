@@ -247,10 +247,12 @@ def main():
         if args.matrix:
             verify_contract_evidence(read_json(args.matrix), routes)
         if args.registration_report:
+            from registrations.sources import complete_coverage
             measurements = read_json(args.registration_report)
             require(measurements["selection"] == {"owner": None, "operation": None},
                     "expected all registrations without a selection")
             summary = validate(measurements)
+            require(complete_coverage(measurements["registrations"]), "incomplete per-pin oracle inventory")
             print(f'Isolated calls verified for {len(routes)} pins, {summary["observations"]} observations, '
                   f'{summary["references"]} timed reference cases')
         if args.report:

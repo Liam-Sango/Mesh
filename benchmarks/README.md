@@ -40,7 +40,7 @@ Existing evidence is never overwritten by this target. The final
 are useful diagnostics if a run stops. Expect 100 families, 394 registrations,
 1,555 oracle observations and 1,182 grid comparisons per registration
 capture. Fixed-budget refusals are recorded outcomes. A missing comparison,
-a memory-only refusal or an incomplete lifecycle fails the audit.
+a Mesh memory-only refusal or an incomplete aggregate lifecycle fails the audit.
 The [instrumented recount](registrations/README.md#recount-prepared-v2-calls)
 is a separate build. Use the audit directory as its evidence directory.
 
