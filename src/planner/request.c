@@ -10,6 +10,20 @@ MeshApiStatus mesh_plan_text_length(MeshContext *c, const char *s, size_t *lengt
 {
     if (!s)
         return MESH_INVALID;
+    if (mesh_api_v2(c)) {
+        for (size_t i = 0; i <= MESH_API_MAX_TEXT; ++i) {
+            if (i % 4 == 0) {
+                const MeshApiStatus status = mesh_api_charge(c, 1);
+                if (status != MESH_OK)
+                    return status;
+            }
+            if (!s[i]) {
+                *length = i;
+                return MESH_OK;
+            }
+        }
+        return MESH_INVALID;
+    }
     /* Admit a prefix before reading it, then debit exactly the bytes
      * inspected, including the terminator. No callbacks or other charges
      * intervene. A short budget still stops before the next byte. */
@@ -35,6 +49,21 @@ char *mesh_plan_copy_string(MeshContext *c, const char *s, MeshApiStatus *status
     *status = mesh_plan_text_length(c, s, &length);
     if (*status != MESH_OK)
         return NULL;
+    if (mesh_api_v2(c)) {
+        const size_t size = sizeof(size_t) + length + 1;
+        size_t *allocation = mesh_plan_alloc(c, size, status);
+        if (!allocation)
+            return NULL;
+        *status = mesh_api_charge(c, 1 + mesh_api_byte_work(length + 1));
+        if (*status != MESH_OK) {
+            mesh_api_free(c, allocation, size);
+            return NULL;
+        }
+        *allocation = size;
+        char *text = (char *)(allocation + 1);
+        memcpy(text, s, length + 1);
+        return text;
+    }
     *status = mesh_api_charge(c, length + 1);
     if (*status != MESH_OK)
         return NULL;
@@ -46,7 +75,12 @@ char *mesh_plan_copy_string(MeshContext *c, const char *s, MeshApiStatus *status
 
 void mesh_plan_free_string(MeshContext *c, const char *s)
 {
-    if (s)
+    if (!s)
+        return;
+    if (mesh_api_v2(c)) {
+        size_t *allocation = (size_t *)(void *)s - 1;
+        mesh_api_free(c, allocation, *allocation);
+    } else
         mesh_api_free(c, (void *)s, strlen(s) + 1);
 }
 
@@ -67,6 +101,23 @@ void mesh_plan_free_request(MeshContext *ctx, MeshRequest *request)
     *request = (MeshRequest){0};
 }
 
+static MeshApiStatus check_distinct_key(MeshContext *ctx, const char *left, const char *right)
+{
+    if (!mesh_api_v2(ctx))
+        return strcmp(left, right) == 0 ? MESH_INVALID : MESH_OK;
+    for (size_t i = 0;; ++i) {
+        if (i % 4 == 0) {
+            const MeshApiStatus status = mesh_api_charge(ctx, 2);
+            if (status != MESH_OK)
+                return status;
+        }
+        if (left[i] != right[i])
+            return MESH_OK;
+        if (!left[i])
+            return MESH_INVALID;
+    }
+}
+
 /* Never install borrowed pointers in the destination, even temporarily.
  * On failure the caller can release the entire zero-initialized array. */
 static MeshApiStatus copy_attr(MeshContext *ctx, const MeshAttr *src, MeshAttr *attrs, size_t index)
@@ -81,9 +132,11 @@ static MeshApiStatus copy_attr(MeshContext *ctx, const MeshAttr *src, MeshAttr *
         return status;
     if (!*dst->key)
         return MESH_INVALID;
-    for (size_t i = 0; i < index; ++i)
-        if (strcmp(dst->key, attrs[i].key) == 0)
-            return MESH_INVALID;
+    for (size_t i = 0; i < index; ++i) {
+        status = check_distinct_key(ctx, dst->key, attrs[i].key);
+        if (status != MESH_OK)
+            return status;
+    }
 
     dst->kind = src->kind;
     if (src->kind == MESH_ATTR_STRING) {
@@ -103,7 +156,7 @@ static MeshApiStatus copy_attr(MeshContext *ctx, const MeshAttr *src, MeshAttr *
     if (count > SIZE_MAX / sizeof(uint64_t) || !src->as.u64_list.data)
         return MESH_INVALID;
     const size_t bytes = count * sizeof(uint64_t);
-    status = mesh_api_charge(ctx, bytes);
+    status = mesh_plan_charge_pass(ctx, bytes);
     if (status != MESH_OK)
         return status;
     uint64_t *data = mesh_plan_alloc(ctx, bytes, &status);
@@ -125,10 +178,16 @@ MeshApiStatus mesh_plan_copy_request(MeshContext *ctx, const MeshRequest *src, M
     /* Reserve for worst-case pairwise key comparisons before scanning keys. */
     const size_t count = src->attr_count;
     size_t cost;
-    if (!mesh_api_mul_size(count, count, &cost) || !mesh_api_mul_size(cost, MESH_API_MAX_TEXT + 1u, &cost) ||
-        !mesh_api_add_size(cost, count, &cost))
-        return MESH_BUDGET;
-    MeshApiStatus status = mesh_api_charge(ctx, cost);
+    MeshApiStatus status;
+    if (mesh_api_v2(ctx)) {
+        status = mesh_api_charge(ctx, 1);
+    } else {
+        if (!mesh_api_mul_size(count, count, &cost) ||
+            !mesh_api_mul_size(cost, MESH_API_MAX_TEXT + 1u, &cost) ||
+            !mesh_api_add_size(cost, count, &cost))
+            return MESH_BUDGET;
+        status = mesh_api_charge(ctx, cost);
+    }
     if (status != MESH_OK)
         return status;
     dst->operation_id = mesh_plan_copy_string(ctx, src->operation_id, &status);
@@ -144,12 +203,19 @@ MeshApiStatus mesh_plan_copy_request(MeshContext *ctx, const MeshRequest *src, M
     MeshAttr *attrs = mesh_plan_alloc(ctx, count * sizeof *attrs, &status);
     if (!attrs)
         goto fail;
+    status = mesh_plan_v2_charge(ctx, count + mesh_api_byte_work(count * sizeof *attrs));
+    if (status != MESH_OK) {
+        mesh_api_free(ctx, attrs, count * sizeof *attrs);
+        goto fail;
+    }
     for (size_t i = 0; i < count; ++i)
         attrs[i] = (MeshAttr){0};
     dst->attrs = attrs;
     dst->attr_count = count;
     for (size_t i = 0; i < count; ++i) {
-        status = copy_attr(ctx, &src->attrs[i], attrs, i);
+        status = mesh_plan_v2_charge(ctx, 1);
+        if (status == MESH_OK)
+            status = copy_attr(ctx, &src->attrs[i], attrs, i);
         if (status != MESH_OK)
             goto fail;
     }

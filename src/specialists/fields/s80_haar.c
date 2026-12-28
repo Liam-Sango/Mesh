@@ -190,10 +190,13 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
 static MeshApiStatus analyze(MeshContext *ctx, const MeshNum *samples, size_t n, size_t node,
                              Coefficient *dst, MeshNum *sum)
 {
+    MeshApiStatus s = dense_visit(ctx, 1);
+    if (s != MESH_OK)
+        return s;
     if (n == 1)
         return mesh_num_copy(ctx, samples, sum);
     MeshNum left = {0}, right = {0};
-    MeshApiStatus s = analyze(ctx, samples, n / 2, 2 * node, dst, &left);
+    s = analyze(ctx, samples, n / 2, 2 * node, dst, &left);
     if (s == MESH_OK)
         s = analyze(ctx, samples + n / 2, n / 2, 2 * node + 1, dst, &right);
     dst[node].label = node;
@@ -215,16 +218,33 @@ static MeshApiStatus construct(MeshContext *ctx, const MeshValue *input, const M
     MeshApiStatus s = mesh_vector_view(input, &count, &labels, &values);
     if (s != MESH_OK)
         return s;
-    for (size_t i = 0; i < count; ++i)
-        if (labels[i] >= m->layout[0] || (i && labels[i] <= labels[i - 1]))
+    for (size_t i = 0; i < count; ++i) {
+        s = dense_visit(ctx, 2);
+        if (s != MESH_OK)
+            return s;
+        if (labels[i] >= m->layout[0])
             return MESH_INVALID;
-    s = mesh_native_new(ctx, m, m->info.stored_bytes, out);
+        if (i) {
+            s = dense_visit(ctx, 1);
+            if (s != MESH_OK)
+                return s;
+            if (labels[i] <= labels[i - 1])
+                return MESH_INVALID;
+        }
+    }
+    /* Destruction visits every coefficient in the initialized payload. */
+    s = dense_visit(ctx, m->info.terms_upper);
+    if (s == MESH_OK)
+        s = mesh_native_new(ctx, m, m->info.stored_bytes, out);
     if (s != MESH_OK)
         return s;
     Haar *h = (*out)->data.native.payload;
     if (!sparse)
         return analyze(ctx, values, count, 1, h->entries, &h->entries[0].value);
     for (size_t i = 0; i < count && s == MESH_OK; ++i) {
+        s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            break;
         h->entries[i].label = (size_t)labels[i];
         s = mesh_num_copy(ctx, values + i, &h->entries[i].value);
     }
@@ -245,17 +265,24 @@ static MeshApiStatus child(MeshContext *ctx, const MeshNum *total, const MeshNum
 
 static const MeshNum zero;
 
-static const MeshNum *lookup(const Coefficient *a, size_t count, size_t label)
+static MeshApiStatus lookup(MeshContext *ctx, const Coefficient *a, size_t count, size_t label,
+                            const MeshNum **out)
 {
     size_t lo = 0, hi = count;
     while (lo < hi) {
+        const MeshApiStatus s = dense_visit(ctx, 2);
+        if (s != MESH_OK)
+            return s;
         size_t mid = lo + (hi - lo) / 2;
         if (a[mid].label < label)
             lo = mid + 1;
         else
             hi = mid;
     }
-    return lo < count && a[lo].label == label ? &a[lo].value : &zero;
+    const MeshApiStatus s = dense_visit(ctx, lo < count);
+    if (s == MESH_OK)
+        *out = lo < count && a[lo].label == label ? &a[lo].value : &zero;
+    return s;
 }
 
 static MeshApiStatus point(MeshContext *ctx, const Coefficient *a, size_t count, size_t n,
@@ -263,15 +290,26 @@ static MeshApiStatus point(MeshContext *ctx, const Coefficient *a, size_t count,
 {
     MeshNum sum = {0}, two = {0};
     MeshApiStatus s = mesh_num_u64(ctx, Q, 2, &two);
+    const MeshNum *detail;
     if (s == MESH_OK)
-        s = mesh_num_copy(ctx, lookup(a, count, 0), &sum);
+        s = lookup(ctx, a, count, 0, &detail);
+    if (s == MESH_OK)
+        s = mesh_num_copy(ctx, detail, &sum);
     for (size_t node = 1; s == MESH_OK && n > 1; n /= 2) {
+        s = dense_visit(ctx, 4); /* Visit, halve, mask and compare. */
+        if (s != MESH_OK)
+            break;
         bool right = (index & (n / 2)) != 0;
         MeshNum next = {0};
-        s = child(ctx, &sum, lookup(a, count, node), &two, right, &next);
+        s = lookup(ctx, a, count, node, &detail);
+        if (s == MESH_OK)
+            s = child(ctx, &sum, detail, &two, right, &next);
         mesh_num_clear(ctx, &sum);
         sum = next;
-        node = node * 2 + right;
+        if (s == MESH_OK)
+            s = dense_visit(ctx, 2);
+        if (s == MESH_OK)
+            node = node * 2 + right;
     }
     if (s == MESH_OK)
         s = mesh_native_number(ctx, Q, &sum, out);
@@ -291,6 +329,9 @@ static MeshApiStatus reconstruct(MeshContext *ctx, const Coefficient *a, size_t 
     MeshApiStatus s = mesh_vector_new(ctx, meta, out, &labels, &v);
     if (s != MESH_OK)
         return s;
+    s = dense_visit(ctx, n);
+    if (s != MESH_OK)
+        return s;
     for (size_t i = 0; i < n; ++i)
         labels[i] = i;
     size_t pos = 0;
@@ -299,11 +340,21 @@ static MeshApiStatus reconstruct(MeshContext *ctx, const Coefficient *a, size_t 
     if (s == MESH_OK)
         s = mesh_num_u64(ctx, Q, 2, &two);
     for (size_t level = 1; s == MESH_OK && level < n; level *= 2) {
+        s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            break;
         size_t start = pos;
-        while (pos < count && a[pos].label < 2 * level)
+        while (pos < count) {
+            s = dense_visit(ctx, 2);
+            if (s != MESH_OK || a[pos].label >= 2 * level)
+                break;
             ++pos;
+        }
         size_t cursor = pos;
         for (size_t i = level; s == MESH_OK && i-- > 0;) {
+            s = dense_visit(ctx, 1);
+            if (s != MESH_OK)
+                break;
             const MeshNum *detail = cursor > start && a[cursor - 1].label == level + i
                                     ? &a[--cursor].value : &zero;
             MeshNum total = v[i];
@@ -353,11 +404,22 @@ static MeshApiStatus threshold(MeshContext *ctx, const Haar *src, size_t count, 
         s = mesh_num_copy(ctx, &src->squared_error, &loss);
     size_t length = n, next = 2;
     for (size_t i = 0; s == MESH_OK && i < count; ++i) {
+        s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            break;
         const Coefficient *entry = src->entries + i;
-        while (entry->label >= next) {
+        for (;;) {
+            s = dense_visit(ctx, 2);
+            if (s != MESH_OK || entry->label < next)
+                break;
+            s = dense_visit(ctx, 2);
+            if (s != MESH_OK)
+                break;
             length /= 2;
             next *= 2;
         }
+        if (s != MESH_OK)
+            break;
         MeshNum magnitude = entry->value; /* Borrow the limbs. */
         if (magnitude.numerator.sign < 0)
             magnitude.numerator.sign = 1;
@@ -376,16 +438,20 @@ static MeshApiStatus threshold(MeshContext *ctx, const Haar *src, size_t count, 
         s = field_meta(n, retained, plan->layout[MESH_HAAR_COEFFICIENT_BITS],
                        plan->layout[MESH_HAAR_ERROR_BITS], plan->integer_entries, &meta);
     if (s == MESH_OK)
+        s = dense_visit(ctx, retained);
+    if (s == MESH_OK)
         s = mesh_native_new(ctx, &meta, meta.info.stored_bytes, out);
     if (s == MESH_OK) {
         Haar *h = (*out)->data.native.payload;
         h->squared_error = loss;
         loss = zero;
-        for (size_t i = 0, j = 0; s == MESH_OK && i < count; ++i)
-            if (keep[i]) {
+        for (size_t i = 0, j = 0; s == MESH_OK && i < count; ++i) {
+            s = dense_visit(ctx, 1);
+            if (s == MESH_OK && keep[i]) {
                 h->entries[j].label = src->entries[i].label;
                 s = mesh_num_copy(ctx, &src->entries[i].value, &h->entries[j++].value);
             }
+        }
     }
     mesh_api_free(ctx, keep, count);
     mesh_num_clear(ctx, &loss);
@@ -401,7 +467,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshApiBound bound;
     MeshApiStatus s = probe(route, (const MeshMetadata *[]){&in->meta}, req, &meta, &bound);
     if (s == MESH_OK)
-        s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
+        s = mesh_api_admit_phase(ctx, bound.work, bound.live_bytes);
     if (s != MESH_OK)
         return s;
     size_t n = in->meta.layout[0], count = in->meta.info.terms_upper;
@@ -410,9 +476,10 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     size_t visits = index ? (mesh_api_ceil_log2(n) + 1) * (mesh_api_ceil_log2(count) + 2) :
                     meta.kind == MESH_KIND_NUM_Q ? 1 :
                     meta.kind == MESH_KIND_NUM_VECTOR ? n : count;
-    s = mesh_api_charge(ctx, (visits + 1) * 16);
+    s = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, (visits + 1) * 16);
     if (s != MESH_OK)
         return s;
+    mesh_api_work_stage(ctx, "Haar coefficients");
     MeshValue *result = NULL;
     if (in->meta.kind == MESH_KIND_NUM_VECTOR)
         s = construct(ctx, in, &meta, req->attr_count != 0, &result);
@@ -430,6 +497,12 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         return s;
     }
     if (meta.kind == MESH_KIND_HAAR) {
+        mesh_api_work_stage(ctx, "Haar result validation");
+        s = dense_visit(ctx, 2 * result->meta.info.terms_upper);
+        if (s != MESH_OK) {
+            mesh_value_release(result);
+            return s;
+        }
         const Haar *field = result->data.native.payload;
         size_t bits = 0;
         const size_t error_bits = mesh_num_bits(Q, &field->squared_error);

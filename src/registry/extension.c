@@ -2,6 +2,7 @@
  * generation so compiled plans cannot silently use old route assumptions. */
 #include "registry/extension.h"
 #include "api/native.h"
+#include "core/execution.h"
 #include <mesh/mesh_extension.h>
 
 #include <string.h>
@@ -28,6 +29,28 @@ struct MeshExtensionRegistry {
     size_t format_count, operation_count, specialist_count;
 };
 
+/* The extra declaration storage belongs only to v2 contexts. */
+typedef struct {
+    MeshExtensionRegistry registry;
+    MeshProbePricingV2 formats[EXTENSION_FORMATS];
+} RegistryV2;
+
+/* The first member is the operation addressed by a compiled route. */
+typedef struct {
+    Operation operation;
+    MeshProbePricingV2 pricing;
+} OperationV2;
+
+static size_t operation_bytes(const MeshContext *ctx)
+{
+    return mesh_api_v2(ctx) ? sizeof(OperationV2) : sizeof(Operation);
+}
+
+static size_t registry_bytes(const MeshContext *ctx)
+{
+    return mesh_api_v2(ctx) ? sizeof(RegistryV2) : sizeof(MeshExtensionRegistry);
+}
+
 struct MeshMeta {
     const MeshMetadata *value;
 };
@@ -35,6 +58,9 @@ struct MeshMeta {
 struct MeshMetaWriter {
     MeshMetadata meta;
     bool wrote_info;
+    MeshContext *meter;
+    size_t remaining;
+    MeshApiStatus failure;
 };
 
 typedef union Scratch Scratch;
@@ -53,11 +79,13 @@ struct MeshKernelScope {
     MeshApiStatus failure;
 };
 
-static bool identifier(const char *id)
+static bool identifier(MeshContext *ctx, const char *id, MeshApiStatus *status)
 {
     if (!id)
         return false;
     for (size_t i = 0; i < ID_CAPACITY; ++i) {
+        if (mesh_api_v2(ctx) && i % 4 == 0 && (*status = mesh_api_charge(ctx, 1)) != MESH_OK)
+            return false;
         const unsigned char c = (unsigned char)id[i];
         if (c == 0)
             return i != 0;
@@ -76,13 +104,16 @@ static const Format *format_at(const MeshContext *ctx, MeshKind kind)
     return index < ctx->extensions->format_count ? ctx->extensions->formats[index] : NULL;
 }
 
-static const Format *find_format(const MeshContext *ctx, const char *id)
+static const Format *find_format(MeshContext *ctx, const char *id, MeshApiStatus *status)
 {
     if (!ctx->extensions)
         return NULL;
-    for (size_t i = 0; i < ctx->extensions->format_count; ++i)
+    for (size_t i = 0; i < ctx->extensions->format_count; ++i) {
+        if (mesh_api_v2(ctx) && (*status = mesh_api_charge(ctx, 2)) != MESH_OK)
+            return NULL;
         if (!strcmp(id, ctx->extensions->formats[i]->id))
             return ctx->extensions->formats[i];
+    }
     return NULL;
 }
 
@@ -91,12 +122,20 @@ static MeshApiStatus ensure_registry(MeshContext *ctx)
     if (ctx->extensions)
         return MESH_OK;
     void *storage = NULL;
-    MeshApiStatus status = mesh_api_charge(ctx, sizeof *ctx->extensions);
+    const size_t bytes = registry_bytes(ctx);
+    MeshApiStatus status = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, bytes);
     if (status == MESH_OK)
-        status = mesh_api_alloc(ctx, sizeof *ctx->extensions, &storage);
+        status = mesh_api_alloc(ctx, bytes, &storage);
+    if (status == MESH_OK && mesh_api_v2(ctx))
+        status = mesh_api_charge(ctx, mesh_api_byte_work(bytes));
     if (status == MESH_OK) {
+        if (mesh_api_v2(ctx))
+            *(RegistryV2 *)storage = (RegistryV2){0};
+        else
+            *(MeshExtensionRegistry *)storage = (MeshExtensionRegistry){0};
         ctx->extensions = storage;
-        *ctx->extensions = (MeshExtensionRegistry){0};
+    } else {
+        mesh_api_free(ctx, storage, bytes);
     }
     return status;
 }
@@ -106,30 +145,76 @@ static MeshApiStatus registration_result(MeshContext *ctx, MeshApiStatus status)
     return status == MESH_OK ? status : mesh_api_fail(ctx, status, UINT32_MAX, NULL, NULL, NULL);
 }
 
+static bool valid_contract(const MeshCallbackContractV2 *contract)
+{
+    return contract && contract->version == 2 && contract->probe_limit &&
+           (contract->pricing == MESH_PROBE_FIXED_V2 || contract->pricing == MESH_PROBE_METERED_V2);
+}
+
+static MeshApiStatus register_format(MeshContext *ctx, const MeshFormatRegistration *registration,
+                                     const MeshCallbackContractV2 *contract);
+
 MeshApiStatus mesh_register_format(MeshContext *ctx, const MeshFormatRegistration *registration)
 {
+    if (mesh_api_v2(ctx)) {
+        mesh_api_clear_diagnostic(ctx);
+        return registration_result(ctx, MESH_UNSUPPORTED);
+    }
+    return register_format(ctx, registration, NULL);
+}
+
+MeshApiStatus mesh_register_format_v2(MeshContext *ctx, const MeshFormatRegistration *registration,
+                                      const MeshCallbackContractV2 *contract)
+{
     mesh_api_clear_diagnostic(ctx);
-    if (!ctx || !registration || registration->api_version != MESH_API_VERSION ||
-        !identifier(registration->format_id) || !identifier(registration->semantic_kind) ||
-        !registration->import_probe || !registration->import_run || !registration->validate)
+    if (!ctx || !mesh_api_v2(ctx) || !registration || registration->probe_work_upper ||
+        !valid_contract(contract))
         return registration_result(ctx, MESH_INVALID);
-    MeshApiStatus status = mesh_api_charge(ctx, ID_CAPACITY * (MESH_KIND_LIMIT + EXTENSION_FORMATS + 2));
+    mesh_api_work_enter(ctx);
+    MeshApiStatus status = mesh_api_charge(ctx, 1);
+    if (status == MESH_OK)
+        status = register_format(ctx, registration, contract);
+    return mesh_api_work_leave(ctx, registration_result(ctx, status));
+}
+
+static MeshApiStatus register_format(MeshContext *ctx, const MeshFormatRegistration *registration,
+                                     const MeshCallbackContractV2 *contract)
+{
+    mesh_api_clear_diagnostic(ctx);
+    MeshApiStatus status = MESH_OK;
+    if (!ctx || !registration || registration->api_version != MESH_API_VERSION ||
+        !identifier(ctx, registration->format_id, &status) || !identifier(ctx, registration->semantic_kind, &status) ||
+        !registration->import_probe || !registration->import_run || !registration->validate)
+        return registration_result(ctx, status == MESH_OK ? MESH_INVALID : status);
+    status = contract ? MESH_OK : mesh_api_charge(ctx, ID_CAPACITY * (MESH_KIND_LIMIT + EXTENSION_FORMATS + 2));
     if (status != MESH_OK)
         return registration_result(ctx, status);
     for (MeshKind kind = 0; kind < MESH_KIND_LIMIT; ++kind) {
+        if (contract && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+            return registration_result(ctx, status);
         const MeshMetadata builtin = mesh_api_metadata(kind, 0, 0, 0);
+        if (contract && builtin.info.format_id && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+            return registration_result(ctx, status);
         if (builtin.info.format_id && !strcmp(builtin.info.format_id, registration->format_id))
             return registration_result(ctx, MESH_INVALID);
     }
-    if (find_format(ctx, registration->format_id))
-        return registration_result(ctx, MESH_INVALID);
+    if (find_format(ctx, registration->format_id, &status) || status != MESH_OK)
+        return registration_result(ctx, status == MESH_OK ? MESH_INVALID : status);
     if (ctx->generation == UINT64_MAX ||
         (ctx->extensions && ctx->extensions->format_count == EXTENSION_FORMATS))
         return registration_result(ctx, MESH_BUDGET);
     void *storage = NULL;
-    status = mesh_api_charge(ctx, sizeof(Format));
+    if (!contract)
+        status = mesh_api_charge(ctx, sizeof(Format));
     if (status == MESH_OK)
         status = mesh_api_alloc(ctx, sizeof(Format), &storage);
+    if (status == MESH_OK && contract) {
+        /* Include the eventual traversal in mesh_extension_clear. */
+        const size_t work = mesh_api_byte_work(sizeof(Format)) + 1 +
+                            mesh_api_byte_work(strlen(registration->format_id) + 1) +
+                            mesh_api_byte_work(strlen(registration->semantic_kind) + 1);
+        status = mesh_api_charge(ctx, work);
+    }
     if (status == MESH_OK)
         status = ensure_registry(ctx);
     if (status != MESH_OK) {
@@ -143,17 +228,49 @@ MeshApiStatus mesh_register_format(MeshContext *ctx, const MeshFormatRegistratio
     strcpy(format->semantic_kind, registration->semantic_kind);
     format->callbacks.format_id = format->id;
     format->callbacks.semantic_kind = format->semantic_kind;
+    if (contract) {
+        format->callbacks.probe_work_upper = contract->probe_limit;
+        ((RegistryV2 *)ctx->extensions)->formats[ctx->extensions->format_count] = contract->pricing;
+    }
     ctx->extensions->formats[ctx->extensions->format_count++] = format;
     ++ctx->generation;
     return MESH_OK;
 }
 
+static MeshApiStatus register_operation(MeshContext *ctx, const MeshOperationRegistration *registration,
+                                     const MeshCallbackContractV2 *contract);
+
 MeshApiStatus mesh_register_operation(MeshContext *ctx, const MeshOperationRegistration *registration)
 {
+    if (mesh_api_v2(ctx)) {
+        mesh_api_clear_diagnostic(ctx);
+        return registration_result(ctx, MESH_UNSUPPORTED);
+    }
+    return register_operation(ctx, registration, NULL);
+}
+
+MeshApiStatus mesh_register_operation_v2(MeshContext *ctx, const MeshOperationRegistration *registration,
+                                      const MeshCallbackContractV2 *contract)
+{
     mesh_api_clear_diagnostic(ctx);
+    if (!ctx || !mesh_api_v2(ctx) || !registration || registration->probe_work_upper ||
+        !valid_contract(contract))
+        return registration_result(ctx, MESH_INVALID);
+    mesh_api_work_enter(ctx);
+    MeshApiStatus status = mesh_api_charge(ctx, 1);
+    if (status == MESH_OK)
+        status = register_operation(ctx, registration, contract);
+    return mesh_api_work_leave(ctx, registration_result(ctx, status));
+}
+
+static MeshApiStatus register_operation(MeshContext *ctx, const MeshOperationRegistration *registration,
+                                     const MeshCallbackContractV2 *contract)
+{
+    mesh_api_clear_diagnostic(ctx);
+    MeshApiStatus status = MESH_OK;
     if (!ctx || !registration || registration->api_version != MESH_API_VERSION ||
-        !identifier(registration->specialist_id) || !identifier(registration->implementation_id) ||
-        !identifier(registration->operation_id) || !identifier(registration->output_format_id) ||
+        !identifier(ctx, registration->specialist_id, &status) || !identifier(ctx, registration->implementation_id, &status) ||
+        !identifier(ctx, registration->operation_id, &status) || !identifier(ctx, registration->output_format_id, &status) ||
         !strcmp(registration->specialist_id, registration->implementation_id) ||
         registration->input_count > MESH_API_INPUTS ||
         (registration->input_count && !registration->input_format_ids) || !registration->probe ||
@@ -161,20 +278,20 @@ MeshApiStatus mesh_register_operation(MeshContext *ctx, const MeshOperationRegis
         (unsigned)registration->registration_kind > MESH_REG_CONVERSION ||
         (registration->registration_kind == MESH_REG_CONVERSION &&
          (registration->input_count != 1 || strncmp(registration->operation_id, "convert.", 8))))
-        return registration_result(ctx, MESH_INVALID);
-    MeshApiStatus status = mesh_api_charge(ctx, ID_CAPACITY * (EXTENSION_FORMATS * 4 + 8));
+        return registration_result(ctx, status == MESH_OK ? MESH_INVALID : status);
+    status = contract ? MESH_OK : mesh_api_charge(ctx, ID_CAPACITY * (EXTENSION_FORMATS * 4 + 8));
     if (status != MESH_OK)
         return registration_result(ctx, status);
-    const Format *output = find_format(ctx, registration->output_format_id);
+    const Format *output = find_format(ctx, registration->output_format_id, &status);
     if (!output)
-        return registration_result(ctx, MESH_UNSUPPORTED);
+        return registration_result(ctx, status == MESH_OK ? MESH_UNSUPPORTED : status);
     MeshKind kinds[MESH_API_INPUTS] = {0};
     for (size_t i = 0; i < registration->input_count; ++i) {
-        if (!identifier(registration->input_format_ids[i]))
-            return registration_result(ctx, MESH_INVALID);
-        const Format *input = find_format(ctx, registration->input_format_ids[i]);
+        if (!identifier(ctx, registration->input_format_ids[i], &status))
+            return registration_result(ctx, status == MESH_OK ? MESH_INVALID : status);
+        const Format *input = find_format(ctx, registration->input_format_ids[i], &status);
         if (!input)
-            return registration_result(ctx, MESH_UNSUPPORTED);
+            return registration_result(ctx, status == MESH_OK ? MESH_UNSUPPORTED : status);
         kinds[i] = input->kind;
     }
     if (ctx->generation == UINT64_MAX || ctx->extensions->operation_count == EXTENSION_ROUTES)
@@ -184,7 +301,7 @@ MeshApiStatus mesh_register_operation(MeshContext *ctx, const MeshOperationRegis
         const MeshBuiltinRoute *route = mesh_api_context_route_at(ctx, i);
         if (!route)
             break;
-        status = mesh_api_charge(ctx, ID_CAPACITY * 4);
+        status = mesh_api_charge(ctx, contract ? 5 : ID_CAPACITY * 4);
         if (status != MESH_OK)
             return registration_result(ctx, status);
         if (!strcmp(route->implementation_id, registration->implementation_id) ||
@@ -195,11 +312,23 @@ MeshApiStatus mesh_register_operation(MeshContext *ctx, const MeshOperationRegis
             new_specialist = false;
     }
     void *storage = NULL;
-    status = mesh_api_charge(ctx, sizeof(Operation));
+    const size_t bytes = operation_bytes(ctx);
+    if (!contract)
+        status = mesh_api_charge(ctx, bytes);
     if (status == MESH_OK)
-        status = mesh_api_alloc(ctx, sizeof(Operation), &storage);
-    if (status != MESH_OK)
+        status = mesh_api_alloc(ctx, bytes, &storage);
+    if (status == MESH_OK && contract) {
+        const size_t work = mesh_api_byte_work(sizeof(Operation)) + 1 +
+                            mesh_api_byte_work(strlen(registration->specialist_id) + 1) +
+                            mesh_api_byte_work(strlen(registration->implementation_id) + 1) +
+                            mesh_api_byte_work(strlen(registration->operation_id) + 1) +
+                            mesh_api_byte_work(sizeof kinds);
+        status = mesh_api_charge(ctx, work);
+    }
+    if (status != MESH_OK) {
+        mesh_api_free(ctx, storage, bytes);
         return registration_result(ctx, status);
+    }
     Operation *operation = storage;
     *operation = (Operation){.callbacks = *registration, .format = output};
     strcpy(operation->specialist, registration->specialist_id);
@@ -218,6 +347,10 @@ MeshApiStatus mesh_register_operation(MeshContext *ctx, const MeshOperationRegis
                                           .guarantee = registration->guarantee};
     memcpy(operation->route.inputs, kinds, sizeof kinds);
     MeshExtensionRegistry *registry = ctx->extensions;
+    if (contract) {
+        operation->callbacks.probe_work_upper = contract->probe_limit;
+        ((OperationV2 *)storage)->pricing = contract->pricing;
+    }
     registry->operations[registry->operation_count++] = operation;
     if (new_specialist)
         registry->specialists[registry->specialist_count++] = operation->specialist;
@@ -268,10 +401,10 @@ void mesh_extension_clear(MeshContext *ctx)
     if (!registry)
         return;
     for (size_t i = 0; i < registry->operation_count; ++i)
-        mesh_api_free(ctx, registry->operations[i], sizeof(Operation));
+        mesh_api_free(ctx, registry->operations[i], operation_bytes(ctx));
     for (size_t i = 0; i < registry->format_count; ++i)
         mesh_api_free(ctx, registry->formats[i], sizeof(Format));
-    mesh_api_free(ctx, registry, sizeof *registry);
+    mesh_api_free(ctx, registry, registry_bytes(ctx));
     ctx->extensions = NULL;
 }
 
@@ -351,23 +484,36 @@ MeshApiStatus mesh_scope_charge(MeshKernelScope *scope, size_t work)
         return MESH_INVALID;
     if (scope->failure != MESH_OK)
         return scope->failure;
-    if (work > scope->work_left)
+    if (!mesh_api_v2(scope->context) && work > scope->work_left)
         return scope->failure = MESH_BUDGET;
     const MeshApiStatus status = mesh_api_charge(scope->context, work);
-    if (status == MESH_OK)
+    if (status == MESH_OK && !mesh_api_v2(scope->context))
         scope->work_left -= work;
     return scope->failure = status;
 }
 
 MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out)
 {
-    if (!scope || !out || !bytes)
+    if (!scope)
         return MESH_INVALID;
+    if (mesh_api_v2(scope->context) && scope->failure != MESH_OK)
+        return scope->failure;
+    if (!out || !bytes)
+        return mesh_api_v2(scope->context) ? (scope->failure = MESH_INVALID) : MESH_INVALID;
     size_t actual;
-    if (!mesh_api_add_size(bytes, sizeof(Scratch), &actual) ||
-        actual > scope->scratch_limit - scope->scratch_live)
+    if (!mesh_api_add_size(bytes, sizeof(Scratch), &actual)) {
+        mesh_api_resource_failure(scope->context, MESH_RESOURCE_ARITHMETIC_RANGE,
+                                  bytes, SIZE_MAX - sizeof(Scratch));
         return scope->failure = MESH_BUDGET;
-    MeshApiStatus status = mesh_scope_charge(scope, actual);
+    }
+    const size_t remaining = scope->scratch_limit - scope->scratch_live;
+    if (actual > remaining) {
+        mesh_api_resource_failure(scope->context, MESH_RESOURCE_LIVE_MEMORY, actual, remaining);
+        return scope->failure = MESH_BUDGET;
+    }
+    /* The v2 allocation attempt is charged by mesh_api_alloc. Two visits
+     * cover linking and unconditional reclamation on scope exit. */
+    MeshApiStatus status = mesh_scope_charge(scope, mesh_api_v2(scope->context) ? 2 : actual);
     void *storage = NULL;
     if (status == MESH_OK)
         status = mesh_api_alloc(scope->context, actual, &storage);
@@ -384,7 +530,7 @@ MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out)
 
 void mesh_scope_free(MeshKernelScope *scope, void *ptr)
 {
-    if (!scope || !ptr)
+    if (!scope || !ptr || (mesh_api_v2(scope->context) && scope->failure != MESH_OK))
         return;
     Scratch **link = &scope->first;
     while (*link) {
@@ -409,10 +555,39 @@ static MeshMetaWriter writer_for(const Format *format)
                  .info = {.format_id = format->id, .semantic_kind = format->semantic_kind}}};
 }
 
+MeshApiStatus mesh_meta_charge_v2(MeshMetaWriter *writer, size_t units)
+{
+    if (!writer || !writer->meter)
+        return MESH_INVALID;
+    if (writer->failure != MESH_OK)
+        return writer->failure;
+    if (units > writer->remaining) {
+        mesh_api_resource_failure(writer->meter, MESH_RESOURCE_WORK, units, writer->remaining);
+        writer->meter->execution->facade_ledger->broken_proof = true;
+        return writer->failure = MESH_INTERNAL;
+    }
+    writer->remaining -= units;
+    return writer->failure = mesh_api_charge(writer->meter, units);
+}
+
+static MeshApiStatus begin_probe(MeshContext *ctx, MeshMetaWriter *writer,
+                                 MeshProbePricingV2 pricing, size_t limit)
+{
+    if (!mesh_api_v2(ctx))
+        return mesh_api_charge(ctx, limit);
+    if (pricing == MESH_PROBE_FIXED_V2)
+        return mesh_api_charge_opaque(ctx, limit);
+    writer->meter = ctx;
+    writer->remaining = limit;
+    return mesh_meta_charge_v2(writer, 1);
+}
+
 static MeshApiStatus finish_probe(MeshContext *ctx, MeshProbe result, MeshMetaWriter *writer,
                                   const MeshEnvelope *envelope, size_t runtime_probe_work,
                                   MeshMetadata *out, MeshApiBound *bound)
 {
+    if (writer->failure != MESH_OK)
+        return writer->failure;
     if (result == MESH_PROBE_UNKNOWN || result == MESH_PROBE_INCOMPATIBLE)
         return MESH_NO_ROUTE;
     if (result != MESH_PROBE_MATCH || !writer->wrote_info || envelope->extra_metadata_upper ||
@@ -423,11 +598,16 @@ static MeshApiStatus finish_probe(MeshContext *ctx, MeshProbe result, MeshMetaWr
         (!meta.info.logical_axis_count_known || meta.info.logical_axis_count != meta.axis.count))
         return MESH_INVALID;
     const size_t payload = envelope->payload_upper;
+    /* mesh_native_new allocates the value and backing store, then clears
+     * the latter, including its one-byte sentinel for an empty payload. */
+    const size_t backing = payload ? payload : 1;
+    const size_t initialization = mesh_api_v2(ctx) ? mesh_api_byte_work(backing) : backing;
+    const size_t overhead = mesh_api_v2(ctx) ? 2 + mesh_api_byte_work(sizeof(MeshValue)) : KERNEL_OVERHEAD;
     meta.info.stored_bytes = payload;
     if (!mesh_api_add_size(sizeof(MeshValue), payload ? payload : 1, &meta.retained_bytes) ||
         !mesh_api_add_size(envelope->scratch_upper, meta.retained_bytes, &bound->live_bytes) ||
-        !mesh_api_add_size(envelope->work_upper, payload ? payload : 1, &bound->work) ||
-        !mesh_api_add_size(bound->work, KERNEL_OVERHEAD, &bound->work) ||
+        !mesh_api_add_size(envelope->work_upper, initialization, &bound->work) ||
+        !mesh_api_add_size(bound->work, overhead, &bound->work) ||
         !mesh_api_add_size(bound->work, runtime_probe_work, &bound->work))
         return MESH_BUDGET;
     const MeshApiStatus status = mesh_api_check_metadata(ctx, &meta);
@@ -449,7 +629,8 @@ static MeshApiStatus execute(MeshContext *ctx, const Format *format, const Opera
 {
     const size_t payload = meta->info.stored_bytes;
     const size_t reserve = bound->work - (operation ? operation->callbacks.probe_work_upper : 0);
-    MeshApiStatus status = mesh_api_admit(ctx, reserve, bound->live_bytes);
+    MeshApiStatus status = mesh_api_v2(ctx) ? mesh_api_admit_phase(ctx, 0, bound->live_bytes)
+                                             : mesh_api_admit(ctx, reserve, bound->live_bytes);
     if (status == MESH_OK)
         status = mesh_api_begin_kernel(ctx, reserve);
     if (status != MESH_OK)
@@ -457,12 +638,24 @@ static MeshApiStatus execute(MeshContext *ctx, const Format *format, const Opera
 
     /* Execution and validation share one scope. Defer reclaiming outstanding scratch until both have
      * finished so validation cannot exceed the combined envelope. */
+    const size_t backing = payload ? payload : 1;
+    const size_t plumbing = mesh_api_v2(ctx) ? mesh_api_byte_work(backing) + 2 + mesh_api_byte_work(sizeof(MeshValue))
+                                               : backing + KERNEL_OVERHEAD;
     MeshKernelScope scope = {.context = ctx,
-                             .work_left = reserve - (payload ? payload : 1) - KERNEL_OVERHEAD,
+                             .work_left = reserve - plumbing,
                              .scratch_limit = bound->live_bytes - meta->retained_bytes};
     MeshValue *value = NULL;
     status = mesh_native_new(ctx, meta, payload, &value);
     size_t written = 0;
+    /* Only the declared body allowance is visible to callbacks. Scratch
+     * allocation attempts and validation draw from the same child balance. */
+    MeshWorkScope body = {0};
+    if (status == MESH_OK && mesh_api_v2(ctx)) {
+        mesh_api_work_stage(ctx, "callback");
+        status = mesh_api_reserve_work(ctx, &body, scope.work_left);
+        if (status == MESH_OK)
+            status = mesh_scope_charge(&scope, 1);
+    }
     if (status == MESH_OK && operation) {
         MeshNativeView views[MESH_API_INPUTS];
         MeshMeta metadata[MESH_API_INPUTS];
@@ -475,19 +668,27 @@ static MeshApiStatus execute(MeshContext *ctx, const Format *format, const Opera
         status = format->callbacks.import_run(format->callbacks.user, &scope, input, input_size,
                                               value->data.native.payload, payload, &written);
     }
+    if (mesh_api_v2(ctx) && scope.failure != MESH_OK)
+        status = scope.failure;
     if (status == MESH_OK && (written != payload || scope.failure != MESH_OK))
         status = scope.failure != MESH_OK ? scope.failure : MESH_INVALID;
+    if (status == MESH_OK && mesh_api_v2(ctx)) {
+        mesh_api_work_stage(ctx, "callback validation");
+        status = mesh_scope_charge(&scope, 1);
+    }
     if (status == MESH_OK) {
         MeshMeta actual;
         status = format->callbacks.validate(format->callbacks.user, &scope, native_view(value, &actual));
     }
-    if (status == MESH_OK)
+    if (status == MESH_OK || (mesh_api_v2(ctx) && scope.failure != MESH_OK))
         status = scope.failure;
     while (scope.first) {
         Scratch *slot = scope.first;
         scope.first = slot->block.next;
         mesh_api_free(ctx, slot, slot->block.bytes);
     }
+    if (body.active)
+        mesh_api_release_work(ctx, &body);
     mesh_api_end_kernel(ctx);
     if (status == MESH_OK)
         *out = value;
@@ -502,18 +703,20 @@ MeshApiStatus mesh_extension_import(MeshContext *ctx, const char *id, const void
     MeshExtensionRegistry *registry = ctx->extensions;
     if (!registry)
         return MESH_UNSUPPORTED;
-    MeshApiStatus status = mesh_api_charge(ctx, registry->format_count * ID_CAPACITY);
+    MeshApiStatus status = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, registry->format_count * ID_CAPACITY);
     if (status != MESH_OK)
         return status;
-    const Format *format = find_format(ctx, id);
+    const Format *format = find_format(ctx, id, &status);
     if (!format)
-        return MESH_UNSUPPORTED;
+        return status == MESH_OK ? MESH_UNSUPPORTED : status;
     if (size != format->callbacks.native_input_size)
         return MESH_INVALID;
-    status = mesh_api_charge(ctx, format->callbacks.probe_work_upper);
+    MeshMetaWriter writer = writer_for(format);
+    const MeshProbePricingV2 pricing = mesh_api_v2(ctx)
+        ? ((RegistryV2 *)registry)->formats[format->kind - MESH_KIND_LIMIT] : 0;
+    status = begin_probe(ctx, &writer, pricing, format->callbacks.probe_work_upper);
     if (status != MESH_OK)
         return status;
-    MeshMetaWriter writer = writer_for(format);
     MeshEnvelope envelope = {0};
     const MeshProbe result =
         format->callbacks.import_probe(format->callbacks.user, input, size, &writer, &envelope);
@@ -533,10 +736,11 @@ MeshApiStatus mesh_extension_probe(MeshContext *ctx, const MeshBuiltinRoute *rou
         (policy->use_abs_tolerance || policy->use_rel_tolerance))
         return MESH_GUARANTEE;
     const size_t cost = operation->callbacks.probe_work_upper;
-    MeshApiStatus status = mesh_api_charge(ctx, cost);
+    MeshMetaWriter writer = writer_for(operation->format);
+    const MeshProbePricingV2 pricing = mesh_api_v2(ctx) ? ((const OperationV2 *)operation)->pricing : 0;
+    MeshApiStatus status = begin_probe(ctx, &writer, pricing, cost);
     if (status != MESH_OK)
         return status;
-    MeshMetaWriter writer = writer_for(operation->format);
     MeshEnvelope envelope = {0};
     MeshMeta metadata[MESH_API_INPUTS];
     const MeshMeta *refs[MESH_API_INPUTS];
@@ -549,6 +753,8 @@ MeshApiStatus mesh_extension_probe(MeshContext *ctx, const MeshBuiltinRoute *rou
     const MeshProbe result =
         operation->callbacks.probe(operation->callbacks.user, refs, route->input_count, request->attrs,
                                    request->attr_count, policy, &writer, &envelope);
+    if (writer.failure != MESH_OK)
+        return writer.failure;
     if (result == MESH_PROBE_MATCH && writer.meta.info.guarantee != route->guarantee)
         return MESH_GUARANTEE;
     return finish_probe(ctx, result, &writer, &envelope, cost, output, bound);

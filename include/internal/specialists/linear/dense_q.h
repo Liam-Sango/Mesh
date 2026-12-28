@@ -6,14 +6,21 @@
 #include "api/native.h"
 #include "core/vector.h"
 
+static inline MeshApiStatus dense_visit(MeshContext *ctx, size_t units)
+{
+    return mesh_api_v2(ctx) ? mesh_api_charge(ctx, units) : MESH_OK;
+}
+
 static inline MeshApiStatus dense_entries(const MeshValue *v, const MeshNum **x)
 {
     const uint64_t *ids;
     size_t n;
     MeshApiStatus s = mesh_vector_view(v, &n, &ids, x);
-    for (size_t i = 0; s == MESH_OK && i < n; ++i)
-        if (ids[i] != i)
+    for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+        s = dense_visit(v->context, 2);
+        if (s == MESH_OK && ids[i] != i)
             return MESH_INVALID;
+    }
     return s;
 }
 
@@ -22,7 +29,9 @@ static inline MeshApiStatus dense_dot(MeshContext *ctx, size_t n, const MeshNum 
 {
     for (size_t i = 0; i < n; ++i) {
         MeshNum product = {0}, next = {0};
-        MeshApiStatus s = mesh_num_mul(ctx, MESH_DOMAIN_Q, a + i * da, b + i * db, &product);
+        MeshApiStatus s = dense_visit(ctx, 3);
+        if (s == MESH_OK)
+            s = mesh_num_mul(ctx, MESH_DOMAIN_Q, a + i * da, b + i * db, &product);
         if (s == MESH_OK)
             s = mesh_num_add(ctx, MESH_DOMAIN_Q, out, &product, &next);
         mesh_num_clear(ctx, &product);

@@ -1,6 +1,29 @@
 # Second-generation resource accounting
 
-**Proposed design, development only.** No v2 entry point, counter or behavior is available in the library. The [current budget guide](../guides/resource-budgets.md) describes shipped behavior. The baseline for this proposal is commit `f1046f4`. “Must” denotes an acceptance requirement for a future implementation.
+**Development specification.** This branch includes an experimental implementation. The requirements below remain acceptance criteria. The [budget guide](../guides/resource-budgets.md) covers selection and limitations. The v1 source baseline is commit `f1046f4`.
+
+## Implementation status
+
+The versioned context API, nested work ledger, two execution policies, extension contracts and prepared-call replay are available for development. Registration enrollment is explicit. A new implementation ID is ineligible until enrolled. The benchmark inventory resolves each enrolled ID to its operation, source, guard, oracle and three named scales.
+
+Enrollment alone cannot demonstrate tariff coverage. Some native probes still inspect data without an event meter. Multiple kernel families retain aggregate charges and existing capacity estimates. A bound that admits the supplied fixtures can still fail for another valid input. The implementation cannot yet claim a proven work guarantee across the registry. Keep v1 as the supported default and avoid relying on experimental charges as a security or isolation boundary.
+
+Review the generated records with `python3 -m benchmarks.registrations.work_contracts`. Each record keeps its review state separate from successful execution. See the [benchmark guide](../performance/benchmarking.md) and the development commands in `benchmarks/registrations/README.md`.
+
+### Development measurements
+
+The first x86-64 GCC development capture used a modified checkout based on `3dc7fff`. Both policies completed all 2,737 unrestricted prepared calls across 394 registrations. The constrained profile allowed one million work units, 1 MiB above resident live storage and 1 MiB of output. All isolated memory and output trials fit. The following counts describe this capture only.
+
+| Policy | Constrained successes | Work refusals | Refused with unrestricted charge within limit | Default refusals | High-capacity refusals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guaranteed | 2,029 | 708 | 705 | 139 | 37 |
+| Incremental | 2,159 | 578 | 575 | 107 | 33 |
+
+For 455 calls across 137 registrations, the largest reported phase exceeded one million units. This includes kernel reservations. Releasing unused capacity after completion cannot make those phases start at that limit. Smaller safe phases require identifying the work before each possible exit, metering it and testing rollback. The successful replay charge alone cannot establish a smaller bound.
+
+The public context run covered 1,182 grid calls per policy in 807 contexts. The other 1,555 prepared observations used the original oracle setup. Only 101 observations had exports for every operand. In 920 observations the comparison included at least one metadata-only check. These checks leave gaps in payload verification even where the original fixture has an independent mathematical oracle.
+
+The first four alternating v1 pairs against `f1046f4` flagged 18 repeatable slowdowns, including 11 factor-graph cases. All resource record changes concerned timing deadlines. Follow-up measurements after optimizing mode checks still flagged short legacy calls. Recheck the final binaries across the whole registry before claiming performance parity. Independent event recounts, capacity proofs, exhaustive small-case phase refusals and 32-bit verification remain open.
 
 ## Purpose and evidence
 
@@ -183,4 +206,4 @@ Approval requires complete case reconciliation, no unresolved correctness, accou
 4. Migrate by shared kernel family, beginning with the largest unexplained admission gaps. Require a coverage record and adversarial evidence per registration.
 5. Run the complete gates, publish measured limitations for review and require a separate decision before any default change.
 
-This document authorizes no implementation or default change.
+Changing the default remains a separate decision.

@@ -1,6 +1,7 @@
 /* Adapt encoded families to facade routes. The ordered input kinds and the descriptor selected at
  * execution must agree. */
 #include "specialists/legacy/routes.h"
+#include "core/execution.h"
 #include <mesh/formats/legacy.h>
 #include <string.h>
 #include <stdint.h>
@@ -37,8 +38,36 @@ const MeshBuiltinRoute mesh_api_routes[] = {
 const size_t mesh_api_route_count = sizeof(mesh_api_routes) / sizeof(mesh_api_routes[0]);
 #undef R
 
-static MeshApiStatus attr(const MeshRequest *r, const char *name, uint64_t *v)
+static MeshApiStatus legacy_work(MeshContext *ctx, size_t units)
 {
+    return mesh_api_v2(ctx) ? mesh_api_from_core(mesh_core_facade_charge(ctx, units)) : MESH_OK;
+}
+
+static bool legacy_match(MeshContext *ctx, MeshApiStatus *status, const char *actual,
+                         const char *expected)
+{
+    if (*status == MESH_OK)
+        *status = legacy_work(ctx, 1);
+    return *status == MESH_OK && strcmp(actual, expected) == 0;
+}
+
+static MeshApiStatus legacy_begin(MeshContext *ctx, size_t work)
+{
+    return mesh_api_incremental(ctx) ? MESH_OK : mesh_api_begin_kernel(ctx, work);
+}
+
+static void legacy_finish(MeshContext *ctx)
+{
+    if (!mesh_api_incremental(ctx)) {
+        mesh_api_end_kernel(ctx);
+    }
+}
+
+static MeshApiStatus attr(MeshContext *ctx, const MeshRequest *r, const char *name, uint64_t *v)
+{
+    MeshApiStatus status = legacy_work(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     if (!r || (r->attr_count && !r->attrs))
         return MESH_INVALID;
     if (!name)
@@ -57,20 +86,22 @@ static MeshApiStatus import_modular(MeshContext *ctx, const MeshModularAffineInp
     size_t work;
     if (!mesh_api_mul_size(input->stage_count, 256, &work) || !mesh_api_add_size(work, 512, &work))
         return MESH_BUDGET;
-    MeshApiStatus status = mesh_api_begin_kernel(ctx, work);
+    MeshApiStatus status = legacy_begin(ctx, work);
     if (status != MESH_OK)
         return status;
     MeshMetadata meta = mesh_api_metadata(MESH_KIND_MOD_AFFINE, 2 * sizeof(int64_t), input->bits, 0);
     MeshValue *value = NULL;
     status = mesh_api_new_value(ctx, &meta, &value);
-    if (status == MESH_OK)
+    if (status == MESH_OK) {
+        mesh_api_work_stage(ctx, "legacy affine pipeline");
         status = mesh_api_from_core(mesh_integer_compile_pipeline(ctx->execution, input->stages,
                                                                   input->stage_count, &value->data.code));
+    }
     if (status == MESH_OK)
         *out = value;
     else
         mesh_value_release(value);
-    mesh_api_end_kernel(ctx);
+    legacy_finish(ctx);
     return status;
 }
 
@@ -99,31 +130,28 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
     MeshStatus cs;
     if (!ctx || !id || !input || !out)
         return MESH_INVALID;
-    if (!strcmp(id, "map.modular_affine@1"))
+    s = MESH_OK;
+    if (legacy_match(ctx, &s, id, "map.modular_affine@1"))
         return size == sizeof(MeshModularAffineInput) ? import_modular(ctx, input, out) : MESH_INVALID;
-#define SELECT(name, type, k, e)                                                                             \
-    if (!strcmp(id, name)) {                                                                                 \
-        if (size != sizeof(type))                                                                            \
-            return MESH_INVALID;                                                                             \
-        kind = k;                                                                                            \
-        enc = &e;                                                                                            \
+#define SELECT(name, type, k, e)                        \
+    if (legacy_match(ctx, &s, id, name)) {               \
+        s = legacy_work(ctx, 1);                         \
+        if (s != MESH_OK)                                \
+            return s;                                    \
+        if (size != sizeof(type))                        \
+            return MESH_INVALID;                         \
+        kind = k;                                        \
+        enc = &e;                                        \
     }
     SELECT("legacy.integer_affine@1", MeshIntegerAffine, MESH_KIND_AFFINE, mesh_integer_affine_encoder)
-    else SELECT("legacy.fp_groups@1", MeshGroupedBernoulliInput, MESH_KIND_MOMENTS_MODEL, mesh_fp_model_encoder) else SELECT(
-        "legacy.linear_groups@1", MeshLinearModel, MESH_KIND_LINEAR_MODEL,
-        mesh_linear_model_encoder) else SELECT("legacy.nonlinear_map@1", MeshNonlinearMap,
-                                               MESH_KIND_NONLINEAR,
-                                               mesh_nonlinear_map_encoder) else SELECT("legacy.parity_groups@"
-                                                                                       "1",
-                                                                                       MeshProbabilityModel,
-                                                                                       MESH_KIND_PARITY_MODEL,
-                                                                                       mesh_probability_encoder) else SELECT("legacy.dynamics@1",
-                                                                                                                             MeshDynamicsInput,
-                                                                                                                             MESH_KIND_DYNAMICS_MODEL,
-                                                                                                                             mesh_dynamics_encoder) else SELECT("legacy.calculus_groups@1",
-                                                                                                                                                                MeshCalculusModel,
-                                                                                                                                                                MESH_KIND_CALCULUS_MODEL,
-                                                                                                                                                                mesh_calculus_model_encoder) else return MESH_UNSUPPORTED;
+    else SELECT("legacy.fp_groups@1", MeshGroupedBernoulliInput, MESH_KIND_MOMENTS_MODEL, mesh_fp_model_encoder)
+    else SELECT("legacy.linear_groups@1", MeshLinearModel, MESH_KIND_LINEAR_MODEL, mesh_linear_model_encoder)
+    else SELECT("legacy.nonlinear_map@1", MeshNonlinearMap, MESH_KIND_NONLINEAR, mesh_nonlinear_map_encoder)
+    else SELECT("legacy.parity_groups@1", MeshProbabilityModel, MESH_KIND_PARITY_MODEL, mesh_probability_encoder)
+    else SELECT("legacy.dynamics@1", MeshDynamicsInput, MESH_KIND_DYNAMICS_MODEL, mesh_dynamics_encoder)
+    else SELECT("legacy.calculus_groups@1", MeshCalculusModel, MESH_KIND_CALCULUS_MODEL,
+                mesh_calculus_model_encoder)
+    else return s == MESH_OK ? MESH_UNSUPPORTED : s;
 #undef SELECT
     /* Read only the validated outer struct before admitting any array work. */
     size_t group_size = 0, array_bytes = 0, variable_work = 0, work = 0;
@@ -167,7 +195,7 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
     /* At least 256 per group covers the largest legacy packing bound (112),
      * group scans, and the full Bernoulli adaptation bytes. Fixed 512 covers
      * both plan calls, dispatch, and all fixed legacy encoder work. */
-    s = mesh_api_begin_kernel(ctx, work);
+    s = legacy_begin(ctx, work);
     if (s != MESH_OK)
         return s;
     if (kind == MESH_KIND_MOMENTS_MODEL) {
@@ -176,7 +204,7 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
             s = MESH_RANGE;
             goto done;
         }
-        s = mesh_api_charge(ctx, temp_bytes);
+        s = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, temp_bytes);
         if (s != MESH_OK)
             goto done;
         if (groups) {
@@ -184,6 +212,9 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
             if (s != MESH_OK)
                 goto done;
             for (size_t i = 0; i < groups; ++i) {
+                s = legacy_work(ctx, 1 + mesh_api_byte_work(sizeof *fg));
+                if (s != MESH_OK)
+                    goto done;
                 fg[i].count = x->groups[i].count;
                 fg[i].weight = x->groups[i].weight;
                 fg[i].probability = x->groups[i].probability;
@@ -195,10 +226,11 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
         arg = &fm;
     }
     (void)array_bytes;
-    s = mesh_api_charge(ctx, enc->planning_work);
+    s = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : enc->planning_work);
     if (s != MESH_OK)
         goto done;
-    cs = enc->plan(enc->parameters, arg, &plan);
+    mesh_api_work_stage(ctx, "legacy encoder planning");
+    cs = mesh_core_facade_plan_encoder(mesh_api_v2(ctx) ? ctx : NULL, enc, arg, &plan);
     if (cs != MESH_STATUS_OK) {
         s = mesh_api_from_core(cs);
         goto done;
@@ -207,10 +239,13 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
      * exceed u64. */
     if (kind == MESH_KIND_MOMENTS_MODEL || kind == MESH_KIND_LINEAR_MODEL || kind == MESH_KIND_PARITY_MODEL ||
         kind == MESH_KIND_CALCULUS_MODEL) {
-        s = mesh_api_charge(ctx, groups);
+        s = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, groups);
         if (s != MESH_OK)
             goto done;
         for (size_t i = 0; i < groups; ++i) {
+            s = legacy_work(ctx, 4); /* Visit, subtraction, comparison and sum. */
+            if (s != MESH_OK)
+                goto done;
             uint64_t count;
             if (kind == MESH_KIND_MOMENTS_MODEL)
                 count = fm.groups[i].count;
@@ -220,11 +255,18 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
                 count = ((const MeshProbabilityModel *)input)->groups[i].count;
             else
                 count = ((const MeshCalculusModel *)input)->groups[i].count;
-            if (count > UINT64_MAX - axes)
+            if (count > UINT64_MAX - axes) {
+                s = legacy_work(ctx, 1);
+                if (s != MESH_OK)
+                    goto done;
                 ++axes_high;
+            }
             axes += count;
         }
     } else if (kind == MESH_KIND_DYNAMICS_MODEL) {
+        s = legacy_work(ctx, 2);
+        if (s != MESH_OK)
+            goto done;
         uint64_t free_bits = ((const MeshDynamicsInput *)input)->free_bits;
         axes = free_bits + 3;
         if (free_bits > UINT64_MAX - 3)
@@ -246,6 +288,7 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
     s = mesh_api_new_value(ctx, &meta, &v);
     if (s != MESH_OK)
         goto done;
+    mesh_api_work_stage(ctx, "legacy encoding");
     cs = mesh_encode(ctx->execution, enc, arg, &code);
     if (cs != MESH_STATUS_OK) {
         s = mesh_api_from_core(cs);
@@ -260,16 +303,20 @@ done:
         mesh_value_release(v);
     if (fg)
         mesh_api_free(ctx, fg, temp_bytes);
-    mesh_api_end_kernel(ctx);
+    legacy_finish(ctx);
     return s;
 }
 
-MeshApiStatus mesh_api_probe_builtin(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
-                                     const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+MeshApiStatus mesh_api_probe_builtin_for(MeshContext *ctx, const MeshBuiltinRoute *r,
+                                        const MeshMetadata *const *in, const MeshRequest *req,
+                                        MeshMetadata *out, MeshApiBound *bound)
 {
     uint64_t q = 0;
     const char *name = NULL;
     size_t work = 2048, n = 0, payload = 0, extra = 0;
+    MeshApiStatus s = legacy_work(ctx, 1);
+    if (s != MESH_OK)
+        return s;
     if (!r || !in || !req || !out || !bound)
         return MESH_INVALID;
     const bool modular = r->inputs[0] == MESH_KIND_MOD_AFFINE;
@@ -280,7 +327,7 @@ MeshApiStatus mesh_api_probe_builtin(const MeshBuiltinRoute *r, const MeshMetada
         return MESH_NO_ROUTE;
     if (!strcmp(r->operation_id, "dynamics.event_count"))
         name = "horizon";
-    MeshApiStatus s = attr(req, name, &q);
+    s = attr(ctx, req, name, &q);
     if (s != MESH_OK)
         return s;
     if (name && !strcmp(name, "bits") && r->inputs[0] == MESH_KIND_NONLINEAR && q < 4)
@@ -314,7 +361,20 @@ MeshApiStatus mesh_api_probe_builtin(const MeshBuiltinRoute *r, const MeshMetada
         out->exponent_upper = q ? in[0]->exponent_upper : 0;
     n = in[0]->group_count;
     size_t per = 0;
-    if (r->inputs[0] == MESH_KIND_MOMENTS_MODEL)
+    if (mesh_api_v2(ctx)) {
+        /* Fixed bridge work includes result initialization, validation, and a core operation
+         * and decoder. The two largest fixed sweeps (dynamics and affine agreement) each
+         * use fewer than 800 events. The remaining fixed ceiling covers facade and core
+         * plumbing, including construction of up to three separately owned tuple children.
+         * Parity uses at most 100 events per combine and at most 129 combines per group.
+         * The other grouped reductions each use fewer than 384 events per group. */
+        work = 1536;
+        if (r->inputs[0] == MESH_KIND_PARITY_MODEL)
+            per = 13440;
+        else if (r->inputs[0] == MESH_KIND_MOMENTS_MODEL || r->inputs[0] == MESH_KIND_LINEAR_MODEL ||
+                 r->inputs[0] == MESH_KIND_CALCULUS_MODEL)
+            per = 384;
+    } else if (r->inputs[0] == MESH_KIND_MOMENTS_MODEL)
         per = 256;
     else if (r->inputs[0] == MESH_KIND_LINEAR_MODEL || r->inputs[0] == MESH_KIND_CALCULUS_MODEL)
         per = 512;
@@ -334,6 +394,12 @@ MeshApiStatus mesh_api_probe_builtin(const MeshBuiltinRoute *r, const MeshMetada
     bound->work = work;
     bound->live_bytes = extra;
     return MESH_OK;
+}
+
+MeshApiStatus mesh_api_probe_builtin(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+                                     const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return mesh_api_probe_builtin_for(NULL, r, in, req, out, bound);
 }
 
 static MeshApiStatus child(MeshContext *ctx, MeshValue *tuple, MeshKind kind, MeshValue **v)
@@ -377,22 +443,26 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
     MeshDynamicsEventCount da;
     if (r->input_count == 2)
         mi[1] = &in[1]->meta;
-    s = mesh_api_probe_builtin(r, mi, req, &meta, &bound);
+    s = mesh_api_probe_builtin_for(ctx, r, mi, req, &meta, &bound);
     if (s != MESH_OK)
         return s;
     if ((s = mesh_api_check_metadata(ctx, &meta)) != MESH_OK)
         return s;
-    if ((s = mesh_api_admit(ctx, bound.work, bound.live_bytes)) != MESH_OK)
+    if ((s = mesh_api_admit_phase(ctx, bound.work, bound.live_bytes)) != MESH_OK)
         return s;
-    if ((s = mesh_api_begin_kernel(ctx, bound.work)) != MESH_OK)
+    if ((s = legacy_begin(ctx, bound.work)) != MESH_OK)
         return s;
     if ((s = mesh_api_new_value(ctx, &meta, &v)) != MESH_OK) {
-        mesh_api_end_kernel(ctx);
+        legacy_finish(ctx);
         return s;
     }
     if (!strcmp(r->operation_id, "convert.modular_affine")) {
+        mesh_api_work_stage(ctx, "legacy affine conversion");
         const unsigned char *data = mesh_code_data(in[0]->data.code);
         MeshIntegerAffine affine;
+        s = legacy_work(ctx, mesh_api_byte_work(2 * sizeof(int64_t)));
+        if (s != MESH_OK)
+            goto fail;
         memcpy(&affine.scale, data, sizeof affine.scale);
         memcpy(&affine.offset, data + sizeof affine.scale, sizeof affine.offset);
         cs = mesh_encode(ctx->execution, &mesh_integer_affine_encoder, &affine, &tmp);
@@ -407,8 +477,8 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
         dec = affine_kind(r->inputs[0]) ? &mesh_integer_agreement : &mesh_nonlinear_agreement;
         if (r->inputs[0] == MESH_KIND_MOD_AFFINE)
             q = in[0]->meta.axis.count;
-        else
-            attr(req, "bits", &q);
+        else if ((s = attr(ctx, req, "bits", &q)) != MESH_OK)
+            goto fail;
     } else if (!strcmp(r->operation_id, "distribution.moments12")) {
         op = &mesh_fp_compute_moments;
         dec = &mesh_fp_decode_moments;
@@ -422,12 +492,14 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
         op = &mesh_dynamics_summarize;
     else if (!strcmp(r->operation_id, "dynamics.event_count")) {
         dec = &mesh_dynamics_event_count;
-        attr(req, "horizon", &q);
+        if ((s = attr(ctx, req, "horizon", &q)) != MESH_OK)
+            goto fail;
     } else {
         op = &mesh_calculus_log_derivative;
         dec = &mesh_calculus_decode_derivative;
     }
     if (op) {
+        mesh_api_work_stage(ctx, "legacy encoded kernel");
         const MeshCode *codes[2] = {in[0]->data.code, r->input_count == 2 ? in[1]->data.code : NULL};
         cs = mesh_apply(ctx->execution, op, codes, r->input_count, &tmp);
         if (cs != MESH_STATUS_OK) {
@@ -436,10 +508,13 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
         }
     }
     if (!dec) {
+        s = legacy_work(ctx, mesh_api_byte_work(sizeof *out));
+        if (s != MESH_OK)
+            goto fail;
         v->data.code = tmp;
         tmp = NULL;
         *out = v;
-        mesh_api_end_kernel(ctx);
+        legacy_finish(ctx);
         return MESH_OK;
     }
     const MeshCode *dc = tmp ? tmp : in[0]->data.code;
@@ -454,6 +529,7 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
         answer = &da;
         query = &q;
     }
+    mesh_api_work_stage(ctx, "legacy decoding");
     cs = mesh_decode(ctx->execution, dec, dc, query, answer);
     if (cs != MESH_STATUS_OK) {
         s = mesh_api_from_core(cs);
@@ -502,19 +578,26 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
     }
     if (tmp)
         mesh_code_destroy(ctx->execution, tmp);
+    tmp = NULL;
     if (v->meta.kind == MESH_KIND_COUNT) {
         for (size_t i = 0; i < v->data.count.count; ++i) {
+            s = legacy_work(ctx, 2);
+            if (s != MESH_OK)
+                goto fail;
             if (v->data.count.terms[i].exponent > v->meta.exponent_upper)
                 v->meta.exponent_upper = v->data.count.terms[i].exponent;
         }
     }
+    s = legacy_work(ctx, mesh_api_byte_work(sizeof *out));
+    if (s != MESH_OK)
+        goto fail;
     *out = v;
-    mesh_api_end_kernel(ctx);
+    legacy_finish(ctx);
     return MESH_OK;
 fail:
     if (tmp)
         mesh_code_destroy(ctx->execution, tmp);
     mesh_value_release(v);
-    mesh_api_end_kernel(ctx);
+    legacy_finish(ctx);
     return s;
 }

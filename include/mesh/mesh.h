@@ -77,6 +77,27 @@ typedef struct {
     MeshBudget budget;
     MeshAllocator allocator;
 } MeshConfig;
+
+#define MESH_CONTEXT_CONFIG_V2_VERSION 1u
+#define MESH_WORK_DIAGNOSTIC_V2_VERSION 1u
+#define MESH_WORK_MODEL_V2 "mesh.work.v2"
+
+/** Immutable execution policy for a v2 context. Guaranteed plans reserve
+ * the complete run. Incremental calls may refuse after partial work. */
+typedef enum {
+    MESH_WORK_GUARANTEED = 1, MESH_WORK_INCREMENTAL = 2
+} MeshWorkPolicy;
+
+/** Development-only opt-in work model. Set version to MESH_CONTEXT_CONFIG_V2_VERSION
+ * and work_model to MESH_WORK_MODEL_V2. work_limit is mandatory and overrides
+ * config.budget.work_units; zero is a valid limit. */
+typedef struct {
+    uint32_t version;
+    MeshConfig config;
+    const char *work_model;
+    MeshWorkPolicy work_policy;
+    size_t work_limit;
+} MeshContextConfigV2;
 /** Route selection and output requirements. Use mesh_policy_default() for compact exact
  * results. Materialized routes require compact_only false and allow_dense true.
  * Set prefer_memory to compare memory before work. Enabled interval tolerances must
@@ -92,7 +113,7 @@ typedef struct {
 /** Snapshot of cumulative work and emission, current storage and peak storage in bytes. */
 typedef struct {
     size_t charged_work, live_bytes, peak_bytes, emitted_bytes;
-    const char *work_model; /* borrowed; "mesh.work.v1" */
+    const char *work_model; /* borrowed model identifier */
 } MeshAccounting;
 /** Closed interval including both endpoints. */
 typedef struct { double lower, upper; } MeshInterval;
@@ -123,6 +144,34 @@ typedef struct {
     const char *implementation_id;
     const char *message; /* borrowed until next mutating call */
 } MeshDiagnostic;
+
+/** Limiting resource in a work diagnostic. NONE means no specific
+ * resource was identified. SEARCH denotes an incomplete route search. */
+typedef enum {
+    MESH_RESOURCE_NONE = 0, MESH_RESOURCE_WORK, MESH_RESOURCE_LIVE_MEMORY,
+    MESH_RESOURCE_OUTPUT, MESH_RESOURCE_COEFFICIENT_WIDTH, MESH_RESOURCE_RANK,
+    MESH_RESOURCE_TERMS, MESH_RESOURCE_CONTEXT_WIDTH, MESH_RESOURCE_CONVERSION_DEPTH,
+    MESH_RESOURCE_SEARCH, MESH_RESOURCE_ARITHMETIC_RANGE
+} MeshResourceKind;
+
+/** Allocation-free snapshot of the development work model. Direct and scoped work are
+ * cumulative. charged_delta measures work since the latest diagnostic reset. Phase text
+ * is borrowed. largest_phase counts the largest accepted debit or indivisible
+ * kernel reservation, excluding the whole-plan reservation. A saturated released_work value is never used for admission. */
+typedef struct {
+    uint32_t version;
+    MeshApiStatus code;
+    MeshWorkPolicy policy;
+    MeshResourceKind resource;
+    MeshNodeId node;
+    const char *phase;
+    size_t requested, remaining;
+    size_t work_limit, charged_delta, direct_work, scoped_work, opaque_work;
+    size_t available_work, reserved_work, peak_reserved_work, issued_work, released_work;
+    size_t largest_reservation, largest_phase;
+    size_t resident_bytes, owned_live_bytes;
+    bool broken_proof, issued_work_overflow, released_work_overflow;
+} MeshWorkDiagnosticV2;
 /** Owned export buffer. Initialize to zero and release with the creating context. A text
  * terminator is excluded from size. */
 typedef struct {
@@ -191,6 +240,12 @@ MESH_PUBLIC MeshPolicy mesh_policy_default(void);
  * `MESH_BUDGET` or `MESH_NOMEM`. */
 MESH_PUBLIC MeshApiStatus mesh_context_create(const MeshConfig *config, MeshContext **out);
 
+/** Create a context with the explicitly selected development accounting model and policy.
+ * Unknown versions, models and policies return MESH_INVALID. The output is unchanged
+ * on failure. Routes without a reviewed v2 contract are unavailable. */
+MESH_PUBLIC MeshApiStatus mesh_context_create_v2(const MeshContextConfigV2 *config,
+                                               MeshContext **out);
+
 /** Release the context and its registry. A null context or live value, graph, plan, or blob
  * returns `MESH_INVALID`. Release owned handles before retrying. */
 MESH_PUBLIC MeshApiStatus mesh_context_destroy(MeshContext *ctx);
@@ -202,6 +257,9 @@ MESH_PUBLIC MeshAccounting mesh_context_usage(const MeshContext *ctx);
 /** Copy the current diagnostic by value. Strings are borrowed until the next call that replaces
  * the diagnostic. A null context yields a diagnostic with `MESH_INVALID`. */
 MESH_PUBLIC MeshDiagnostic mesh_context_diagnostic(const MeshContext *ctx);
+
+/** Read the work ledger and refusal information. A null or v1 context returns MESH_INVALID. */
+MESH_PUBLIC MeshWorkDiagnosticV2 mesh_context_work_diagnostic_v2(const MeshContext *ctx);
 
 /** Borrow a typed descriptor and its arrays for the call. Pass the byte size of the descriptor
  * for the selected format. Mesh copies imported data or retains documented nested value

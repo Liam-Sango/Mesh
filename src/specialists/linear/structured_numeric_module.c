@@ -47,11 +47,19 @@ MeshApiStatus mesh_structured_numeric_small_solve(MeshContext *ctx, MeshDomain d
     MeshApiStatus s = MESH_OK;
     for (size_t k = 0; k < n && s == MESH_OK; k++) {
         size_t pivot = k;
-        while (pivot < n && !num_nonzero(d, &mat[pivot * n + k]))
-            pivot++;
+        for (; pivot < n; ++pivot) {
+            s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 2) : MESH_OK;
+            if (s != MESH_OK)
+                return s;
+            if (num_nonzero(d, &mat[pivot * n + k]))
+                break;
+        }
         if (pivot == n)
             return MESH_GUARANTEE;
         if (pivot != k) {
+            s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, n) : MESH_OK;
+            if (s != MESH_OK)
+                return s;
             for (size_t j = 0; j < n; j++) {
                 MeshNum t = mat[k * n + j];
                 mat[k * n + j] = mat[pivot * n + j];
@@ -63,17 +71,26 @@ MeshApiStatus mesh_structured_numeric_small_solve(MeshContext *ctx, MeshDomain d
         }
         for (size_t i = k + 1; s == MESH_OK && i < n; i++) {
             MeshNum f = {0};
-            s = mesh_num_div(ctx, d, &mat[i * n + k], &mat[k * n + k], &f);
-            for (size_t j = k + 1; s == MESH_OK && j < n; j++)
-                s = mesh_structured_numeric_nacc(ctx, d, &mat[i * n + j], &f, &mat[k * n + j], true);
+            s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;
+            if (s == MESH_OK)
+                s = mesh_num_div(ctx, d, &mat[i * n + k], &mat[k * n + k], &f);
+            for (size_t j = k + 1; s == MESH_OK && j < n; j++) {
+                s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;
+                if (s == MESH_OK)
+                    s = mesh_structured_numeric_nacc(ctx, d, &mat[i * n + j], &f, &mat[k * n + j], true);
+            }
             if (s == MESH_OK)
                 s = mesh_structured_numeric_nacc(ctx, d, &rhs[i], &f, &rhs[k], true);
             mesh_num_clear(ctx, &f);
         }
     }
     for (size_t i = n; s == MESH_OK && i-- > 0;) {
-        for (size_t j = i + 1; s == MESH_OK && j < n; j++)
-            s = mesh_structured_numeric_nacc(ctx, d, &rhs[i], &mat[i * n + j], &rhs[j], true);
+        s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;
+        for (size_t j = i + 1; s == MESH_OK && j < n; j++) {
+            s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;
+            if (s == MESH_OK)
+                s = mesh_structured_numeric_nacc(ctx, d, &rhs[i], &mat[i * n + j], &rhs[j], true);
+        }
         if (s == MESH_OK) {
             MeshNum q = {0};
             s = mesh_num_div(ctx, d, &rhs[i], &mat[i * n + i], &q);

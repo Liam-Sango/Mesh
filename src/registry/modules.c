@@ -195,6 +195,25 @@ typedef struct {
 } RouteKey;
 
 #include "registry/index.h"
+#include "registry/work_v2.h"
+
+/* Keep enrollment independent of route enumeration. Adding an implementation
+ * to the registry alone must never opt it into a work model. */
+bool mesh_work_registered(const char *implementation_id)
+{
+    size_t lo = 0, hi = sizeof work_pins / sizeof *work_pins;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        const int order = strcmp(implementation_id, work_pins[mid]);
+        if (!order)
+            return true;
+        if (order < 0)
+            hi = mid;
+        else
+            lo = mid + 1;
+    }
+    return false;
+}
 
 const MeshBuiltinRoute *mesh_api_route_at(size_t index)
 {
@@ -239,13 +258,19 @@ MeshApiStatus mesh_registry_lookup(MeshContext *ctx, const char *key, bool by_pi
     /* Match the generator's three-byte prefix. The key may be shorter,
      * unknown or an extension. Only strcmp can confirm a built-in hit. */
     if (ctx) {
-        MeshApiStatus status = mesh_api_charge(ctx, 3);
+        MeshApiStatus status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 3);
         if (status != MESH_OK)
             return status;
     }
     unsigned bucket = 0;
-    for (size_t i = 0; i < 3 && key[i]; ++i)
+    for (size_t i = 0; i < 3 && key[i]; ++i) {
+        if (ctx && mesh_api_v2(ctx)) {
+            MeshApiStatus status = mesh_api_charge(ctx, 4);
+            if (status != MESH_OK)
+                return status;
+        }
         bucket = (33 * bucket + (unsigned char)key[i]) % 256;
+    }
     /* Generated one-based children keep older comparison paths stable. */
     size_t index = roots[bucket];
     while (index) {
@@ -253,7 +278,7 @@ MeshApiStatus mesh_registry_lookup(MeshContext *ctx, const char *key, bool by_pi
         /* The stored key, including its terminator, bounds the comparison.
          * A NULL context is the already-admitted second description pass. */
         if (ctx) {
-            MeshApiStatus status = mesh_api_charge(ctx, entry->key_bytes);
+            MeshApiStatus status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 2 : entry->key_bytes);
             if (status != MESH_OK)
                 return status;
         }
@@ -271,6 +296,11 @@ MeshApiStatus mesh_native_import(MeshContext *ctx, const char *format, const voi
                                  MeshValue **out)
 {
     for (size_t i = 0; i < sizeof modules / sizeof modules[0]; ++i) {
+        if (mesh_api_v2(ctx)) {
+            MeshApiStatus status = mesh_api_charge(ctx, 1);
+            if (status != MESH_OK)
+                return status;
+        }
         if (!modules[i]->import)
             continue;
         MeshApiStatus status = modules[i]->import(ctx, format, input, bytes, out);

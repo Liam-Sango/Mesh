@@ -9,6 +9,17 @@
 #include <math.h>
 #include <string.h>
 
+static inline MeshApiStatus v2_charge(MeshContext *ctx, size_t work)
+{
+    return mesh_api_v2(ctx) ? mesh_api_charge(ctx, work) : MESH_OK;
+}
+
+static size_t comparison_work(const MeshInteger *a, const MeshInteger *b)
+{
+    const size_t max = a->size > b->size ? a->size : b->size;
+    return 1 + (max ? max : 1);
+}
+
 static const uint32_t *digits(const MeshInteger *n)
 {
     return n->heap ? n->heap : n->small;
@@ -104,18 +115,26 @@ static void integer_clear(MeshContext *ctx, MeshInteger *n)
 
 static MeshApiStatus reserve(MeshContext *ctx, size_t size, MeshInteger *out)
 {
-    size_t bytes;
-    if (size > SIZE_MAX / 32 || !mesh_api_mul_size(size, sizeof(uint32_t), &bytes)) {
+    if (size > SIZE_MAX / 32)
         return MESH_BUDGET;
-    }
-    MeshApiStatus status = mesh_api_charge(ctx, size + 1);
+    const bool v2 = mesh_api_v2(ctx);
+    MeshApiStatus status = v2 ? MESH_OK : mesh_api_charge(ctx, size + 1);
     if (status != MESH_OK)
         return status;
     if (size > 2) {
+        /* The limb bound above also bounds the allocation size. */
+        const size_t bytes = size * sizeof(uint32_t);
         void *allocation;
         status = mesh_api_alloc(ctx, bytes, &allocation);
         if (status != MESH_OK)
             return status;
+        if (v2) {
+            status = mesh_api_charge(ctx, size);
+            if (status != MESH_OK) {
+                mesh_api_free(ctx, allocation, bytes);
+                return status;
+            }
+        }
         out->heap = allocation;
         memset(out->heap, 0, bytes);
     }
@@ -150,6 +169,8 @@ static bool is_one(const MeshInteger *n)
 static MeshApiStatus copy_integer(MeshContext *ctx, const MeshInteger *n, MeshInteger *out)
 {
     MeshApiStatus status = reserve(ctx, n->size, out);
+    if (status == MESH_OK)
+        status = v2_charge(ctx, n->size);
     if (status == MESH_OK) {
         memcpy(mutable_digits(out), digits(n), n->size * sizeof(uint32_t));
         out->sign = n->sign;
@@ -164,11 +185,18 @@ static MeshApiStatus import_integer(MeshContext *ctx, const MeshIntegerInput *in
         (input->limb_count && !input->limbs))
         return MESH_INVALID;
     const size_t cap = ctx->config.budget.max_coefficient_bits;
-    if (input->limb_count > cap / 32 + (cap % 32 != 0))
+    if (input->limb_count > cap / 32 + (cap % 32 != 0)) {
+        /* Lower bound without inspecting a rejected limb array. */
+        const size_t lower = input->limb_count - 1;
+        mesh_api_resource_failure(ctx, MESH_RESOURCE_COEFFICIENT_WIDTH,
+                                  lower > SIZE_MAX / 32 ? SIZE_MAX : lower * 32 + 1, cap);
         return MESH_BUDGET;
+    }
     if (input->limb_count && input->limbs[input->limb_count - 1] == 0)
         return MESH_INVALID;
     MeshApiStatus status = reserve(ctx, input->limb_count, out);
+    if (status == MESH_OK)
+        status = v2_charge(ctx, input->limb_count);
     if (status != MESH_OK)
         return status;
     if (input->limb_count) {
@@ -215,7 +243,7 @@ static MeshApiStatus integer_add(MeshContext *ctx, const MeshInteger *a, const M
                                  MeshInteger *out)
 {
     const size_t max = a->size > b->size ? a->size : b->size;
-    MeshApiStatus status = mesh_api_charge(ctx, 3 * max + 1);
+    MeshApiStatus status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 3 * max + 1);
     if (status != MESH_OK)
         return status;
     if (!a->sign)
@@ -223,15 +251,22 @@ static MeshApiStatus integer_add(MeshContext *ctx, const MeshInteger *a, const M
     if (!b->sign)
         return copy_integer(ctx, a, out);
     if (a->sign != b->sign) {
+        status = v2_charge(ctx, comparison_work(a, b));
+        if (status != MESH_OK)
+            return status;
         const int order = magnitude_compare(a, b);
         if (!order)
             return MESH_OK;
         status = copy_integer(ctx, order > 0 ? a : b, out);
         if (status == MESH_OK)
+            status = v2_charge(ctx, comparison_work(a, b));
+        if (status == MESH_OK)
             subtract_digits(out, order > 0 ? b : a);
         return status;
     }
     status = reserve(ctx, max + 1, out);
+    if (status == MESH_OK)
+        status = v2_charge(ctx, comparison_work(a, b));
     if (status != MESH_OK)
         return status;
     uint64_t carry = 0;
@@ -251,19 +286,32 @@ static MeshApiStatus integer_add(MeshContext *ctx, const MeshInteger *a, const M
 static MeshApiStatus integer_mul(MeshContext *ctx, const MeshInteger *a, const MeshInteger *b,
                                  MeshInteger *out)
 {
+    const bool v2 = mesh_api_v2(ctx);
+    MeshApiStatus status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
+    if (status != MESH_OK)
+        return status;
     if (!a->sign || !b->sign)
-        return mesh_api_charge(ctx, 1);
+        return v2 ? MESH_OK : mesh_api_charge(ctx, 1);
     if (is_one(a))
         return copy_integer(ctx, b, out);
     if (is_one(b))
         return copy_integer(ctx, a, out);
     size_t size, work;
-    if (!mesh_api_add_size(a->size, b->size, &size) || !mesh_api_mul_size(a->size, b->size, &work) ||
-        !mesh_api_add_size(work, size, &work))
+    if (a->size <= 2 && b->size <= 2) {
+        size = a->size + b->size;
+        work = a->size * b->size + size + v2;
+    } else if (!mesh_api_add_size(a->size, b->size, &size) ||
+               !mesh_api_mul_size(a->size, b->size, &work) ||
+               !mesh_api_add_size(work, size, &work) ||
+               (v2 && !mesh_api_add_size(work, 1, &work))) {
         return MESH_BUDGET;
-    MeshApiStatus status = mesh_api_charge(ctx, work);
+    }
+    if (!v2)
+        status = mesh_api_charge(ctx, work);
     if (status == MESH_OK)
         status = reserve(ctx, size, out);
+    if (status == MESH_OK && v2)
+        status = mesh_api_charge(ctx, work);
     if (status != MESH_OK)
         return status;
     const uint32_t *x = digits(a), *y = digits(b);
@@ -285,16 +333,26 @@ static MeshApiStatus integer_mul(MeshContext *ctx, const MeshInteger *a, const M
 
 static MeshApiStatus integer_shift(MeshContext *ctx, const MeshInteger *a, uint64_t shift, MeshInteger *out)
 {
+    const bool v2 = mesh_api_v2(ctx);
+    MeshApiStatus status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
+    if (status != MESH_OK)
+        return status;
     if (!a->sign)
-        return mesh_api_charge(ctx, 1);
-    if (shift > SIZE_MAX - integer_bits(a))
+        return v2 ? MESH_OK : mesh_api_charge(ctx, 1);
+    const size_t bits = integer_bits(a);
+    if (shift > SIZE_MAX - bits)
         return MESH_BUDGET;
     if (shift == 0)
         return copy_integer(ctx, a, out);
     const size_t word = (size_t)(shift / 32);
     const unsigned offset = (unsigned)(shift % 32);
     const size_t size = a->size + word + (offset != 0);
-    MeshApiStatus status = reserve(ctx, size, out);
+    status = reserve(ctx, size, out);
+    if (status == MESH_OK && v2) {
+        const size_t shifted_bits = bits + (size_t)shift;
+        const size_t limbs = shifted_bits / 32 + (shifted_bits % 32 != 0);
+        status = mesh_api_charge(ctx, 1 + a->size + limbs);
+    }
     if (status != MESH_OK)
         return status;
     const uint32_t *x = digits(a);
@@ -330,6 +388,10 @@ static void shift_right_one(MeshInteger *n)
 static MeshApiStatus divide_magnitude(MeshContext *ctx, const MeshInteger *num, const MeshInteger *den,
                                       MeshInteger *quotient, MeshInteger *remainder)
 {
+    const bool v2 = mesh_api_v2(ctx);
+    MeshApiStatus status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
+    if (status != MESH_OK)
+        return status;
     if (!den->size)
         return MESH_INVALID;
     const size_t a = integer_bits(num), b = integer_bits(den);
@@ -337,9 +399,11 @@ static MeshApiStatus divide_magnitude(MeshContext *ctx, const MeshInteger *num, 
         return copy_integer(ctx, num, remainder);
     const size_t shift = a - b;
     size_t work;
-    if (!mesh_api_mul_size(shift + 1, 4 * num->size + 4, &work))
+    if (!mesh_api_mul_size(shift + 1, 4 * num->size + 4, &work) ||
+        (v2 && !mesh_api_add_size(work, 1, &work)))
         return MESH_BUDGET;
-    MeshApiStatus status = mesh_api_charge(ctx, work);
+    if (!v2)
+        status = mesh_api_charge(ctx, work);
     MeshInteger div = {0};
     if (status == MESH_OK)
         status = copy_integer(ctx, num, remainder);
@@ -352,6 +416,8 @@ static MeshApiStatus divide_magnitude(MeshContext *ctx, const MeshInteger *num, 
             quotient->sign = 1;
         }
     }
+    if (status == MESH_OK && v2)
+        status = mesh_api_charge(ctx, work);
     if (status == MESH_OK) {
         for (size_t bit = shift + 1; bit-- > 0;) {
             if (magnitude_compare(remainder, &div) >= 0) {
@@ -389,6 +455,9 @@ static uint64_t short_magnitude(const MeshInteger *n)
 
 static MeshApiStatus reduce_fraction(MeshContext *ctx, MeshNum *n)
 {
+    MeshApiStatus status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     if (!n->numerator.sign || is_one(&n->denominator))
         integer_clear(ctx, &n->denominator);
     if (!n->denominator.sign)
@@ -397,12 +466,30 @@ static MeshApiStatus reduce_fraction(MeshContext *ctx, MeshNum *n)
      * Prepay 128 remainders and two exact divisions. A normalized two-limb
      * value may still own a larger heap allocation after cancellation. */
     if (n->numerator.size <= 2 && n->denominator.size <= 2) {
-        MeshApiStatus status = mesh_api_charge(ctx, 130);
+        const bool v2 = mesh_api_v2(ctx);
+        status = v2 ? MESH_OK : mesh_api_charge(ctx, 130);
         if (status != MESH_OK)
             return status;
         const uint64_t num = short_magnitude(&n->numerator);
         const uint64_t den = short_magnitude(&n->denominator);
-        const uint64_t gcd = mesh_num_gcd_u64(num, den);
+        uint64_t gcd;
+        if (v2) {
+            uint64_t a = num, b = den;
+            while (b) {
+                status = mesh_api_charge(ctx, 2); /* Euclidean visit and word remainder. */
+                if (status != MESH_OK)
+                    return status;
+                const uint64_t remainder = a % b;
+                a = b;
+                b = remainder;
+            }
+            gcd = a;
+            status = mesh_api_charge(ctx, den == gcd ? 1 : 2);
+            if (status != MESH_OK)
+                return status;
+        } else {
+            gcd = mesh_num_gcd_u64(num, den);
+        }
         const int sign = n->numerator.sign;
         integer_clear(ctx, &n->numerator);
         integer_clear(ctx, &n->denominator);
@@ -413,11 +500,13 @@ static MeshApiStatus reduce_fraction(MeshContext *ctx, MeshNum *n)
         return MESH_OK;
     }
     MeshInteger a = {0}, b = {0}, rem = {0};
-    MeshApiStatus status = copy_integer(ctx, &n->numerator, &a);
+    status = copy_integer(ctx, &n->numerator, &a);
     if (status == MESH_OK)
         status = copy_integer(ctx, &n->denominator, &b);
     while (status == MESH_OK && b.sign && !is_one(&b)) {
-        status = divide_magnitude(ctx, &a, &b, NULL, &rem);
+        status = v2_charge(ctx, 1);
+        if (status == MESH_OK)
+            status = divide_magnitude(ctx, &a, &b, NULL, &rem);
         if (status != MESH_OK)
             break;
         integer_clear(ctx, &a);
@@ -483,16 +572,27 @@ static MeshApiStatus compact_integer(MeshContext *ctx, MeshInteger *n)
     if (status == MESH_OK) {
         integer_clear(ctx, n);
         *n = compact;
+    } else {
+        integer_clear(ctx, &compact);
     }
     return status;
+}
+
+static MeshApiStatus check_width(MeshContext *ctx, MeshDomain domain, const MeshNum *value)
+{
+    const size_t bits = mesh_num_bits(domain, value);
+    const size_t limit = ctx->config.budget.max_coefficient_bits;
+    if (bits <= limit)
+        return MESH_OK;
+    mesh_api_resource_failure(ctx, MESH_RESOURCE_COEFFICIENT_WIDTH, bits, limit);
+    return MESH_BUDGET;
 }
 
 static MeshApiStatus finish(MeshContext *ctx, MeshDomain domain, MeshApiStatus status, MeshNum *value,
                             MeshNum *out)
 {
-    if (status == MESH_OK && mesh_num_bits(domain, value) > ctx->config.budget.max_coefficient_bits) {
-        status = MESH_BUDGET;
-    }
+    if (status == MESH_OK)
+        status = check_width(ctx, domain, value);
     if (status == MESH_OK)
         status = compact_integer(ctx, &value->numerator);
     if (status == MESH_OK)
@@ -520,17 +620,49 @@ static bool bit_domain(MeshDomain domain)
     return domain == MESH_DOMAIN_GF2 || domain == MESH_DOMAIN_BOOL;
 }
 
+static MeshApiStatus check_rounding(MeshContext *ctx)
+{
+    if (!mesh_api_v2(ctx))
+        return mesh_interval_supports_rounding() ? MESH_OK : MESH_GUARANTEE;
+    bool supported;
+    MeshApiStatus status = mesh_api_from_core(mesh_interval_metered_support(ctx, &supported));
+    if (status != MESH_OK)
+        return status;
+    return supported ? MESH_OK : MESH_GUARANTEE;
+}
+
+static MeshApiStatus check_interval(MeshContext *ctx, MeshFpInterval x, MeshApiStatus invalid)
+{
+    if (!mesh_api_v2(ctx))
+        return mesh_interval_is_finite(x) && x.lower <= x.upper ? MESH_OK : invalid;
+    bool finite;
+    MeshApiStatus status = mesh_api_from_core(mesh_interval_metered_finite(ctx, x, &finite));
+    if (status != MESH_OK || !finite)
+        return status != MESH_OK ? status : invalid;
+    status = mesh_api_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
+    return x.lower <= x.upper ? MESH_OK : invalid;
+}
+
 MeshApiStatus mesh_num_import(MeshContext *ctx, MeshDomain domain, const MeshNumberInput *input,
                               MeshNum *out)
 {
+    MeshApiStatus status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     if (domain == MESH_DOMAIN_INTERVAL) {
-        if (!isfinite(input->interval.lower) || !isfinite(input->interval.upper) ||
-            input->interval.lower > input->interval.upper || input->positive_infinity)
+        const MeshFpInterval x = {input->interval.lower, input->interval.upper};
+        status = check_interval(ctx, x, MESH_INVALID);
+        if (status != MESH_OK)
+            return status;
+        if (input->positive_infinity)
             return MESH_INVALID;
-        if (!mesh_interval_supports_rounding())
-            return MESH_GUARANTEE;
+        status = check_rounding(ctx);
+        if (status == MESH_OK && !mesh_api_v2(ctx))
+            status = mesh_api_charge(ctx, 4);
         MeshNum value = {.interval = input->interval};
-        return finish(ctx, domain, mesh_api_charge(ctx, 4), &value, out);
+        return finish(ctx, domain, status, &value, out);
     }
     if (!exact_domain(domain))
         return MESH_UNSUPPORTED;
@@ -544,14 +676,14 @@ MeshApiStatus mesh_num_import(MeshContext *ctx, MeshDomain domain, const MeshNum
     if (input->denominator.sign < 0 ||
         (!rational_domain(domain) && (input->denominator.sign || input->denominator.limb_count)))
         return MESH_INVALID;
-    MeshApiStatus status = import_integer(ctx, &input->numerator, &value.numerator);
+    status = import_integer(ctx, &input->numerator, &value.numerator);
     if (status == MESH_OK)
         status = import_integer(ctx, &input->denominator, &value.denominator);
     if (status == MESH_OK && ((domain == MESH_DOMAIN_NAT && value.numerator.sign < 0) ||
                               (bit_domain(domain) && value.numerator.sign && !is_one(&value.numerator))))
         status = MESH_INVALID;
-    if (status == MESH_OK && mesh_num_bits(domain, &value) > ctx->config.budget.max_coefficient_bits)
-        status = MESH_BUDGET;
+    if (status == MESH_OK)
+        status = check_width(ctx, domain, &value);
     if (status == MESH_OK && rational_domain(domain))
         status = reduce_fraction(ctx, &value);
     return finish(ctx, domain, status, &value, out);
@@ -591,8 +723,11 @@ MeshApiStatus mesh_num_u64(MeshContext *ctx, MeshDomain domain, uint64_t value, 
 
 MeshApiStatus mesh_num_copy(MeshContext *ctx, const MeshNum *value, MeshNum *out)
 {
+    MeshApiStatus status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     MeshNum copy = {.interval = value->interval, .positive_infinity = value->positive_infinity};
-    MeshApiStatus status = copy_integer(ctx, &value->numerator, &copy.numerator);
+    status = copy_integer(ctx, &value->numerator, &copy.numerator);
     if (status == MESH_OK)
         status = copy_integer(ctx, &value->denominator, &copy.denominator);
     if (status == MESH_OK)
@@ -654,29 +789,50 @@ static MeshApiStatus rational_compute(MeshContext *ctx, const MeshNum *a, const 
 static MeshApiStatus interval_compute(MeshContext *ctx, const MeshNum *a, const MeshNum *b, char operation,
                                       MeshNum *out)
 {
-    if (!mesh_interval_supports_rounding())
-        return MESH_GUARANTEE;
-    MeshApiStatus status = mesh_api_charge(ctx, 32);
+    const bool v2 = mesh_api_v2(ctx);
+    MeshApiStatus status = check_rounding(ctx);
+    if (status == MESH_OK && !v2)
+        status = mesh_api_charge(ctx, 32);
     if (status != MESH_OK)
         return status;
     MeshFpInterval x = {a->interval.lower, a->interval.upper};
     MeshFpInterval y = {b->interval.lower, b->interval.upper};
     MeshFpInterval r;
-    if (operation == '+')
-        r = mesh_interval_add(x, y);
-    else if (operation == '*')
-        r = mesh_interval_multiply(x, y);
-    else {
+    if (operation == '+') {
+        if (v2)
+            status = mesh_api_from_core(mesh_interval_metered_add(ctx, x, y, &r));
+        else
+            r = mesh_interval_add(x, y);
+    } else if (operation == '*') {
+        if (v2)
+            status = mesh_api_from_core(mesh_interval_metered_multiply(ctx, x, y, &r));
+        else
+            r = mesh_interval_multiply(x, y);
+    } else {
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         if (y.upper < 0) {
+            status = v2_charge(ctx, 4);
+            if (status != MESH_OK)
+                return status;
             x = (MeshFpInterval){-x.upper, -x.lower};
             y = (MeshFpInterval){-y.upper, -y.lower};
         }
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         if (!(y.lower > 0))
             return MESH_GUARANTEE;
-        r = mesh_interval_divide_positive(x, y);
+        if (v2)
+            status = mesh_api_from_core(mesh_interval_metered_divide(ctx, x, y, &r));
+        else
+            r = mesh_interval_divide_positive(x, y);
     }
-    if (!mesh_interval_is_finite(r) || r.lower > r.upper)
-        return MESH_RANGE;
+    if (status == MESH_OK)
+        status = check_interval(ctx, r, MESH_RANGE);
+    if (status != MESH_OK)
+        return status;
     out->interval = (MeshInterval){r.lower, r.upper};
     return MESH_OK;
 }
@@ -684,20 +840,45 @@ static MeshApiStatus interval_compute(MeshContext *ctx, const MeshNum *a, const 
 MeshApiStatus mesh_num_compare(MeshContext *ctx, MeshDomain domain, const MeshNum *a, const MeshNum *b,
                                int *out)
 {
-    MeshApiStatus status = mesh_api_charge(ctx, 8);
+    MeshApiStatus status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 8);
     if (status != MESH_OK)
         return status;
     if (domain == MESH_DOMAIN_INTERVAL) {
-        if (a->interval.upper < b->interval.lower)
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (a->interval.upper < b->interval.lower) {
             *out = -1;
-        else if (a->interval.lower > b->interval.upper)
+            return MESH_OK;
+        }
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (a->interval.lower > b->interval.upper) {
             *out = 1;
-        else if (a->interval.lower == a->interval.upper && a->interval.lower == b->interval.upper &&
-                 b->interval.lower == b->interval.upper)
-            *out = 0;
-        else
+            return MESH_OK;
+        }
+        /* Overlapping intervals compare equal only for identical points. */
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (a->interval.lower != a->interval.upper)
             return MESH_GUARANTEE;
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (a->interval.lower != b->interval.upper)
+            return MESH_GUARANTEE;
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (b->interval.lower != b->interval.upper)
+            return MESH_GUARANTEE;
+        *out = 0;
     } else if (a->positive_infinity || b->positive_infinity) {
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         *out = (int)a->positive_infinity - (int)b->positive_infinity;
     } else {
         const MeshInteger one = integer_u64(1);
@@ -711,7 +892,7 @@ MeshApiStatus mesh_num_compare(MeshContext *ctx, MeshDomain domain, const MeshNu
             y = &right;
         }
         if (status == MESH_OK)
-            status = mesh_api_charge(ctx, x->size + y->size);
+            status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? comparison_work(x, y) : x->size + y->size);
         if (status == MESH_OK)
             *out = signed_compare(x, y);
         integer_clear(ctx, &left);
@@ -724,14 +905,18 @@ static MeshApiStatus compute(MeshContext *ctx, MeshDomain domain, const MeshNum 
                              char operation, MeshNum *out)
 {
     MeshNum r = {0};
-    MeshApiStatus status;
+    MeshApiStatus status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     if (domain == MESH_DOMAIN_INTERVAL) {
         status = interval_compute(ctx, a, b, operation, &r);
     } else if (bit_domain(domain)) {
+        status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 3 : 1);
+        if (status != MESH_OK)
+            return status;
         const bool x = a->numerator.sign != 0, y = b->numerator.sign != 0;
         const bool result = operation == '*' ? x && y : domain == MESH_DOMAIN_GF2 ? x != y : x || y;
         r.numerator = integer_u64(result);
-        status = mesh_api_charge(ctx, 1);
     } else if (domain == MESH_DOMAIN_MINPLUS && operation == '+') {
         int order;
         status = mesh_num_compare(ctx, domain, a, b, &order);
@@ -778,6 +963,9 @@ MeshApiStatus mesh_num_sub(MeshContext *ctx, MeshDomain domain, const MeshNum *a
 {
     if (domain == MESH_DOMAIN_MINPLUS || domain == MESH_DOMAIN_BOOL)
         return MESH_UNSUPPORTED;
+    MeshApiStatus status = v2_charge(ctx, domain == MESH_DOMAIN_INTERVAL ? 2 : 1);
+    if (status != MESH_OK)
+        return status;
     MeshNum negative = negated(b);
     return compute(ctx, domain, a, &negative, '+', out);
 }
@@ -785,10 +973,25 @@ MeshApiStatus mesh_num_sub(MeshContext *ctx, MeshDomain domain, const MeshNum *a
 MeshApiStatus mesh_num_div(MeshContext *ctx, MeshDomain domain, const MeshNum *a, const MeshNum *b,
                            MeshNum *out)
 {
+    MeshApiStatus status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     if (domain != MESH_DOMAIN_Q && domain != MESH_DOMAIN_INTERVAL)
         return MESH_UNSUPPORTED;
-    if (mesh_num_is_zero(domain, b))
+    if (domain == MESH_DOMAIN_INTERVAL) {
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (b->interval.lower == 0) {
+            status = v2_charge(ctx, 1);
+            if (status != MESH_OK)
+                return status;
+            if (b->interval.upper == 0)
+                return MESH_INVALID;
+        }
+    } else if (mesh_num_is_zero(domain, b)) {
         return MESH_INVALID;
+    }
     return compute(ctx, domain, a, b, '/', out);
 }
 
@@ -799,6 +1002,9 @@ MeshApiStatus mesh_num_neg(MeshContext *ctx, MeshDomain domain, const MeshNum *a
     if (domain != MESH_DOMAIN_Z && domain != MESH_DOMAIN_Q && domain != MESH_DOMAIN_INTERVAL) {
         return MESH_UNSUPPORTED;
     }
+    MeshApiStatus status = v2_charge(ctx, domain == MESH_DOMAIN_INTERVAL ? 2 : 1);
+    if (status != MESH_OK)
+        return status;
     const MeshNum negative = negated(a);
     return mesh_num_copy(ctx, &negative, out);
 }
@@ -820,6 +1026,9 @@ MeshApiStatus mesh_num_pow(MeshContext *ctx, MeshDomain domain, const MeshNum *a
     if (status == MESH_OK && power)
         status = mesh_num_copy(ctx, a, &base);
     while (status == MESH_OK && power) {
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            break;
         MeshNum next = {0};
         if (power & 1) {
             status = mesh_num_mul(ctx, domain, &value, &base, &next);
@@ -854,41 +1063,68 @@ MeshApiStatus mesh_num_shift(MeshContext *ctx, const MeshNum *value, uint64_t sh
 
 /* Enclose a positive magnitude divided by 2^(bit length-1) using the
  * leading 53 bits. The truncation bound is one unit in the last place. */
-static MeshFpInterval mantissa(const MeshInteger *n, size_t bits)
+static MeshApiStatus mantissa(MeshContext *ctx, const MeshInteger *n, size_t bits, MeshFpInterval *out)
 {
     const size_t take = bits > 53 ? 53 : bits;
-    uint64_t top = 0;
-    const uint32_t *p = digits(n);
-    for (size_t i = 0; i < take; ++i) {
-        const size_t j = bits - 1 - i;
-        top = (top << 1) | ((p[j / 32] >> (j % 32)) & 1u);
-    }
     const size_t skipped = bits - take, words = skipped / 32;
+    const uint32_t *p = digits(n);
+    const size_t high = (bits - 1) / 32;
+    /* The leading 53 bits intersect at most three limbs. */
+    MeshApiStatus status = v2_charge(ctx, 5 * (high - words) + 6);
+    if (status != MESH_OK)
+        return status;
+    uint64_t top = p[high];
+    const unsigned offset = (unsigned)(skipped % 32);
+    if (high == words) {
+        top >>= offset;
+    } else {
+        for (size_t i = high; --i > words;)
+            top = (top << 32) | p[i];
+        top = (top << (32 - offset)) | (p[words] >> offset);
+    }
     bool nonzero_tail = false;
-    for (size_t i = 0; i < words && !nonzero_tail; ++i)
+    for (size_t i = 0; i < words && !nonzero_tail; ++i) {
+        /* Scan one four-byte chunk at a time up to the first nonzero word. */
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         nonzero_tail = p[i] != 0;
+    }
     if (skipped % 32) {
         const uint32_t mask = (UINT32_C(1) << (skipped % 32)) - 1;
         nonzero_tail |= (p[words] & mask) != 0;
     }
     const int exponent = 1 - (int)take;
-    return (MeshFpInterval){scalbn((double)top, exponent), scalbn((double)(top + nonzero_tail), exponent)};
+    *out = (MeshFpInterval){scalbn((double)top, exponent), scalbn((double)(top + nonzero_tail), exponent)};
+    return MESH_OK;
 }
 
 static MeshApiStatus finite_binary64_magnitude(MeshContext *ctx, const MeshInteger *numerator,
                                                const MeshInteger *divisor)
 {
-    /* Compare the numerator with divisor * (2^1024 - 2^971) in base 2^32.
-     * Subtract the shifted divisors from low to high to propagate borrows.
-     * The last unequal word decides the comparison. */
+    /* Test numerator + (divisor << 971) <= divisor << 1024. Stream
+     * the shifts, addition and comparison of the low words together.
+     * A final carry always exceeds the right side. */
     size_t words;
     if (!mesh_api_add_size(divisor->size, 32, &words) || numerator->size > words)
         return MESH_RANGE;
-    MeshApiStatus status = mesh_api_charge(ctx, words);
+    const uint32_t *n = digits(numerator), *d = digits(divisor);
+    size_t work = words;
+    if (mesh_api_v2(ctx)) {
+        /* The shift by 971 adds 30 whole limbs and 11 bits. Every
+         * primitive below is unconditional with no temporary allocation.
+         * reserve() caps input limbs at SIZE_MAX/32. For m input limbs,
+         * at most 6m + 133 units plus two m-word mantissa scans fit the
+         * scalar conversion bound (8m + 1024). */
+        const size_t m = divisor->size;
+        const size_t low_words = m + 30 + (d[m - 1] >> 21 != 0);
+        const size_t sum_words = numerator->size > low_words ? numerator->size : low_words;
+        work = (1 + m + low_words) + (1 + m + words) + (1 + sum_words) + (1 + words) + 1;
+    }
+    MeshApiStatus status = mesh_api_charge(ctx, work);
     if (status != MESH_OK)
         return status;
-    const uint32_t *n = digits(numerator), *d = digits(divisor);
-    uint64_t borrow = 0;
+    uint64_t carry = 0;
     bool exceeds = false;
     for (size_t i = 0; i < words; ++i) {
         const uint32_t high = i >= 32 ? d[i - 32] : 0;
@@ -897,13 +1133,14 @@ static MeshApiStatus finite_binary64_magnitude(MeshContext *ctx, const MeshInteg
             low = d[i - 30] << 11;
         if (i >= 31 && i - 31 < divisor->size)
             low |= d[i - 31] >> 21;
-        const uint64_t subtrahend = (uint64_t)low + borrow;
-        const uint32_t threshold = (uint32_t)((uint64_t)high - subtrahend);
-        borrow = high < subtrahend;
         const uint32_t word = i < numerator->size ? n[i] : 0;
-        if (word != threshold)
-            exceeds = word > threshold;
+        const uint64_t sum = (uint64_t)word + low + carry;
+        carry = sum >> 32;
+        if ((uint32_t)sum != high)
+            exceeds = (uint32_t)sum > high;
     }
+    if (carry)
+        exceeds = true;
     return exceeds ? MESH_RANGE : MESH_OK;
 }
 
@@ -911,9 +1148,9 @@ MeshApiStatus mesh_num_enclose(MeshContext *ctx, const MeshNum *v, MeshInterval 
 {
     if (v->positive_infinity)
         return MESH_RANGE;
-    if (!mesh_interval_supports_rounding())
-        return MESH_GUARANTEE;
-    MeshApiStatus status = mesh_api_charge(ctx, 128 + v->numerator.size + v->denominator.size);
+    MeshApiStatus status = check_rounding(ctx);
+    if (status == MESH_OK)
+        status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 128 + v->numerator.size + v->denominator.size);
     if (status != MESH_OK)
         return status;
     const MeshInteger one = integer_u64(1);
@@ -927,7 +1164,21 @@ MeshApiStatus mesh_num_enclose(MeshContext *ctx, const MeshNum *v, MeshInterval 
         return MESH_RANGE;
     const bool tiny = b > a && b - a > 1076;
     const int scale = tiny ? -1077 : a >= b ? (int)(a - b) : -(int)(b - a);
-    const MeshFpInterval ratio = mesh_interval_divide_positive(mantissa(&v->numerator, a), mantissa(d, b));
+    MeshFpInterval left, right;
+    status = mantissa(ctx, &v->numerator, a, &left);
+    if (status == MESH_OK)
+        status = mantissa(ctx, d, b, &right);
+    if (status != MESH_OK)
+        return status;
+    MeshFpInterval ratio;
+    if (mesh_api_v2(ctx))
+        status = mesh_api_from_core(mesh_interval_metered_divide(ctx, left, right, &ratio));
+    else
+        ratio = mesh_interval_divide_positive(left, right);
+    if (status == MESH_OK)
+        status = v2_charge(ctx, tiny ? 1 : 3);
+    if (status != MESH_OK)
+        return status;
     double lower, upper;
     if (tiny) {
         lower = 0;
@@ -936,12 +1187,21 @@ MeshApiStatus mesh_num_enclose(MeshContext *ctx, const MeshNum *v, MeshInterval 
         lower = scalbn(ratio.lower, scale);
         upper = scalbn(ratio.upper, scale);
         if (scale < -1021) {
+            status = v2_charge(ctx, 3);
+            if (status != MESH_OK)
+                return status;
             lower = fmax(0.0, nextafter(lower, -INFINITY));
             upper = nextafter(upper, INFINITY);
         }
     }
+    status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     if (!isfinite(lower))
         return MESH_RANGE;
+    status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
     if (!isfinite(upper)) {
         /* Outward rounding can saturate even when the quotient is finite. */
         status = finite_binary64_magnitude(ctx, &v->numerator, d);
@@ -949,7 +1209,17 @@ MeshApiStatus mesh_num_enclose(MeshContext *ctx, const MeshNum *v, MeshInterval 
             return status;
         upper = DBL_MAX;
     }
-    *out = v->numerator.sign < 0 ? (MeshInterval){-upper, -lower} : (MeshInterval){lower, upper};
+    status = v2_charge(ctx, 1);
+    if (status != MESH_OK)
+        return status;
+    if (v->numerator.sign < 0) {
+        status = v2_charge(ctx, 2);
+        if (status != MESH_OK)
+            return status;
+        *out = (MeshInterval){-upper, -lower};
+    } else {
+        *out = (MeshInterval){lower, upper};
+    }
     return MESH_OK;
 }
 
@@ -962,12 +1232,18 @@ bool mesh_num_f64_bound(size_t bits, size_t *work, size_t *scratch)
 
 MeshApiStatus mesh_num_to_f64(MeshContext *ctx, MeshDomain domain, const MeshNum *value, double *out)
 {
-    if (sizeof(double) != 8 || !mesh_interval_supports_rounding())
+    if (sizeof(double) != 8)
         return MESH_GUARANTEE;
-    MeshApiStatus status = mesh_api_charge(ctx, 128 + 2 * (value->numerator.size + value->denominator.size));
+    MeshApiStatus status = check_rounding(ctx);
+    if (status == MESH_OK)
+        status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 :
+                                     128 + 2 * (value->numerator.size + value->denominator.size));
     if (status != MESH_OK)
         return status;
     if (domain == MESH_DOMAIN_INTERVAL) {
+        status = v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         if (value->interval.lower != value->interval.upper)
             return MESH_GUARANTEE;
         *out = value->interval.lower;
@@ -1016,6 +1292,8 @@ MeshApiStatus mesh_num_to_f64(MeshContext *ctx, MeshDomain domain, const MeshNum
                 ++significand;
         } else if (remainder.size) {
             status = integer_shift(ctx, &remainder, 1, &twice);
+            if (status == MESH_OK)
+                status = v2_charge(ctx, comparison_work(&twice, divisor));
             if (status == MESH_OK) {
                 const int comparison = magnitude_compare(&twice, divisor);
                 if (comparison > 0 || (comparison == 0 && (significand & 1u)))

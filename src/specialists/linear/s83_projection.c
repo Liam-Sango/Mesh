@@ -101,10 +101,15 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
 
 static MeshApiStatus orthogonal(MeshContext *ctx, const MeshNum *q, size_t n, size_t r)
 {
-    for (size_t i = 0; i < r; ++i)
+    for (size_t i = 0; i < r; ++i) {
+        MeshApiStatus s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            return s;
         for (size_t j = 0; j <= i; ++j) {
             MeshNum dot = {0}, expected = {0};
-            MeshApiStatus s = dense_dot(ctx, n, q + i, r, q + j, r, &dot);
+            s = dense_visit(ctx, 1);
+            if (s == MESH_OK)
+                s = dense_dot(ctx, n, q + i, r, q + j, r, &dot);
             if (s == MESH_OK)
                 s = mesh_num_i64(ctx, Q, i == j, &expected);
             if (s == MESH_OK)
@@ -114,6 +119,7 @@ static MeshApiStatus orthogonal(MeshContext *ctx, const MeshNum *q, size_t n, si
             if (s != MESH_OK)
                 return s;
         }
+    }
     return MESH_OK;
 }
 
@@ -125,22 +131,26 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshApiBound bound;
     MeshApiStatus s = probe(route, in, req, &meta, &bound);
     if (s == MESH_OK)
-        s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
+        s = mesh_api_admit_phase(ctx, bound.work, bound.live_bytes);
     if (s != MESH_OK)
         return s;
     const size_t n = (size_t)req->attrs[0].as.u64, length = in[1]->layout[MESH_VECTOR_LENGTH];
     const size_t r = in[0]->layout[MESH_VECTOR_LENGTH] / n, m = length / n;
     const MeshNum *q, *a;
-    s = mesh_api_charge(ctx, n * r + length);
+    mesh_api_work_stage(ctx, "projection input validation");
+    s = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, n * r + length);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &q);
     if (s == MESH_OK)
         s = dense_entries(inputs[1], &a);
-    if (s == MESH_OK)
+    if (s == MESH_OK) {
+        mesh_api_work_stage(ctx, "projection orthogonality");
         s = orthogonal(ctx, q, n, r);
+    }
     if (s != MESH_OK)
         return s;
 
+    mesh_api_work_stage(ctx, "projection accumulation");
     MeshValue *result = NULL;
     MeshNum norm = {0}, captured = {0}, loss = {0}, *projected = NULL;
     uint64_t *ids;
@@ -149,6 +159,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     else {
         s = mesh_vector_new(ctx, &meta, &result, &ids, &projected);
         if (s == MESH_OK)
+            s = dense_visit(ctx, length);
+        if (s == MESH_OK)
             for (size_t i = 0; i < length; ++i)
                 ids[i] = i;
     }
@@ -156,14 +168,27 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s == MESH_OK)
         s = mesh_api_alloc(ctx, r * sizeof(MeshNum), &storage);
     MeshNum *column = storage;
-    if (column)
-        memset(column, 0, r * sizeof *column);
+    if (column) {
+        s = dense_visit(ctx, mesh_api_byte_work(r * sizeof *column));
+        if (s == MESH_OK)
+            memset(column, 0, r * sizeof *column);
+    }
     for (size_t j = 0; s == MESH_OK && j < m; ++j) {
-        for (size_t k = 0; s == MESH_OK && k < r; ++k)
-            s = dense_dot(ctx, n, q + k, r, a + j, m, column + k);
+        /* Prepay clearing every column slot, including an interrupted column. */
+        s = dense_visit(ctx, 1 + r);
+        if (s != MESH_OK)
+            break;
+        for (size_t k = 0; s == MESH_OK && k < r; ++k) {
+            s = dense_visit(ctx, 1);
+            if (s == MESH_OK)
+                s = dense_dot(ctx, n, q + k, r, a + j, m, column + k);
+        }
         if (projected) {
-            for (size_t i = 0; s == MESH_OK && i < n; ++i)
-                s = dense_dot(ctx, r, q + i * r, 1, column, 1, projected + i * m + j);
+            for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+                s = dense_visit(ctx, 1);
+                if (s == MESH_OK)
+                    s = dense_dot(ctx, r, q + i * r, 1, column, 1, projected + i * m + j);
+            }
         } else if (s == MESH_OK)
             s = dense_dot(ctx, r, column, 1, column, 1, &captured);
         dense_clear(ctx, column, r);
@@ -177,6 +202,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     mesh_num_clear(ctx, &norm);
     mesh_num_clear(ctx, &captured);
     mesh_num_clear(ctx, &loss);
+    if (s == MESH_OK && projected)
+        s = dense_visit(ctx, 2 * length);
     if (s == MESH_OK && projected)
         dense_measure(result, projected, length);
     if (s != MESH_OK)

@@ -6,6 +6,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct { uint64_t calls, elapsed; } GridPhase;
 static GridPhase grid_imports, grid_reads, grid_routes;
@@ -95,6 +96,42 @@ static inline uint64_t grid_limit(void)
            PIN, LABEL, needed_, limit_, admitted_ ? "true" : "false", duration_); \
 } while (0)
 
+/* A separate grid process can run the original application from context
+ * creation to teardown. Never switch the model on a live application. */
+static inline MeshApiStatus grid_create(const MeshConfig *config, MeshContext **out)
+{
+    const char *policy = getenv("MESH_BENCH_LIFECYCLE");
+    if (!policy || !*policy)
+        return mesh_context_create(config, out);
+    const MeshConfig base = config ? *config : mesh_config_default();
+    if (strcmp(policy, "guaranteed") && strcmp(policy, "incremental"))
+        return MESH_INVALID;
+    MeshContextConfigV2 v2 = {MESH_CONTEXT_CONFIG_V2_VERSION, base, MESH_WORK_MODEL_V2,
+                              !strcmp(policy, "guaranteed") ? MESH_WORK_GUARANTEED : MESH_WORK_INCREMENTAL,
+                              base.budget.work_units};
+    MeshApiStatus status = mesh_context_create_v2(&v2, out);
+    if (status == MESH_OK)
+        printf("mesh_created %zu\n", mesh_context_usage(*out).charged_work);
+    return status;
+}
+
+static inline MeshApiStatus grid_destroy(MeshContext *ctx)
+{
+    if (!ctx || !getenv("MESH_BENCH_LIFECYCLE") || !*getenv("MESH_BENCH_LIFECYCLE"))
+        return mesh_context_destroy(ctx);
+    MeshAccounting used = mesh_context_usage(ctx);
+    MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+    if (d.reserved_work || d.broken_proof || used.charged_work != d.direct_work + d.scoped_work)
+        return MESH_INTERNAL;
+    MeshApiStatus status = mesh_context_destroy(ctx);
+    if (status == MESH_OK)
+        printf("mesh_destroyed %zu %zu %zu %zu %zu\n", used.charged_work, used.peak_bytes,
+               used.emitted_bytes, d.direct_work, d.scoped_work);
+    return status;
+}
+
+#define mesh_context_create grid_create
+#define mesh_context_destroy grid_destroy
 #define mesh_value_import grid_import_value
 #define mesh_value_export grid_export_value
 #define mesh_value_get_i64 grid_read_integer

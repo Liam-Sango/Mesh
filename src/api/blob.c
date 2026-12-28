@@ -11,16 +11,21 @@ MeshApiStatus mesh_api_make_blob(MeshContext *ctx, const void *data, size_t byte
     if (out == NULL || (bytes != 0 && data == NULL)) {
         return MESH_INVALID;
     }
-    if (bytes > ctx->config.budget.output_bytes - ctx->emitted_bytes || ctx->handles == SIZE_MAX) {
+    const size_t remaining = ctx->config.budget.output_bytes - ctx->emitted_bytes;
+    if (bytes > remaining) {
+        mesh_api_resource_failure(ctx, MESH_RESOURCE_OUTPUT, bytes, remaining);
         return MESH_BUDGET;
     }
+    if (ctx->handles == SIZE_MAX)
+        return MESH_BUDGET;
     size_t capacity;
     size_t allocation_bytes;
     if (!mesh_api_add_size(bytes, text, &capacity) ||
         !mesh_api_add_size(sizeof(OwnedBlob), capacity, &allocation_bytes)) {
         return MESH_BUDGET;
     }
-    MeshApiStatus status = mesh_api_charge(ctx, capacity);
+    const bool v2 = mesh_api_v2(ctx);
+    MeshApiStatus status = v2 ? MESH_OK : mesh_api_charge(ctx, capacity);
     void *storage = NULL;
     if (status == MESH_OK) {
         status = mesh_api_alloc(ctx, allocation_bytes, &storage);
@@ -29,6 +34,13 @@ MeshApiStatus mesh_api_make_blob(MeshContext *ctx, const void *data, size_t byte
         return status;
     }
 
+    if (v2) {
+        status = mesh_api_charge(ctx, mesh_api_byte_work(capacity));
+        if (status != MESH_OK) {
+            mesh_api_free(ctx, storage, allocation_bytes);
+            return status;
+        }
+    }
     OwnedBlob *blob = storage;
     blob->context = ctx;
     blob->allocation_bytes = allocation_bytes;

@@ -12,18 +12,22 @@ MeshApiStatus mesh_native_new(MeshContext *ctx, const MeshMetadata *meta, size_t
     /* Empty arrays still have valid aligned backing storage. */
     if (bytes == 0)
         bytes = 1;
-    if (status == MESH_OK) {
+    const bool v2 = mesh_api_v2(ctx);
+    if (status == MESH_OK && !v2)
         status = mesh_api_charge(ctx, bytes);
-        if (status == MESH_OK)
-            status = mesh_api_alloc(ctx, bytes, &payload);
-        if (status == MESH_OK)
-            memset(payload, 0, bytes);
-    }
+    if (status == MESH_OK)
+        status = mesh_api_alloc(ctx, bytes, &payload);
+    if (status == MESH_OK && v2)
+        status = mesh_api_charge(ctx, mesh_api_byte_work(bytes));
+    if (status == MESH_OK)
+        memset(payload, 0, bytes);
     if (status == MESH_OK) {
         value->data.native.payload = payload;
         value->data.native.bytes = bytes;
         *out = value;
     } else {
+        if (payload)
+            mesh_api_free(ctx, payload, bytes);
         mesh_value_release(value);
     }
     return status;
@@ -38,14 +42,19 @@ MeshApiStatus mesh_native_u64_vector(MeshContext *ctx, const uint64_t *data, siz
         return MESH_INVALID;
     MeshMetadata meta = mesh_api_metadata(MESH_KIND_U64_VECTOR, bytes, 0, 0);
     meta.layout[MESH_VECTOR_LENGTH] = n;
-    MeshValue *value;
-    MeshApiStatus status = mesh_api_charge(ctx, bytes);
+    MeshValue *value = NULL;
+    const bool v2 = mesh_api_v2(ctx);
+    MeshApiStatus status = v2 ? MESH_OK : mesh_api_charge(ctx, bytes);
     if (status == MESH_OK)
         status = mesh_native_new(ctx, &meta, bytes, &value);
+    if (status == MESH_OK && v2)
+        status = mesh_api_charge(ctx, mesh_api_byte_work(bytes));
     if (status == MESH_OK) {
         if (bytes)
             memcpy(value->data.native.payload, data, bytes);
         *out = value;
+    } else {
+        mesh_value_release(value);
     }
     return status;
 }
@@ -72,6 +81,12 @@ MeshApiStatus mesh_native_tuple(MeshContext *ctx, MeshValue *const *items, size_
     size_t visits = 1;
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
         size_t child_visits;
+        if (mesh_api_v2(ctx)) {
+            /* Visit now and prepay the matching release visit on acquisition. */
+            status = mesh_api_charge(ctx, 2);
+            if (status != MESH_OK)
+                break;
+        }
         if (!items[i] || items[i]->context != ctx)
             status = MESH_INVALID;
         else if (!mesh_native_tolerance_items(&items[i]->meta, &child_visits) ||

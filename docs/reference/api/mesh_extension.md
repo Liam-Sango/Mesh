@@ -6,6 +6,32 @@ Format and operation registrations are local to a context. Metadata and scope ob
 
 [Registration and callbacks](../../guides/extensions.md) · [Tolerance checks](../../guides/precision.md)
 
+## mesh_register_format_v2
+
+```c
+MeshApiStatus mesh_register_format_v2(MeshContext *ctx, const MeshFormatRegistration *registration,
+                                                  const MeshCallbackContractV2 *contract);
+```
+
+Register v2 import, execution and validation callbacks. The registration supplies the callback signatures and metadata. Set its v1 probe_work_upper to zero. Mesh copies the separate contract and borrows the usual user data.
+
+## mesh_register_operation_v2
+
+```c
+MeshApiStatus mesh_register_operation_v2(MeshContext *ctx, const MeshOperationRegistration *registration,
+                                                     const MeshCallbackContractV2 *contract);
+```
+
+Register a v2 primitive or conversion. Requires a v2 context and a separate pricing declaration. Set the registration's probe_work_upper to zero. Successful registration invalidates existing plans.
+
+## mesh_meta_charge_v2
+
+```c
+MeshApiStatus mesh_meta_charge_v2(MeshMetaWriter *writer, size_t units);
+```
+
+Charge a metered v2 probe before work. Failure is sticky and prevents publication even if the callback subsequently reports a match.
+
 ## mesh_register_format
 
 ```c
@@ -77,7 +103,7 @@ Write one metadata tag in `tag0` through `tag3`. Unknown keys return `MESH_INVAL
 MeshApiStatus mesh_scope_charge(MeshKernelScope *scope, size_t work_units);
 ```
 
-Charge work inside the callback’s admitted allowance. An overrun records `MESH_BUDGET` on the scope, and later charges return the recorded failure.
+Charge work inside the callback’s admitted allowance. An overrun records `MESH_BUDGET` under v1 or a broken proof (`MESH_INTERNAL`) under v2. Later charges return the first failure.
 
 ## mesh_scope_alloc
 
@@ -85,7 +111,7 @@ Charge work inside the callback’s admitted allowance. An overrun records `MESH
 MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out);
 ```
 
-Allocate positive-sized scratch tied to the callback scope. The scratch charge includes bookkeeping and also consumes one work unit per allocated byte including overhead. Work or storage overruns return `MESH_BUDGET`, and allocation failure returns `MESH_NOMEM`. Use `mesh_scope_free` to release scratch before validation.
+Allocate positive-sized scratch tied to the callback scope. The scratch charge includes bookkeeping. V1 charges one unit per allocated byte including overhead. V2 charges one allocation attempt and two visits for linking and reclamation. A scratch limit refusal returns `MESH_BUDGET`. Work overruns follow mesh_scope_charge. Allocation failure returns `MESH_NOMEM`. Use `mesh_scope_free` to release scratch before validation.
 
 ## mesh_scope_free
 
@@ -93,4 +119,4 @@ Allocate positive-sized scratch tied to the callback scope. The scratch charge i
 void mesh_scope_free(MeshKernelScope *scope, void *ptr);
 ```
 
-Release scratch allocated on this scope. Null arguments are accepted. An unrecognized pointer records `MESH_INVALID`, and an exhausted scan budget records `MESH_BUDGET`. The search costs one work unit per allocation visited, starting with the newest.
+Release scratch allocated on this scope. Null arguments are accepted. An unrecognized pointer records `MESH_INVALID`. An exhausted scan follows mesh_scope_charge. The search costs one work unit per allocation visited, starting with the newest.

@@ -40,7 +40,12 @@ MeshApiStatus mesh_vector_new(MeshContext *ctx, const MeshMetadata *meta, MeshVa
     size_t bytes;
     if (meta->kind != MESH_KIND_NUM_VECTOR || !vector_size(meta->layout[MESH_VECTOR_LENGTH], &bytes))
         return MESH_INVALID;
-    MeshApiStatus status = mesh_native_new(ctx, meta, bytes, out);
+    /* The payload is cleared on acquisition. Release visits every cell even
+     * if its arithmetic never starts. */
+    MeshApiStatus status = mesh_api_v2(ctx)
+        ? mesh_api_charge(ctx, meta->layout[MESH_VECTOR_LENGTH]) : MESH_OK;
+    if (status == MESH_OK)
+        status = mesh_native_new(ctx, meta, bytes, out);
     if (status == MESH_OK) {
         *axis_ids = (*out)->data.native.payload;
         *entries = meta->layout[MESH_VECTOR_LENGTH]

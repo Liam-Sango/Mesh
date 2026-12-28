@@ -69,7 +69,7 @@ MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *
     if (!mesh_api_mul_size(plan->slots, sizeof *plan->signatures, &bytes))
         return MESH_BUDGET;
     MeshContext *ctx = plan->ctx;
-    MeshApiStatus status = mesh_api_charge(ctx, bytes);
+    MeshApiStatus status = mesh_plan_charge_pass(ctx, bytes);
     if (status != MESH_OK)
         return status;
     plan->signatures = mesh_plan_alloc(ctx, bytes, &status);
@@ -77,6 +77,9 @@ MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *
         return status;
     memset(plan->signatures, 0, bytes);
     for (size_t i = 0; i < plan->slots; ++i) {
+        status = mesh_plan_v2_charge(ctx, 2);
+        if (status != MESH_OK)
+            return status;
         InputSignature *signature = &plan->signatures[i];
         signature->metadata = inputs[i]->meta;
         /* Only live HVP consumers bind the second-order width during compilation. */
@@ -99,7 +102,7 @@ MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *
             return MESH_BUDGET;
         if (!groups)
             continue;
-        status = mesh_api_charge(ctx, signature->bytes);
+        status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? groups : signature->bytes);
         if (status != MESH_OK)
             return status;
         signature->axes = mesh_plan_alloc(ctx, signature->bytes, &status);
@@ -132,61 +135,64 @@ bool mesh_plan_tt_bounds_fit(const MeshMetadata *value, const MeshMetadata *limi
            mesh_tensor_tt_effective_bits(limit, &available) && required <= available;
 }
 
-bool mesh_plan_matches_signature(const MeshValue *value, const InputSignature *signature)
+MeshApiStatus mesh_plan_validate_signature(MeshContext *ctx, const MeshValue *value, const InputSignature *signature)
 {
     if (mesh_source_bound_kind(signature->metadata.kind))
-        return value == signature->source;
+        return value == signature->source ? MESH_OK : MESH_STALE_PLAN;
     if (value->meta.kind == MESH_KIND_TUPLE) {
         /* The visit bound is an output admission detail, not tuple identity. */
         MeshMetadata compatible = value->meta;
         compatible.layout[MESH_TUPLE_TOLERANCE_ITEMS] =
             signature->metadata.layout[MESH_TUPLE_TOLERANCE_ITEMS];
         if (!mesh_api_same_metadata(&compatible, &signature->metadata))
-            return false;
+            return MESH_STALE_PLAN;
     } else if (value->meta.kind == MESH_KIND_RELATION && value->meta.info.domain == MESH_DOMAIN_Q) {
         if (!mesh_plan_relation_bounds_fit(&value->meta, &signature->metadata))
-            return false;
+            return MESH_STALE_PLAN;
         MeshMetadata compatible = value->meta;
         compatible.layout[RELATION_MAGNITUDE] = signature->metadata.layout[RELATION_MAGNITUDE];
         compatible.layout[RELATION_DENOMINATOR] = signature->metadata.layout[RELATION_DENOMINATOR];
         if (!mesh_api_same_metadata(&compatible, &signature->metadata))
-            return false;
+            return MESH_STALE_PLAN;
     } else if (value->meta.kind == MESH_KIND_TT && value->meta.info.domain == MESH_DOMAIN_Q) {
         if (!mesh_plan_tt_bounds_fit(&value->meta, &signature->metadata))
-            return false;
+            return MESH_STALE_PLAN;
         MeshMetadata compatible = value->meta;
         compatible.layout[MESH_TT_LIFTED_WIDTH] = signature->metadata.layout[MESH_TT_LIFTED_WIDTH];
         if (!mesh_api_same_metadata(&compatible, &signature->metadata))
-            return false;
+            return MESH_STALE_PLAN;
     } else if (value->meta.kind == MESH_KIND_POLY_BOOL || value->meta.kind == MESH_KIND_WALSH) {
         const size_t limit = signature->metadata.layout[MESH_SYMBOLIC_CANDIDATES];
         if (value->meta.layout[MESH_SYMBOLIC_CANDIDATES] > limit)
-            return false;
+            return MESH_STALE_PLAN;
         const size_t denominator = signature->metadata.factor_table_bits_upper;
         if (denominator &&
             (!value->meta.factor_table_bits_upper || value->meta.factor_table_bits_upper > denominator))
-            return false;
+            return MESH_STALE_PLAN;
         MeshMetadata compatible = value->meta;
         compatible.layout[MESH_SYMBOLIC_CANDIDATES] = limit;
         compatible.factor_table_bits_upper = denominator;
         if (!mesh_api_same_metadata(&compatible, &signature->metadata))
-            return false;
+            return MESH_STALE_PLAN;
     } else if (value->meta.kind == MESH_KIND_EXPRESSION &&
                !signature->metadata.factor_table_bits_upper) {
         MeshMetadata compatible = value->meta;
         compatible.factor_table_bits_upper = 0;
         if (!mesh_api_same_metadata(&compatible, &signature->metadata))
-            return false;
+            return MESH_STALE_PLAN;
     } else if (!mesh_api_same_metadata(&value->meta, &signature->metadata))
-        return false;
+        return MESH_STALE_PLAN;
     for (size_t j = 0; j < signature->first_count + signature->second_count; ++j) {
+        const MeshApiStatus status = mesh_plan_v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         const bool first = j < signature->first_count;
         MeshAxisGroup axis;
         const MeshAxisGroup expected = signature->axes[j];
         if (mesh_value_axis_group(value, first ? signature->first_space : signature->second_space,
                                   first ? j : j - signature->first_count, &axis) != MESH_OK ||
             axis.id_base != expected.id_base || axis.count != expected.count || axis.arity != expected.arity)
-            return false;
+            return MESH_STALE_PLAN;
     }
-    return true;
+    return MESH_OK;
 }

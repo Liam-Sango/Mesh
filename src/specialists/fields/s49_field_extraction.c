@@ -9,13 +9,53 @@
 #include "specialists/algebra/separated.h"
 #include <string.h>
 
-static bool contains(const MeshAttr *axes, uint64_t id)
+static MeshApiStatus visit(MeshContext *c, size_t work)
 {
-    for (size_t i = 0; i < axes->as.u64_list.length; ++i)
-        if (axes->as.u64_list.data[i] == id)
-            return true;
-    return false;
+    return mesh_api_v2(c) ? mesh_api_charge(c, work) : MESH_OK;
 }
+
+static MeshApiStatus contains(MeshContext *c, const MeshAttr *axes, uint64_t id, bool *found)
+{
+    *found = false;
+    for (size_t i = 0; i < axes->as.u64_list.length; ++i) {
+        MeshApiStatus s = visit(c, 2);
+        if (s != MESH_OK)
+            return s;
+        if (axes->as.u64_list.data[i] == id) {
+            *found = true;
+            break;
+        }
+    }
+    return MESH_OK;
+}
+
+static MeshApiStatus validate_axes(MeshContext *c, const MeshAttr *axes, const uint64_t *ids, size_t n)
+{
+    for (size_t j = 0; j < axes->as.u64_list.length; ++j) {
+        MeshApiStatus s = visit(c, 1);
+        if (s != MESH_OK)
+            return s;
+        bool found = false;
+        for (size_t i = 0; i < n; ++i) {
+            s = visit(c, 2);
+            if (s != MESH_OK)
+                return s;
+            if (ids[i] == axes->as.u64_list.data[j])
+                found = true;
+        }
+        for (size_t t = 0; t < j; ++t) {
+            s = visit(c, 2);
+            if (s != MESH_OK)
+                return s;
+            if (axes->as.u64_list.data[t] == axes->as.u64_list.data[j])
+                return MESH_INVALID;
+        }
+        if (!found)
+            return MESH_INVALID;
+    }
+    return MESH_OK;
+}
+
 MeshApiStatus mesh_field_cp_probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                                   const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
@@ -106,25 +146,30 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
     if (!mesh_api_add_size(n, k, &dim) || !mesh_api_add_size(dim, 1, &dim) ||
         !mesh_api_mul_size(dim, k, &scans) || scans > b.work)
         return MESH_RANGE;
-    s = mesh_api_admit(c, b.work, b.live_bytes);
-    if (s == MESH_OK)
+    s = mesh_api_admit(c, mesh_api_v2(c) ? 0 : b.work, b.live_bytes);
+    if (s == MESH_OK && !mesh_api_v2(c))
         s = mesh_api_charge(c, scans);
     if (s != MESH_OK)
         return s;
-    for (size_t j = 0; j < k; ++j) {
-        bool found = false;
-        for (size_t i = 0; i < n; ++i)
-            if (ids[i] == axes->as.u64_list.data[j])
-                found = true;
-        for (size_t t = 0; t < j; ++t)
-            if (axes->as.u64_list.data[t] == axes->as.u64_list.data[j])
-                return MESH_INVALID;
-        if (!found)
-            return MESH_INVALID;
+    mesh_api_work_stage(c, "CP projection validation");
+    s = validate_axes(c, axes, ids, n);
+    if (s != MESH_OK)
+        return s;
+    for (size_t i = 0; i < n; ++i) {
+        bool removed;
+        s = visit(c, 1);
+        if (s == MESH_OK)
+            s = contains(c, axes, ids[i], &removed);
+        if (s != MESH_OK)
+            return s;
+        if (!removed) {
+            s = visit(c, 1);
+            if (s != MESH_OK)
+                return s;
+            if (!mesh_api_add_size(sum, (size_t)dims[i], &sum))
+                return MESH_RANGE;
+        }
     }
-    for (size_t i = 0; i < n; ++i)
-        if (!contains(axes, ids[i]) && !mesh_api_add_size(sum, (size_t)dims[i], &sum))
-            return MESH_RANGE;
     if (n == k)
         sum = 1;
     size_t bytes;
@@ -134,9 +179,10 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
         return s;
     /* The initial admission covers validation and execution. The scan
      * allocated nothing and has already charged its share of the work. */
-    s = mesh_api_begin_kernel(c, b.work - scans);
+    s = mesh_api_v2(c) ? MESH_OK : mesh_api_begin_kernel(c, b.work - scans);
     if (s != MESH_OK)
         return s;
+    mesh_api_work_stage(c, "CP projection contraction");
     size_t axisbytes = 0, factorbytes = 0, count = 0;
     if (!mesh_api_mul_size(n - k, 2 * sizeof(uint64_t), &axisbytes) ||
         !mesh_api_mul_size(rank, sum, &count) || !mesh_api_mul_size(count, sizeof(MeshNum), &factorbytes)) {
@@ -148,30 +194,53 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
     MeshValue *v = NULL;
     if (axisbytes)
         s = mesh_api_alloc(c, axisbytes, (void **)&array);
+    if (s == MESH_OK && factorbytes)
+        s = visit(c, count);
     if (s == MESH_OK && factorbytes) {
         s = mesh_api_alloc(c, factorbytes, (void **)&factors);
-        if (s == MESH_OK)
-            memset(factors, 0, factorbytes);
+        if (s == MESH_OK) {
+            s = visit(c, mesh_api_byte_work(factorbytes));
+            if (s != MESH_OK) {
+                mesh_api_free(c, factors, factorbytes);
+                factors = NULL;
+            } else
+                memset(factors, 0, factorbytes);
+        }
     }
     if (s != MESH_OK)
         goto cleanup;
     size_t j = 0;
-    for (size_t i = 0; i < n; ++i)
-        if (!contains(axes, ids[i])) {
+    for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+        bool removed;
+        s = visit(c, 1);
+        if (s == MESH_OK)
+            s = contains(c, axes, ids[i], &removed);
+        if (s == MESH_OK && !removed) {
+            s = visit(c, 2);
+            if (s != MESH_OK)
+                break;
             array[j] = ids[i];
             array[n - k + j] = dims[i];
             ++j;
         }
+    }
     MeshDomain d = im[0]->info.domain;
     for (size_t r = 0; s == MESH_OK && r < rank; ++r) {
         MeshNum scale = {0}, local = {0};
         s = mesh_num_i64(c, d, 1, &scale);
         size_t offset = 0;
         for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-            if (contains(axes, ids[i])) {
+            bool removed;
+            s = visit(c, 2);
+            if (s == MESH_OK)
+                s = contains(c, axes, ids[i], &removed);
+            if (s == MESH_OK && removed) {
                 s = mesh_num_i64(c, d, 0, &local);
-                for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q)
-                    s = accum(c, d, &local, &f[r * oldsum + offset + q], false);
+                for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {
+                    s = visit(c, 4);
+                    if (s == MESH_OK)
+                        s = accum(c, d, &local, &f[r * oldsum + offset + q], false);
+                }
                 if (s == MESH_OK)
                     s = accum(c, d, &scale, &local, true);
                 mesh_num_clear(c, &local);
@@ -185,12 +254,20 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
             size_t dest = 0;
             bool first = true;
             for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-                if (!contains(axes, ids[i])) {
-                    for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q)
+                bool removed;
+                s = visit(c, 2);
+                if (s == MESH_OK)
+                    s = contains(c, axes, ids[i], &removed);
+                if (s == MESH_OK && !removed) {
+                    for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {
+                        s = visit(c, 8);
+                        if (s != MESH_OK)
+                            break;
                         s = first
                                 ? mesh_num_mul(c, d, &scale, &f[r * oldsum + offset + q],
                                                &factors[r * sum + dest + q])
                                 : mesh_num_copy(c, &f[r * oldsum + offset + q], &factors[r * sum + dest + q]);
+                    }
                     dest += (size_t)dims[i];
                     first = false;
                 }
@@ -200,6 +277,10 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
         mesh_num_clear(c, &local);
         mesh_num_clear(c, &scale);
     }
+    if (s == MESH_OK)
+        s = visit(c, mesh_api_byte_work(axisbytes));
+    if (s == MESH_OK)
+        s = visit(c, count);
     if (s == MESH_OK)
         s = mesh_separated_cp_new(c, &m, array, array ? array + n - k : NULL, factors, &v);
     if (s == MESH_OK) {
@@ -217,11 +298,12 @@ cleanup:
     if (array)
         mesh_api_free(c, array, axisbytes);
 done:
-    mesh_api_end_kernel(c);
+    if (!mesh_api_v2(c))
+        mesh_api_end_kernel(c);
     return s;
 }
 #include "core/vector.h"
-static MeshApiStatus tile_attrs(const MeshRequest *req, bool project, const MeshAttr **axes,
+static MeshApiStatus tile_attrs(MeshContext *c, const MeshRequest *req, bool project, const MeshAttr **axes,
                                 const MeshAttr **starts, const MeshAttr **sizes, size_t *count)
 {
     *axes = project ? mesh_native_attr(req, "axes", MESH_ATTR_U64_LIST) : NULL;
@@ -233,19 +315,23 @@ static MeshApiStatus tile_attrs(const MeshRequest *req, bool project, const Mesh
         (project && (*axes)->as.u64_list.length && !(*axes)->as.u64_list.data))
         return MESH_INVALID;
     *count = 1;
-    for (size_t i = 0; i < (*sizes)->as.u64_list.length; ++i)
+    for (size_t i = 0; i < (*sizes)->as.u64_list.length; ++i) {
+        MeshApiStatus s = visit(c, 3);
+        if (s != MESH_OK)
+            return s;
         if ((*sizes)->as.u64_list.data[i] > SIZE_MAX ||
             !mesh_api_mul_size(*count, (size_t)(*sizes)->as.u64_list.data[i], count))
             return MESH_RANGE;
+    }
     return MESH_OK;
 }
-MeshApiStatus mesh_field_tile_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+static MeshApiStatus tile_probe(MeshContext *c, const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                     const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     bool project = !strcmp(r->operation_id, "field.materialize_projected_tile");
     const MeshAttr *axes, *starts, *sizes;
     size_t count;
-    MeshApiStatus s = tile_attrs(req, project, &axes, &starts, &sizes, &count);
+    MeshApiStatus s = tile_attrs(c, req, project, &axes, &starts, &sizes, &count);
     if (s != MESH_OK)
         return s;
     size_t n = in[0]->layout[MESH_PRODUCT_AXES], k = project ? axes->as.u64_list.length : 0;
@@ -290,6 +376,12 @@ MeshApiStatus mesh_field_tile_probe(const MeshBuiltinRoute *r, const MeshMetadat
         return MESH_RANGE;
     return MESH_OK;
 }
+MeshApiStatus mesh_field_tile_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+                                    const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return tile_probe(NULL, r, in, req, out, bound);
+}
+
 MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, const MeshValue *const *in,
                                   const MeshRequest *req, MeshValue **out)
 {
@@ -297,12 +389,12 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
     const MeshMetadata *im[] = {&in[0]->meta};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_field_tile_probe(r, im, req, &m, &b);
+    MeshApiStatus s = tile_probe(c, r, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
     const MeshAttr *axes, *starts, *sizes;
     size_t count;
-    s = tile_attrs(req, project, &axes, &starts, &sizes, &count);
+    s = tile_attrs(c, req, project, &axes, &starts, &sizes, &count);
     if (s != MESH_OK)
         return s;
     size_t n, rank, sum;
@@ -315,35 +407,40 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
     if (!mesh_api_add_size(n, factor, &t) || !mesh_api_add_size(t, 1, &t) ||
         !mesh_api_mul_size(t, factor, &scans) || scans > b.work)
         return MESH_RANGE;
-    s = mesh_api_admit(c, b.work, b.live_bytes);
-    if (s == MESH_OK)
+    s = mesh_api_admit(c, mesh_api_v2(c) ? 0 : b.work, b.live_bytes);
+    if (s == MESH_OK && !mesh_api_v2(c))
         s = mesh_api_charge(c, scans);
     if (s != MESH_OK)
         return s;
-    if (project)
-        for (size_t j = 0; j < axes->as.u64_list.length; ++j) {
-            bool found = false;
-            for (size_t i = 0; i < n; ++i)
-                if (ids[i] == axes->as.u64_list.data[j])
-                    found = true;
-            for (size_t t = 0; t < j; ++t)
-                if (axes->as.u64_list.data[t] == axes->as.u64_list.data[j])
-                    return MESH_INVALID;
-            if (!found)
-                return MESH_INVALID;
-        }
+    mesh_api_work_stage(c, "CP tile validation");
+    if (project) {
+        s = validate_axes(c, axes, ids, n);
+        if (s != MESH_OK)
+            return s;
+    }
     size_t j = 0;
-    for (size_t i = 0; i < n; ++i)
-        if (!project || !contains(axes, ids[i])) {
+    for (size_t i = 0; i < n; ++i) {
+        bool removed = false;
+        s = visit(c, 1);
+        if (s == MESH_OK && project)
+            s = contains(c, axes, ids[i], &removed);
+        if (s != MESH_OK)
+            return s;
+        if (!removed) {
+            s = visit(c, 4);
+            if (s != MESH_OK)
+                return s;
             uint64_t start = starts->as.u64_list.data[j], size = sizes->as.u64_list.data[j++];
             if (start > dims[i] || size > dims[i] - start)
                 return MESH_RANGE;
         }
+    }
     if (m.retained_bytes > c->config.budget.output_bytes - c->emitted_bytes)
         return MESH_BUDGET;
-    s = mesh_api_begin_kernel(c, b.work - scans);
+    s = mesh_api_v2(c) ? MESH_OK : mesh_api_begin_kernel(c, b.work - scans);
     if (s != MESH_OK)
         return s;
+    mesh_api_work_stage(c, "CP tile evaluation");
     size_t sb;
     MeshNum *scale = NULL, *entries = NULL;
     uint64_t *labels = NULL;
@@ -353,20 +450,35 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
         goto done;
     }
     if (sb) {
-        s = mesh_api_alloc(c, sb, (void **)&scale);
+        s = visit(c, rank);
         if (s == MESH_OK)
-            memset(scale, 0, sb);
+            s = mesh_api_alloc(c, sb, (void **)&scale);
+        if (s == MESH_OK) {
+            s = visit(c, mesh_api_byte_work(sb));
+            if (s != MESH_OK) {
+                mesh_api_free(c, scale, sb);
+                scale = NULL;
+            } else
+                memset(scale, 0, sb);
+        }
     }
     MeshDomain d = im[0]->info.domain;
     for (size_t t = 0; s == MESH_OK && t < rank; ++t) {
         s = mesh_num_i64(c, d, 1, &scale[t]);
         size_t off = 0;
         for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-            if (project && contains(axes, ids[i])) {
+            bool removed = false;
+            s = visit(c, 2);
+            if (s == MESH_OK && project)
+                s = contains(c, axes, ids[i], &removed);
+            if (s == MESH_OK && removed) {
                 MeshNum local = {0};
                 s = mesh_num_i64(c, d, 0, &local);
-                for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q)
-                    s = accum(c, d, &local, &f[t * sum + off + q], false);
+                for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {
+                    s = visit(c, 4);
+                    if (s == MESH_OK)
+                        s = accum(c, d, &local, &f[t * sum + off + q], false);
+                }
                 if (s == MESH_OK)
                     s = accum(c, d, &scale[t], &local, true);
                 mesh_num_clear(c, &local);
@@ -377,6 +489,9 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
     if (s == MESH_OK)
         s = mesh_vector_new(c, &m, &v, &labels, &entries);
     for (size_t e = 0; s == MESH_OK && e < count; ++e) {
+        s = visit(c, 1);
+        if (s != MESH_OK)
+            break;
         labels[e] = e;
         s = mesh_num_i64(c, d, 0, &entries[e]);
         for (size_t t = 0; s == MESH_OK && t < rank; ++t) {
@@ -385,16 +500,37 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
             if (s == MESH_OK && !n)
                 s = accum(c, d, &prod, &f[t * sum], true);
             size_t off = 0, remaining = 0;
-            for (size_t i = 0; i < n; ++i)
-                if (!project || !contains(axes, ids[i]))
-                    ++remaining;
             for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-                if (!project || !contains(axes, ids[i])) {
+                bool removed = false;
+                s = visit(c, 1);
+                if (s == MESH_OK && project)
+                    s = contains(c, axes, ids[i], &removed);
+                if (s == MESH_OK && !removed) {
+                    s = visit(c, 1);
+                    if (s == MESH_OK)
+                        ++remaining;
+                }
+            }
+            for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+                bool removed = false;
+                s = visit(c, 2);
+                if (s == MESH_OK && project)
+                    s = contains(c, axes, ids[i], &removed);
+                if (s == MESH_OK && !removed) {
+                    s = visit(c, 8);
+                    if (s != MESH_OK)
+                        break;
                     --remaining;
                     size_t axis_index = sizes->as.u64_list.length - 1 - remaining;
                     size_t divisor = 1;
-                    for (size_t h = axis_index + 1; h < sizes->as.u64_list.length; ++h)
+                    for (size_t h = axis_index + 1; h < sizes->as.u64_list.length; ++h) {
+                        s = visit(c, 2);
+                        if (s != MESH_OK)
+                            break;
                         divisor *= (size_t)sizes->as.u64_list.data[h];
+                    }
+                    if (s != MESH_OK)
+                        break;
                     size_t coordinate = (e / divisor) % (size_t)sizes->as.u64_list.data[axis_index];
                     s = accum(c, d, &prod,
                               &f[t * sum + off + (size_t)starts->as.u64_list.data[axis_index] + coordinate],
@@ -421,7 +557,8 @@ done:
             mesh_num_clear(c, &scale[i]);
         mesh_api_free(c, scale, sb);
     }
-    mesh_api_end_kernel(c);
+    if (!mesh_api_v2(c))
+        mesh_api_end_kernel(c);
     return s;
 }
 static MeshApiStatus sample_attrs(const MeshRequest *req, size_t n, const MeshAttr **points, size_t *count)
@@ -492,26 +629,39 @@ MeshApiStatus mesh_field_sample_run(MeshContext *c, const MeshBuiltinRoute *r, c
     size_t scans;
     if (!mesh_api_mul_size(count, n, &scans) || scans > b.work)
         return MESH_RANGE;
-    s = mesh_api_admit(c, b.work, b.live_bytes);
-    if (s == MESH_OK)
+    s = mesh_api_admit(c, mesh_api_v2(c) ? 0 : b.work, b.live_bytes);
+    if (s == MESH_OK && !mesh_api_v2(c))
         s = mesh_api_charge(c, scans);
     if (s != MESH_OK)
         return s;
-    for (size_t p = 0; p < count; ++p)
-        for (size_t i = 0; i < n; ++i)
+    mesh_api_work_stage(c, "CP sample validation");
+    for (size_t p = 0; p < count; ++p) {
+        s = visit(c, 1);
+        if (s != MESH_OK)
+            return s;
+        for (size_t i = 0; i < n; ++i) {
+            s = visit(c, 4);
+            if (s != MESH_OK)
+                return s;
             if (points->as.u64_list.data[p * n + i] >= dims[i])
                 return MESH_RANGE;
+        }
+    }
     if (m.retained_bytes > c->config.budget.output_bytes - c->emitted_bytes)
         return MESH_BUDGET;
-    s = mesh_api_begin_kernel(c, b.work - scans);
+    s = mesh_api_v2(c) ? MESH_OK : mesh_api_begin_kernel(c, b.work - scans);
     if (s != MESH_OK)
         return s;
+    mesh_api_work_stage(c, "CP sample evaluation");
     MeshValue *v = NULL;
     uint64_t *labels = NULL;
     MeshNum *entries = NULL;
     MeshDomain d = im[0]->info.domain;
     s = mesh_vector_new(c, &m, &v, &labels, &entries);
     for (size_t p = 0; s == MESH_OK && p < count; ++p) {
+        s = visit(c, 1);
+        if (s != MESH_OK)
+            break;
         labels[p] = p;
         s = mesh_num_i64(c, d, 0, &entries[p]);
         for (size_t t = 0; s == MESH_OK && t < rank; ++t) {
@@ -521,6 +671,9 @@ MeshApiStatus mesh_field_sample_run(MeshContext *c, const MeshBuiltinRoute *r, c
             if (s == MESH_OK && !n)
                 s = accum(c, d, &prod, &f[t * sum], true);
             for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+                s = visit(c, 8);
+                if (s != MESH_OK)
+                    break;
                 s = accum(c, d, &prod, &f[t * sum + off + (size_t)points->as.u64_list.data[p * n + i]], true);
                 off += (size_t)dims[i];
             }
@@ -535,6 +688,7 @@ MeshApiStatus mesh_field_sample_run(MeshContext *c, const MeshBuiltinRoute *r, c
         *out = v;
     else if (v)
         mesh_value_release(v);
-    mesh_api_end_kernel(c);
+    if (!mesh_api_v2(c))
+        mesh_api_end_kernel(c);
     return s;
 }

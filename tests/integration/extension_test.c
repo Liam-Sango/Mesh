@@ -106,6 +106,14 @@ static MeshApiStatus double_run(const void *user, MeshKernelScope *scope, const 
     s = mesh_scope_charge(scope, 2);
     if (s != MESH_OK)
         return s; /* scope cleans up scratch on failure */
+    if (user && *(const int *)user == 6) {
+        /* A broken callback ignores the overrun and attempts another failure.
+         * Its first failure must survive both cleanup and a success return. */
+        (void)mesh_scope_charge(scope, SIZE_MAX);
+        (void)mesh_scope_alloc(scope, SIZE_MAX, &scratch);
+        *written = sizeof(int64_t);
+        return MESH_OK;
+    }
     if (user && *(const int *)user)
         return MESH_RANGE; /* exercise failure cleanup */
     int64_t n;
@@ -968,6 +976,197 @@ static size_t registry_allocation_case(size_t fail_on, size_t output_cap)
     return calls;
 }
 
+/* Return a match even on failure to exercise the host's sticky guard. */
+static MeshProbe metered_double(const void *user, const MeshMeta *const *inputs, size_t count,
+                                const MeshAttr *attrs, size_t attr_count, const MeshPolicy *policy,
+                                MeshMetaWriter *writer, MeshEnvelope *envelope)
+{
+    const int mode = *(const int *)user;
+    (void)mesh_meta_charge_v2(writer, mode == 2 ? SIZE_MAX : 3);
+    if (mode == 3)
+        return MESH_PROBE_INCOMPATIBLE;
+    MeshProbe result = double_probe(user, inputs, count, attrs, attr_count, policy, writer, envelope);
+    if (mode == 4 && result == MESH_PROBE_MATCH)
+        ++envelope->work_upper;
+    if (mode == 5 && result == MESH_PROBE_MATCH)
+        envelope->work_upper = SIZE_MAX / 2 + 1;
+    return result;
+}
+
+static void test_v2_callbacks(MeshFormatRegistration format, MeshOperationRegistration op)
+{
+    const MeshCallbackContractV2 fixed = {2, MESH_PROBE_FIXED_V2, 17};
+    const MeshCallbackContractV2 metered = {2, MESH_PROBE_METERED_V2, 4};
+    format.probe_work_upper = op.probe_work_upper = 0;
+    int mode = 0;
+    op.user = &mode;
+    op.probe = metered_double;
+    for (size_t i = 0; i < 2; ++i) {
+        MeshContext *ctx = NULL;
+        const MeshContextConfigV2 config = {
+            MESH_CONTEXT_CONFIG_V2_VERSION, mesh_config_default(), MESH_WORK_MODEL_V2,
+            i ? MESH_WORK_INCREMENTAL : MESH_WORK_GUARANTEED, 1000000
+        };
+        assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+        assert(mesh_register_format(ctx, &format) == MESH_UNSUPPORTED);
+        assert(mesh_register_format_v2(ctx, &format, NULL) == MESH_INVALID);
+        assert(mesh_register_format_v2(ctx, &format, &fixed) == MESH_OK);
+        assert(mesh_register_operation(ctx, &op) == MESH_UNSUPPORTED);
+        assert(mesh_register_operation_v2(ctx, &op, &metered) == MESH_OK);
+        MeshValue *value = NULL;
+        const int64_t n = 17;
+        assert(mesh_value_import(ctx, format.format_id, &n, sizeof n, &value) == MESH_OK);
+        assert(mesh_context_work_diagnostic_v2(ctx).opaque_work == fixed.probe_limit);
+        const MeshValue *args[] = {value};
+        const MeshRequest request = {.operation_id = op.operation_id};
+        const size_t live = mesh_context_usage(ctx).live_bytes;
+        for (mode = 0; mode <= 2; ++mode) {
+            MeshValue *result = value;
+            const MeshApiStatus status =
+                mesh_call_specialist(ctx, op.implementation_id, &request, args, 1, NULL, &result);
+            if (!mode) {
+                assert(status == MESH_OK && result != value);
+                mesh_value_release(result);
+            } else {
+                assert(status == (mode == 1 ? MESH_RANGE : MESH_INTERNAL) && result == value);
+            }
+            const MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+            assert(!d.reserved_work && d.issued_work == d.released_work + d.scoped_work);
+            assert(mesh_context_usage(ctx).live_bytes == live);
+        }
+        mode = 6;
+        MeshValue *marker = value;
+        assert(mesh_call_specialist(ctx, op.implementation_id, &request, args, 1, NULL, &marker)
+               == MESH_INTERNAL);
+        const MeshWorkDiagnosticV2 overrun = mesh_context_work_diagnostic_v2(ctx);
+        assert(overrun.broken_proof && !overrun.reserved_work && marker == value);
+        assert(overrun.requested == SIZE_MAX && overrun.remaining < overrun.requested);
+        assert(mesh_register_operation_v2(ctx, &op, NULL) == MESH_INVALID);
+        const MeshWorkDiagnosticV2 invalid = mesh_context_work_diagnostic_v2(ctx);
+        assert(!invalid.broken_proof && invalid.code == MESH_INVALID && !invalid.charged_delta);
+        assert(mesh_register_format(ctx, &format) == MESH_UNSUPPORTED);
+        assert(mesh_context_work_diagnostic_v2(ctx).code == MESH_UNSUPPORTED);
+        assert(mesh_context_usage(ctx).live_bytes == live);
+        mode = 0;
+        MeshGraph *graph = NULL;
+        MeshPlan *plan = NULL;
+        MeshNodeId slot, root;
+        assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+        assert(mesh_graph_input(graph, 0, &slot) == MESH_OK);
+        assert(mesh_graph_add(graph, &request, &slot, 1, &root) == MESH_OK);
+        const MeshNodeId roots[] = {slot, root, root};
+        assert(mesh_graph_set_outputs(graph, roots, 3) == MESH_OK);
+        assert(mesh_plan_compile(ctx, graph, args, 1, NULL, &plan) == MESH_OK);
+        const MeshAccounting prepared = mesh_context_usage(ctx);
+        MeshValue *outputs[] = {NULL, value, NULL};
+        for (mode = 2; mode <= 4; ++mode) {
+            const MeshApiStatus expected = mode == 2 ? MESH_INTERNAL : MESH_STALE_PLAN;
+            assert(mesh_plan_run(ctx, plan, args, 1, outputs, 3) == expected);
+            assert(!outputs[0] && outputs[1] == value && !outputs[2]);
+            const MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+            assert(d.charged_delta && !d.reserved_work && d.node == root);
+            assert(mesh_context_usage(ctx).live_bytes == prepared.live_bytes);
+            assert(mesh_context_usage(ctx).emitted_bytes == prepared.emitted_bytes);
+        }
+        mode = 0;
+        assert(mesh_plan_run(ctx, plan, args, 1, outputs, 3) == MESH_OK);
+        assert(outputs[0] == value && outputs[1] != value && outputs[1] == outputs[2]);
+        for (size_t j = 0; j < 3; ++j)
+            mesh_value_release(outputs[j]);
+        mesh_plan_release(plan);
+        /* Both callback phases are finite. Their sum cannot be represented.
+         * Incremental planning may admit the first step without promising
+         * capacity for either indivisible callback. */
+        MeshNodeId next;
+        assert(mesh_graph_add(graph, &request, &root, 1, &next) == MESH_OK);
+        assert(mesh_graph_set_outputs(graph, &next, 1) == MESH_OK);
+        mode = 5;
+        plan = NULL;
+        MeshApiStatus compiled = mesh_plan_compile(ctx, graph, args, 1, NULL, &plan);
+        if (i) {
+            assert(compiled == MESH_OK);
+            MeshBlob explain = {0};
+            assert(mesh_plan_explain(ctx, plan, &explain) == MESH_OK);
+            assert(strstr(explain.data, "D=overflow U=overflow"));
+            mesh_blob_release(ctx, &explain);
+            assert(mesh_plan_run(ctx, plan, args, 1, &marker, 1) == MESH_BUDGET);
+            assert(marker == value && !mesh_context_work_diagnostic_v2(ctx).reserved_work);
+            mesh_plan_release(plan);
+        } else {
+            assert(compiled == MESH_BUDGET && !plan);
+        }
+        mesh_graph_release(graph);
+        assert(mesh_context_usage(ctx).live_bytes == live);
+        mesh_value_release(value);
+        assert(mesh_context_destroy(ctx) == MESH_OK);
+    }
+}
+
+static MeshProbe large_step(const void *user, const MeshMeta *const *inputs, size_t count,
+                            const MeshAttr *attrs, size_t attr_count, const MeshPolicy *policy,
+                            MeshMetaWriter *writer, MeshEnvelope *envelope)
+{
+    MeshProbe result = copy_probe(user, inputs, count, attrs, attr_count, policy, writer, envelope);
+    if (result == MESH_PROBE_MATCH)
+        envelope->work_upper = SIZE_MAX / 2 + 1;
+    return result;
+}
+
+/* Both conversions can reserve their own finite allowance in turn. Their
+ * combined upper bound is unrepresentable even in a fresh context. */
+static void conversion_overflow(MeshFormatRegistration format, MeshOperationRegistration op)
+{
+    const MeshCallbackContractV2 fixed = {2, MESH_PROBE_FIXED_V2, 16};
+    const char *ids[] = {format.format_id, "example.middle@1", "example.ready@1"};
+    format.probe_work_upper = op.probe_work_upper = 0;
+    op.probe = large_step;
+    op.run = copy_run;
+    for (size_t i = 0; i < 2; ++i) {
+        MeshContextConfigV2 config = {MESH_CONTEXT_CONFIG_V2_VERSION, mesh_config_default(),
+            MESH_WORK_MODEL_V2, i ? MESH_WORK_INCREMENTAL : MESH_WORK_GUARANTEED, SIZE_MAX};
+        config.config.budget.max_conversion_depth = 2;
+        MeshContext *ctx = NULL;
+        assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+        for (size_t j = 0; j < 3; ++j) {
+            format.format_id = ids[j];
+            assert(mesh_register_format_v2(ctx, &format, &fixed) == MESH_OK);
+        }
+        op.registration_kind = MESH_REG_CONVERSION;
+        for (size_t j = 0; j < 2; ++j) {
+            op.input_format_ids = &ids[j];
+            op.output_format_id = ids[j + 1];
+            op.operation_id = j ? "convert.last" : "convert.first";
+            op.implementation_id = j ? "example.last.v1" : "example.first.v1";
+            assert(mesh_register_operation_v2(ctx, &op, &fixed) == MESH_OK);
+        }
+        op.registration_kind = MESH_REG_PRIMITIVE;
+        op.operation_id = "example.finish";
+        op.implementation_id = "example.finish.v1";
+        op.input_format_ids = &ids[2];
+        op.output_format_id = ids[0];
+        assert(mesh_register_operation_v2(ctx, &op, &fixed) == MESH_OK);
+        MeshValue *input = NULL;
+        const int64_t n = 23;
+        assert(mesh_value_import(ctx, ids[0], &n, sizeof n, &input) == MESH_OK);
+        const MeshValue *args[] = {input};
+        const MeshRequest request = {.operation_id = op.operation_id};
+        MeshValue *output = input;
+        MeshApiStatus status = mesh_call(ctx, &request, args, 1, NULL, &output);
+        if (i) {
+            assert(status == MESH_OK && output != input);
+            MeshBlob result = {0};
+            assert(mesh_value_export(ctx, output, "application/octet-stream", NULL, 0, &result) == MESH_OK);
+            assert(result.size == sizeof n && !memcmp(result.data, &n, sizeof n));
+            mesh_blob_release(ctx, &result);
+            mesh_value_release(output);
+        } else {
+            assert(status == MESH_BUDGET && output == input);
+        }
+        mesh_value_release(input);
+        assert(mesh_context_destroy(ctx) == MESH_OK);
+    }
+}
+
 int main(void)
 {
     MeshContext *ctx = NULL, *other = NULL;
@@ -1003,6 +1202,8 @@ int main(void)
                                     .documentation = "Twice the input, checked against 2*x."};
     assert(mesh_context_create(NULL, &ctx) == MESH_OK);
     assert(mesh_context_create(NULL, &other) == MESH_OK);
+    test_v2_callbacks(format, op);
+    conversion_overflow(format, op);
     assert(mesh_register_format(ctx, &format) == MESH_OK);
     assert(mesh_register_format(ctx, &format) != MESH_OK);
     assert(mesh_register_operation(ctx, &op) == MESH_OK);

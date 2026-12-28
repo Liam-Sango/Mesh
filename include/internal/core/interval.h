@@ -5,6 +5,7 @@
  * restrictions on specialized arithmetic paths. */
 
 #include <mesh/core/interval.h>
+#include <mesh/core/core.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -16,5 +17,17 @@ MeshFpInterval mesh_interval_multiply(MeshFpInterval left, MeshFpInterval right)
 MeshFpInterval mesh_interval_multiply_nonnegative(MeshFpInterval left, MeshFpInterval right);
 MeshFpInterval mesh_interval_divide_positive(MeshFpInterval numerator, MeshFpInterval denominator);
 MeshFpInterval mesh_interval_from_count(uint64_t count);
+
+MeshStatus mesh_interval_metered_support(const void *meter, bool *result);
+MeshStatus mesh_interval_metered_finite(const void *meter, MeshFpInterval x, bool *result);
+MeshStatus mesh_interval_metered_add(const void *meter, MeshFpInterval a, MeshFpInterval b,
+                                    MeshFpInterval *result);
+MeshStatus mesh_interval_metered_multiply(const void *meter, MeshFpInterval a, MeshFpInterval b,
+                                         MeshFpInterval *result);
+MeshStatus mesh_interval_metered_nonnegative(const void *meter, MeshFpInterval a, MeshFpInterval b,
+                                            MeshFpInterval *result);
+MeshStatus mesh_interval_metered_divide(const void *meter, MeshFpInterval a, MeshFpInterval b,
+                                       MeshFpInterval *result);
+MeshStatus mesh_interval_metered_count(const void *meter, uint64_t count, MeshFpInterval *result);
 
 #endif

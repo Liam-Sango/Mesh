@@ -12,24 +12,37 @@ static bool policy_valid(const MeshPolicy *p)
            (!p->use_rel_tolerance || (isfinite(p->rel_tolerance) && p->rel_tolerance >= 0));
 }
 
-static void mark_live(MeshPlan *plan)
+static MeshApiStatus mark_live(MeshPlan *plan)
 {
     for (size_t i = 0; i < plan->count; ++i) {
+        const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (status != MESH_OK)
+            return status;
         plan->nodes[i].used = false;
         plan->nodes[i].output = false;
     }
     for (size_t i = 0; i < plan->noutputs; ++i) {
+        const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (status != MESH_OK)
+            return status;
         Node *root = &plan->nodes[plan->outputs[i]];
         root->used = true;
         root->output = true;
     }
     for (size_t i = plan->count; i-- > 0;) {
+        MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (status != MESH_OK)
+            return status;
         const Node *node = &plan->nodes[i];
         if (!node->used || node->input)
             continue;
+        status = mesh_plan_v2_charge(plan->ctx, node->ninputs);
+        if (status != MESH_OK)
+            return status;
         for (size_t j = 0; j < node->ninputs; ++j)
             plan->nodes[node->inputs[j]].used = true;
     }
+    return MESH_OK;
 }
 
 static void free_plan(MeshPlan *plan)
@@ -58,15 +71,23 @@ static MeshApiStatus compile_single_state(MeshPlan *plan, const MeshValue *const
     /* An output can alias an input declared after the operation. Account
      * for its tolerance checks before reserving a complete direct route. */
     for (size_t i = 0; i < plan->count; ++i) {
+        MeshApiStatus visit = mesh_plan_v2_charge(ctx, 1);
+        if (visit != MESH_OK)
+            return visit;
         Node *node = &plan->nodes[i];
         if (node->used && node->input)
             node->meta = inputs[node->slot]->meta;
     }
     for (size_t i = 0; i < plan->count; ++i) {
+        MeshApiStatus visit = mesh_plan_v2_charge(ctx, 1);
+        if (visit != MESH_OK)
+            return visit;
         Node *node = &plan->nodes[i];
         if (!node->used || node->input)
             continue;
-        Node *consumer = fuse ? mesh_plan_single_consumer(plan, (MeshNodeId)i) : NULL;
+        Node *consumer = fuse ? mesh_plan_single_consumer(plan, (MeshNodeId)i, &visit) : NULL;
+        if (visit != MESH_OK)
+            return visit;
         if (consumer) {
             const MeshApiStatus status =
                 mesh_plan_try_fusion(plan, (MeshNodeId)i, consumer, used_fusion, NULL);
@@ -86,19 +107,28 @@ static MeshApiStatus compile_single_state(MeshPlan *plan, const MeshValue *const
         size_t peak;
         if (!mesh_api_add_size(live, node->bound.live_bytes, &peak) ||
             !mesh_api_add_size(live, node->meta.retained_bytes, &live) ||
-            !mesh_api_add_size(plan->work, node->bound.work, &plan->work))
+            !mesh_plan_sum_node_work(plan, node))
             return MESH_BUDGET;
         if (peak > plan->peak)
             plan->peak = peak;
         for (size_t j = 0; j <= i; ++j) {
+            visit = mesh_plan_v2_charge(ctx, 1);
+            if (visit != MESH_OK)
+                return visit;
             const Node *value = &plan->nodes[j];
             if (!value->used || value->input || value->output)
                 continue;
             size_t last = j;
             for (size_t k = j + 1; k < plan->count; ++k) {
+                visit = mesh_plan_v2_charge(ctx, 1);
+                if (visit != MESH_OK)
+                    return visit;
                 const Node *consumer = &plan->nodes[k];
                 if (!consumer->used)
                     continue;
+                visit = mesh_plan_v2_charge(ctx, consumer->ninputs);
+                if (visit != MESH_OK)
+                    return visit;
                 for (size_t h = 0; h < consumer->ninputs; ++h)
                     if (consumer->inputs[h] == j)
                         last = k;
@@ -118,26 +148,36 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
         return MESH_INVALID;
     MeshApiStatus s;
     size_t planning_work, root_work, node_bytes;
-    if (!mesh_api_mul_size(g->count, g->count, &root_work) ||
-        !mesh_api_mul_size(root_work, g->noutputs, &root_work) ||
-        !mesh_api_mul_size(g->count, g->count, &planning_work) ||
-        !mesh_api_mul_size(planning_work, g->count, &planning_work) ||
-        !mesh_api_mul_size(planning_work, 4, &planning_work) ||
-        !mesh_api_add_size(planning_work, g->count, &planning_work) ||
-        !mesh_api_add_size(planning_work, root_work, &planning_work) ||
-        !mesh_api_add_size(planning_work, n, &planning_work) ||
-        !mesh_api_mul_size(g->count, sizeof(Node), &node_bytes) ||
-        !mesh_api_add_size(planning_work, node_bytes, &planning_work))
+    if (!mesh_api_mul_size(g->count, sizeof(Node), &node_bytes))
         return MESH_BUDGET;
-    s = mesh_api_charge(c, planning_work);
+    if (mesh_api_v2(c)) {
+        mesh_api_work_phase(c, UINT32_MAX, "compile");
+        s = mesh_api_charge(c, 1);
+    } else {
+        if (!mesh_api_mul_size(g->count, g->count, &root_work) ||
+            !mesh_api_mul_size(root_work, g->noutputs, &root_work) ||
+            !mesh_api_mul_size(g->count, g->count, &planning_work) ||
+            !mesh_api_mul_size(planning_work, g->count, &planning_work) ||
+            !mesh_api_mul_size(planning_work, 4, &planning_work) ||
+            !mesh_api_add_size(planning_work, g->count, &planning_work) ||
+            !mesh_api_add_size(planning_work, root_work, &planning_work) ||
+            !mesh_api_add_size(planning_work, n, &planning_work) ||
+            !mesh_api_add_size(planning_work, node_bytes, &planning_work))
+            return MESH_BUDGET;
+        s = mesh_api_charge(c, planning_work);
+    }
     if (s != MESH_OK)
         return s;
     MeshPolicy pol = policy ? *policy : mesh_policy_default();
     if (!policy_valid(&pol))
         return MESH_INVALID;
-    for (size_t i = 0; i < n; i++)
+    for (size_t i = 0; i < n; i++) {
+        s = mesh_plan_v2_charge(c, 1);
+        if (s != MESH_OK)
+            return s;
         if (!inputs[i] || inputs[i]->context != c)
             return MESH_INVALID;
+    }
     MeshPlan *p = mesh_plan_alloc(c, sizeof *p, &s);
     if (!p)
         return s;
@@ -151,6 +191,9 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     s = MESH_OK;
     if (pol.result_format && !(p->policy.result_format = mesh_plan_copy_string(c, pol.result_format, &s)))
         goto fail;
+    s = mesh_plan_v2_charge(c, mesh_api_byte_work(node_bytes));
+    if (s != MESH_OK)
+        goto fail;
     p->nodes = mesh_plan_alloc(c, node_bytes, &s);
     if (!p->nodes)
         goto fail;
@@ -158,11 +201,17 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     p->outputs = mesh_plan_alloc(c, p->noutputs * sizeof *p->outputs, &s);
     if (!p->outputs)
         goto fail;
+    s = mesh_plan_v2_charge(c, mesh_api_byte_work(p->noutputs * sizeof *p->outputs));
+    if (s != MESH_OK)
+        goto fail;
     memcpy(p->outputs, g->outputs, p->noutputs * sizeof *p->outputs);
     s = mesh_plan_copy_signatures(p, inputs);
     if (s != MESH_OK)
         goto fail;
     for (size_t i = 0; i < p->count; i++) {
+        s = mesh_plan_v2_charge(c, 1 + mesh_api_byte_work(sizeof p->nodes[i].inputs));
+        if (s != MESH_OK)
+            goto fail;
         const GraphNode *src = &g->nodes[i];
         Node *dst = &p->nodes[i];
         dst->input = src->input;
@@ -175,12 +224,17 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
                 goto fail;
         }
     }
-    mark_live(p);
+    s = mark_live(p);
+    if (s != MESH_OK)
+        goto fail;
     p->candidates = *visits;
     const bool use_fusion =
         allow_fusion && !pin && !pol.disable_fusion && pol.precision != MESH_PRECISION_IEEE64;
     size_t operations = 0;
     for (size_t i = 0; i < p->count; ++i) {
+        s = mesh_plan_v2_charge(c, 1);
+        if (s != MESH_OK)
+            goto fail;
         const Node *node = &p->nodes[i];
         if (!node->used || node->input)
             continue;
@@ -196,7 +250,7 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     size_t width = c->config.budget.max_plan_states;
     if (width > c->config.budget.max_plan_candidates)
         width = c->config.budget.max_plan_candidates;
-    if (!pin && operations > 1 && width)
+    if (!pin && (operations > 1 || (mesh_api_v2(c) && operations)) && width)
         s = mesh_plan_compile_frontier(p, inputs, width, use_fusion, used_fusion);
     else
         s = compile_single_state(p, inputs, pin, use_fusion, used_fusion);
@@ -205,6 +259,9 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
         goto fail;
     p->fusion_retry = !allow_fusion;
     for (size_t i = 0; i < p->noutputs; i++) {
+        s = mesh_plan_v2_charge(c, 1);
+        if (s != MESH_OK)
+            goto fail;
         const MeshMetadata *m = &p->nodes[p->outputs[i]].meta;
         if (!precision_ok(p->policy.precision, m->info.guarantee)) {
             s = MESH_GUARANTEE;
@@ -216,13 +273,31 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
         }
     }
     MeshApiBound overhead;
-    if (!mesh_plan_overhead(p, p->nodes, &overhead) ||
-        !mesh_api_add_size(p->peak, overhead.live_bytes, &p->peak) ||
-        !mesh_api_add_size(p->work, overhead.work, &p->work)) {
+    size_t overhead_visits;
+    if (!mesh_api_add_size(p->count, p->noutputs, &overhead_visits)) {
         s = MESH_BUDGET;
         goto fail;
     }
-    s = mesh_api_admit(c, p->work, p->peak);
+    s = mesh_plan_v2_charge(c, overhead_visits);
+    if (s != MESH_OK)
+        goto fail;
+    if (!mesh_plan_overhead(p, p->nodes, &overhead) ||
+        !mesh_api_add_size(p->peak, overhead.live_bytes, &p->peak) ||
+        !mesh_plan_sum_work(p, overhead.work)) {
+        s = MESH_BUDGET;
+        goto fail;
+    }
+    const size_t required_work = mesh_plan_admission_work(c, p->work);
+    s = mesh_api_admit(c, required_work, p->peak);
+    if (s == MESH_BUDGET && mesh_api_v2(c)) {
+        const size_t available = mesh_api_work_available(c);
+        if (required_work > available)
+            mesh_api_resource_failure(c, MESH_RESOURCE_WORK, required_work, available);
+        else {
+            const size_t live = c->config.budget.live_bytes - mesh_context_usage(c).live_bytes;
+            mesh_api_resource_failure(c, MESH_RESOURCE_LIVE_MEMORY, p->peak, live);
+        }
+    }
     if (s != MESH_OK)
         goto fail;
     c->handles++;
@@ -268,6 +343,7 @@ MeshApiStatus mesh_plan_compile_pinned(MeshContext *ctx, const MeshGraph *graph,
 MeshApiStatus mesh_plan_compile(MeshContext *c, const MeshGraph *g, const MeshValue *const *in, size_t n,
                                 const MeshPolicy *pol, MeshPlan **out)
 {
+    mesh_api_work_enter(c);
     mesh_api_clear_diagnostic(c);
-    return mesh_plan_finish(c, mesh_plan_compile_pinned(c, g, in, n, pol, NULL, out));
+    return mesh_api_work_leave(c, mesh_plan_finish(c, mesh_plan_compile_pinned(c, g, in, n, pol, NULL, out)));
 }

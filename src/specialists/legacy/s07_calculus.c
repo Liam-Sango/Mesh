@@ -6,6 +6,7 @@
 #include <mesh/families/calculus.h>
 
 #include "core/interval.h"
+#include "core/execution.h"
 
 #include <math.h>
 #include <string.h>
@@ -29,20 +30,29 @@ enum {
 
 static MeshStatus calculus_plan_model(const void *parameters, const void *input, MeshCodePlan *plan)
 {
-    (void)parameters;
+    parameters = mesh_core_callback_meter(parameters);
+    MESH_CORE_WORK(parameters, 1);
     if (input == NULL) {
         return MESH_STATUS_INVALID_ARGUMENT;
     }
     const MeshCalculusModel *model = input;
-    if (model->group_count != 0 && model->groups == NULL) {
-        return MESH_STATUS_INVALID_ARGUMENT;
+    MESH_CORE_WORK(parameters, 1);
+    if (model->group_count != 0) {
+        MESH_CORE_WORK(parameters, 1);
+        if (model->groups == NULL) {
+            return MESH_STATUS_INVALID_ARGUMENT;
+        }
     }
-    if (model->group_count > SIZE_MAX / GROUP_BYTES ||
-        model->group_count > (SIZE_MAX - 32) / PACK_WORK_PER_GROUP) {
+    MESH_CORE_WORK(parameters, 1);
+    if (model->group_count > (SIZE_MAX - 0) / GROUP_BYTES) {
         return MESH_STATUS_BUDGET_EXCEEDED;
     }
+    if (parameters == NULL && model->group_count > (SIZE_MAX - 32) / PACK_WORK_PER_GROUP) {
+        return MESH_STATUS_BUDGET_EXCEEDED;
+    }
+    MESH_CORE_WORK(parameters, 1);
     *plan = (MeshCodePlan){
-        .cost = {.work = 32 + PACK_WORK_PER_GROUP * model->group_count},
+        .cost = {.work = parameters == NULL ? 32 + PACK_WORK_PER_GROUP * model->group_count : 0},
         .code_bytes = GROUP_BYTES * model->group_count,
     };
     return MESH_STATUS_OK;
@@ -51,18 +61,33 @@ static MeshStatus calculus_plan_model(const void *parameters, const void *input,
 static MeshStatus calculus_encode_model(const void *parameters, const void *input, MeshBuffer output,
                                MeshBuffer scratch)
 {
-    (void)parameters;
+    parameters = mesh_core_callback_meter(parameters);
     (void)scratch;
-    if (!mesh_interval_supports_rounding()) {
+    bool rounding;
+    MESH_CORE_TRY(mesh_interval_metered_support(parameters, &rounding));
+    if (!rounding) {
         return MESH_STATUS_UNSUPPORTED_ENVIRONMENT;
     }
     const MeshCalculusModel *model = input;
     unsigned char *data = output.data;
     for (size_t i = 0; i < model->group_count; ++i) {
+        MESH_CORE_WORK(parameters, 2);
         const MeshCalculusGroup *group = &model->groups[i];
-        if (!isfinite(group->base) || !isfinite(group->slope) || (group->count != 0 && group->base <= 0.0)) {
+        if (!isfinite(group->base)) {
             return MESH_STATUS_INVALID_ARGUMENT;
         }
+        MESH_CORE_WORK(parameters, 1);
+        if (!isfinite(group->slope)) {
+            return MESH_STATUS_INVALID_ARGUMENT;
+        }
+        MESH_CORE_WORK(parameters, 1);
+        if (group->count != 0) {
+            MESH_CORE_WORK(parameters, 1);
+            if (group->base <= 0.0) {
+                return MESH_STATUS_INVALID_ARGUMENT;
+            }
+        }
+        MESH_CORE_COPY(parameters, GROUP_BYTES);
         memcpy(data, &group->count, sizeof group->count);
         memcpy(data + BASE_OFFSET, &group->base, sizeof group->base);
         memcpy(data + SLOPE_OFFSET, &group->slope, sizeof group->slope);
@@ -81,17 +106,19 @@ const MeshEncoder mesh_calculus_model_encoder = {
 static MeshStatus plan_derivative(const MeshOperation *operation, const MeshCode *const *inputs,
                                   MeshCodePlan *plan)
 {
-    (void)operation;
+    const void *meter = mesh_core_callback_meter(operation->parameters);
     const size_t bytes = mesh_code_size(inputs[0]);
+    MESH_CORE_WORK(meter, 2);
     if (bytes % GROUP_BYTES != 0) {
         return MESH_STATUS_INVALID_ARGUMENT;
     }
+    MESH_CORE_WORK(meter, 1);
     const size_t groups = bytes / GROUP_BYTES;
-    if (groups > (SIZE_MAX - 32) / DERIVATIVE_WORK_PER_GROUP) {
+    if (meter == NULL && groups > (SIZE_MAX - 32) / DERIVATIVE_WORK_PER_GROUP) {
         return MESH_STATUS_BUDGET_EXCEEDED;
     }
     *plan = (MeshCodePlan){
-        .cost = {.work = 32 + DERIVATIVE_WORK_PER_GROUP * groups},
+        .cost = {.work = meter == NULL ? 32 + DERIVATIVE_WORK_PER_GROUP * groups : 0},
         .code_bytes = sizeof(MeshFpInterval),
     };
     return MESH_STATUS_OK;
@@ -100,43 +127,55 @@ static MeshStatus plan_derivative(const MeshOperation *operation, const MeshCode
 static MeshStatus compute_derivative(const MeshOperation *operation, const MeshCode *const *inputs,
                                      MeshBuffer output, MeshBuffer scratch)
 {
-    (void)operation;
+    const void *meter = mesh_core_callback_meter(operation->parameters);
     (void)scratch;
-    if (!mesh_interval_supports_rounding()) {
+    bool rounding;
+    MESH_CORE_TRY(mesh_interval_metered_support(meter, &rounding));
+    if (!rounding) {
         return MESH_STATUS_UNSUPPORTED_ENVIRONMENT;
     }
     const unsigned char *data = mesh_code_data(inputs[0]);
+    MESH_CORE_WORK(meter, 1);
     const size_t groups = mesh_code_size(inputs[0]) / GROUP_BYTES;
     /* The product rule gives F'(0)/F(0) = sum count * slope / base.
      * Enclose each term and accumulation using outward-rounded intervals. */
     MeshFpInterval total = mesh_interval_point(0.0);
     for (size_t i = 0; i < groups; ++i) {
         MeshCalculusGroup group;
+        MESH_CORE_WORK(meter, 1);
+        MESH_CORE_COPY(meter, GROUP_BYTES);
         memcpy(&group.count, data, sizeof group.count);
         memcpy(&group.base, data + BASE_OFFSET, sizeof group.base);
         memcpy(&group.slope, data + SLOPE_OFFSET, sizeof group.slope);
         data += GROUP_BYTES;
+        MESH_CORE_WORK(meter, 1);
         if (group.count == 0) {
             continue;
         }
 
-        const MeshFpInterval ratio =
-            mesh_interval_divide_positive(mesh_interval_point(group.slope), mesh_interval_point(group.base));
-        if (!mesh_interval_is_finite(ratio)) {
+        MeshFpInterval ratio, count, contribution;
+        bool finite;
+        MESH_CORE_TRY(mesh_interval_metered_divide(meter, mesh_interval_point(group.slope),
+                                                  mesh_interval_point(group.base), &ratio));
+        MESH_CORE_TRY(mesh_interval_metered_finite(meter, ratio, &finite));
+        if (!finite) {
             return MESH_STATUS_ARITHMETIC_OVERFLOW;
         }
-        const MeshFpInterval contribution =
-            mesh_interval_multiply(ratio, mesh_interval_from_count(group.count));
-        if (!mesh_interval_is_finite(contribution)) {
+        MESH_CORE_TRY(mesh_interval_metered_count(meter, group.count, &count));
+        MESH_CORE_TRY(mesh_interval_metered_multiply(meter, ratio, count, &contribution));
+        MESH_CORE_TRY(mesh_interval_metered_finite(meter, contribution, &finite));
+        if (!finite) {
             return MESH_STATUS_ARITHMETIC_OVERFLOW;
         }
-        total = mesh_interval_add(total, contribution);
-        if (!mesh_interval_is_finite(total)) {
+        MESH_CORE_TRY(mesh_interval_metered_add(meter, total, contribution, &total));
+        MESH_CORE_TRY(mesh_interval_metered_finite(meter, total, &finite));
+        if (!finite) {
             return MESH_STATUS_ARITHMETIC_OVERFLOW;
         }
     }
 
     MeshFpInterval *result = output.data;
+    MESH_CORE_COPY(meter, sizeof *result);
     memset(result, 0, sizeof *result);
     result->lower = total.lower;
     result->upper = total.upper;
@@ -155,8 +194,9 @@ const MeshOperation mesh_calculus_log_derivative = {
 static MeshStatus calculus_plan_decode(const MeshDecoder *decoder, const MeshCode *code, const void *query,
                               MeshCost *cost)
 {
-    (void)decoder;
+    const void *meter = mesh_core_callback_meter(decoder->parameters);
     (void)query;
+    MESH_CORE_WORK(meter, 1);
     if (mesh_code_size(code) != sizeof(MeshFpInterval)) {
         return MESH_STATUS_INVALID_ARGUMENT;
     }
@@ -167,9 +207,10 @@ static MeshStatus calculus_plan_decode(const MeshDecoder *decoder, const MeshCod
 static MeshStatus decode_derivative(const MeshDecoder *decoder, const MeshCode *code, const void *query,
                                     MeshBuffer answer, MeshBuffer scratch)
 {
-    (void)decoder;
+    const void *meter = mesh_core_callback_meter(decoder->parameters);
     (void)query;
     (void)scratch;
+    MESH_CORE_COPY(meter, answer.size);
     memcpy(answer.data, mesh_code_data(code), answer.size);
     return MESH_STATUS_OK;
 }

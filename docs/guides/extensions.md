@@ -50,3 +50,16 @@ Registration copies identifiers of 1 to 39 bytes. Use ASCII letters, digits, per
 The current extension metadata supports one optional contiguous domain axis group and `tag0` through `tag3` unsigned metadata values that fit `size_t`. Register a unary operation as `MESH_REG_CONVERSION` with an operation ID beginning with `convert.` to let the router insert it between compatible custom formats. Its probe must accept an empty attribute list for automatic insertion. Extension operations currently accept and return custom formats. The extension author is responsible for callback correctness, validation and the declared numerical guarantee.
 
 [Registration API](../reference/api/mesh_extension.md) · [Callback types](../reference/types/mesh_extension.md)
+
+## Experimental v2 callbacks
+
+Use `mesh_register_format_v2` and `mesh_register_operation_v2` on a v2 context. Keep the registration's `probe_work_upper` at zero. Provide a `MeshCallbackContractV2` with version 2, a positive `probe_limit` and one of these pricing policies.
+
+| Policy | Probe responsibility |
+| --- | --- |
+| `MESH_PROBE_FIXED_V2` | Provide a trusted price covering every callback path. Mesh charges the entire price before calling the probe, including a probe that declines the input. |
+| `MESH_PROBE_METERED_V2` | Include one entry unit in the limit. Call `mesh_meta_charge_v2` on the writer before each additional event or unconditional batch. Propagate failures. |
+
+The callback still returns a finite `MeshEnvelope`. Its work allowance covers both execution and validation, including one unit at each entry. Scratch allocation consumes one allocation attempt plus two visits for linking and eventual cleanup. An explicit free also pays for each inspected list entry. Include the scratch header in the byte ceiling. Outstanding scratch remains live during validation.
+
+The first scope failure survives an ignored callback return. An overrun of a declared work allowance reports `MESH_INTERNAL`. A budget too small to start the callback can instead return `MESH_BUDGET`. Metering depends on the callback accurately declaring and charging its own work. Avoid external side effects until the operation has succeeded.

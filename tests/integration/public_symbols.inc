@@ -66,9 +66,11 @@ static bool check_public_symbols()
     if (!linked(&mesh_code_size)) return false;
     if (!linked(&mesh_config_default)) return false;
     if (!linked(&mesh_context_create)) return false;
+    if (!linked(&mesh_context_create_v2)) return false;
     if (!linked(&mesh_context_destroy)) return false;
     if (!linked(&mesh_context_diagnostic)) return false;
     if (!linked(&mesh_context_usage)) return false;
+    if (!linked(&mesh_context_work_diagnostic_v2)) return false;
     if (!linked(&mesh_decode)) return false;
     if (!linked(&mesh_dynamics_encoder)) return false;
     if (!linked(&mesh_dynamics_event_count)) return false;
@@ -145,6 +147,7 @@ static bool check_public_symbols()
     if (!linked(&mesh_linear_rayleigh_quotient)) return false;
     if (!linked(&mesh_meta_add_axis_group)) return false;
     if (!linked(&mesh_meta_axis_group)) return false;
+    if (!linked(&mesh_meta_charge_v2)) return false;
     if (!linked(&mesh_meta_describe)) return false;
     if (!linked(&mesh_meta_get_u64)) return false;
     if (!linked(&mesh_meta_set_info)) return false;
@@ -183,7 +186,9 @@ static bool check_public_symbols()
     if (!linked(&mesh_probability_weighted_summary)) return false;
     if (!linked(&mesh_probability_weighted_summary_numeric)) return false;
     if (!linked(&mesh_register_format)) return false;
+    if (!linked(&mesh_register_format_v2)) return false;
     if (!linked(&mesh_register_operation)) return false;
+    if (!linked(&mesh_register_operation_v2)) return false;
     if (!linked(&mesh_registry_describe)) return false;
     if (!linked(&mesh_registry_specialist_count)) return false;
     if (!linked(&mesh_registry_specialist_id)) return false;

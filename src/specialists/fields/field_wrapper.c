@@ -13,6 +13,11 @@ typedef struct {
     size_t count;
     Component entries[];
 } Field;
+static MeshApiStatus visit(MeshContext *c, size_t work)
+{
+    return mesh_api_v2(c) ? mesh_api_charge(c, work) : MESH_OK;
+}
+
 static Field *field(const MeshValue *v)
 {
     return v->data.native.payload;
@@ -58,7 +63,9 @@ static MeshApiStatus wrap(MeshContext *c, const MeshValue *src, uint64_t label, 
     if (s != MESH_OK)
         return s;
     MeshValue *v = NULL;
-    s = mesh_native_new(c, &m, field_bytes(1), &v);
+    s = visit(c, 1);
+    if (s == MESH_OK)
+        s = mesh_native_new(c, &m, field_bytes(1), &v);
     if (s == MESH_OK)
         s = mesh_value_retain((MeshValue *)src);
     if (s == MESH_OK) {
@@ -107,25 +114,37 @@ MeshApiStatus mesh_field_wrapper_import(MeshContext *c, const void *data, size_t
     m.axis_count_high = x->component_count;
     m.info.terms_upper = 0;
     m.retained_bytes = sizeof(MeshValue) + bytes;
-    size_t work, axis_work;
-    if (!mesh_api_mul_size(x->component_count, x->component_count, &work) ||
-        !mesh_api_mul_size(x->component_count, first->meta.layout[MESH_AXIS_COUNT], &axis_work) ||
-        !mesh_api_add_size(work, axis_work, &work) || !mesh_api_add_size(work, bytes, &work))
-        return MESH_RANGE;
-    s = mesh_api_charge(c, work);
-    if (s != MESH_OK)
-        return s;
+    if (!mesh_api_v2(c)) {
+        size_t work, axis_work;
+        if (!mesh_api_mul_size(x->component_count, x->component_count, &work) ||
+            !mesh_api_mul_size(x->component_count, first->meta.layout[MESH_AXIS_COUNT], &axis_work) ||
+            !mesh_api_add_size(work, axis_work, &work) || !mesh_api_add_size(work, bytes, &work))
+            return MESH_RANGE;
+        s = mesh_api_charge(c, work);
+        if (s != MESH_OK)
+            return s;
+    }
+    mesh_api_work_stage(c, "field component validation");
     for (size_t i = 0; i < x->component_count; ++i) {
+        s = visit(c, 1);
+        if (s != MESH_OK)
+            return s;
         const MeshValue *v = x->components[i];
         if (!type_ok(v) || v->context != c || v->meta.kind != first->meta.kind || v->meta.info.domain != d ||
             v->meta.layout[MESH_AXIS_COUNT] != first->meta.layout[MESH_AXIS_COUNT])
             return MESH_INVALID;
-        for (size_t j = 0; j < i; ++j)
+        for (size_t j = 0; j < i; ++j) {
+            s = visit(c, 2);
+            if (s != MESH_OK)
+                return s;
             if (x->component_ids[i] == x->component_ids[j])
                 return MESH_INVALID;
+        }
         for (size_t j = 0; j < v->meta.layout[MESH_AXIS_COUNT]; ++j) {
             MeshAxisGroup a, b;
-            s = mesh_value_axis_group(first, "domain", j, &a);
+            s = visit(c, 1);
+            if (s == MESH_OK)
+                s = mesh_value_axis_group(first, "domain", j, &a);
             if (s == MESH_OK)
                 s = mesh_value_axis_group(v, "domain", j, &b);
             if (s != MESH_OK)
@@ -148,14 +167,19 @@ MeshApiStatus mesh_field_wrapper_import(MeshContext *c, const void *data, size_t
     s = mesh_api_check_metadata(c, &m);
     if (s != MESH_OK)
         return s;
+    mesh_api_work_stage(c, "field component storage");
     MeshValue *v = NULL;
+    if (s == MESH_OK)
+        s = visit(c, x->component_count);
     if (s == MESH_OK)
         s = mesh_native_new(c, &m, bytes, &v);
     if (s != MESH_OK)
         return s;
     field(v)->count = x->component_count;
     for (size_t i = 0; s == MESH_OK && i < x->component_count; ++i) {
-        s = mesh_value_retain((MeshValue *)x->components[i]);
+        s = visit(c, 1);
+        if (s == MESH_OK)
+            s = mesh_value_retain((MeshValue *)x->components[i]);
         if (s == MESH_OK) {
             field(v)->entries[i].value = (MeshValue *)x->components[i];
             field(v)->entries[i].label = x->component_ids[i];
@@ -198,6 +222,21 @@ MeshApiStatus mesh_field_wrapper_probe(const MeshBuiltinRoute *r, const MeshMeta
                         .live_bytes = sizeof(MeshValue) + field_bytes(1) + 256};
     return MESH_OK;
 }
+static MeshApiStatus component_index(MeshContext *c, const Field *f, uint64_t label, size_t *index)
+{
+    mesh_api_work_stage(c, "field component lookup");
+    for (size_t i = 0; i < f->count; ++i) {
+        MeshApiStatus s = visit(c, 2);
+        if (s != MESH_OK)
+            return s;
+        if (f->entries[i].label == label) {
+            *index = i;
+            return MESH_OK;
+        }
+    }
+    return MESH_INVALID;
+}
+
 MeshApiStatus mesh_field_wrapper_run(MeshContext *c, const MeshBuiltinRoute *r, const MeshValue *const *in,
                                      const MeshRequest *req, MeshValue **out)
 {
@@ -207,18 +246,18 @@ MeshApiStatus mesh_field_wrapper_run(MeshContext *c, const MeshBuiltinRoute *r, 
     MeshApiStatus s = mesh_field_wrapper_probe(r, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_admit(c, b.work, b.live_bytes);
+    s = mesh_api_admit(c, mesh_api_v2(c) ? 0 : b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
     const MeshAttr *label = mesh_native_attr(req, "component", MESH_ATTR_U64);
     if (!strcmp(r->operation_id, "convert.field"))
         return wrap(c, in[0], label->as.u64, out);
-    size_t index = 0;
-    while (index < field(in[0])->count && field(in[0])->entries[index].label != label->as.u64)
-        ++index;
-    if (index == field(in[0])->count)
-        return MESH_INVALID;
-    s = mesh_api_charge(c, field(in[0])->count);
+    size_t index;
+    s = component_index(c, field(in[0]), label->as.u64, &index);
+    if (s != MESH_OK)
+        return s;
+    if (!mesh_api_v2(c))
+        s = mesh_api_charge(c, field(in[0])->count);
     if (s == MESH_OK)
         s = mesh_value_retain(field(in[0])->entries[index].value);
     if (s == MESH_OK)
@@ -250,14 +289,62 @@ static MeshApiStatus component_request(const MeshRequest *req, MeshRequest *sub,
     *sub = (MeshRequest){req->operation_id, attrs, n};
     return MESH_OK;
 }
-static const MeshBuiltinRoute *component_route(const char *op, MeshKind kind)
+static const MeshNativeModule *component_module(const char *op, MeshKind kind)
 {
-    const MeshBuiltinRoute *r;
-    for (size_t i = 0; (r = mesh_api_route_at(i)); ++i)
-        if (r->input_count == 1 && r->inputs[0] == kind && !strcmp(r->operation_id, op))
-            return r;
-    return NULL;
+    return kind == MESH_KIND_TT && strcmp(op, "field.slice") ? &mesh_field_tt_module
+                                                            : &mesh_structured_fields_module;
 }
+
+static MeshApiStatus component_route(MeshContext *c, const char *op, MeshKind kind,
+                                     const MeshBuiltinRoute **target)
+{
+    const MeshNativeModule *module = component_module(op, kind);
+    for (size_t i = 0; i < module->route_count; ++i) {
+        MeshApiStatus s = visit(c, 1);
+        if (s != MESH_OK)
+            return s;
+        const MeshBuiltinRoute *r = &module->routes[i];
+        if (r->input_count == 1 && r->inputs[0] == kind && !strcmp(r->operation_id, op)) {
+            *target = r;
+            return MESH_OK;
+        }
+    }
+    return MESH_UNSUPPORTED;
+}
+
+/* The v1 probes include one unit per label or TT axis search position.
+ * A v2 lookup pays for both the visit and the comparison. Dispatch scans
+ * only the module that implements the requested representation. */
+MeshApiStatus mesh_field_v2_bound(const MeshBuiltinRoute *route, const MeshMetadata *in,
+                                  const MeshRequest *request, MeshApiBound *bound)
+{
+    const char *op = route->operation_id;
+    MeshKind kind = in->kind;
+    size_t extra = 0;
+    if (kind == MESH_KIND_FIELD_CP_TT) {
+        extra = (size_t)in->axis_count_high;
+        kind = !strcmp(in->info.semantic_kind, "field.tt") ? MESH_KIND_TT : MESH_KIND_CP;
+        if (strcmp(op, "convert.function") &&
+            (!mesh_api_add_size(extra, component_module(op, kind)->route_count, &extra) ||
+             !mesh_api_add_size(extra, 1, &extra)))
+            return MESH_RANGE;
+    }
+    if (!strcmp(op, "field.slice")) {
+        const MeshNativeModule *module = kind == MESH_KIND_CP ? &mesh_separated_module : &mesh_tensor_module;
+        if (!mesh_api_add_size(extra, module->route_count, &extra))
+            return MESH_RANGE;
+    }
+    if (kind == MESH_KIND_TT &&
+        (!strcmp(op, "field.project") || !strcmp(op, "field.materialize_projected_tile"))) {
+        const MeshAttr *axes = mesh_native_attr(request, "axes", MESH_ATTR_U64_LIST);
+        size_t searches;
+        if (!axes || !mesh_api_mul_size(in->layout[MESH_TRAIN_AXES], axes->as.u64_list.length, &searches) ||
+            !mesh_api_add_size(extra, searches, &extra))
+            return MESH_RANGE;
+    }
+    return mesh_api_add_size(bound->work, extra, &bound->work) ? MESH_OK : MESH_RANGE;
+}
+
 MeshApiStatus mesh_field_component_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                          const MeshRequest *req, MeshMetadata *out, MeshApiBound *b)
 {
@@ -272,9 +359,10 @@ MeshApiStatus mesh_field_component_probe(const MeshBuiltinRoute *r, const MeshMe
     s = function_meta(in[0], &fm);
     if (s != MESH_OK)
         return s;
-    const MeshBuiltinRoute *target = component_route(req->operation_id, fm.kind);
-    if (!target)
-        return MESH_UNSUPPORTED;
+    const MeshBuiltinRoute *target;
+    s = component_route(NULL, req->operation_id, fm.kind, &target);
+    if (s != MESH_OK)
+        return s;
     if (r->output != target->output)
         return MESH_UNSUPPORTED;
     const MeshMetadata *inputs[] = {&fm};
@@ -289,7 +377,10 @@ MeshApiStatus mesh_field_component_run(MeshContext *c, const MeshBuiltinRoute *r
     const MeshMetadata *im[] = {&in[0]->meta};
     MeshMetadata om;
     MeshApiBound b;
-    MeshApiStatus s = mesh_field_component_probe(r, im, req, &om, &b);
+    /* The selected implementation probes and admits the actual component.
+     * Keep the aggregate preflight for v1 accounting only. */
+    const bool v2 = mesh_api_v2(c);
+    MeshApiStatus s = v2 ? MESH_OK : mesh_field_component_probe(r, im, req, &om, &b);
     if (s != MESH_OK)
         return s;
     MeshAttr attrs[3];
@@ -298,20 +389,25 @@ MeshApiStatus mesh_field_component_run(MeshContext *c, const MeshBuiltinRoute *r
     s = component_request(req, &sub, attrs, &label);
     if (s != MESH_OK)
         return s;
-    size_t index = 0;
-    while (index < field(in[0])->count && field(in[0])->entries[index].label != label)
-        ++index;
-    if (index == field(in[0])->count)
-        return MESH_INVALID;
-    s = mesh_api_admit(c, b.work, b.live_bytes);
-    if (s == MESH_OK)
+    size_t index;
+    s = component_index(c, field(in[0]), label, &index);
+    if (s == MESH_OK && !v2)
+        s = mesh_api_admit(c, b.work, b.live_bytes);
+    if (s == MESH_OK && !v2)
         s = mesh_api_charge(c, field(in[0])->count);
     if (s != MESH_OK)
         return s;
     MeshValue *value = field(in[0])->entries[index].value;
-    const MeshBuiltinRoute *target = component_route(sub.operation_id, value->meta.kind);
-    if (!target)
+    mesh_api_work_stage(c, "field component dispatch");
+    const MeshBuiltinRoute *target;
+    s = component_route(c, sub.operation_id, value->meta.kind, &target);
+    if (s != MESH_OK)
+        return s;
+    if (target->output != r->output)
         return MESH_UNSUPPORTED;
+    s = visit(c, 1);
+    if (s != MESH_OK)
+        return s;
     const MeshValue *inputs[] = {value};
     return target->module->run(c, target, inputs, &sub, out);
 }

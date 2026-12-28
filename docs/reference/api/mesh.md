@@ -30,6 +30,15 @@ MeshApiStatus mesh_context_create(const MeshConfig *config, MeshContext **out);
 
 Create one owned context. A null config uses defaults. Supply either all three allocator callbacks or none. Keep the allocator user data valid until destruction. An incompatible API version or incomplete allocator returns `MESH_INVALID`. Initial storage can return `MESH_BUDGET` or `MESH_NOMEM`.
 
+## mesh_context_create_v2
+
+```c
+MeshApiStatus mesh_context_create_v2(const MeshContextConfigV2 *config,
+                                               MeshContext **out);
+```
+
+Create a context with the explicitly selected development accounting model and policy. Unknown versions, models and policies return MESH_INVALID. The output is unchanged on failure. Routes without a reviewed v2 contract are unavailable.
+
 ## mesh_context_destroy
 
 ```c
@@ -53,6 +62,14 @@ MeshDiagnostic mesh_context_diagnostic(const MeshContext *ctx);
 ```
 
 Copy the current diagnostic by value. Strings are borrowed until the next call that replaces the diagnostic. A null context yields a diagnostic with `MESH_INVALID`.
+
+## mesh_context_work_diagnostic_v2
+
+```c
+MeshWorkDiagnosticV2 mesh_context_work_diagnostic_v2(const MeshContext *ctx);
+```
+
+Read the work ledger and refusal information. A null or v1 context returns MESH_INVALID.
 
 ## mesh_value_import
 

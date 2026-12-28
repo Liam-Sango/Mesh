@@ -56,29 +56,59 @@ static bool payload_size(size_t n, size_t k, size_t f, size_t t, size_t *z)
            szmul(f, sizeof(Factor), &b) && szadd(a, b, &a) && szmul(t, sizeof(MeshNum), &b) &&
            szadd(a, b, &a) && szadd(a, sizeof(Graph), z);
 }
-static bool scope_size(uint64_t mask, const size_t *arity, size_t n, size_t *out)
+/* A structural step has an exact debit. Its reservation closes immediately,
+ * so a refusal cannot strand capacity or retain unfinished numeric work. */
+static MeshApiStatus graph_step(MeshContext *c, size_t work)
+{
+    if (!mesh_api_incremental(c))
+        return mesh_api_charge(c, work);
+    MeshWorkScope phase = {0};
+    MeshApiStatus s = mesh_api_reserve_work(c, &phase, work);
+    if (s == MESH_OK) {
+        s = mesh_api_charge(c, work);
+        mesh_api_release_work(c, &phase);
+    }
+    return s;
+}
+
+/* Keep v2-only metering calls and work computations off the v1 path. */
+#define GRAPH_STEP(v2, c, work) ((v2) ? graph_step((c), (work)) : MESH_OK)
+
+static MeshApiStatus scope_size(MeshContext *c, bool v2, uint64_t mask, const size_t *arity, size_t n, size_t *out)
 {
     size_t z = 1;
-    for (size_t i = 0; i < n; i++)
-        if (mask & (UINT64_C(1) << i))
+    for (size_t i = 0; i < n; i++) {
+        MeshApiStatus s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            return s;
+        if (mask & (UINT64_C(1) << i)) {
+            s = GRAPH_STEP(v2, c, 3);
+            if (s != MESH_OK)
+                return s;
             if (!szmul(z, arity[i], &z))
-                return false;
+                return MESH_RANGE;
+        }
+    }
     *out = z;
-    return true;
+    return MESH_OK;
 }
 static bool allowed(MeshDomain d)
 {
     return d == MESH_DOMAIN_NAT || d == MESH_DOMAIN_BOOL || d == MESH_DOMAIN_Q || d == MESH_DOMAIN_MINPLUS ||
            d == MESH_DOMAIN_INTERVAL;
 }
-static size_t bitlen(uint32_t x)
+static MeshApiStatus limb_width(MeshContext *c, bool v2, uint32_t x, size_t *width)
 {
     size_t n = 0;
     while (x) {
+        MeshApiStatus s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            return s;
         x >>= 1;
         n++;
     }
-    return n;
+    *width = n;
+    return MESH_OK;
 }
 static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *arg, size_t size,
                                   MeshValue **out)
@@ -99,41 +129,76 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
         return MESH_UNSUPPORTED;
     if (n > c->config.budget.max_terms || f > c->config.budget.max_terms)
         return MESH_BUDGET;
-    MeshApiStatus s = mesh_api_charge(c, n * (n + 8) + 8 * k + 16);
+    const bool v2 = mesh_api_v2(c);
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_validate");
+    MeshApiStatus s = v2 ? graph_step(c, 16) : mesh_api_charge(c, n * (n + 8) + 8 * k + 16);
     if (s != MESH_OK)
         return s;
     uint64_t seen = 0, valid = n ? (UINT64_C(1) << n) - 1 : 0;
     size_t arity[63];
     for (size_t i = 0; i < n; i++) {
+        s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            return s;
         if (!x->arities[i])
             return MESH_INVALID;
         arity[i] = x->arities[i];
-        for (size_t j = 0; j < i; j++)
+        for (size_t j = 0; j < i; j++) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                return s;
             if (x->axis_ids[j] == x->axis_ids[i])
                 return MESH_INVALID;
+        }
     }
     for (size_t i = 0; i < k; i++) {
+        s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK)
+            return s;
         size_t z = x->elimination_order[i];
-        if (z >= n || (seen & (UINT64_C(1) << z)))
+        if (z >= n)
             return MESH_INVALID;
-        seen |= UINT64_C(1) << z;
+        s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            return s;
+        uint64_t bit = UINT64_C(1) << z;
+        if (seen & bit)
+            return MESH_INVALID;
+        s = GRAPH_STEP(v2, c, 1);
+        if (s != MESH_OK)
+            return s;
+        seen |= bit;
     }
     for (size_t i = 0; i < f; i++) {
         const MeshFactorInput *p = &x->factors[i];
         size_t z, validation;
-        s = mesh_api_charge(c, 4 * n + 16);
+        s = v2 ? graph_step(c, 4) : mesh_api_charge(c, 4 * n + 16);
         if (s != MESH_OK)
             return s;
-        if ((p->scope & ~valid) || !scope_size(p->scope, arity, n, &z) || z != p->entry_count || !p->entries)
+        if (p->scope & ~valid)
+            return MESH_INVALID;
+        s = scope_size(c, v2, p->scope, arity, n, &z);
+        if (s != MESH_OK)
+            return s == MESH_RANGE ? MESH_INVALID : s;
+        s = GRAPH_STEP(v2, c, 6);
+        if (s != MESH_OK)
+            return s;
+        if (z != p->entry_count || !p->entries)
             return MESH_INVALID;
         if (z > c->config.budget.max_terms || !szadd(total, z, &total) || total > c->config.budget.max_terms)
             return MESH_BUDGET;
-        if (!szmul(z, 96, &validation))
-            return MESH_RANGE;
-        s = mesh_api_charge(c, validation);
-        if (s != MESH_OK)
-            return s;
+        if (!v2) {
+            if (!szmul(z, 96, &validation))
+                return MESH_RANGE;
+            s = mesh_api_charge(c, validation);
+            if (s != MESH_OK)
+                return s;
+        }
         for (size_t j = 0; j < z; j++) {
+            s = GRAPH_STEP(v2, c, 5);
+            if (s != MESH_OK)
+                return s;
             const MeshNumberInput *v = &p->entries[j];
             const MeshIntegerInput *ins[2] = {&v->numerator, &v->denominator};
             if (!observable && (x->domain == MESH_DOMAIN_Q || x->domain == MESH_DOMAIN_NAT)) {
@@ -144,13 +209,23 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
                 return MESH_INVALID;
             if (x->domain != MESH_DOMAIN_INTERVAL)
                 for (size_t t = 0; t < 2; t++) {
+                    s = GRAPH_STEP(v2, c, 4);
+                    if (s != MESH_OK)
+                        return s;
                     size_t count = ins[t]->limb_count;
                     if (count && !ins[t]->limbs)
                         return MESH_INVALID;
                     if (count > SIZE_MAX / 32)
                         return MESH_RANGE;
                     if (count) {
-                        size_t width = (count - 1) * 32 + bitlen(ins[t]->limbs[count - 1]);
+                        s = GRAPH_STEP(v2, c, 5);
+                        if (s != MESH_OK)
+                            return s;
+                        size_t limb_bits;
+                        s = limb_width(c, v2, ins[t]->limbs[count - 1], &limb_bits);
+                        if (s != MESH_OK)
+                            return s;
+                        size_t width = (count - 1) * 32 + limb_bits;
                         if (width > bits)
                             bits = width;
                     }
@@ -163,20 +238,25 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
      */
     size_t slots;
     if (!szadd(f, n, &slots) || !szadd(slots, k, &slots) || !szadd(slots, 1, &slots) ||
-        !szmul(slots, slots, &work) || !szmul(work, n + 1, &work) || !szmul(work, 32, &work) ||
-        !szadd(work, 4096, &work) || !payload_size(n, k, f, total, &bytes) ||
-        !szmul(slots, sizeof(uint64_t), &live) || !szadd(live, bytes, &live) || !szadd(live, 8192, &live))
+        !payload_size(n, k, f, total, &bytes) || !szmul(slots, sizeof(uint64_t), &live) ||
+        !szadd(live, bytes, &live) || !szadd(live, 8192, &live))
+        return MESH_RANGE;
+    work = 0;
+    if (!v2 && (!szmul(slots, slots, &work) || !szmul(work, n + 1, &work) ||
+                !szmul(work, 32, &work) || !szadd(work, 4096, &work)))
         return MESH_RANGE;
     size_t nw, ns, heap, table_bits = 0;
     if ((x->domain == MESH_DOMAIN_Q && !szmul(bits, total, &table_bits)) ||
         !mesh_num_bound(x->domain, bits, &nw, &ns) || !mesh_num_heap_bound(x->domain, bits, total, &heap) ||
-        !szadd(live, heap, &live) || !szadd(live, ns, &live) || !szmul(total, nw, &nw) ||
-        !szadd(work, nw, &work))
+        !szadd(live, heap, &live) || !szadd(live, ns, &live) ||
+        (!v2 && (!szmul(total, nw, &nw) || !szadd(work, nw, &work))))
         return MESH_RANGE;
-    s = mesh_api_admit(c, work, live);
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_symbolic_fill");
+    s = mesh_api_admit(c, v2 ? 0 : work, live);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_begin_kernel(c, work);
+    s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, work);
     if (s != MESH_OK)
         return s;
     size_t sb = slots * sizeof(uint64_t);
@@ -186,40 +266,73 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
         goto done;
     uint64_t *sc = mem;
     size_t used = 0, maxcells = 1, finalcells = 1;
-    for (size_t i = 0; i < f; i++)
-        sc[used++] = x->factors[i].scope;
-    for (size_t i = 0; i < n; i++)
-        sc[used++] = UINT64_C(1) << i;
-    for (size_t i = 0; i < k; i++) {
+    s = GRAPH_STEP(v2, c, f);
+    if (s == MESH_OK) {
+        for (size_t i = 0; i < f; i++)
+            sc[used++] = x->factors[i].scope;
+        s = GRAPH_STEP(v2, c, 2 * n);
+    }
+    if (s == MESH_OK)
+        for (size_t i = 0; i < n; i++)
+            sc[used++] = UINT64_C(1) << i;
+    for (size_t i = 0; i < k && s == MESH_OK; i++) {
+        s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            break;
         uint64_t bit = UINT64_C(1) << x->elimination_order[i], union_scope = 0;
-        for (size_t j = 0; j < used; j++)
+        for (size_t j = 0; j < used; j++) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                break;
             if (sc[j] & bit) {
+                s = GRAPH_STEP(v2, c, 1);
+                if (s != MESH_OK)
+                    break;
                 union_scope |= sc[j];
                 sc[j] = 0;
             }
-        size_t cells;
-        if (!scope_size(union_scope, arity, n, &cells)) {
-            s = MESH_RANGE;
-            break;
         }
+        if (s != MESH_OK)
+            break;
+        size_t cells;
+        s = scope_size(c, v2, union_scope, arity, n, &cells);
+        if (s != MESH_OK)
+            break;
+        s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK)
+            break;
         if (cells > c->config.budget.max_terms) {
             s = MESH_BUDGET;
             break;
         }
         if (cells > maxcells)
             maxcells = cells;
-        sc[used++] = union_scope & ~bit;
+        s = GRAPH_STEP(v2, c, 2);
+        if (s == MESH_OK)
+            sc[used++] = union_scope & ~bit;
     }
     if (s == MESH_OK) {
         uint64_t u = 0;
-        for (size_t j = 0; j < used; j++)
-            u |= sc[j];
-        if (!scope_size(u, arity, n, &finalcells))
-            finalcells = SIZE_MAX;
+        size_t scan;
+        if (!szmul(used, 2, &scan))
+            s = MESH_RANGE;
+        else
+            s = GRAPH_STEP(v2, c, scan);
+        if (s == MESH_OK) {
+            for (size_t j = 0; j < used; j++)
+                u |= sc[j];
+            s = scope_size(c, v2, u, arity, n, &finalcells);
+            if (s == MESH_RANGE) {
+                finalcells = SIZE_MAX;
+                s = MESH_OK;
+            }
+        }
     }
     mesh_api_free(c, mem, sb);
     if (s != MESH_OK)
         goto done;
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_import_tables");
     MeshMetadata m = mesh_api_metadata(MESH_KIND_FACTOR_GRAPH, bytes, n, total);
     m.layout[MESH_FACTOR_AXES] = n;
     m.layout[MESH_FACTOR_COUNT] = f;
@@ -235,6 +348,10 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
     if (s != MESH_OK)
         goto done;
     Graph *g = (*out)->data.native.payload;
+    /* The destructor visits the entire zero-initialized table. */
+    s = GRAPH_STEP(v2, c, total);
+    if (s != MESH_OK)
+        goto import_failed;
     g->n = n;
     g->f = f;
     g->k = k;
@@ -243,15 +360,31 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
     g->final_cells = finalcells;
     g->domain = x->domain;
     g->observable = observable;
+    s = GRAPH_STEP(v2, c, n);
+    if (s != MESH_OK)
+        goto import_failed;
     for (size_t i = 0; i < n; i++)
         ax(g)[i] = (Axis){x->axis_ids[i], x->arities[i]};
-    if (k)
+    if (k) {
+        s = GRAPH_STEP(v2, c, mesh_api_byte_work(k * sizeof(size_t)));
+        if (s != MESH_OK)
+            goto import_failed;
         memcpy(order(g), x->elimination_order, k * sizeof(size_t));
+    }
     size_t pos = 0;
     for (size_t i = 0; i < f && s == MESH_OK; i++) {
+        s = GRAPH_STEP(v2, c, 1);
+        if (s != MESH_OK)
+            break;
         factors(g)[i] = (Factor){x->factors[i].scope, x->factors[i].entry_count, pos};
         for (size_t j = 0; j < x->factors[i].entry_count; j++, pos++) {
+            s = GRAPH_STEP(v2, c, 1);
+            if (s != MESH_OK)
+                break;
             s = mesh_num_import(c, x->domain, &x->factors[i].entries[j], &entries(g)[pos]);
+            if (s != MESH_OK)
+                break;
+            s = GRAPH_STEP(v2, c, 6);
             if (s != MESH_OK)
                 break;
             size_t h = mesh_num_heap_bytes(&entries(g)[pos]);
@@ -259,12 +392,14 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
             (*out)->meta.retained_bytes += h;
         }
     }
+import_failed:
     if (s != MESH_OK) {
         mesh_value_release(*out);
         *out = NULL;
     }
 done:
-    mesh_api_end_kernel(c);
+    if (!v2)
+        mesh_api_end_kernel(c);
     return s;
 }
 typedef struct {
@@ -273,21 +408,73 @@ typedef struct {
     MeshNum *data;
     bool active, owned, unit;
 } WorkFactor;
-static size_t index_for(uint64_t scope, const size_t *arity, const size_t *coord, size_t n)
+static MeshApiStatus index_for(MeshContext *c, bool v2, uint64_t scope, const size_t *arity,
+                                   const size_t *coord, size_t n, size_t *out)
 {
     size_t z = 0;
-    for (size_t i = 0; i < n; i++)
-        if (scope & (UINT64_C(1) << i))
+    for (size_t i = 0; i < n; i++) {
+        MeshApiStatus s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            return s;
+        if (scope & (UINT64_C(1) << i)) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                return s;
             z = z * arity[i] + coord[i];
-    return z;
+        }
+    }
+    *out = z;
+    return MESH_OK;
 }
-static void decode(size_t index, uint64_t scope, const size_t *arity, size_t n, size_t *coord)
+
+static MeshApiStatus decode(MeshContext *c, bool v2, size_t index, uint64_t scope, const size_t *arity,
+                              size_t n, size_t *coord)
 {
-    for (size_t i = n; i > 0; i--)
+    for (size_t i = n; i > 0; i--) {
+        MeshApiStatus s = GRAPH_STEP(v2, c, 4);
+        if (s != MESH_OK)
+            return s;
         if (scope & (UINT64_C(1) << (i - 1))) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                return s;
             coord[i - 1] = index % arity[i - 1];
             index /= arity[i - 1];
         }
+    }
+    return MESH_OK;
+}
+
+/* Fixed-width metadata arithmetic for both 32- and 64-bit size_t. */
+static size_t width_of_count(size_t count)
+{
+    uint64_t x = count ? count - 1 : 0;
+    size_t width = 0;
+    if (x >> 32) {
+        x >>= 32;
+        width += 32;
+    }
+    if (x >> 16) {
+        x >>= 16;
+        width += 16;
+    }
+    if (x >> 8) {
+        x >>= 8;
+        width += 8;
+    }
+    if (x >> 4) {
+        x >>= 4;
+        width += 4;
+    }
+    if (x >> 2) {
+        x >>= 2;
+        width += 2;
+    }
+    if (x >> 1) {
+        x >>= 1;
+        width++;
+    }
+    return width + (size_t)x;
 }
 
 /* Elimination multiplies disjoint buckets of original factors. Each expanded
@@ -297,10 +484,9 @@ static void decode(size_t index, uint64_t scope, const size_t *arity, size_t n, 
  * at most the largest bucket table. */
 static bool reduction_bits(size_t term_bits, size_t eliminated, size_t max_cells, size_t *bits)
 {
-    size_t width = 0, assignments;
-    for (size_t n = max_cells ? max_cells - 1 : 0; n; n >>= 1)
-        ++width;
-    return szmul(eliminated, width, &assignments) && szadd(term_bits, assignments, bits);
+    size_t assignments;
+    return szmul(eliminated, width_of_count(max_cells), &assignments) &&
+           szadd(term_bits, assignments, bits);
 }
 
 static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
@@ -362,10 +548,7 @@ static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMet
     } else if (d == MESH_DOMAIN_MINPLUS) {
         /* Minimum selects a single candidate. Each finite candidate sums
          * at most one entry per original factor in its bucket. */
-        size_t width = 0;
-        for (size_t z = f ? f - 1 : 0; z; z >>= 1)
-            ++width;
-        if (!szmul(bits, f, &bits) || !szadd(bits, width, &bits))
+        if (!szmul(bits, f, &bits) || !szadd(bits, width_of_count(f), &bits))
             return MESH_RANGE;
         if (!bits)
             bits = 1;
@@ -444,17 +627,33 @@ static MeshApiStatus create_number(MeshContext *c, MeshDomain d, bool identity, 
     }
     return mesh_num_i64(c, d, d == MESH_DOMAIN_MINPLUS ? 0 : (identity ? 1 : 0), out);
 }
-static MeshApiStatus product(MeshContext *c, MeshDomain d, WorkFactor *fs, size_t used, uint64_t bucket,
+static MeshApiStatus product(MeshContext *c, bool v2, MeshDomain d, WorkFactor *fs, size_t used, uint64_t bucket,
                              const size_t *arity, const size_t *coord, size_t n, MeshNum *out)
 {
-    MeshApiStatus s = create_number(c, d, true, out);
-    for (size_t i = 0; i < used && s == MESH_OK; i++)
-        if (fs[i].active && (!bucket || (fs[i].scope & bucket)) && !fs[i].unit) {
+    MeshApiStatus s = GRAPH_STEP(v2, c, 1);
+    if (s == MESH_OK)
+        s = create_number(c, d, true, out);
+    for (size_t i = 0; i < used && s == MESH_OK; i++) {
+        s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK || !fs[i].active)
+            continue;
+        if (bucket) {
+            s = GRAPH_STEP(v2, c, 1);
+            if (s != MESH_OK || !(fs[i].scope & bucket))
+                continue;
+        }
+        s = GRAPH_STEP(v2, c, 1);
+        if (s != MESH_OK || fs[i].unit)
+            continue;
+        size_t index;
+        s = index_for(c, v2, fs[i].scope, arity, coord, n, &index);
+        if (s == MESH_OK) {
             MeshNum next = {0};
-            s = mesh_num_mul(c, d, out, &fs[i].data[index_for(fs[i].scope, arity, coord, n)], &next);
+            s = mesh_num_mul(c, d, out, &fs[i].data[index], &next);
             mesh_num_clear(c, out);
             *out = next;
         }
+    }
     return s;
 }
 static void factor_graph_destroy(MeshValue *v)
@@ -479,20 +678,34 @@ static MeshApiStatus bridge(MeshContext *, const MeshBuiltinRoute *, const MeshV
                             const MeshApiBound *, MeshValue **);
 /* Replace one bucket by a factor over its surviving axes. Register the
  * allocation before arithmetic so the caller owns it even on partial failure. */
-static MeshApiStatus eliminate_bucket(MeshContext *c, Graph *g, WorkFactor *fs, size_t *count, size_t step,
+static MeshApiStatus eliminate_bucket(MeshContext *c, bool v2, Graph *g, WorkFactor *fs, size_t *count, size_t step,
                                       const size_t *arity, size_t *coord, uint64_t *step_scope,
                                       size_t *step_size, size_t *trace, bool witness)
 {
-    MeshApiStatus s = MESH_OK;
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_eliminate_bucket");
+    MeshApiStatus s = GRAPH_STEP(v2, c, 4);
+    if (s != MESH_OK)
+        return s;
     size_t n = g->n, max = g->max_cells, used = *count;
     size_t variable = order(g)[step];
     uint64_t bit = UINT64_C(1) << variable, unions = 0;
-    for (size_t j = 0; j < used; j++)
-        if (fs[j].active && (fs[j].scope & bit))
+    for (size_t j = 0; j < used; j++) {
+        s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK)
+            return s;
+        if (fs[j].active && (fs[j].scope & bit)) {
+            s = GRAPH_STEP(v2, c, 1);
+            if (s != MESH_OK)
+                return s;
             unions |= fs[j].scope;
+        }
+    }
     uint64_t remain = unions & ~bit;
     size_t cells = 0;
-    (void)scope_size(remain, arity, n, &cells);
+    s = scope_size(c, v2, remain, arity, n, &cells);
+    if (s != MESH_OK && (v2 || s != MESH_RANGE))
+        return s;
     step_scope[step] = remain;
     step_size[step] = cells;
     size_t bytes = cells * sizeof(MeshNum);
@@ -500,26 +713,48 @@ static MeshApiStatus eliminate_bucket(MeshContext *c, Graph *g, WorkFactor *fs, 
     s = mesh_api_alloc(c, bytes, &p);
     if (s != MESH_OK)
         return s;
+    /* Pay for the clear and the guaranteed cleanup visits before ownership transfer. */
+    size_t setup;
+    if (!szadd(mesh_api_byte_work(bytes), cells, &setup) || !szadd(setup, 1, &setup))
+        s = MESH_RANGE;
+    else
+        s = GRAPH_STEP(v2, c, setup);
+    if (s != MESH_OK) {
+        mesh_api_free(c, p, bytes);
+        return s;
+    }
     memset(p, 0, bytes);
     WorkFactor *res = &fs[used++];
     *count = used;
     *res = (WorkFactor){remain, cells, p, false, true, false};
     for (size_t ix = 0; ix < cells && s == MESH_OK; ix++) {
-        decode(ix, remain, arity, n, coord);
+        s = GRAPH_STEP(v2, c, 2);
+        if (s == MESH_OK)
+            s = decode(c, v2, ix, remain, arity, n, coord);
         MeshNum sum = {0};
-        s = create_number(c, g->domain, false, &sum);
+        if (s == MESH_OK)
+            s = create_number(c, g->domain, false, &sum);
         size_t best = 0;
         for (size_t value = 0; value < arity[variable] && s == MESH_OK; value++) {
+            s = GRAPH_STEP(v2, c, 1);
+            if (s != MESH_OK)
+                break;
             coord[variable] = value;
             MeshNum term = {0}, next = {0};
-            s = product(c, g->domain, fs, used, bit, arity, coord, n, &term);
+            s = product(c, v2, g->domain, fs, used, bit, arity, coord, n, &term);
             if (s == MESH_OK && witness) {
                 if (g->domain == MESH_DOMAIN_BOOL) {
-                    if (mesh_num_is_zero(g->domain, &sum) && !mesh_num_is_zero(g->domain, &term))
-                        best = value;
+                    s = GRAPH_STEP(v2, c, 1);
+                    if (s == MESH_OK && mesh_num_is_zero(g->domain, &sum)) {
+                        s = GRAPH_STEP(v2, c, 1);
+                        if (s == MESH_OK && !mesh_num_is_zero(g->domain, &term))
+                            best = value;
+                    }
                 } else {
                     int cmp;
                     s = mesh_num_compare(c, g->domain, &term, &sum, &cmp);
+                    if (s == MESH_OK)
+                        s = GRAPH_STEP(v2, c, 1);
                     if (s == MESH_OK && cmp < 0)
                         best = value;
                 }
@@ -530,6 +765,8 @@ static MeshApiStatus eliminate_bucket(MeshContext *c, Graph *g, WorkFactor *fs, 
             mesh_num_clear(c, &term);
             sum = next;
         }
+        if (s == MESH_OK && witness)
+            s = GRAPH_STEP(v2, c, 2);
         if (s == MESH_OK) {
             res->data[ix] = sum;
             if (witness)
@@ -537,28 +774,45 @@ static MeshApiStatus eliminate_bucket(MeshContext *c, Graph *g, WorkFactor *fs, 
         } else
             mesh_num_clear(c, &sum);
     }
-    for (size_t j = 0; j + 1 < used; j++)
-        if (fs[j].active && (fs[j].scope & bit))
+    for (size_t j = 0; j + 1 < used && s == MESH_OK; j++) {
+        s = GRAPH_STEP(v2, c, 2);
+        if (s == MESH_OK && fs[j].active && (fs[j].scope & bit))
             fs[j].active = false;
+    }
     res->active = true;
     return s;
 }
 
 /* Walk the recorded choices backwards. Later axes must already be assigned
  * before indexing the surviving scope of an earlier elimination. */
-static MeshApiStatus recover_witness(MeshContext *c, Graph *g, const size_t *arity, size_t *coord,
+static MeshApiStatus recover_witness(MeshContext *c, bool v2, Graph *g, const size_t *arity, size_t *coord,
                                      const uint64_t *step_scope, const size_t *step_size, const size_t *trace,
                                      MeshValue **out)
 {
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_traceback");
     const size_t n = g->n, k = g->k, max = g->max_cells;
-    MeshApiStatus s = MESH_OK;
+    MeshApiStatus s = GRAPH_STEP(v2, c, mesh_api_byte_work(sizeof(uint64_t[63])));
+    if (s != MESH_OK)
+        return s;
     uint64_t w[63] = {0};
     for (size_t j = k; j > 0; j--) {
-        size_t step = j - 1, ix = index_for((uint64_t)step_scope[step], arity, coord, n);
+        s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK)
+            break;
+        size_t step = j - 1, ix;
+        s = index_for(c, v2, step_scope[step], arity, coord, n, &ix);
+        if (s == MESH_OK)
+            s = GRAPH_STEP(v2, c, 1);
+        if (s != MESH_OK)
+            break;
         if (ix >= step_size[step]) {
             s = MESH_INVALID;
             break;
         }
+        s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK)
+            break;
         size_t v = order(g)[step];
         coord[v] = trace[step * max + ix];
         w[v] = (uint64_t)coord[v];
@@ -570,10 +824,12 @@ static MeshApiStatus recover_witness(MeshContext *c, Graph *g, const size_t *ari
 
 /* Materialize just the remaining scope. On failure release the partial
  * table, including numerical cells initialized before the failed product. */
-static MeshApiStatus build_marginal(MeshContext *c, Graph *g, WorkFactor *fs, size_t used, uint64_t remaining,
+static MeshApiStatus build_marginal(MeshContext *c, bool v2, Graph *g, WorkFactor *fs, size_t used, uint64_t remaining,
                                     size_t cells, const size_t *arity, size_t *coord, size_t bits,
                                     MeshValue **out)
 {
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_marginal");
     const size_t n = g->n, k = g->k;
     MeshApiStatus s;
     size_t rn = n - k, bytes;
@@ -597,6 +853,12 @@ static MeshApiStatus build_marginal(MeshContext *c, Graph *g, WorkFactor *fs, si
     s = mesh_native_new(c, &m, bytes, out);
     if (s == MESH_OK) {
         Graph *z = (*out)->data.native.payload;
+        s = GRAPH_STEP(v2, c, cells);
+        if (s != MESH_OK) {
+            mesh_value_release(*out);
+            *out = NULL;
+            return s;
+        }
         z->n = rn;
         z->k = 0;
         z->f = 1;
@@ -606,13 +868,21 @@ static MeshApiStatus build_marginal(MeshContext *c, Graph *g, WorkFactor *fs, si
         z->domain = g->domain;
         z->observable = g->observable;
         size_t q = 0;
-        for (size_t i = 0; i < n; i++)
-            if (remaining & (UINT64_C(1) << i))
+        for (size_t i = 0; i < n && s == MESH_OK; i++) {
+            s = GRAPH_STEP(v2, c, 3);
+            if (s == MESH_OK && (remaining & (UINT64_C(1) << i)))
                 ax(z)[q++] = ax(g)[i];
-        factors(z)[0] = (Factor){rn ? (UINT64_C(1) << rn) - 1 : 0, cells, 0};
+        }
+        if (s == MESH_OK)
+            factors(z)[0] = (Factor){rn ? (UINT64_C(1) << rn) - 1 : 0, cells, 0};
         for (size_t i = 0; i < cells && s == MESH_OK; i++) {
-            decode(i, remaining, arity, n, coord);
-            s = product(c, g->domain, fs, used, 0, arity, coord, n, &entries(z)[i]);
+            s = GRAPH_STEP(v2, c, 1);
+            if (s == MESH_OK)
+                s = decode(c, v2, i, remaining, arity, n, coord);
+            if (s == MESH_OK)
+                s = product(c, v2, g->domain, fs, used, 0, arity, coord, n, &entries(z)[i]);
+            if (s == MESH_OK)
+                s = GRAPH_STEP(v2, c, 6);
             if (s == MESH_OK) {
                 size_t h = mesh_num_heap_bytes(&entries(z)[i]);
                 (*out)->meta.info.stored_bytes += h;
@@ -633,7 +903,12 @@ static MeshApiStatus factor_graph_run(MeshContext *c, const MeshBuiltinRoute *r,
     const MeshMetadata *mi[] = {&in[0]->meta, r->input_count == 2 ? &in[1]->meta : NULL};
     MeshMetadata mo;
     MeshApiBound bound;
-    MeshApiStatus s = factor_graph_probe(r, mi, req, &mo, &bound);
+    const bool v2 = mesh_api_v2(c);
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_setup");
+    MeshApiStatus s = GRAPH_STEP(v2, c, 1);
+    if (s == MESH_OK)
+        s = factor_graph_probe(r, mi, req, &mo, &bound);
     if (s != MESH_OK)
         return s;
     if (mo.info.coefficient_bits_upper > c->config.budget.max_coefficient_bits)
@@ -641,18 +916,21 @@ static MeshApiStatus factor_graph_run(MeshContext *c, const MeshBuiltinRoute *r,
     if (!strcmp(r->operation_id, "function.marginal") &&
         in[0]->meta.axis_count_high > c->config.budget.max_terms)
         return MESH_BUDGET;
-    s = mesh_api_admit(c, bound.work, bound.live_bytes);
+    s = mesh_api_admit(c, v2 ? 0 : bound.work, bound.live_bytes);
     if (s != MESH_OK)
         return s;
     if (!strcmp(r->operation_id, "distribution.normalize") ||
         !strcmp(r->operation_id, "distribution.expectation") ||
         !strcmp(r->operation_id, MESH_UNIT_MASS_EXPECTATION))
         return bridge(c, r, in, &bound, out);
-    s = mesh_api_begin_kernel(c, bound.work);
+    s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, bound.work);
     if (s != MESH_OK)
         return s;
     Graph *g = in[0]->data.native.payload;
     size_t n = g->n, k = g->k, f = g->f, max = g->max_cells, slots = f + n + k + 1;
+    s = GRAPH_STEP(v2, c, n + mesh_api_byte_work(sizeof(size_t[126]) + sizeof(uint64_t[63])));
+    if (s != MESH_OK)
+        goto done;
     size_t arity[63], coord[63] = {0}, step_size[63] = {0};
     uint64_t step_scope[63] = {0};
     for (size_t i = 0; i < n; i++)
@@ -662,20 +940,33 @@ static MeshApiStatus factor_graph_run(MeshContext *c, const MeshBuiltinRoute *r,
     s = mesh_api_alloc(c, wfbytes, &mem);
     if (s != MESH_OK)
         goto done;
-    memset(mem, 0, wfbytes);
     WorkFactor *fs = mem;
     size_t used = 0;
+    s = GRAPH_STEP(v2, c, mesh_api_byte_work(wfbytes));
+    if (s != MESH_OK)
+        goto clean;
+    memset(mem, 0, wfbytes);
     for (size_t i = 0; i < f; i++) {
+        s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            goto clean;
         Factor x = factors(g)[i];
         fs[used++] = (WorkFactor){x.scope, x.size, entries(g) + x.start, true, false, false};
     }
-    for (size_t i = 0; i < n; i++)
+    for (size_t i = 0; i < n; i++) {
+        s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            goto clean;
         fs[used++] = (WorkFactor){UINT64_C(1) << i, arity[i], NULL, true, false, true};
+    }
     bool witness = !strcmp(r->operation_id, "constraints.witness"),
          marginal = !strcmp(r->operation_id, "function.marginal");
     if (!strcmp(r->operation_id, "function.evaluate")) {
         const MeshAttr *a = mesh_native_attr(req, "input", MESH_ATTR_U64_LIST);
         for (size_t i = 0; i < n; i++) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                goto clean;
             if (a->as.u64_list.data[i] >= arity[i]) {
                 s = MESH_INVALID;
                 goto clean;
@@ -683,7 +974,7 @@ static MeshApiStatus factor_graph_run(MeshContext *c, const MeshBuiltinRoute *r,
             coord[i] = (size_t)a->as.u64_list.data[i];
         }
         MeshNum z = {0};
-        s = product(c, g->domain, fs, used, 0, arity, coord, n, &z);
+        s = product(c, v2, g->domain, fs, used, 0, arity, coord, n, &z);
         if (s == MESH_OK)
             s = mesh_native_number(c, g->domain, &z, out);
         mesh_num_clear(c, &z);
@@ -696,29 +987,41 @@ static MeshApiStatus factor_graph_run(MeshContext *c, const MeshBuiltinRoute *r,
     }
     size_t *trace = trmem;
     for (size_t step = 0; step < k && s == MESH_OK; step++)
-        s = eliminate_bucket(c, g, fs, &used, step, arity, coord, step_scope, step_size, trace, witness);
+        s = eliminate_bucket(c, v2, g, fs, &used, step, arity, coord, step_scope, step_size, trace, witness);
     if (s == MESH_OK) {
+        if (v2)
+            mesh_api_work_stage(c, "factor_graph_finalize");
         uint64_t remaining = 0;
-        for (size_t i = 0; i < used; i++)
-            if (fs[i].active)
+        for (size_t i = 0; i < used; i++) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                goto clean;
+            if (fs[i].active) {
+                s = GRAPH_STEP(v2, c, 1);
+                if (s != MESH_OK)
+                    goto clean;
                 remaining |= fs[i].scope;
+            }
+        }
         size_t cells = 0;
-        (void)scope_size(remaining, arity, n, &cells);
+        s = scope_size(c, v2, remaining, arity, n, &cells);
+        if (s != MESH_OK && (v2 || s != MESH_RANGE))
+            goto clean;
         if (!marginal) {
             MeshNum result = {0};
-            s = product(c, g->domain, fs, used, 0, arity, coord, n, &result);
+            s = product(c, v2, g->domain, fs, used, 0, arity, coord, n, &result);
             if (s == MESH_OK && witness) {
                 if ((g->domain == MESH_DOMAIN_BOOL && mesh_num_is_zero(g->domain, &result)) ||
                     (g->domain == MESH_DOMAIN_MINPLUS && result.positive_infinity))
                     s = MESH_INVALID;
                 else {
-                    s = recover_witness(c, g, arity, coord, step_scope, step_size, trace, out);
+                    s = recover_witness(c, v2, g, arity, coord, step_scope, step_size, trace, out);
                 }
             } else if (s == MESH_OK)
                 s = mesh_native_number(c, g->domain, &result, out);
             mesh_num_clear(c, &result);
         } else {
-            s = build_marginal(c, g, fs, used, remaining, cells, arity, coord, mo.info.coefficient_bits_upper,
+            s = build_marginal(c, v2, g, fs, used, remaining, cells, arity, coord, mo.info.coefficient_bits_upper,
                                out);
         }
     }
@@ -733,7 +1036,8 @@ clean:
         mesh_api_free(c, trmem, tracebytes);
     mesh_api_free(c, mem, wfbytes);
 done:
-    mesh_api_end_kernel(c);
+    if (!v2)
+        mesh_api_end_kernel(c);
     return s;
 }
 extern const MeshNativeModule mesh_factor_graph_module;
@@ -777,10 +1081,43 @@ const MeshNativeModule mesh_factor_graph_module = {.routes = routes,
                                                    .run = factor_graph_run,
                                                    .destroy = factor_graph_destroy,
                                                    .axis = factor_graph_axis};
+static MeshApiStatus factor_number_width(MeshContext *c, bool v2, MeshDomain domain, const MeshNum *value,
+                                        size_t *bits)
+{
+    if (!v2 || domain == MESH_DOMAIN_INTERVAL) {
+        *bits = mesh_num_bits(domain, value);
+        return MESH_OK;
+    }
+    const MeshInteger *parts[] = {&value->numerator, &value->denominator};
+    *bits = 0;
+    for (size_t i = 0; i < 2; i++) {
+        MeshApiStatus s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK)
+            return s;
+        const MeshInteger *part = parts[i];
+        if (part->size != 0) {
+            s = GRAPH_STEP(v2, c, 6);
+            if (s != MESH_OK)
+                return s;
+            size_t top_bits;
+            const uint32_t *limbs = part->heap ? part->heap : part->small;
+            s = limb_width(c, v2, limbs[part->size - 1], &top_bits);
+            if (s != MESH_OK)
+                return s;
+            size_t width = (part->size - 1) * 32 + top_bits;
+            if (width > *bits)
+                *bits = width;
+        }
+    }
+    return MESH_OK;
+}
+
 /* Add one scope factor while preserving the prepared elimination order. */
-static MeshApiStatus clone_plus(MeshContext *c, const MeshValue *base, uint64_t scope, size_t count,
+static MeshApiStatus clone_plus(MeshContext *c, bool v2, const MeshValue *base, uint64_t scope, size_t count,
                                 const MeshNum *extra, MeshValue **out)
 {
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_clone");
     Graph *g = base->data.native.payload;
     size_t total, bytes;
     if (!szadd(g->total, count, &total) || !payload_size(g->n, g->k, g->f + 1, total, &bytes))
@@ -796,36 +1133,68 @@ static MeshApiStatus clone_plus(MeshContext *c, const MeshValue *base, uint64_t 
     m.info.guarantee = base->meta.info.guarantee;
     m.info.coefficient_bits_upper = base->meta.info.coefficient_bits_upper;
     m.factor_table_bits_upper = base->meta.factor_table_bits_upper;
+    MeshApiStatus s = MESH_OK;
     for (size_t i = 0; i < count; ++i) {
-        const size_t bits = mesh_num_bits(g->domain, &extra[i]);
+        s = GRAPH_STEP(v2, c, 4);
+        if (s != MESH_OK)
+            return s;
+        size_t bits;
+        s = factor_number_width(c, v2, g->domain, &extra[i], &bits);
+        if (s != MESH_OK)
+            return s;
         if (bits > m.info.coefficient_bits_upper)
             m.info.coefficient_bits_upper = bits;
         if (g->domain == MESH_DOMAIN_Q && !szadd(m.factor_table_bits_upper, bits, &m.factor_table_bits_upper))
             return MESH_RANGE;
     }
-    MeshApiStatus s = mesh_native_new(c, &m, bytes, out);
+    s = mesh_native_new(c, &m, bytes, out);
     if (s != MESH_OK)
         return s;
     Graph *z = (*out)->data.native.payload;
+    size_t ownership;
+    if (!szadd(total, mesh_api_byte_work(sizeof *z), &ownership))
+        s = MESH_RANGE;
+    else
+        s = GRAPH_STEP(v2, c, ownership);
+    if (s != MESH_OK)
+        goto failed;
     *z = *g;
     z->f++;
     z->total = total;
-    if (g->n)
+    if (g->n) {
+        s = GRAPH_STEP(v2, c, mesh_api_byte_work(g->n * sizeof(Axis)));
+        if (s != MESH_OK)
+            goto failed;
         memcpy(ax(z), ax(g), g->n * sizeof(Axis));
-    if (g->k)
+    }
+    if (g->k) {
+        s = GRAPH_STEP(v2, c, mesh_api_byte_work(g->k * sizeof(size_t)));
+        if (s != MESH_OK)
+            goto failed;
         memcpy(order(z), order(g), g->k * sizeof(size_t));
-    if (g->f)
+    }
+    if (g->f) {
+        s = GRAPH_STEP(v2, c, mesh_api_byte_work(g->f * sizeof(Factor)));
+        if (s != MESH_OK)
+            goto failed;
         memcpy(factors(z), factors(g), g->f * sizeof(Factor));
+    }
     factors(z)[g->f] = (Factor){scope, count, g->total};
     for (size_t i = 0; i < total && s == MESH_OK; i++) {
+        s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            break;
         const MeshNum *v = i < g->total ? &entries(g)[i] : &extra[i - g->total];
         s = mesh_num_copy(c, v, &entries(z)[i]);
+        if (s == MESH_OK)
+            s = GRAPH_STEP(v2, c, 6);
         if (s == MESH_OK) {
             size_t h = mesh_num_heap_bytes(&entries(z)[i]);
             (*out)->meta.info.stored_bytes += h;
             (*out)->meta.retained_bytes += h;
         }
     }
+failed:
     if (s != MESH_OK) {
         mesh_value_release(*out);
         *out = NULL;
@@ -835,6 +1204,12 @@ static MeshApiStatus clone_plus(MeshContext *c, const MeshValue *base, uint64_t 
 static MeshApiStatus bridge(MeshContext *c, const MeshBuiltinRoute *route, const MeshValue *const *in,
                             const MeshApiBound *bound, MeshValue **out)
 {
+    const bool v2 = mesh_api_v2(c);
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_distribution_validate");
+    MeshApiStatus s = GRAPH_STEP(v2, c, 1);
+    if (s != MESH_OK)
+        return s;
     const bool reuse_mass = !strcmp(route->operation_id, MESH_UNIT_MASS_EXPECTATION);
     const bool expectation = reuse_mass || !strcmp(route->operation_id, "distribution.expectation");
     Graph *g = in[0]->data.native.payload, *h = expectation ? in[1]->data.native.payload : NULL;
@@ -843,14 +1218,27 @@ static MeshApiStatus bridge(MeshContext *c, const MeshBuiltinRoute *route, const
     if (expectation) {
         if (g->n != h->n || h->f != 1)
             return MESH_UNSUPPORTED;
-        for (size_t i = 0; i < g->n; i++)
-            if (ax(g)[i].id != ax(h)[i].id || ax(g)[i].arity != ax(h)[i].arity)
+        for (size_t i = 0; i < g->n; i++) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                return s;
+            if (ax(g)[i].id != ax(h)[i].id)
                 return MESH_INVALID;
+            s = GRAPH_STEP(v2, c, 1);
+            if (s != MESH_OK)
+                return s;
+            if (ax(g)[i].arity != ax(h)[i].arity)
+                return MESH_INVALID;
+        }
         uint64_t scope = factors(h)[0].scope;
         bool contained = scope == 0;
-        for (size_t i = 0; i < g->f; i++)
+        for (size_t i = 0; i < g->f; i++) {
+            s = GRAPH_STEP(v2, c, 4);
+            if (s != MESH_OK)
+                return s;
             if ((scope & ~factors(g)[i].scope) == 0)
                 contained = true;
+        }
         if (!contained)
             return MESH_UNSUPPORTED;
     }
@@ -860,7 +1248,6 @@ static MeshApiStatus bridge(MeshContext *c, const MeshBuiltinRoute *route, const
     MeshRequest req = {"function.sum", NULL, 0};
     const MeshValue *one[] = {in[0]};
     MeshValue *den = NULL, *joined = NULL, *numerator = NULL;
-    MeshApiStatus s = MESH_OK;
     MeshNum z = {0};
     if (!reuse_mass) {
         s = factor_graph_run(c, &sum, one, &req, &den);
@@ -879,11 +1266,12 @@ static MeshApiStatus bridge(MeshContext *c, const MeshBuiltinRoute *route, const
         }
     }
     if (expectation) {
-        s = mesh_api_begin_kernel(c, bound->work / (reuse_mass ? 2 : 4));
+        s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, bound->work / (reuse_mass ? 2 : 4));
         if (s != MESH_OK)
             goto done;
-        s = clone_plus(c, in[0], factors(h)[0].scope, factors(h)[0].size, entries(h), &joined);
-        mesh_api_end_kernel(c);
+        s = clone_plus(c, v2, in[0], factors(h)[0].scope, factors(h)[0].size, entries(h), &joined);
+        if (!v2)
+            mesh_api_end_kernel(c);
         if (s != MESH_OK)
             goto done;
         const MeshValue *j[] = {joined};
@@ -893,7 +1281,9 @@ static MeshApiStatus bridge(MeshContext *c, const MeshBuiltinRoute *route, const
         if (s != MESH_OK)
             goto done;
     }
-    s = mesh_api_begin_kernel(c, bound->work / 4);
+    if (v2)
+        mesh_api_work_stage(c, "factor_graph_distribution_scale");
+    s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, bound->work / 4);
     if (s != MESH_OK)
         goto done;
     MeshNum top = {0}, answer = {0};
@@ -907,7 +1297,7 @@ static MeshApiStatus bridge(MeshContext *c, const MeshBuiltinRoute *route, const
         if (expectation)
             s = mesh_native_number(c, g->domain, &answer, out);
         else {
-            s = clone_plus(c, in[0], 0, 1, &answer, out);
+            s = clone_plus(c, v2, in[0], 0, 1, &answer, out);
             if (s == MESH_OK) {
                 (*out)->meta.unit_mass = g->domain == MESH_DOMAIN_Q;
                 (*out)->meta.normalized_enclosure = g->domain == MESH_DOMAIN_INTERVAL;
@@ -917,7 +1307,8 @@ static MeshApiStatus bridge(MeshContext *c, const MeshBuiltinRoute *route, const
     if (!expectation)
         mesh_num_clear(c, &top);
     mesh_num_clear(c, &answer);
-    mesh_api_end_kernel(c);
+    if (!v2)
+        mesh_api_end_kernel(c);
 done:
     if (numerator)
         mesh_value_release(numerator);

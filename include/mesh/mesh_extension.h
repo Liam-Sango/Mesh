@@ -103,6 +103,36 @@ typedef struct {
     const char *documentation;
 } MeshOperationRegistration;
 
+/** Probe pricing in a v2 context. Fixed probes are trusted services charged
+ * their declared cost on every invocation. Metered probes charge through the
+ * metadata writer before each event up to the declared limit. */
+typedef enum { MESH_PROBE_FIXED_V2 = 1, MESH_PROBE_METERED_V2 } MeshProbePricingV2;
+
+/** Explicit v2 callback contract. Set version to 2. The registered probe
+ * limit must be positive. Execution and validation use mesh_scope_charge
+ * under the v2 tariff. The callback envelope covers both, including scratch. */
+typedef struct {
+    uint32_t version;
+    MeshProbePricingV2 pricing;
+    size_t probe_limit;
+} MeshCallbackContractV2;
+
+/** Register v2 import, execution and validation callbacks. The registration
+ * supplies the callback signatures and metadata. Set its v1 probe_work_upper
+ * to zero. Mesh copies the separate contract and borrows the usual user data. */
+MESH_PUBLIC MeshApiStatus mesh_register_format_v2(MeshContext *ctx, const MeshFormatRegistration *registration,
+                                                  const MeshCallbackContractV2 *contract);
+
+/** Register a v2 primitive or conversion. Requires a v2 context and a
+ * separate pricing declaration. Set the registration's probe_work_upper
+ * to zero. Successful registration invalidates existing plans. */
+MESH_PUBLIC MeshApiStatus mesh_register_operation_v2(MeshContext *ctx, const MeshOperationRegistration *registration,
+                                                     const MeshCallbackContractV2 *contract);
+
+/** Charge a metered v2 probe before work. Failure is sticky and prevents
+ * publication even if the callback subsequently reports a match. */
+MESH_PUBLIC MeshApiStatus mesh_meta_charge_v2(MeshMetaWriter *writer, size_t units);
+
 /** Register a format on one context. Identifiers are copied. Borrowed user data and
  * documentation remain live until context destruction. Missing callbacks, conflicting IDs,
  * or a wrong API version return `MESH_INVALID`. Registry capacity can return `MESH_BUDGET`.
@@ -144,18 +174,19 @@ MESH_PUBLIC MeshApiStatus mesh_meta_add_axis_group(MeshMetaWriter *writer, const
  * values exceeding size_t return `MESH_RANGE`. */
 MESH_PUBLIC MeshApiStatus mesh_meta_set_u64(MeshMetaWriter *writer, const char *key, uint64_t value);
 
-/** Charge work inside the callback’s admitted allowance. An overrun records `MESH_BUDGET` on
- * the scope, and later charges return the recorded failure. */
+/** Charge work inside the callback’s admitted allowance. An overrun records `MESH_BUDGET`
+ * under v1 or a broken proof (`MESH_INTERNAL`) under v2. Later charges return the first failure. */
 MESH_PUBLIC MeshApiStatus mesh_scope_charge(MeshKernelScope *scope, size_t work_units);
 
 /** Allocate positive-sized scratch tied to the callback scope. The scratch charge includes
- * bookkeeping and also consumes one work unit per allocated byte including overhead.
- * Work or storage overruns return `MESH_BUDGET`, and allocation failure returns
+ * bookkeeping. V1 charges one unit per allocated byte including overhead. V2 charges
+ * one allocation attempt and two visits for linking and reclamation. A scratch limit
+ * refusal returns `MESH_BUDGET`. Work overruns follow mesh_scope_charge. Allocation failure returns
  * `MESH_NOMEM`. Use `mesh_scope_free` to release scratch before validation. */
 MESH_PUBLIC MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out);
 
 /** Release scratch allocated on this scope. Null arguments are accepted. An unrecognized
- * pointer records `MESH_INVALID`, and an exhausted scan budget records `MESH_BUDGET`. The
+ * pointer records `MESH_INVALID`. An exhausted scan follows mesh_scope_charge. The
  * search costs one work unit per allocation visited, starting with the newest. */
 MESH_PUBLIC void mesh_scope_free(MeshKernelScope *scope, void *ptr);
 

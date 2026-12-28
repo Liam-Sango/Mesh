@@ -16,6 +16,8 @@ enum {
     MAX_CONVERSION_STEPS = MESH_KIND_LIMIT,
 };
 
+_Static_assert(MAX_CONVERSION_STEPS <= UINT8_MAX, "conversion step count fits in uint8_t");
+
 /* The default search depth fits inline. Longer paths share their suffix
  * while frontier states compete. Only the search may mutate a unique suffix. */
 typedef struct {
@@ -28,7 +30,9 @@ typedef struct {
     ConversionTail *tail;
     MeshMetadata meta;
     MeshApiBound bound;
-    size_t count;
+    /* Keep the overflow flag in the old size_t count slot. */
+    uint8_t count;
+    bool work_overflow;
 } Conversion;
 
 static inline const MeshBuiltinRoute *mesh_plan_step(const Conversion *path, size_t i)
@@ -39,7 +43,7 @@ static inline const MeshBuiltinRoute *mesh_plan_step(const Conversion *path, siz
 /* Graphs and plans own their requests. A plan can replace an unobserved
  * subexpression with a registered contraction. */
 typedef struct {
-    bool input, used, output;
+    bool input, used, output, work_overflow;
     size_t slot, ninputs;
     MeshNodeId inputs[MESH_API_INPUTS];
     MeshRequest req;
@@ -110,8 +114,40 @@ struct MeshPlan {
     InputSignature *signatures;
     MeshPolicy policy;
     size_t work, peak, candidates, signature_work;
-    bool fusion_retry;
+    bool fusion_retry, search_truncated, work_overflow;
 };
+
+/* Only aggregate work may overflow under incremental execution. Every
+ * individual conversion and kernel still has a finite probe and bounded phases. */
+static inline bool mesh_plan_sum_work(MeshPlan *plan, size_t units)
+{
+    if (plan->work_overflow || mesh_api_add_size(plan->work, units, &plan->work))
+        return true;
+    if (!mesh_api_incremental(plan->ctx))
+        return false;
+    plan->work_overflow = true;
+    return true;
+}
+
+static inline bool mesh_plan_sum_node_work(MeshPlan *plan, const Node *node)
+{
+    if (node->work_overflow) {
+        if (!mesh_api_incremental(plan->ctx))
+            return false;
+        plan->work_overflow = true;
+    }
+    return mesh_plan_sum_work(plan, node->bound.work);
+}
+
+static inline MeshApiStatus mesh_plan_charge_pass(MeshContext *ctx, size_t bytes)
+{
+    return mesh_api_charge(ctx, mesh_api_v2(ctx) ? mesh_api_byte_work(bytes) : bytes);
+}
+
+static inline MeshApiStatus mesh_plan_v2_charge(MeshContext *ctx, size_t events)
+{
+    return mesh_api_v2(ctx) ? mesh_api_charge(ctx, events) : MESH_OK;
+}
 
 static inline void *mesh_plan_alloc(MeshContext *c, size_t n, MeshApiStatus *status)
 {
@@ -141,6 +177,7 @@ MESH_PRIVATE void mesh_plan_free_nodes(MeshContext *c, Node *n, size_t count);
 MESH_PRIVATE MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *inputs);
 MESH_PRIVATE bool mesh_plan_relation_bounds_fit(const MeshMetadata *value, const MeshMetadata *limit);
 MESH_PRIVATE bool mesh_plan_tt_bounds_fit(const MeshMetadata *value, const MeshMetadata *limit);
-MESH_PRIVATE bool mesh_plan_matches_signature(const MeshValue *value, const InputSignature *signature);
+MESH_PRIVATE MeshApiStatus mesh_plan_validate_signature(MeshContext *ctx, const MeshValue *value,
+                                                        const InputSignature *signature);
 
 #endif

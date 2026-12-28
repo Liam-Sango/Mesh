@@ -1,4 +1,5 @@
 #include <mesh/core/core.h>
+#include <mesh/families/non_linear.h>
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -425,8 +426,37 @@ static void test_program_limits(void)
     }
 }
 
+/* Standalone users may copy the built-in descriptors. Their opaque pointers
+ * must never select facade billing or be dereferenced as a context. */
+static void test_builtin_parameters(void)
+{
+    const uint8_t marker = 23;
+    MeshEncoder encoder = mesh_nonlinear_map_encoder;
+    MeshOperation operation = mesh_nonlinear_compare;
+    MeshDecoder decoder = mesh_nonlinear_agreement;
+    encoder.parameters = operation.parameters = decoder.parameters = &marker;
+    MeshExecution *execution = start_execution((MeshLimits){ SIZE_MAX, SIZE_MAX });
+    const MeshNonlinearMap map = {0};
+    MeshCode *input = NULL, *profile = NULL;
+    assert(mesh_encode(execution, &encoder, &map, &input) == MESH_STATUS_OK);
+    const MeshCode *inputs[] = { input, input };
+    assert(mesh_apply(execution, &operation, inputs, 2, &profile) == MESH_STATUS_OK);
+    const uint64_t width = 8;
+    MeshNonlinearAgreement answer;
+    assert(mesh_decode(execution, &decoder, profile, &width, &answer) == MESH_STATUS_OK);
+    assert(answer.matching_controls == 16 && !answer.has_counterexample);
+    const size_t encode_work = 1 + 32 + 16;
+    const size_t apply_work = 1 + 2 + 8 + 64;
+    const size_t decode_work = 1 + 8 + 16 + 2 * sizeof answer;
+    assert(mesh_execution_usage(execution).work == encode_work + apply_work + decode_work);
+    mesh_code_destroy(execution, profile);
+    mesh_code_destroy(execution, input);
+    assert(mesh_execution_destroy(execution) == MESH_STATUS_OK);
+}
+
 int main(void)
 {
+    test_builtin_parameters();
     test_composition_and_aggregate();
     test_failure_and_ownership();
     test_limits();

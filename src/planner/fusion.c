@@ -6,18 +6,27 @@
 #include "specialists/linear/tensor.h"
 #include <string.h>
 
-Node *mesh_plan_single_consumer(const MeshPlan *plan, MeshNodeId producer)
+Node *mesh_plan_single_consumer(const MeshPlan *plan, MeshNodeId producer, MeshApiStatus *status)
 {
     for (size_t i = 0; i < plan->noutputs; ++i) {
+        *status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (*status != MESH_OK)
+            return NULL;
         if (plan->outputs[i] == producer)
             return NULL;
     }
     Node *consumer = NULL;
     for (size_t i = producer + 1; i < plan->count; ++i) {
+        *status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (*status != MESH_OK)
+            return NULL;
         Node *node = &plan->nodes[i];
         if (!node->used)
             continue;
         for (size_t j = 0; j < node->ninputs; ++j) {
+            *status = mesh_plan_v2_charge(plan->ctx, 1);
+            if (*status != MESH_OK)
+                return NULL;
             if (node->inputs[j] != producer)
                 continue;
             if (consumer)
@@ -28,7 +37,7 @@ Node *mesh_plan_single_consumer(const MeshPlan *plan, MeshNodeId producer)
     return consumer;
 }
 
-static bool shared_normalizer(const MeshPlan *plan, const Node *consumer)
+static bool shared_normalizer(const MeshPlan *plan, const Node *consumer, MeshApiStatus *status)
 {
     if (consumer->fusion || consumer->ninputs != 2 || consumer->req.attr_count ||
         strcmp(consumer->req.operation_id, "distribution.expectation"))
@@ -37,7 +46,7 @@ static bool shared_normalizer(const MeshPlan *plan, const Node *consumer)
     const Node *producer = &plan->nodes[producer_id];
     return producer->used && !producer->input && mesh_api_certified_unit_mass(&producer->meta) &&
            !strcmp(producer->req.operation_id, "distribution.normalize") &&
-           !mesh_plan_single_consumer(plan, producer_id);
+           !mesh_plan_single_consumer(plan, producer_id, status) && *status == MESH_OK;
 }
 
 static bool exact_inputs(const MeshPlan *plan, const Node *node, MeshKind kind)
@@ -209,6 +218,9 @@ static bool form_fusion(const MeshPlan *plan, const Node *producer, const Node *
 MeshApiStatus mesh_plan_try_fusion(MeshPlan *plan, MeshNodeId producer_id, Node *consumer, bool *used_fusion,
                                    FusedRequest **retained)
 {
+    MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);
+    if (status != MESH_OK)
+        return status;
     MeshNodeId matched;
     const FusionKind kind = match_fusion(plan, consumer, &matched);
     if (kind == FUSION_NONE || matched != producer_id)
@@ -218,11 +230,11 @@ MeshApiStatus mesh_plan_try_fusion(MeshPlan *plan, MeshNodeId producer_id, Node 
     if (!form_fusion(plan, producer, consumer, kind, &replacement))
         return MESH_OK;
     MeshRequest copied;
-    MeshApiStatus status = mesh_plan_copy_request(plan->ctx, &replacement.request, &copied);
+    status = mesh_plan_copy_request(plan->ctx, &replacement.request, &copied);
     if (status != MESH_OK)
         return status;
     if (retained) {
-        status = mesh_api_charge(plan->ctx, sizeof(FusedRequest));
+        status = mesh_plan_charge_pass(plan->ctx, sizeof(FusedRequest));
         FusedRequest *entry = status == MESH_OK ? mesh_plan_alloc(plan->ctx, sizeof *entry, &status) : NULL;
         if (!entry) {
             mesh_plan_free_request(plan->ctx, &copied);
@@ -265,14 +277,14 @@ static const char *const fusion_skip_reasons[] = {
 /* Describe the surviving graph with its selected metadata. A skipped
  * alternative may have been rejected, pruned, or scored lower. */
 static FusionSkipReason fusion_skip_reason(const MeshPlan *plan, const Node *consumer, MeshNodeId producer_id,
-                                           FusionKind kind)
+                                           FusionKind kind, MeshApiStatus *status)
 {
     if (plan->policy.disable_fusion)
         return FUSION_SKIPPED_DISABLED;
     if (plan->policy.precision == MESH_PRECISION_IEEE64)
         return FUSION_SKIPPED_IEEE;
     const Node *producer = &plan->nodes[producer_id];
-    const bool single = mesh_plan_single_consumer(plan, producer_id) == consumer;
+    const bool single = mesh_plan_single_consumer(plan, producer_id, status) == consumer;
     const bool shared_mass = kind == FUSION_NORMALIZE_EXPECTATION && !single && !consumer->req.attr_count &&
                              mesh_api_certified_unit_mass(&producer->meta);
     if (!single && !shared_mass)
@@ -284,18 +296,18 @@ static FusionSkipReason fusion_skip_reason(const MeshPlan *plan, const Node *con
 }
 
 const char *mesh_plan_skipped_fusion(const MeshPlan *plan, const Node *node, MeshNodeId *producer,
-                                     const char **reason)
+                                     const char **reason, MeshApiStatus *status)
 {
     const FusionKind kind = match_fusion(plan, node, producer);
     if (kind == FUSION_NONE)
         return NULL;
-    *reason = fusion_skip_reasons[fusion_skip_reason(plan, node, *producer, kind)];
+    *reason = fusion_skip_reasons[fusion_skip_reason(plan, node, *producer, kind, status)];
     return fusion_patterns[kind].id;
 }
 
 /* A shared normalization stays live for its other consumers. Only the
  * expectation can switch to the certified-unit-mass route. */
-const char *mesh_plan_shared_fusion(const MeshPlan *plan, const Node *consumer)
+const char *mesh_plan_shared_fusion(const MeshPlan *plan, const Node *consumer, MeshApiStatus *status)
 {
-    return shared_normalizer(plan, consumer) ? fusion_patterns[FUSION_NORMALIZE_EXPECTATION].id : NULL;
+    return shared_normalizer(plan, consumer, status) ? fusion_patterns[FUSION_NORMALIZE_EXPECTATION].id : NULL;
 }

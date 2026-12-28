@@ -229,14 +229,22 @@ static const MeshBuiltinRoute routes[] = {
      MESH_PRECISION_EXACT,
      &mesh_structured_fields_module,
      false}};
-static const MeshBuiltinRoute *slice_route(MeshKind kind)
+static MeshApiStatus slice_route(MeshContext *c, MeshKind kind, const MeshBuiltinRoute **target)
 {
     const MeshNativeModule *module = kind == MESH_KIND_CP ? &mesh_separated_module : &mesh_tensor_module;
-    for (size_t i = 0; i < module->route_count; ++i)
+    for (size_t i = 0; i < module->route_count; ++i) {
+        if (mesh_api_v2(c)) {
+            MeshApiStatus s = mesh_api_charge(c, 1);
+            if (s != MESH_OK)
+                return s;
+        }
         if (!strcmp(module->routes[i].operation_id, "function.condition") &&
-            module->routes[i].inputs[0] == kind)
-            return &module->routes[i];
-    return NULL;
+            module->routes[i].inputs[0] == kind) {
+            *target = &module->routes[i];
+            return MESH_OK;
+        }
+    }
+    return MESH_INTERNAL;
 }
 static MeshApiStatus fields_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                   const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
@@ -248,8 +256,9 @@ static MeshApiStatus fields_probe(const MeshBuiltinRoute *r, const MeshMetadata 
     if (!strcmp(r->operation_id, "convert.field") || !strcmp(r->operation_id, "convert.function"))
         return mesh_field_wrapper_probe(r, in, req, out, bound);
     if (!strcmp(r->operation_id, "field.slice")) {
-        const MeshBuiltinRoute *sr = slice_route(in[0]->kind);
-        return sr ? sr->module->probe(sr, in, req, out, bound) : MESH_INTERNAL;
+        const MeshBuiltinRoute *sr;
+        MeshApiStatus s = slice_route(NULL, in[0]->kind, &sr);
+        return s == MESH_OK ? sr->module->probe(sr, in, req, out, bound) : s;
     }
     if (!strcmp(r->operation_id, "field.sample_points"))
         return mesh_field_sample_probe(r, in, req, out, bound);
@@ -272,8 +281,10 @@ static MeshApiStatus fields_run(MeshContext *c, const MeshBuiltinRoute *r, const
     if (!strcmp(r->operation_id, "convert.field") || !strcmp(r->operation_id, "convert.function"))
         return mesh_field_wrapper_run(c, r, in, req, out);
     if (!strcmp(r->operation_id, "field.slice")) {
-        const MeshBuiltinRoute *sr = slice_route(in[0]->meta.kind);
-        return sr ? sr->module->run(c, sr, in, req, out) : MESH_INTERNAL;
+        const MeshBuiltinRoute *sr;
+        mesh_api_work_stage(c, "field slice dispatch");
+        MeshApiStatus s = slice_route(c, in[0]->meta.kind, &sr);
+        return s == MESH_OK ? sr->module->run(c, sr, in, req, out) : s;
     }
     if (!strcmp(r->operation_id, "field.sample_points"))
         return mesh_field_sample_run(c, r, in, req, out);

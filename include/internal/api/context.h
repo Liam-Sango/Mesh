@@ -7,8 +7,35 @@
 
 #include <mesh/mesh.h>
 #include <mesh/core/core.h>
+#include "core/execution.h"
 
 typedef struct MeshExtensionRegistry MeshExtensionRegistry;
+
+/* Callers initialize scopes to zero and retain them until the matching close.
+ * Explicit scopes can nest; every close must be in reverse opening order. */
+typedef struct MeshWorkScope {
+    struct MeshWorkScope *parent;
+    size_t balance;
+    bool active;
+} MeshWorkScope;
+
+typedef struct MeshWorkLedger {
+    MeshContext *owner;
+    MeshWorkPolicy policy;
+    MeshWorkScope *scope;
+    MeshWorkScope kernel;
+    size_t reserved, peak_reserved, issued, released, largest_reservation, largest_phase, scoped, opaque;
+    size_t entry_work;
+    size_t operation_depth;
+    MeshApiStatus failure_code;
+    MeshResourceKind resource;
+    MeshNodeId node, failure_node;
+    const char *phase, *failure_phase;
+    size_t requested, remaining;
+    bool issued_overflow, released_overflow, broken_proof, running;
+    /* Optional benchmark trace of the order and sizes of successful debits. */
+    uint64_t *debit_fingerprint;
+} MeshWorkLedger;
 
 struct MeshContext {
     MeshExecution *execution;
@@ -42,9 +69,36 @@ MeshApiStatus mesh_api_from_core(MeshStatus status);
 MeshApiStatus mesh_api_alloc(MeshContext *ctx, size_t size, void **out);
 void mesh_api_free(MeshContext *ctx, void *data, size_t bytes);
 MeshApiStatus mesh_api_charge(MeshContext *ctx, size_t work);
+MeshApiStatus mesh_api_charge_opaque(MeshContext *ctx, size_t work);
+bool mesh_work_registered(const char *implementation_id);
+static inline bool mesh_api_v2(const MeshContext *ctx)
+{
+    return ctx != NULL && ctx->execution->facade_work_v2;
+}
+
+static inline bool mesh_api_incremental(const MeshContext *ctx)
+{
+    return mesh_api_v2(ctx) && ctx->execution->facade_ledger->policy == MESH_WORK_INCREMENTAL;
+}
+/* Only context creation and isolated accounting fixtures attach or detach a ledger.
+ * The caller owns storage and may detach only with no open scopes. */
+void mesh_api_work_enter(MeshContext *ctx);
+MeshApiStatus mesh_api_work_leave(MeshContext *ctx, MeshApiStatus status);
+size_t mesh_api_byte_work(size_t bytes);
+size_t mesh_api_work_available(const MeshContext *ctx);
+MeshApiStatus mesh_api_reserve_work(MeshContext *ctx, MeshWorkScope *scope, size_t work);
+void mesh_api_release_work(MeshContext *ctx, MeshWorkScope *scope);
+/* Phase must be static text or NULL. Set resource details only for definitive refusals. */
+void mesh_api_work_phase(MeshContext *ctx, MeshNodeId node, const char *phase);
+void mesh_api_work_stage(MeshContext *ctx, const char *phase);
+void mesh_api_resource_failure(MeshContext *ctx, MeshResourceKind resource,
+                              size_t requested, size_t remaining);
 MeshApiStatus mesh_api_begin_kernel(MeshContext *ctx, size_t work);
 void mesh_api_end_kernel(MeshContext *ctx);
-MeshApiStatus mesh_api_admit(const MeshContext *ctx, size_t work, size_t extra_bytes);
+MeshApiStatus mesh_api_check_admit(const MeshContext *ctx, size_t work, size_t extra_bytes);
+MeshApiStatus mesh_api_admit(MeshContext *ctx, size_t work, size_t extra_bytes);
+/* For routes whose smallest initial step is one metered event. */
+MeshApiStatus mesh_api_admit_phase(MeshContext *ctx, size_t work, size_t extra_bytes);
 MeshApiStatus mesh_api_emit(MeshContext *ctx, size_t bytes);
 MeshApiStatus mesh_api_fail(MeshContext *ctx, MeshApiStatus status, MeshNodeId node,
                             const char *operation, const char *implementation, const char *message);

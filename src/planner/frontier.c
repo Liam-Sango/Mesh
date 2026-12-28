@@ -31,63 +31,97 @@ typedef struct {
     size_t width, count, index, node_bytes;
 } PlanFrontier;
 
-static bool score_prefix(PlanFrontier *frontier, PlanScore *score)
+static MeshApiStatus score_prefix(PlanFrontier *frontier, PlanScore *score)
 {
     const MeshPlan *plan = frontier->plan;
     const Node *nodes = frontier->current;
     size_t *last = frontier->last, *released = frontier->released;
     for (size_t i = 0; i < plan->count; ++i) {
+        const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (status != MESH_OK)
+            return status;
         last[i] = i;
         released[i] = 0;
     }
     for (size_t i = 0; i < plan->count; ++i) {
+        const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (status != MESH_OK)
+            return status;
         const Node *node = &nodes[i];
         if (!node->used || node->input)
             continue;
+        const MeshApiStatus edges = mesh_plan_v2_charge(plan->ctx, node->ninputs);
+        if (edges != MESH_OK)
+            return edges;
         for (size_t j = 0; j < node->ninputs; ++j)
             last[node->inputs[j]] = i;
     }
+    const MeshApiStatus outputs = mesh_plan_v2_charge(plan->ctx, plan->noutputs);
+    if (outputs != MESH_OK)
+        return outputs;
     for (size_t i = 0; i < plan->noutputs; ++i)
         last[plan->outputs[i]] = plan->count;
 
     size_t live = 0;
     *score = (PlanScore){0};
     for (size_t i = 0; i <= frontier->index; ++i) {
+        const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);
+        if (status != MESH_OK)
+            return status;
         const Node *node = &nodes[i];
         if (!node->used || node->input)
             continue;
         size_t peak;
         if (!mesh_api_add_size(live, node->bound.live_bytes, &peak) ||
             !mesh_api_add_size(live, node->meta.retained_bytes, &live) ||
-            !mesh_api_add_size(score->work, node->bound.work, &score->work))
-            return false;
+            (!mesh_api_incremental(plan->ctx) &&
+             !mesh_api_add_size(score->work, node->bound.work, &score->work)))
+            return MESH_BUDGET;
         if (peak > score->peak)
             score->peak = peak;
         if (last[i] < plan->count &&
             !mesh_api_add_size(released[last[i]], node->meta.retained_bytes, &released[last[i]]))
-            return false;
+            return MESH_BUDGET;
         live -= released[i];
         if (node->output &&
             !mesh_api_add_size(score->output_bytes, node->meta.info.stored_bytes, &score->output_bytes))
-            return false;
+            return MESH_BUDGET;
+        const MeshApiStatus edges = mesh_plan_v2_charge(plan->ctx, node->ninputs);
+        if (edges != MESH_OK)
+            return edges;
         for (size_t j = 0; j < node->ninputs; ++j)
             if (!mesh_api_add_size(score->conversions, node->conversions[j].count, &score->conversions))
-                return false;
+                return MESH_BUDGET;
     }
-    return true;
+    return MESH_OK;
 }
 
-static bool state_better(PlanScore a, const Node *nodes, const PlanState *b, size_t through, bool memory)
+static bool state_better(PlanScore a, const Node *nodes, const PlanState *b, size_t through, bool memory, bool v2)
 {
     if (memory && a.peak != b->score.peak)
         return a.peak < b->score.peak;
-    if (a.work != b->score.work)
+    if (v2) {
+        size_t x = 0, y = 0;
+        bool known_x = true, known_y = true;
+        for (size_t i = 0; i <= through; ++i) {
+            size_t estimate;
+            if (known_x && nodes[i].route)
+                known_x = mesh_plan_predict(&nodes[i], &estimate) && mesh_api_add_size(x, estimate, &x);
+            if (known_y && b->nodes[i].route)
+                known_y = mesh_plan_predict(&b->nodes[i], &estimate) && mesh_api_add_size(y, estimate, &y);
+        }
+        if (known_x != known_y)
+            return known_x;
+        if (known_x && x != y)
+            return x < y;
+    }
+    if (!v2 && a.work != b->score.work)
         return a.work < b->score.work;
     if (a.peak != b->score.peak)
         return a.peak < b->score.peak;
-    if (a.output_bytes != b->score.output_bytes)
+    if (!v2 && a.output_bytes != b->score.output_bytes)
         return a.output_bytes < b->score.output_bytes;
-    if (a.conversions != b->score.conversions)
+    if (!v2 && a.conversions != b->score.conversions)
         return a.conversions < b->score.conversions;
     for (size_t i = 0; i <= through; ++i) {
         const MeshBuiltinRoute *left = nodes[i].route, *right = b->nodes[i].route;
@@ -105,13 +139,37 @@ static bool state_better(PlanScore a, const Node *nodes, const PlanState *b, siz
 
 /* Only merge alternatives whose live values present the same metadata to future consumers. Dead
  * intermediates cannot affect later route selection. */
-static bool same_frontier(const PlanFrontier *frontier, const Node *other)
+static bool same_frontier(const PlanFrontier *frontier, const Node *other, bool v2,
+                          MeshApiStatus *status)
 {
     for (size_t i = 0; i < frontier->plan->count; ++i) {
+        *status = mesh_plan_v2_charge(frontier->plan->ctx, 1);
+        if (*status != MESH_OK)
+            return false;
         const Node *left = &frontier->current[i], *right = &other[i];
         if (left->used != right->used || left->fusion != right->fusion || left->ninputs != right->ninputs ||
             memcmp(left->inputs, right->inputs, left->ninputs * sizeof(MeshNodeId)) != 0)
             return false;
+        /* Require matching route semantics before comparing visible metadata. */
+        if (v2 && i <= frontier->index &&
+            (left->route != right->route ||
+             (left->route && mesh_plan_compare_implementations(left, right) != 0)))
+            return false;
+        if (v2 && i <= frontier->index && left->route) {
+            if (left->work_overflow != right->work_overflow)
+                return false;
+            for (size_t j = 0; j < left->ninputs; ++j) {
+                *status = mesh_api_charge(frontier->plan->ctx, 1);
+                if (*status != MESH_OK)
+                    return false;
+                const Conversion *a = &left->conversions[j], *b = &right->conversions[j];
+                if (a->count != b->count || a->work_overflow != b->work_overflow ||
+                    a->bound.work != b->bound.work ||
+                    a->bound.live_bytes != b->bound.live_bytes ||
+                    (a->count && !mesh_api_same_metadata(&a->meta, &b->meta)))
+                    return false;
+            }
+        }
         if (i <= frontier->index && left->used && frontier->last[i] > frontier->index &&
             !mesh_api_same_metadata(&left->meta, &right->meta))
             return false;
@@ -123,39 +181,52 @@ static MeshApiStatus consider_state(void *search, const Node *option)
 {
     PlanFrontier *frontier = search;
     MeshPlan *plan = frontier->plan;
-    size_t work, checks;
-    if (!mesh_api_mul_size(frontier->count + 1, 2, &checks) ||
-        !mesh_api_mul_size(frontier->node_bytes, checks, &work))
-        return MESH_BUDGET;
-    const MeshApiStatus status = mesh_api_charge(plan->ctx, work);
-    if (status != MESH_OK)
-        return status;
+    const bool v2 = mesh_api_v2(plan->ctx);
+    MeshApiStatus status;
+    if (!v2) {
+        size_t work, checks;
+        if (!mesh_api_mul_size(frontier->count + 1, 2, &checks) ||
+            !mesh_api_mul_size(frontier->node_bytes, checks, &work))
+            return MESH_BUDGET;
+        status = mesh_api_charge(plan->ctx, work);
+        if (status != MESH_OK)
+            return status;
+    }
 
     Node *node = &frontier->current[frontier->index];
     const Node original = *node;
     *node = *option;
     PlanScore score;
-    if (!score_prefix(frontier, &score)) {
-        *node = original;
-        return MESH_BUDGET;
-    }
+    status = score_prefix(frontier, &score);
+    if (status != MESH_OK)
+        goto restore;
     const bool memory = plan->policy.prefer_memory;
     size_t worst = 0, slot = frontier->count;
     for (size_t i = 0; i < frontier->count; ++i) {
         const PlanState *previous = &frontier->next[i];
-        if (same_frontier(frontier, previous->nodes)) {
+        if (same_frontier(frontier, previous->nodes, v2, &status) &&
+            (!v2 || (score.work == previous->score.work && score.peak == previous->score.peak &&
+                     score.output_bytes == previous->score.output_bytes))) {
             slot = i;
             break;
         }
+        if (status != MESH_OK)
+            goto restore;
         const PlanState *lower = &frontier->next[worst];
-        if (state_better(lower->score, lower->nodes, previous, frontier->index, memory))
+        if (state_better(lower->score, lower->nodes, previous, frontier->index, memory, v2))
             worst = i;
     }
-    if (slot == frontier->width)
+    if (slot == frontier->width) {
+        plan->search_truncated = true;
         slot = worst;
+    }
     PlanState *selected = &frontier->next[slot];
     if (slot == frontier->count ||
-        state_better(score, frontier->current, selected, frontier->index, memory)) {
+        state_better(score, frontier->current, selected, frontier->index, memory, v2)) {
+        status = mesh_plan_v2_charge(plan->ctx, mesh_api_byte_work(frontier->node_bytes) +
+                                                 (frontier->index + 1) * 2);
+        if (status != MESH_OK)
+            goto restore;
         release_state_paths(plan->ctx, selected);
         selected->score = score;
         memcpy(selected->nodes, frontier->current, frontier->node_bytes);
@@ -165,8 +236,9 @@ static MeshApiStatus consider_state(void *search, const Node *option)
         if (slot == frontier->count)
             ++frontier->count;
     }
+restore:
     *node = original;
-    return MESH_OK;
+    return status;
 }
 
 MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const *inputs, size_t width,
@@ -186,7 +258,7 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
     FusedRequest *retained = NULL;
     if (!aux)
         goto done;
-    status = mesh_api_charge(ctx, all_states);
+    status = mesh_plan_charge_pass(ctx, all_states);
     if (status != MESH_OK)
         goto done;
     for (size_t i = 0; i < slots; ++i)
@@ -199,14 +271,23 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
                              .last = aux,
                              .released = aux + plan->count,
                              .node_bytes = node_bytes};
+    status = mesh_plan_v2_charge(ctx, mesh_api_byte_work(node_bytes));
+    if (status != MESH_OK)
+        goto done;
     memcpy(current[0].nodes, plan->nodes, node_bytes);
     size_t count = 1;
     for (size_t i = 0; i < plan->count; ++i) {
+        status = mesh_plan_v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            goto done;
         frontier.index = i;
         frontier.count = 0;
         const char *reason = "unsupported";
         MeshApiStatus rejection = MESH_NO_ROUTE;
         for (size_t j = 0; j < count; ++j) {
+            status = mesh_plan_v2_charge(ctx, 1);
+            if (status != MESH_OK)
+                goto done;
             frontier.current = current[j].nodes;
             Node *node = &frontier.current[i];
             if (node->used && node->input)
@@ -214,7 +295,10 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
             if (fuse && node->used && !node->input) {
                 MeshPlan variant = *plan;
                 variant.nodes = frontier.current;
-                Node *consumer = mesh_plan_single_consumer(&variant, (MeshNodeId)i);
+                status = MESH_OK;
+                Node *consumer = mesh_plan_single_consumer(&variant, (MeshNodeId)i, &status);
+                if (status != MESH_OK)
+                    goto done;
                 if (consumer) {
                     const Node original = *consumer;
                     status = mesh_plan_try_fusion(&variant, (MeshNodeId)i, consumer, used_fusion, &retained);
@@ -244,7 +328,10 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
             if (fuse) {
                 MeshPlan variant = *plan;
                 variant.nodes = frontier.current;
-                const char *pattern = mesh_plan_shared_fusion(&variant, node);
+                status = MESH_OK;
+                const char *pattern = mesh_plan_shared_fusion(&variant, node, &status);
+                if (status != MESH_OK)
+                    goto done;
                 if (pattern) {
                     const Node original = *node;
                     node->req.operation_id = MESH_UNIT_MASS_EXPECTATION;
@@ -253,13 +340,13 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
                     status = mesh_plan_select_route(plan, node, frontier.current, &policy, NULL,
                                                     &why, consider_state, &frontier);
                     *node = original;
-                    if (status == MESH_NOMEM)
+                    if (status == MESH_NOMEM || (mesh_api_v2(ctx) && status == MESH_INTERNAL))
                         goto done;
                 }
             }
             status = mesh_plan_select_route(plan, node, frontier.current, &policy, NULL, &why,
                                             consider_state, &frontier);
-            if (status == MESH_NOMEM)
+            if (status == MESH_NOMEM || (mesh_api_v2(ctx) && status == MESH_INTERNAL))
                 goto done;
             if (status != MESH_OK && (j == 0 || status != MESH_NO_ROUTE || !strcmp(why, "search_limit"))) {
                 rejection = status;
@@ -267,6 +354,12 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
             }
         }
         if (!frontier.count) {
+            if (mesh_api_v2(ctx) && plan->search_truncated &&
+                (rejection == MESH_NO_ROUTE || rejection == MESH_GUARANTEE)) {
+                mesh_api_resource_failure(ctx, MESH_RESOURCE_SEARCH, 1, 0);
+                rejection = MESH_NO_ROUTE;
+                reason = "search_limit";
+            }
             status =
                 mesh_api_fail(ctx, rejection, (MeshNodeId)i, plan->nodes[i].req.operation_id, NULL, reason);
             goto done;
@@ -279,29 +372,79 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
         count = frontier.count;
     }
 
+    const bool v2 = mesh_api_v2(ctx);
+    if (v2) {
+        mesh_api_work_phase(ctx, UINT32_MAX, "plan_selection");
+        size_t visits;
+        if (!mesh_api_add_size(plan->count, plan->noutputs, &visits) ||
+            !mesh_api_mul_size(visits, count, &visits)) {
+            status = MESH_BUDGET;
+            goto done;
+        }
+        status = mesh_api_charge(ctx, visits);
+        if (status != MESH_OK)
+            goto done;
+    }
     const MeshAccounting usage = mesh_context_usage(ctx);
-    const size_t remaining_work = ctx->config.budget.work_units - usage.charged_work;
+    const bool incremental = mesh_api_incremental(ctx);
+    const size_t remaining_work = v2 ? mesh_api_work_available(ctx)
+                                     : ctx->config.budget.work_units - usage.charged_work;
     const size_t resident = usage.live_bytes - all_nodes - all_states - aux_bytes;
     const size_t remaining_live = ctx->config.budget.live_bytes - resident;
     const PlanState *best = NULL;
+    MeshResourceKind refused = MESH_RESOURCE_ARITHMETIC_RANGE;
+    size_t requested = 0, available = 0;
     for (size_t i = 0; i < count; ++i) {
         const PlanScore score = current[i].score;
         MeshApiBound overhead;
-        if (!mesh_plan_overhead(plan, current[i].nodes, &overhead) || overhead.work > remaining_work ||
-            score.work > remaining_work - overhead.work || overhead.live_bytes > remaining_live ||
-            score.peak > remaining_live - overhead.live_bytes)
+        size_t work, live;
+        if (!mesh_plan_overhead(plan, current[i].nodes, &overhead) ||
+            !mesh_api_add_size(overhead.live_bytes, score.peak, &live) ||
+            !mesh_api_add_size(overhead.work, score.work, &work))
             continue;
-        if (!best || state_better(score, current[i].nodes, best, plan->count - 1, plan->policy.prefer_memory))
+        /* Compilation still visits each output and recomputes overhead
+         * after selection. Leave capacity for those events and the run. */
+        if (v2) {
+            size_t pending;
+            if (!mesh_api_add_size(plan->count, plan->noutputs, &pending) ||
+                !mesh_api_add_size(pending, plan->noutputs, &pending) ||
+                (incremental && !mesh_api_add_size(pending, plan->count, &pending)) ||
+                !mesh_api_add_size(pending, incremental ? 1 : work, &work))
+                continue;
+        }
+        if (live > remaining_live || work > remaining_work) {
+            const bool memory = live > remaining_live;
+            refused = memory ? MESH_RESOURCE_LIVE_MEMORY : MESH_RESOURCE_WORK;
+            requested = memory ? live : work;
+            available = memory ? remaining_live : remaining_work;
+            continue;
+        }
+        if (!best || state_better(score, current[i].nodes, best, plan->count - 1, plan->policy.prefer_memory, v2))
             best = &current[i];
     }
     if (!best) {
-        status = MESH_BUDGET;
+        if (v2) {
+            if (plan->search_truncated)
+                mesh_api_resource_failure(ctx, MESH_RESOURCE_SEARCH, 1, 0);
+            else
+                mesh_api_resource_failure(ctx, refused, requested, available);
+        }
+        status = plan->search_truncated && v2
+                     ? mesh_api_fail(ctx, MESH_NO_ROUTE, UINT32_MAX, NULL, NULL, "search_limit")
+                     : MESH_BUDGET;
         goto done;
     }
     plan->work = best->score.work;
     plan->peak = best->score.peak;
     for (size_t i = 0; i < plan->count; ++i) {
         const Node *selected = &best->nodes[i];
+        if (incremental) {
+            status = mesh_plan_v2_charge(ctx, 1);
+            if (status != MESH_OK)
+                goto done;
+            if (selected->used && !selected->input)
+                (void)mesh_plan_sum_node_work(plan, selected);
+        }
         /* Candidates borrow request storage while competing. Preserve the original owner or copy the
          * chosen rewrite before releasing the temporary fusion list. */
         MeshRequest owned = plan->nodes[i].req;

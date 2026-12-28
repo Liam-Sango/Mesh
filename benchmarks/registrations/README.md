@@ -292,3 +292,57 @@ python3 benchmarks/inventory/catalogue.py --registry-dump build/pins-cmake/mesh_
 Build `mesh_registry_dump` first if needed. The inventory check rejects a
 filtered report as evidence of complete coverage. The dedicated comparison
 tests exercise selection, refusal, corruption and capture reuse.
+
+## Experimental work accounting
+
+The default capture uses v1. For v2, run both policies on the same build.
+The prepared-call process obtains the original oracle under v1 and replays
+the same handles with an isolated development ledger. It resets counters
+between trials and restores the original context. Setup and verification
+costs are outside the prepared call.
+
+```sh
+python3 -m benchmarks.registrations.work_contracts > build/pins/contracts.json
+for policy in guaranteed incremental
+do
+    python3 benchmarks/run.py --registrations --work-policy "$policy" \
+        --binary build/pins/benchmarks/mesh_benchmark --json "build/pins/$policy.json"
+    python3 benchmarks/registrations/resources.py "build/pins/$policy.json" \
+        --require-complete --json "build/pins/$policy-resources.json"
+done
+python3 benchmarks/registrations/lifecycle.py build/pins/benchmarks --json build/pins/life.json
+python3 -m benchmarks.registrations.work_contracts --evidence build/pins > build/pins/observations.json
+```
+
+The separate lifecycle run repeats each scale grid using the public v2
+creation API. It records cumulative usage across creation,
+imports, calls, observation and teardown. A context may serve multiple
+registrations. Attribute its total to the grid. These totals do not provide
+isolated application costs for each oracle. Failed grid processes remain
+in the report and make the command fail.
+
+In prepared reports, `work_admission.work_limit` is the adjacent passing
+threshold for the pinned replay. `success.work_units` is consumption.
+`largest_phase` tracks the largest accepted debit or indivisible kernel
+reservation. `peak_reserved` includes the enclosing guaranteed reservation.
+`released_units` excludes transfers between parent and child scopes.
+Isolated work, memory and output trials preserve the reason for refusal.
+
+A debit fingerprint identifies the sequence of charged amounts in the
+instrumented trials. The timing pass omits this tracing. Equal amounts
+alone cannot prove identical mathematical events. Operand fingerprints
+use canonical text exports where supported. A null entry marks an
+unavailable export. An exported summary can omit payload details. Keep
+the fixture generator and independent oracle with the report.
+
+Use `--accounting-review` with `compare_pins.py` for four or more
+chronological pairs with alternating order (AB, BA, AB, BA). The threshold
+is 15 percent. Keep each comparison within one model and policy. Clock
+floor and unconfirmed slowdowns prevent a conclusive pass.
+
+The evidence command joins each prepared case to its registration and
+records the three application call deltas from the matching grid program.
+It checks executable hashes, policy coverage, fixture identities, budgets
+and context balances. The two sets of measurements have different scopes.
+Do not add their charges together. A matching shape with unavailable
+operand exports leaves payload identity unverified.

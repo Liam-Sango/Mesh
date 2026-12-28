@@ -117,6 +117,8 @@ MeshApiStatus mesh_symbolic_bernoulli_term(MeshContext *ctx, size_t axes, const 
     MeshNum product = {0};
     MeshApiStatus status = mesh_num_copy(ctx, coefficient, &product);
     for (size_t i = 0; status == MESH_OK && i < axes; ++i) {
+        if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 5)) != MESH_OK)
+            break;
         if (!((support[i / 64] >> (i % 64)) & 1u))
             continue;
         MeshNum num = {0}, den = {0}, probability = {0}, next = {0};

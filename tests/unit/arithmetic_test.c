@@ -775,6 +775,119 @@ static void test_bit_imports(MeshContext *ctx)
     }
 }
 
+static void check_v2_interval_import(void)
+{
+    MeshContextConfigV2 config = {
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION,
+        .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2,
+        .work_policy = MESH_WORK_INCREMENTAL,
+        .work_limit = SIZE_MAX,
+    };
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    const MeshAccounting before = mesh_context_usage(ctx);
+    const MeshInterval inputs[] = {{NAN, 1}, {0, NAN}, {2, 1}, {0, 1}};
+    size_t charges[4], header = 0;
+    for (size_t i = 0; i < 4; ++i) {
+        MeshValue *out = NULL;
+        const MeshApiStatus status =
+            mesh_value_import(ctx, "scalar.interval@1", inputs + i, sizeof *inputs, &out);
+        charges[i] = mesh_context_work_diagnostic_v2(ctx).charged_delta;
+        assert(status == (i == 3 ? MESH_OK : MESH_INVALID));
+        assert((out != NULL) == (i == 3));
+        if (out)
+            header = mesh_context_usage(ctx).live_bytes - before.live_bytes;
+        mesh_value_release(out);
+    }
+    /* Lower endpoint, upper endpoint, order, then the four floating-point
+     * environment checks, one handle allocation and its initialization pass. */
+    assert(charges[1] == charges[0] + 1);
+    assert(charges[2] == charges[1] + 1);
+    assert(header && charges[3] == charges[2] + 5 + (header + 3) / 4);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+
+    for (size_t limit = charges[0] - 1; limit <= charges[3]; ++limit) {
+        config.work_limit = before.charged_work + limit;
+        assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+        MeshValue *out = NULL;
+        const MeshApiStatus status =
+            mesh_value_import(ctx, "scalar.interval@1", inputs + 3, sizeof *inputs, &out);
+        const MeshWorkDiagnosticV2 diag = mesh_context_work_diagnostic_v2(ctx);
+        assert(!diag.reserved_work && !diag.broken_proof);
+        if (limit == charges[3]) {
+            assert(status == MESH_OK && out != NULL && diag.charged_delta == limit);
+            mesh_value_release(out);
+        } else {
+            assert(status == MESH_BUDGET && out == NULL && diag.resource == MESH_RESOURCE_WORK);
+            assert(diag.charged_delta <= limit && diag.requested > diag.remaining);
+        }
+        assert(mesh_context_usage(ctx).live_bytes == before.live_bytes);
+        assert(mesh_context_destroy(ctx) == MESH_OK);
+    }
+
+    config.work_limit = SIZE_MAX;
+    config.config.budget.max_coefficient_bits = 64;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    const uint32_t limbs[] = {0, 0, 1};
+    const MeshNumberInput wide = {.numerator = {1, 3, limbs}};
+    MeshValue *out = NULL;
+    assert(mesh_value_import(ctx, "scalar.bigint@1", &wide, sizeof wide, &out) == MESH_BUDGET);
+    const MeshWorkDiagnosticV2 diag = mesh_context_work_diagnostic_v2(ctx);
+    assert(out == NULL && diag.resource == MESH_RESOURCE_COEFFICIENT_WIDTH);
+    assert(diag.requested == 65 && diag.remaining == 64);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
+static void check_v2_short_reduction(void)
+{
+    const uint64_t a = UINT64_C(12200160415121876738);
+    const uint64_t fib = UINT64_C(7540113804746346429);
+    const uint32_t num[] = {(uint32_t)a, (uint32_t)(a >> 32)};
+    size_t charge[2] = {0}, creation_work = 0;
+    for (size_t run = 0; run < 4; ++run) {
+        const uint64_t b = run == 0 ? a - 1 : fib;
+        const uint32_t den[] = {(uint32_t)b, (uint32_t)(b >> 32)};
+        const MeshNumberInput input = {.numerator = {-1, 2, num}, .denominator = {1, 2, den}};
+        MeshContextConfigV2 config = {
+            .version = MESH_CONTEXT_CONFIG_V2_VERSION,
+            .config = mesh_config_default(),
+            .work_model = MESH_WORK_MODEL_V2,
+            .work_policy = MESH_WORK_INCREMENTAL,
+            .work_limit = SIZE_MAX,
+        };
+        if (run >= 2)
+            config.work_limit = creation_work + charge[1] - (run == 3);
+        MeshContext *ctx = NULL;
+        assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+        const MeshAccounting before = mesh_context_usage(ctx);
+        if (run == 0)
+            creation_work = before.charged_work;
+        assert(before.charged_work == creation_work);
+        MeshValue *value = NULL;
+        const MeshApiStatus status =
+            mesh_value_import(ctx, "scalar.rational@1", &input, sizeof input, &value);
+        const MeshAccounting after = mesh_context_usage(ctx);
+        const MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
+        assert(diagnostic.charged_delta == after.charged_work - before.charged_work);
+        assert(diagnostic.reserved_work == 0);
+        if (run < 2)
+            charge[run] = diagnostic.charged_delta;
+        if (run == 3) {
+            assert(status == MESH_BUDGET && value == NULL);
+            assert(diagnostic.resource == MESH_RESOURCE_WORK);
+        } else {
+            assert(status == MESH_OK && value != NULL);
+            mesh_value_release(value);
+        }
+        assert(mesh_context_usage(ctx).live_bytes == before.live_bytes);
+        assert(mesh_context_destroy(ctx) == MESH_OK);
+    }
+    /* The Fibonacci pair takes 91 remainders. The consecutive pair takes two.
+     * Both imports perform the same remaining work and keep two limbs per operand. */
+    assert(charge[1] - charge[0] == 2 * (91 - 2));
+}
+
 static void test_unsigned_vector_import(void)
 {
     for (size_t short_cap = 0; short_cap < 2; ++short_cap) {
@@ -818,6 +931,8 @@ int main(void)
     test_counts(ctx);
     test_scalars(ctx);
     check_short_reduction();
+    check_v2_short_reduction();
+    check_v2_interval_import();
     test_bit_imports(ctx);
     check_integral_promotions(ctx);
     check_interval_promotions(ctx);

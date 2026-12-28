@@ -122,7 +122,11 @@ def main():
     parser.add_argument("--json", type=Path, metavar="FILE")
     parser.add_argument("--time-cap-ns", type=int, help="registration completion deadline per call")
     parser.add_argument("--output-cap", type=int, help="per-registration emitted bytes")
+    parser.add_argument("--work-policy", choices=("guaranteed", "incremental"),
+                        help="replay prepared registration calls under mesh.work.v2")
     args = parser.parse_args()
+    if args.work_policy and args.mode != "registrations":
+        parser.error("--work-policy requires --registrations")
     if args.mode == "registrations":
         from registrations.report import run
         if args.specialist == "CORE":

@@ -128,6 +128,9 @@ static MeshApiStatus differentiate(MeshContext *ctx, const MeshNum *rows, size_t
     MeshNum one = {0}, zero = {0};
     MeshApiStatus s = mesh_num_i64(ctx, Q, 1, &one);
     for (size_t at = 0; s == MESH_OK && at < length; at += stride) {
+        s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            break;
         const MeshNum *row = rows + at;
         int64_t index;
         if (mesh_num_get_i64(Q, row, &index) != MESH_OK || index < 0 || (uint64_t)index >= n) {
@@ -138,9 +141,14 @@ static MeshApiStatus differentiate(MeshContext *ctx, const MeshNum *rows, size_t
         /* The final seed is (0,v). The others are the state basis. */
         for (size_t k = 0; s == MESH_OK && k <= n; ++k) {
             MeshNum product = {0}, change = {0};
-            s = mesh_num_copy(ctx, row + 1, &product);
+            s = dense_visit(ctx, 1);
+            if (s == MESH_OK)
+                s = mesh_num_copy(ctx, row + 1, &product);
             size_t left = degree;
             for (size_t j = 0; s == MESH_OK && j < vars; ++j) {
+                s = dense_visit(ctx, 1);
+                if (s != MESH_OK)
+                    break;
                 int64_t e;
                 if (mesh_num_get_i64(Q, row + 2 + j, &e) != MESH_OK || e < 0 || (uint64_t)e > left) {
                     s = MESH_INVALID;
@@ -163,9 +171,11 @@ static MeshApiStatus differentiate(MeshContext *ctx, const MeshNum *rows, size_t
         }
     }
     mesh_num_clear(ctx, &one);
-    for (size_t i = 0; s == MESH_OK && i < n; ++i)
-        if (!mesh_num_is_zero(Q, residual + i))
+    for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+        s = dense_visit(ctx, 2);
+        if (s == MESH_OK && !mesh_num_is_zero(Q, residual + i))
             s = MESH_GUARANTEE;
+    }
     return s;
 }
 
@@ -177,7 +187,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshApiBound bound;
     MeshApiStatus s = probe(route, in, req, &meta, &bound);
     if (s == MESH_OK)
-        s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
+        s = mesh_api_admit_phase(ctx, bound.work, bound.live_bytes);
     if (s != MESH_OK)
         return s;
     const size_t length = in[0]->layout[MESH_VECTOR_LENGTH], n = in[1]->layout[MESH_VECTOR_LENGTH];
@@ -186,7 +196,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     const MeshNum *data[3];
     /* Charge every exponent scan, including skipped zero powers. The probe
      * bounds these products through the step and scratch-cell counts. */
-    s = mesh_api_charge(ctx, bytes + length * (n + 2) + n + 2 * p);
+    mesh_api_work_stage(ctx, "implicit input validation");
+    s = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, bytes + length * (n + 2) + n + 2 * p);
     for (size_t i = 0; s == MESH_OK && i < 3; ++i)
         s = dense_entries(inputs[i], data + i);
     void *storage = NULL;
@@ -194,6 +205,13 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = mesh_api_alloc(ctx, bytes, &storage);
     if (s != MESH_OK)
         return s;
+    /* The initialized scratch array is cleared on every later exit. */
+    s = dense_visit(ctx, mesh_api_byte_work(bytes) + cells);
+    if (s != MESH_OK) {
+        mesh_api_free(ctx, storage, bytes);
+        return s;
+    }
+    mesh_api_work_stage(ctx, "implicit differentiation");
     MeshNum *jac = memset(storage, 0, bytes), *rhs = jac + n * n;
     MeshNum *matrix = rhs + n, *residual = matrix + n * n;
     s = differentiate(ctx, data[0], length, (size_t)req->attrs[0].as.u64, data[1], n, data[2], p,
@@ -203,21 +221,37 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     uint64_t *ids;
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, &meta, &result, &ids, &x);
-    for (size_t i = 0; s == MESH_OK && i < n * n; ++i)
-        s = mesh_num_copy(ctx, jac + i, matrix + i);
+    for (size_t i = 0; s == MESH_OK && i < n * n; ++i) {
+        s = dense_visit(ctx, 1);
+        if (s == MESH_OK)
+            s = mesh_num_copy(ctx, jac + i, matrix + i);
+    }
     for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+        s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            break;
         ids[i] = i;
         s = mesh_num_neg(ctx, Q, rhs + i, x + i);
     }
-    if (s == MESH_OK)
+    if (s == MESH_OK) {
+        mesh_api_work_stage(ctx, "implicit elimination");
         s = mesh_structured_numeric_small_solve(ctx, Q, matrix, x, n);
+    }
+    if (s == MESH_OK)
+        mesh_api_work_stage(ctx, "implicit residual validation");
     for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-        s = dense_dot(ctx, n, jac + i * n, 1, x, 1, residual + i);
+        s = dense_visit(ctx, 1);
+        if (s == MESH_OK)
+            s = dense_dot(ctx, n, jac + i * n, 1, x, 1, residual + i);
         if (s == MESH_OK)
             s = mesh_expression_accumulate(ctx, Q, residual + i, rhs + i);
+        if (s == MESH_OK)
+            s = dense_visit(ctx, 1);
         if (s == MESH_OK && !mesh_num_is_zero(Q, residual + i))
             s = MESH_GUARANTEE;
     }
+    if (s == MESH_OK)
+        s = dense_visit(ctx, 2 * n);
     dense_clear(ctx, jac, cells);
     mesh_api_free(ctx, storage, bytes);
     if (s != MESH_OK)

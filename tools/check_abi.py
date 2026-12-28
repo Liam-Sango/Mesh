@@ -61,6 +61,8 @@ def main():
     parser.add_argument('--cc')
     parser.add_argument('--cxx')
     parser.add_argument('--shared', action='store_true')
+    parser.add_argument('--gcc-asan', action='store_true',
+                        help='recognize GCC ASan ODR indicators for exported objects on ELF')
     args = parser.parse_args()
     _, contracts = public_inventory()
     source = linkage_source(contracts)
@@ -71,6 +73,13 @@ def main():
     if args.library:
         actual = exports(args.library, args.mode, args.tool)
         expected = set(contracts)
+        if args.gcc_asan and args.mode == 'elf':
+            # GCC emits a companion byte for each instrumented global. Only
+            # accept companions of present, public data objects in this build.
+            listing = subprocess.check_output(
+                [args.tool, '-D', '--defined-only', '--extern-only', str(args.library)], text=True)
+            objects = set(re.findall(r'^[0-9a-fA-F]+ [BDR] (\S+)$', listing, re.M))
+            actual -= {'__odr_asan.' + name for name in expected & objects}
         if actual != expected:
             parser.error(f'Missing exports {sorted(expected - actual)}, unexpected {sorted(actual - expected)}')
         print(f'Exactly {len(actual)} public symbols exported')

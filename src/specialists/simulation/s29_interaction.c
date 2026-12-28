@@ -48,9 +48,18 @@ static void *allocate_array(MeshContext *ctx, size_t count, size_t width, MeshAp
         return NULL;
     }
     void *out = NULL;
-    *status = mesh_api_charge(ctx, bytes);
+    const bool v2 = mesh_api_v2(ctx);
+    if (!v2)
+        *status = mesh_api_charge(ctx, bytes);
     if (*status == MESH_OK)
         *status = mesh_api_alloc(ctx, bytes, &out);
+    if (*status == MESH_OK && v2) {
+        *status = mesh_api_charge(ctx, mesh_api_byte_work(bytes));
+        if (*status != MESH_OK) {
+            mesh_api_free(ctx, out, bytes);
+            return NULL;
+        }
+    }
     if (*status == MESH_OK)
         memset(out, 0, bytes);
     return out;
@@ -118,10 +127,17 @@ static MeshApiStatus import_family(MeshContext *ctx, const MeshNilpotentFamilyIn
         return status;
     Layered *data = value->data.native.payload;
     data->offsets = allocate_array(ctx, n + 1, sizeof *data->offsets, &status);
+    /* Acquire the cleanup visits before either array becomes reachable. */
+    if (status == MESH_OK && mesh_api_v2(ctx))
+        status = mesh_api_charge(ctx, n);
     data->forcing = allocate_array(ctx, n, sizeof *data->forcing, &status);
+    if (status == MESH_OK && mesh_api_v2(ctx))
+        status = mesh_api_charge(ctx, spec->edge_count);
     data->edges = allocate_array(ctx, spec->edge_count, sizeof *data->edges, &status);
     size_t e = 0, bits = 0, heap = 0;
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
+        if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+            break;
         if (spec->layers[i] > spec->max_depth || (i && spec->layers[i - 1] > spec->layers[i])) {
             status = MESH_INVALID;
             break;
@@ -136,6 +152,8 @@ static MeshApiStatus import_family(MeshContext *ctx, const MeshNilpotentFamilyIn
         if (!mesh_api_add_size(heap, mesh_num_heap_bytes(&data->forcing[i]), &heap))
             status = MESH_BUDGET;
         while (status == MESH_OK && e < spec->edge_count && spec->edges[e].row == i) {
+            if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+                break;
             const MeshNilpotentEdgeInput *source = &spec->edges[e];
             if (source->col >= n || source->col <= i || source->variable >= spec->variable_count ||
                 spec->layers[source->col] <= spec->layers[i]) {
@@ -160,9 +178,13 @@ static MeshApiStatus import_family(MeshContext *ctx, const MeshNilpotentFamilyIn
         size_t *counts = allocate_array(ctx, n, sizeof *counts, &status);
         if (status == MESH_OK) {
             size_t max_paths = 0;
-            for (size_t i = n; i-- > 0;) {
+            for (size_t i = n; status == MESH_OK && i-- > 0;) {
+                if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+                    break;
                 counts[i] = !mesh_num_is_zero(d, &data->forcing[i]);
                 for (size_t j = data->offsets[i]; j < data->offsets[i + 1]; ++j) {
+                    if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 2)) != MESH_OK)
+                        break;
                     const size_t paths = counts[data->edges[j].col];
                     if (!mesh_api_add_size(counts[i], paths, &counts[i]))
                         counts[i] = SIZE_MAX;
@@ -270,6 +292,8 @@ static MeshApiStatus response_meta(const MeshMetadata *in, MeshMetadata *out, Me
         !mesh_api_add_size(scratch, out->retained_bytes, &scratch) ||
         !mesh_api_add_size(scratch, mask_size, &scratch))
         return MESH_BUDGET;
+    /* The published polynomial includes its owned arrays in stored_bytes. */
+    out->info.stored_bytes = out->retained_bytes - sizeof(MeshValue);
     *bound = (MeshApiBound){work, scratch};
     return MESH_OK;
 }
@@ -279,9 +303,12 @@ static const uint64_t *support_at(const PolynomialVector *vector, size_t i, size
     return words ? vector->supports + i * words : NULL;
 }
 
-static int compare_support(const uint64_t *a, const uint64_t *b, size_t words)
+static int compare_support(MeshContext *ctx, const uint64_t *a, const uint64_t *b, size_t words,
+                           MeshApiStatus *status)
 {
     while (words) {
+        if (mesh_api_v2(ctx) && (*status = mesh_api_charge(ctx, 2)) != MESH_OK)
+            return 0;
         --words;
         if (a[words] != b[words])
             return a[words] < b[words] ? -1 : 1;
@@ -299,7 +326,12 @@ static MeshApiStatus insert(MeshContext *ctx, MeshDomain domain, PolynomialVecto
     size_t index = 0;
     int order = -1;
     for (; index < count; ++index) {
-        order = compare_support(support_at(vector, base + index, words), support, words);
+        MeshApiStatus status = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;
+        if (status != MESH_OK)
+            return status;
+        order = compare_support(ctx, support_at(vector, base + index, words), support, words, &status);
+        if (status != MESH_OK)
+            return status;
         if (order >= 0)
             break;
     }
@@ -314,6 +346,12 @@ static MeshApiStatus insert(MeshContext *ctx, MeshDomain domain, PolynomialVecto
         if (mesh_num_is_zero(domain, &merged)) {
             mesh_num_clear(ctx, &merged);
             const size_t rest = count - index - 1;
+            if (mesh_api_v2(ctx)) {
+                status = mesh_api_charge(ctx, mesh_api_byte_work(rest * words * sizeof(uint64_t)) +
+                                               mesh_api_byte_work(rest * sizeof(MeshNum)));
+                if (status != MESH_OK)
+                    return status;
+            }
             if (words)
                 memmove(masks + index * words, masks + (index + 1) * words, rest * words * sizeof(uint64_t));
             memmove(cells + index, cells + index + 1, rest * sizeof(MeshNum));
@@ -326,6 +364,13 @@ static MeshApiStatus insert(MeshContext *ctx, MeshDomain domain, PolynomialVecto
     }
     if (count == cap)
         return MESH_BUDGET;
+    if (mesh_api_v2(ctx)) {
+        const size_t moved = count - index;
+        MeshApiStatus status = mesh_api_charge(ctx, mesh_api_byte_work((moved + 1) * words * sizeof(uint64_t)) +
+                                                    mesh_api_byte_work(moved * sizeof(MeshNum)));
+        if (status != MESH_OK)
+            return status;
+    }
     if (words) {
         memmove(masks + (index + 1) * words, masks + index * words,
                 (count - index) * words * sizeof(uint64_t));
@@ -354,10 +399,14 @@ static MeshApiStatus layer_solve(MeshContext *ctx, const MeshValue *input, const
         return status;
     PolynomialVector *vector = value->data.native.payload;
     vector->counts = allocate_array(ctx, n, sizeof *vector->counts, &status);
+    if (status == MESH_OK && mesh_api_v2(ctx))
+        status = mesh_api_charge(ctx, cells);
     vector->coefficients = allocate_array(ctx, cells, sizeof *vector->coefficients, &status);
     vector->supports = allocate_array(ctx, cells * words, sizeof *vector->supports, &status);
     uint64_t *support = allocate_array(ctx, words, sizeof *support, &status);
     for (size_t i = n; status == MESH_OK && i-- > 0;) {
+        if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1 + mesh_api_byte_work(words * sizeof(uint64_t)))) != MESH_OK)
+            break;
         MeshNum constant = {0};
         if (words)
             memset(support, 0, words * sizeof(uint64_t));
@@ -366,9 +415,13 @@ static MeshApiStatus layer_solve(MeshContext *ctx, const MeshValue *input, const
             status = insert(ctx, d, vector, i, cap, words, support, &constant);
         mesh_num_clear(ctx, &constant);
         for (size_t j = family->offsets[i]; status == MESH_OK && j < family->offsets[i + 1]; ++j) {
+            if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+                break;
             const Edge *edge = &family->edges[j];
             const size_t offset = edge->col * cap;
             for (size_t r = 0; status == MESH_OK && r < vector->counts[edge->col]; ++r) {
+                if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 5 + mesh_api_byte_work(words * sizeof(uint64_t)))) != MESH_OK)
+                    break;
                 MeshNum product = {0};
                 memcpy(support, support_at(vector, offset + r, words), words * sizeof(uint64_t));
                 support[edge->variable / 64] |= UINT64_C(1) << (edge->variable % 64);
@@ -383,12 +436,19 @@ static MeshApiStatus layer_solve(MeshContext *ctx, const MeshValue *input, const
     if (status == MESH_OK) {
         size_t bits = 0, terms = 0;
         for (size_t i = 0; i < n; ++i) {
+            if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 2 + 2 * vector->counts[i])) != MESH_OK)
+                break;
             terms += vector->counts[i];
             for (size_t j = 0; j < vector->counts[i]; ++j) {
                 const size_t b = mesh_num_bits(d, &vector->coefficients[i * cap + j]);
                 if (b > bits)
                     bits = b;
             }
+        }
+        if (status != MESH_OK) {
+            mesh_value_release(value);
+            mesh_api_free(ctx, support, words * sizeof(uint64_t));
+            return status;
         }
         value->meta.info.coefficient_bits_upper = bits;
         value->meta.info.terms_upper = terms;
@@ -466,6 +526,8 @@ static MeshApiStatus sample_response(MeshContext *ctx, const MeshValue *input, c
     MeshApiStatus status = MESH_OK;
     uint64_t *point = expectation ? NULL : allocate_array(ctx, words, sizeof *point, &status);
     for (size_t i = 0; status == MESH_OK && i < variables; ++i) {
+        if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+            break;
         if (expectation) {
             if (!denominators[i] || first[i] > denominators[i])
                 status = MESH_INVALID;
@@ -481,8 +543,12 @@ static MeshApiStatus sample_response(MeshContext *ctx, const MeshValue *input, c
     if (status == MESH_OK)
         status = mesh_vector_new(ctx, meta, &value, &ids, &entries);
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
+        if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+            break;
         ids[i] = i;
         for (size_t j = 0; status == MESH_OK && j < response->counts[i]; ++j) {
+            if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+                break;
             const size_t index = i * cap + j;
             const uint64_t *support = support_at(response, index, words);
             const MeshNum *coefficient = &response->coefficients[index];
@@ -493,6 +559,8 @@ static MeshApiStatus sample_response(MeshContext *ctx, const MeshValue *input, c
                 coefficient = &term;
             } else {
                 bool selected = true;
+                if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 4 * words)) != MESH_OK)
+                    break;
                 for (size_t w = 0; w < words; ++w)
                     selected &= (support[w] & point[w]) == support[w];
                 if (!selected)
@@ -524,15 +592,16 @@ static MeshApiStatus interaction_run(MeshContext *ctx, const MeshBuiltinRoute *r
     MeshApiBound bound;
     MeshApiStatus status = interaction_probe(route, metadata, request, &meta, &bound);
     if (status == MESH_OK)
-        status = mesh_api_admit(ctx, bound.work, bound.live_bytes);
-    if (status == MESH_OK)
+        status = mesh_api_admit_phase(ctx, bound.work, bound.live_bytes);
+    if (status == MESH_OK && !mesh_api_v2(ctx))
         status = mesh_api_begin_kernel(ctx, bound.work);
     if (status != MESH_OK)
         return status;
     status = route->output == MESH_KIND_POLYNOMIAL_VECTOR
                  ? layer_solve(ctx, inputs[0], &meta, out)
                  : sample_response(ctx, inputs[0], &meta, request, out);
-    mesh_api_end_kernel(ctx);
+    if (!mesh_api_v2(ctx))
+        mesh_api_end_kernel(ctx);
     return status;
 }
 

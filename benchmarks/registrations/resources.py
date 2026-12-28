@@ -9,14 +9,15 @@ if __package__ in (None, ""):
 
 from inventory.catalogue import read_json, require
 from registrations.analysis import observation
-from registrations.report import TOTAL_PROFILES, select, validate
+from registrations.report import BASE_TRIALS, BUDGET, RESOURCES, TOTAL_PROFILES, select, validate
 from reporting.evidence import publish
 
 
 MEMORY_OUTCOMES = ("fits", "peak_exceeds_cap", "admission_only_refusal")
 BLOCKERS = ("work_charge", "work_admission", "resident_live", "live_peak", "live_admission", "output_charge")
 MEASURED_PROFILES = {"constrained": "fixed", "default": "default_budget", "high_capacity": "high_capacity"}
-MEASURED_TRIALS = (*MEASURED_PROFILES.values(), "work_only")
+MEASURED_TRIALS = (*MEASURED_PROFILES.values(), "work_only", "output_only")
+V2_ATTRIBUTION = ("peak_reserved", "largest_reservation", "largest_phase", "opaque_units", "released_units")
 COMPARABLE = ("work", "admitted_work", "peak_extra_bytes", "admitted_extra_bytes", "gap_bytes",
               "baseline_live_bytes", "input_bytes", "result_bytes", "output_bytes", "allocations",
               "work_admission_gap", "reserved_units", "inner_units", "direct_units", "unspent_units")
@@ -52,6 +53,10 @@ def projection(row, limits):
 
 
 def work_attribution(trial):
+    if "released_units" in trial:
+        return dict(direct_units=trial["direct_units"], reserved_units=trial["reserved_units"],
+                    inner_units=trial["inner_units"], saturated=trial["saturated"],
+                    **{key: trial[key] for key in V2_ATTRIBUTION})
     reserved, inner = trial.get("reserved_units"), trial.get("inner_units")
     if reserved is None or inner is None:
         return dict(reserved_units=None, inner_units=None, direct_units=None, unspent_units=None)
@@ -61,6 +66,8 @@ def work_attribution(trial):
 
 def summarize(rows, limits, *, by_workload=False):
     profiles = {}
+    v2 = "released_units" in rows[0]
+    attribution = ("reserved_units", "inner_units", "direct_units") + (V2_ATTRIBUTION if v2 else ("unspent_units",))
     trial_counts = {label: Counter(row["measured_status"].get(label, "unobserved") for row in rows)
                     for label in MEASURED_TRIALS}
     for name, budget in limits.items():
@@ -76,12 +83,15 @@ def summarize(rows, limits, *, by_workload=False):
             if status is not None:
                 comparisons[(status == "ok") == point["fits"]] += 1
         fits = sum(sum(values) for values in by_pin.values())
+        status = trial_counts[label]
         profiles[name] = dict(limits=budget, evidence="projected_from_observed_resource_thresholds",
                               fits=fits, misses=len(rows) - fits,
                               registrations_all_fit=sum(all(values) for values in by_pin.values()),
                               registrations_none_fit=sum(not any(values) for values in by_pin.values()),
                               blockers={key: blockers[key] for key in BLOCKERS},
-                              measured_status=dict(trial_counts[label]),
+                              prepared=len(rows), attempted=status["ok"] + status[BUDGET],
+                              rejected_before_start=status["resident_live"], unobserved=status["unobserved"],
+                              succeeded=status["ok"], failed=status[BUDGET], measured_status=dict(status),
                               measured_agreements=comparisons[True], measured_disagreements=comparisons[False])
     measured = Counter(row["memory"] for row in rows)
     attributed = [row for row in rows if row["reserved_units"] is not None]
@@ -94,9 +104,14 @@ def summarize(rows, limits, *, by_workload=False):
                                        "work", "admitted_work", "work_admission_gap", "output_bytes")},
                   work_attribution=dict(fixtures=len(attributed), missing=len(rows) - len(attributed),
                                         maximum={key: max((row[key] for row in attributed), default=None)
-                                                 for key in ("reserved_units", "inner_units",
-                                                             "direct_units", "unspent_units")}),
+                                                 for key in attribution}),
                   profiles=profiles)
+    if v2:
+        result["measured_output_only"] = dict(trial_counts["output_only"])
+        result["work_attribution"]["saturated"] = sum(row["saturated"] for row in rows)
+        result["refusals"] = {label: dict(Counter(row["refusals"][label]["resource"] for row in rows
+                                                  if label in row["refusals"]))
+                              for label in (*MEASURED_TRIALS, "work_refusal", "byte_refusal")}
     if by_workload:
         result["largest_gap"] = fixture_identity(max(rows, key=lambda row: row["gap_bytes"]))
     return result
@@ -112,6 +127,24 @@ def comparison(rows, baseline, candidate_budget):
 
     old, new = keyed(baseline["rows"]), keyed(rows)
     common = old.keys() & new.keys()
+    excluded = []
+    comparable = COMPARABLE
+    if baseline.get("work_policy"):
+        # Shape equality alone cannot establish that two admission
+        # thresholds measure the same operands and sequence of debits.
+        for key in sorted(common):
+            left, right = old[key], new[key]
+            if left["operand_exports"] != right["operand_exports"]:
+                reason = "operand_exports_changed"
+            elif left["debit_fingerprint"] != right["debit_fingerprint"]:
+                reason = "debit_stream_changed"
+            elif None in left["operand_exports"]:
+                reason = "operand_exports_unavailable"
+            else:
+                continue
+            common.remove(key)
+            excluded.append(dict(**fixture_identity(right), reason=reason))
+        comparable = tuple(k for k in COMPARABLE if k != "unspent_units") + V2_ATTRIBUTION
     old_budget = baseline["budget"]
     limits = profile_limits(old_budget)
     candidate_limits = profile_limits(candidate_budget)
@@ -121,8 +154,10 @@ def comparison(rows, baseline, candidate_budget):
     observed = defaultdict(Counter)
     for key in sorted(common):
         before, after = old[key], new[key]
-        deltas = {k: after[k] - before[k] for k in COMPARABLE
-                  if None not in (before[k], after[k]) and after[k] != before[k]}
+        deltas = {k: after[k] - before[k] for k in comparable
+                  if not (k in ("released_units", "reserved_units") and
+                          (before.get("saturated") or after.get("saturated")))
+                  and None not in (before[k], after[k]) and after[k] != before[k]}
         counts.update(deltas.keys())
         transitions, measured = {}, {}
         for name, budget in limits.items():
@@ -150,10 +185,10 @@ def comparison(rows, baseline, candidate_budget):
                                      measured_recovered=observed[name][False, True],
                                      measured_regressed=observed[name][True, False])
                           for name, budget in limits.items()},
-                matched_fixtures=len(common), matched_registrations=len({key[0] for key in common}),
+                excluded=excluded, matched_fixtures=len(common), matched_registrations=len({key[0] for key in common}),
                 baseline_only=[fixture_identity(old[key]) for key in sorted(old.keys() - new.keys())],
                 candidate_only=[fixture_identity(new[key]) for key in sorted(new.keys() - old.keys())],
-                delta_counts={key: counts[key] for key in COMPARABLE}, changes=changes)
+                delta_counts={key: counts[key] for key in comparable}, changes=changes)
 
 
 def audit(report, baseline=None):
@@ -187,6 +222,18 @@ def audit(report, baseline=None):
                                **{key: point[key] for key in ("shape", "variant", "peak_extra_bytes",
                                   "admitted_extra_bytes", "admitted_work", "work", "fixed_status",
                                   "input_bytes", "result_bytes", "allocations")})
+                for label, (_, live, _) in TOTAL_PROFILES.items():
+                    if row["baseline_live_bytes"] > live:
+                        fixture["measured_status"][label] = "resident_live"
+                if report.get("work_policy"):
+                    fixture["debit_fingerprint"] = success["debit_fingerprint"]
+                    fixture["operand_exports"] = row["operand_exports"]
+                    fixture["refusals"] = {
+                        label: dict(resource=RESOURCES[row[label]["resource"]],
+                                    **{k: row[label][k] for k in ("requested", "remaining", "phase", "node",
+                                                                  "work_units", "peak_bytes")})
+                        for label in (*BASE_TRIALS, *MEASURED_TRIALS)
+                        if label in row and row[label]["status"] == BUDGET}
                 fixture["projections"] = {name: projection(fixture, budget) for name, budget in limits.items()}
                 rows.append(fixture)
                 for field in ("pin", "specialist", "operation", "kind", "scale_kind", "axis", "source"):
@@ -201,12 +248,16 @@ def audit(report, baseline=None):
     coverage = dict(complete=registrations == available, selected_registrations=registrations,
                     available_registrations=available, oracle_fixtures=sum(summary["oracle"].values()),
                     grid_fixtures=sum(summary["grid"].values()))
-    result = dict(schema="mesh.registration-resources.v2", selection=report["selection"],
+    result = dict(schema="mesh.registration-resources.v2", scope="prepared_call", selection=report["selection"],
                   provenance=report["provenance"], budget=report["budget"], work_model=report["work_model"],
                   registrations=registrations, fixtures=len(rows), coverage=coverage, summary=summary,
                   overview=summarize(rows, limits), workloads=dict(workloads),
                   rows=sorted(rows, key=lambda row: (-row["gap_bytes"], *fixture_identity(row).values())))
+    if report.get("work_policy"):
+        result["work_policy"] = report["work_policy"]
     if baseline is not None:
+        require(baseline["work_model"] == report["work_model"] and
+                baseline.get("work_policy") == report.get("work_policy"), "incompatible work models or policies")
         result["baseline_comparison"] = comparison(rows, audit(baseline), report["budget"])
     return result
 
@@ -228,7 +279,7 @@ def main():
                 "capture does not cover all available registrations")
         if args.require_complete and baseline is not None:
             paired = result["baseline_comparison"]
-            require(not paired["baseline_only"] and not paired["candidate_only"],
+            require(not paired["baseline_only"] and not paired["candidate_only"] and not paired["excluded"],
                     "incomplete baseline fixture pairing")
         publish(args.json, result)
     except (ArithmeticError, AttributeError, IndexError, KeyError, OSError, TypeError, ValueError) as error:

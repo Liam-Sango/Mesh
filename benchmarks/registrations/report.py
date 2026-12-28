@@ -26,6 +26,11 @@ TOTAL_PROFILES = {"default_budget": (100_000_000, 256 << 20, 16 << 20),
                   "high_capacity": (1_000_000_000, 512 << 20, 64 << 20)}
 REPLAY_COUNTERS = ("work_units", "reserved_units", "inner_units", "live_bytes", "peak_bytes",
                    "output_bytes", "alloc_calls")
+V2_COUNTERS = ("direct_units", "released_units", "peak_reserved", "largest_reservation", "largest_phase", "opaque_units")
+V2_FIELDS = {*V2_COUNTERS, "debit_fingerprint", "resource", "saturated", "requested", "remaining", "phase", "node", "broken_proof"}
+# MeshResourceKind for the three limits varied by the prepared-call probe.
+RESOURCES = {1: "work", 2: "live_memory", 3: "output"}
+ISOLATED = {"work_refusal": 1, "work_only": 1, "byte_refusal": 2, "output_only": 3}
 # A fixture executable can share a generator and conventional routines across
 # related families. Every registration in a family must emit all three points.
 GRID_OWNERS = {
@@ -124,7 +129,7 @@ def decode(stdout, source, pins, clock):
     return evidence
 
 
-def capture(directory, source, pins, limits, precise, temp):
+def capture(directory, source, pins, limits, precise, temp, work_policy=None):
     executable = directory / ("mesh_pin_" + source + (".exe" if os.name == "nt" else ""))
     if not executable.is_file():
         raise ValueError(f"missing {executable}, build benchmark-pin-build or mesh_pin_benchmarks")
@@ -134,6 +139,8 @@ def capture(directory, source, pins, limits, precise, temp):
                MESH_BENCH_WORK_CAP=str(limits["work"]), MESH_BENCH_BYTE_CAP=str(limits["bytes"]),
                MESH_BENCH_OUTPUT_CAP=str(limits["output"]))
     env.pop("MESH_BENCH_VARIANT", None)
+    env.pop("MESH_BENCH_LIFECYCLE", None)
+    env["MESH_BENCH_WORK_POLICY"] = work_policy or ""
     digest = hashlib.sha256(executable.read_bytes()).hexdigest()
     process = subprocess.run([str(executable)], env=env, stdout=subprocess.PIPE, text=True)
     require(process.returncode == 0, f"{source} failed with exit code {process.returncode}")
@@ -161,6 +168,7 @@ def library_identity(directory, destination):
 def run(args, destination):
     check_sources()
     selection = dict(owner=args.specialist, operation=args.operation)
+    work_policy = getattr(args, "work_policy", None)
     selected = select(**selection)
     directory = args.binary.resolve().parent
     limits = dict(work=args.work_cap or 1000000, bytes=args.byte_cap or 1048576,
@@ -171,7 +179,7 @@ def run(args, destination):
     binaries, records = {}, {pin: dict(registration=r, sources={}) for pin, r in selected.items()}
     with tempfile.TemporaryDirectory() as folder:
         for source, pins in programs(selected).items():
-            info, evidence = capture(directory, source, pins, limits, args.precise, Path(folder))
+            info, evidence = capture(directory, source, pins, limits, args.precise, Path(folder), work_policy)
             binaries[source] = info
             for pin, receipt in evidence.items():
                 records[pin]["sources"][source] = receipt
@@ -179,9 +187,11 @@ def run(args, destination):
     require(library == library_identity(directory, destination), "shared library changed during capture")
     identity["library"] = library
     identity["runner_sha256"] = identity.pop("binary_sha256")
-    report = dict(schema=SCHEMA, selection=selection, work_model="mesh.work.v1",
+    report = dict(schema=SCHEMA, selection=selection, work_model="mesh.work.v2" if work_policy else "mesh.work.v1",
                   budget=limits, precise=args.precise, platform=platform.platform(),
                   provenance=identity, binaries=binaries, registrations=records)
+    if work_policy:
+        report["work_policy"] = work_policy
     summary = validate(report, generating=True)
     show(report)
     publish(destination, report)
@@ -222,14 +232,42 @@ def validate_clock(source, clock):
             f"{source}: invalid clock information")
 
 
-def validate_trial(t, floor, pin):
+def validate_ledger(t, pin, label, maximum):
+    require(V2_FIELDS <= t.keys() and re.fullmatch("[0-9a-f]{16}", t["debit_fingerprint"]) and all(unsigned(t.get(k)) and t[k] <= maximum for k in
+            (*V2_COUNTERS, "inner_units", "reserved_units", "resource", "requested", "remaining", "node"))
+            and t["node"] < 2**32 and (t["phase"] is None or isinstance(t["phase"], str))
+            and t["broken_proof"] is False, f"{pin}: invalid {label} diagnostics")
+    # Only top-level reservations are issued and released. Totals can
+    # saturate independently of the exact charged and peak counters.
+    issued = t["inner_units"] + t["released_units"]
+    require(type(t["saturated"]) is bool and
+            (issued > maximum or t["released_units"] == maximum if t["saturated"] else issued <= maximum)
+            and t["reserved_units"] == min(issued, maximum)
+            and t["inner_units"] + t["direct_units"] == t["work_units"]
+            and t["largest_phase"] <= t["work_limit"]
+            and t["largest_reservation"] <= t["peak_reserved"] <= min(t["work_limit"], t["reserved_units"])
+            and bool(t["largest_reservation"]) == bool(t["reserved_units"])
+            and t["opaque_units"] <= t["work_units"], f"{pin}: broken v2 ledger")
+    if t["status_code"]:
+        require(t["resource"] in RESOURCES and t["resource"] == ISOLATED.get(label, t["resource"])
+                and t["requested"] > t["remaining"], f"{pin}: incorrect {label} refusal")
+    else:
+        require(t["resource"] == t["requested"] == t["remaining"] == 0,
+                f"{pin}: failure diagnostic on successful {label}")
+
+
+def validate_trial(t, floor, pin, label, maximum):
     require(unsigned(t["status_code"]) and t["status_code"] in (0, 4) and
             t["status"] == ("ok" if t["status_code"] == 0 else BUDGET),
             f"{pin}: unexpected status")
     require(all(unsigned(t[k]) for k in ("work_units", "live_bytes", "peak_bytes", "output_bytes",
                                          "alloc_calls", "work_limit", "live_limit", "output_limit")),
             f"{pin}: invalid resource counter")
-    if "reserved_units" in t or "inner_units" in t:
+    if maximum is not None:
+        validate_ledger(t, pin, label, maximum)
+    else:
+        require(V2_FIELDS.isdisjoint(t), f"{pin}: mixed work accounting")
+    if maximum is None and ("reserved_units" in t or "inner_units" in t):
         require(unsigned(t.get("reserved_units")) and unsigned(t.get("inner_units")) and
                 t["inner_units"] <= t["reserved_units"] <= t["work_units"],
                 f"{pin}: invalid reservation counters")
@@ -245,7 +283,7 @@ def validate_trial(t, floor, pin):
 def validate_measurement(row, registration, limits, clock):
     pin = registration["implementation"]
     require(row["pin"] == pin and row["operation"] == registration["operation"] and
-            row["work_model"] == "mesh.work.v1", f"{pin}: wrong operation or model")
+            row["work_model"] in ("mesh.work.v1", "mesh.work.v2"), f"{pin}: wrong operation or model")
     require(row["statistics"] == series(row, clock) and
             all(n <= clock["max_batch"] and not n & (n - 1) for n in row["iterations"]),
             f"{pin}: incorrect sample summary or calibration")
@@ -256,6 +294,10 @@ def validate_measurement(row, registration, limits, clock):
                 and unsigned(value["guarantee"]) and value["guarantee"] < 3
                 and unsigned(value["stored_bytes"]) and all(map(unsigned, value["layout"])),
                 f"{pin}: invalid descriptor")
+    if row["work_model"] == "mesh.work.v2":
+        require(len(row["operand_exports"]) == len(row["inputs"]) and
+                all(h is None or re.fullmatch("[0-9a-f]{16}", h) for h in row["operand_exports"]),
+                f"{pin}: invalid operand export evidence")
     require([v["format"] for v in row["inputs"]] == registration["inputs"].split(","),
             f"{pin}: incorrect operand formats")
     # The registry's nominal scalar can specialize to the fixture's arithmetic domain.
@@ -286,9 +328,15 @@ def validate_measurement(row, registration, limits, clock):
             and all(unsigned(v["elapsed_ns"]) for v in throughput), f"{pin}: incomplete throughput probes")
     floor = row["baseline_live_bytes"]
     require(unsigned(floor), f"{pin}: invalid initial residency")
-    for key in BASE_TRIALS:
-        validate_trial(row[key], floor, pin)
     success = row["success"]
+    v2 = row["work_model"] == "mesh.work.v2"
+    maximum = success["work_limit"] if v2 else None
+    if v2:
+        require(maximum in (2**32 - 1, 2**64 - 1) and maximum == success["live_limit"] == success["output_limit"],
+                f"{pin}: restricted calibration")
+    for key in BASE_TRIALS:
+        require(key in row, f"{pin}: missing {key} trial")
+        validate_trial(row[key], floor, pin, key, maximum)
     require(trial["executed"] == (row["byte_admission"]["live_limit"] <= row["fixed"]["live_limit"]),
             f"{pin}: memory trial differs from observed admission threshold")
     if trial["executed"]:
@@ -299,6 +347,10 @@ def validate_measurement(row, registration, limits, clock):
     fixed = row["fixed"]
     # Earlier v2 captures contain only the two single-resource boundaries.
     profiles = {"work_only": (limits["work"], success["live_limit"], success["output_limit"]), **TOTAL_PROFILES}
+    if v2:
+        profiles["output_only"] = (maximum, maximum, limits["output"])
+    else:
+        require("output_only" not in row, f"{pin}: unexpected output trial")
     if any("reserved_units" in row[k] for k in BASE_TRIALS) or any(k in row for k in profiles):
         for key in BASE_TRIALS:
             require("reserved_units" in row[key], f"{pin}: incomplete accounting diagnostics")
@@ -308,7 +360,7 @@ def validate_measurement(row, registration, limits, clock):
                 continue
             require(key in row, f"{pin}: missing {key} trial")
             measured = row[key]
-            validate_trial(measured, floor, pin)
+            validate_trial(measured, floor, pin, key, maximum)
             require("reserved_units" in measured and
                     tuple(measured[k] for k in ("work_limit", "live_limit", "output_limit")) == caps,
                     f"{pin}: invalid {key} trial")
@@ -317,7 +369,7 @@ def validate_measurement(row, registration, limits, clock):
     # A successful pinned replay must reproduce the calibrated resource path.
     for key in (*BASE_TRIALS, *profiles):
         if key in row and row[key]["status"] == "ok":
-            require(all(row[key].get(k) == success.get(k) for k in REPLAY_COUNTERS),
+            require(all(row[key].get(k) == success.get(k) for k in (*REPLAY_COUNTERS, *V2_COUNTERS, "saturated", "debit_fingerprint")),
                     f"{pin}: {key} replay changed resource usage")
     require(fixed["live_limit"] == min(success["live_limit"], floor + limits["bytes"]) and
             fixed["work_limit"] == limits["work"] and fixed["output_limit"] == limits["output"],
@@ -334,8 +386,11 @@ def validate(report, generating=False):
     library = report.get("provenance", {}).get("library")
     require(library == "static" or isinstance(library, str) and re.fullmatch("[0-9a-f]{64}", library),
             "missing library identity")
-    require(report["schema"] == SCHEMA and report["work_model"] == "mesh.work.v1" and report["precise"] is True,
+    require(report["schema"] == SCHEMA and report["work_model"] in ("mesh.work.v1", "mesh.work.v2") and report["precise"] is True,
             "incorrect report type or measurement policy")
+    v2 = report["work_model"] == "mesh.work.v2"
+    require(report.get("work_policy") in (("guaranteed", "incremental") if v2 else (None,)),
+            "incorrect work policy")
     validate_identity(report)
     require(set(report["selection"]) == {"owner", "operation"} and
             set(report["budget"]) == {"work", "bytes", "output", "time_ns"} and
@@ -372,6 +427,9 @@ def validate(report, generating=False):
             require(measurements and len({r["shape"] for r in measurements}) == len(measurements),
                     f"{pin}: missing or duplicate observation in {source}")
             for row in measurements:
+                require(row.get("work_policy") == report.get("work_policy") and
+                        row["work_model"] == report["work_model"],
+                        f"{pin}: mixed work accounting")
                 validate_measurement(row, registration, report["budget"], clock)
                 diagnostics.add("reserved_units" in row["success"])
                 total["observations"] += 1

@@ -5,6 +5,8 @@
  * each retained reference when destroying the wrapper. */
 
 #include "api/native.h"
+MeshApiStatus mesh_field_v2_bound(const MeshBuiltinRoute *, const MeshMetadata *, const MeshRequest *,
+                                  MeshApiBound *);
 MeshApiStatus mesh_field_wrapper_import(MeshContext *, const void *, size_t, bool vector_input, MeshValue **);
 MeshApiStatus mesh_field_wrapper_probe(const MeshBuiltinRoute *, const MeshMetadata *const *,
                                        const MeshRequest *, MeshMetadata *, MeshApiBound *);

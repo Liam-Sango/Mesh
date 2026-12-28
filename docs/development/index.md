@@ -5,7 +5,7 @@ The installed API is the set of public declarations under `include/mesh/`. The p
 | Task | Guide |
 | --- | --- |
 | Trace a call from adapter to kernel | [Architecture and source layout](architecture.md) |
-| Review the proposed work model | [Second-generation resource accounting](resource-accounting-v2.md) |
+| Review the experimental work model | [Second-generation resource accounting](resource-accounting-v2.md) |
 | Find the implementation and a representative test | [Specialist map](coverage.md) |
 | Add an application-defined format or operation | [Extension callbacks](../guides/extensions.md) |
 | Change an existing kernel or add a route | [Implementation checklist](implementing-specialists.md) |

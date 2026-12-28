@@ -58,10 +58,57 @@ static void check_descriptions(void)
     }
 }
 
+static void check_description_work(void)
+{
+    MeshContext *v1 = NULL, *ctx = NULL;
+    MeshBlob expected = {0};
+    TEST_STATUS("v1 create", mesh_context_create(NULL, &v1), MESH_OK);
+    TEST_STATUS("v1 description", mesh_registry_describe(v1, "S01", &expected), MESH_OK);
+    MeshContextConfigV2 config = {
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION, .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2, .work_policy = MESH_WORK_INCREMENTAL,
+        .work_limit = SIZE_MAX,
+    };
+    size_t exact = 0;
+    for (size_t i = 0; i < 4; ++i) {
+        if (i)
+            config.work_limit = exact - (i == 2);
+        if (i == 3)
+            config.config.budget.output_bytes = expected.size - 1;
+        TEST_STATUS("v2 create", mesh_context_create_v2(&config, &ctx), MESH_OK);
+        const MeshAccounting before = mesh_context_usage(ctx);
+        MeshBlob description = {.size = 123};
+        TEST_STATUS("describe", mesh_registry_describe(ctx, "S01", &description),
+                    i < 2 ? MESH_OK : MESH_BUDGET);
+        const MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+        const MeshAccounting after = mesh_context_usage(ctx);
+        assert(d.charged_delta == after.charged_work - before.charged_work);
+        assert(d.charged_delta && !d.reserved_work && !d.broken_proof);
+        if (i < 2) {
+            if (!i)
+                exact = after.charged_work;
+            assert(exact == after.charged_work);
+            assert(description.size == expected.size);
+            assert(!memcmp(description.data, expected.data, expected.size + 1));
+            mesh_blob_release(ctx, &description);
+        } else {
+            assert(description.size == 123 && !description.data && !description._owned);
+            assert(!after.emitted_bytes && d.code == MESH_BUDGET);
+            assert(d.resource == (i == 2 ? MESH_RESOURCE_WORK : MESH_RESOURCE_OUTPUT));
+            assert(d.requested > d.remaining && !strcmp(d.phase, "registry_description"));
+        }
+        assert(mesh_context_usage(ctx).live_bytes == before.live_bytes);
+        TEST_STATUS("v2 destroy", mesh_context_destroy(ctx), MESH_OK);
+    }
+    mesh_blob_release(v1, &expected);
+    TEST_STATUS("v1 destroy", mesh_context_destroy(v1), MESH_OK);
+}
+
 int main(void)
 {
     printf("mesh_size_bits=%zu\n", sizeof(size_t) * CHAR_BIT);
     check_registry();
     check_descriptions();
+    check_description_work();
     return 0;
 }

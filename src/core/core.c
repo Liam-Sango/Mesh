@@ -1,6 +1,7 @@
 /* Execute encoded operations under cumulative work and live memory limits. Programs count future
  * uses so intermediate codes can be released after their last consumer. */
 #include "core/execution.h"
+#include "api/context.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -22,6 +23,10 @@ typedef struct {
 
 MeshStatus mesh_execution_charge(MeshExecution *execution, size_t work)
 {
+    /* Facade v2 bridges must supply their own tariff before reaching core work. */
+    if (execution->facade_work_v2) {
+        return MESH_STATUS_FORMAT_MISMATCH;
+    }
     if (execution->work_reserved) {
         if (work > execution->reserved_work) {
             return MESH_STATUS_BUDGET_EXCEEDED;
@@ -54,6 +59,9 @@ MeshStatus mesh_execution_begin_work(MeshExecution *execution, size_t ceiling)
 
 void mesh_execution_end_work(MeshExecution *execution)
 {
+    if (execution->facade_work_v2) {
+        return;
+    }
     execution->undebited_total += execution->reserved_work;
     execution->work_reserved = false;
     execution->reserved_work = 0;
@@ -195,30 +203,120 @@ static int valid_operation(const MeshOperation *operation)
            (operation->input_count == 0 || operation->input_formats != NULL);
 }
 
+MeshContext *mesh_core_facade_context(const MeshExecution *execution)
+{
+    return execution != NULL && execution->facade_work_v2 ? execution->facade_ledger->owner : NULL;
+}
+
+/* Only internal v2 calls pass the private token to a built-in callback.
+ * Never cast a user-supplied descriptor parameter to a context. Keep the
+ * binding local to this thread and restore it before leaving each callback. */
+#ifdef _MSC_VER
+static __declspec(thread) MeshContext *callback_context;
+#else
+static _Thread_local MeshContext *callback_context;
+#endif
+
+MeshContext *mesh_core_callback_meter(const void *parameters)
+{
+    return parameters == &callback_context ? callback_context : NULL;
+}
+
+MeshStatus mesh_core_facade_plan_encoder(MeshContext *ctx, const MeshEncoder *encoder,
+                                         const void *input, MeshCodePlan *plan)
+{
+    if (ctx == NULL) {
+        return encoder->plan(encoder->parameters, input, plan);
+    }
+    MeshContext *previous = callback_context;
+    callback_context = ctx;
+    const MeshStatus status = encoder->plan(&callback_context, input, plan);
+    callback_context = previous;
+    return status;
+}
+
+static MeshStatus facade_status(MeshApiStatus status)
+{
+    switch (status) {
+    case MESH_OK: return MESH_STATUS_OK;
+    case MESH_BUDGET: return MESH_STATUS_BUDGET_EXCEEDED;
+    case MESH_NOMEM: return MESH_STATUS_OUT_OF_MEMORY;
+    case MESH_RANGE: return MESH_STATUS_ARITHMETIC_OVERFLOW;
+    default: return (MeshStatus)-1; /* Internal status propagated by the facade adapter. */
+    }
+}
+
+MeshStatus mesh_core_facade_charge(const void *parameters, size_t units)
+{
+    MeshContext *ctx = (MeshContext *)parameters;
+    if (ctx == NULL || units == 0) {
+        return MESH_STATUS_OK;
+    }
+    if (!mesh_api_incremental(ctx) || ctx->execution->facade_ledger->scope != NULL) {
+        return facade_status(mesh_api_charge(ctx, units));
+    }
+    /* An unconditional batch is the smallest certified core phase. */
+    MeshWorkScope phase = {0};
+    MeshApiStatus status = mesh_api_reserve_work(ctx, &phase, units);
+    if (status == MESH_OK) {
+        status = mesh_api_charge(ctx, units);
+        mesh_api_release_work(ctx, &phase);
+    }
+    return facade_status(status);
+}
+
+MeshStatus mesh_core_facade_copy(const void *parameters, size_t bytes)
+{
+    return mesh_core_facade_charge(parameters, mesh_api_byte_work(bytes));
+}
+
+static MeshStatus bridge_allocate(MeshExecution *execution, size_t bytes, MeshBuffer *buffer)
+{
+    MeshContext *ctx = mesh_core_facade_context(execution);
+    if (ctx == NULL) {
+        return mesh_execution_allocate(execution, bytes, buffer);
+    }
+    *buffer = (MeshBuffer){ .size = bytes };
+    return bytes == 0 ? MESH_STATUS_OK : facade_status(mesh_api_alloc(ctx, bytes, &buffer->data));
+}
+
 static MeshStatus prepare_code(MeshExecution *execution, const MeshFormat *format,
                                MeshCodePlan plan, MeshCode **code, MeshBuffer *scratch)
 {
+    MeshContext *ctx = mesh_core_facade_context(execution);
     const size_t available = execution->limits.live_bytes - execution->usage.live_bytes;
     if (sizeof(MeshCode) > available || plan.code_bytes > available - sizeof(MeshCode) ||
         plan.cost.scratch_bytes > available - sizeof(MeshCode) - plan.code_bytes) {
+        size_t required;
+        if (!mesh_api_add_size(sizeof(MeshCode), plan.code_bytes, &required) ||
+            !mesh_api_add_size(required, plan.cost.scratch_bytes, &required)) {
+            required = SIZE_MAX;
+        }
+        mesh_api_resource_failure(ctx, MESH_RESOURCE_LIVE_MEMORY, required, available);
         return MESH_STATUS_BUDGET_EXCEEDED;
     }
 
-    MeshStatus status = mesh_execution_charge(execution, plan.cost.work);
+    MeshStatus status = ctx != NULL ? MESH_STATUS_OK : mesh_execution_charge(execution, plan.cost.work);
     if (status != MESH_STATUS_OK) {
         return status;
     }
     MeshBuffer storage;
-    status = mesh_execution_allocate(execution, sizeof(MeshCode) + plan.code_bytes, &storage);
+    status = bridge_allocate(execution, sizeof(MeshCode) + plan.code_bytes, &storage);
     if (status != MESH_STATUS_OK) {
         return status;
     }
-    status = mesh_execution_allocate(execution, plan.cost.scratch_bytes, scratch);
+    status = bridge_allocate(execution, plan.cost.scratch_bytes, scratch);
     if (status != MESH_STATUS_OK) {
         mesh_execution_free(execution, storage);
         return status;
     }
 
+    status = mesh_core_facade_copy(ctx, sizeof(MeshCode));
+    if (status != MESH_STATUS_OK) {
+        mesh_execution_free(execution, *scratch);
+        mesh_execution_free(execution, storage);
+        return status;
+    }
     *code = storage.data;
     **code = (MeshCode){
         .owner = execution, .format = format, .size = plan.code_bytes, .references = 1,
@@ -245,16 +343,20 @@ MeshStatus mesh_encode(MeshExecution *execution, const MeshEncoder *encoder,
         encoder->plan == NULL || encoder->run == NULL || output == NULL) {
         return MESH_STATUS_INVALID_ARGUMENT;
     }
-    MeshStatus status = mesh_execution_charge(execution, 1);
+    MeshContext *ctx = mesh_core_facade_context(execution);
+    const void *parameters = ctx != NULL ? (const void *)&callback_context : encoder->parameters;
+    MeshStatus status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)
+                                    : mesh_execution_charge(execution, 1);
     if (status == MESH_STATUS_OK) {
-        status = mesh_execution_charge(execution, encoder->planning_work);
+        status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)
+                            : mesh_execution_charge(execution, encoder->planning_work);
     }
     if (status != MESH_STATUS_OK) {
         return status;
     }
 
     MeshCodePlan plan = {0};
-    status = encoder->plan(encoder->parameters, input, &plan);
+    status = mesh_core_facade_plan_encoder(ctx, encoder, input, &plan);
     if (status != MESH_STATUS_OK) {
         return status;
     }
@@ -264,9 +366,15 @@ MeshStatus mesh_encode(MeshExecution *execution, const MeshEncoder *encoder,
     if (status != MESH_STATUS_OK) {
         return status;
     }
-    status = encoder->run(encoder->parameters, input,
-                          (MeshBuffer){ code->size == 0 ? NULL : code->data, code->size },
-                          scratch);
+    status = mesh_core_facade_charge(ctx, 1);
+    if (status == MESH_STATUS_OK) {
+        MeshContext *previous = callback_context;
+        callback_context = ctx;
+        status = encoder->run(parameters, input,
+                              (MeshBuffer){ code->size == 0 ? NULL : code->data, code->size },
+                              scratch);
+        callback_context = previous;
+    }
     return finish_code(execution, code, scratch, status, output);
 }
 
@@ -278,28 +386,42 @@ MeshStatus mesh_apply(MeshExecution *execution, const MeshOperation *operation,
         input_count != operation->input_count || (input_count != 0 && inputs == NULL)) {
         return MESH_STATUS_INVALID_ARGUMENT;
     }
-    MeshStatus status = mesh_execution_charge(execution, 1);
-    if (status == MESH_STATUS_OK) {
+    MeshContext *ctx = mesh_core_facade_context(execution);
+    MeshOperation facade_operation;
+    if (ctx != NULL) {
+        facade_operation = *operation;
+        facade_operation.parameters = &callback_context;
+        operation = &facade_operation;
+    }
+    MeshStatus status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)
+                                   : mesh_execution_charge(execution, 1);
+    if (ctx == NULL && status == MESH_STATUS_OK) {
         status = mesh_execution_charge(execution, input_count);
     }
     if (status != MESH_STATUS_OK) {
         return status;
     }
     for (size_t i = 0; i < input_count; ++i) {
+        MESH_CORE_WORK(ctx, 1);
         if (!valid_code(execution, inputs[i]) || operation->input_formats[i] == NULL) {
             return MESH_STATUS_INVALID_ARGUMENT;
         }
+        MESH_CORE_WORK(ctx, 1);
         if (inputs[i]->format != operation->input_formats[i]) {
             return MESH_STATUS_FORMAT_MISMATCH;
         }
     }
 
-    status = mesh_execution_charge(execution, operation->planning_work);
+    status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)
+                        : mesh_execution_charge(execution, operation->planning_work);
     if (status != MESH_STATUS_OK) {
         return status;
     }
     MeshCodePlan plan = {0};
+    MeshContext *previous = callback_context;
+    callback_context = ctx;
     status = operation->plan(operation, inputs, &plan);
+    callback_context = previous;
     if (status != MESH_STATUS_OK) {
         return status;
     }
@@ -309,9 +431,15 @@ MeshStatus mesh_apply(MeshExecution *execution, const MeshOperation *operation,
     if (status != MESH_STATUS_OK) {
         return status;
     }
-    status = operation->run(operation, inputs,
-                            (MeshBuffer){ code->size == 0 ? NULL : code->data, code->size },
-                            scratch);
+    status = mesh_core_facade_charge(ctx, 1);
+    if (status == MESH_STATUS_OK) {
+        previous = callback_context;
+        callback_context = ctx;
+        status = operation->run(operation, inputs,
+                                (MeshBuffer){ code->size == 0 ? NULL : code->data, code->size },
+                                scratch);
+        callback_context = previous;
+    }
     return finish_code(execution, code, scratch, status, output);
 }
 
@@ -484,45 +612,72 @@ MeshStatus mesh_decode(MeshExecution *execution, const MeshDecoder *decoder,
         (decoder->answer_bytes != 0 && answer == NULL)) {
         return MESH_STATUS_INVALID_ARGUMENT;
     }
+    MeshContext *ctx = mesh_core_facade_context(execution);
+    MeshDecoder facade_decoder;
+    if (ctx != NULL) {
+        MESH_CORE_WORK(ctx, 2); /* entry and format comparison */
+        facade_decoder = *decoder;
+        facade_decoder.parameters = &callback_context;
+        decoder = &facade_decoder;
+    }
     if (code->format != decoder->input_format) {
         return MESH_STATUS_FORMAT_MISMATCH;
     }
 
-    MeshStatus status = mesh_execution_charge(execution, 1);
+    MeshStatus status = ctx != NULL ? MESH_STATUS_OK : mesh_execution_charge(execution, 1);
     if (status == MESH_STATUS_OK) {
-        status = mesh_execution_charge(execution, decoder->planning_work);
+        status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)
+                            : mesh_execution_charge(execution, decoder->planning_work);
     }
     if (status != MESH_STATUS_OK) {
         return status;
     }
     MeshCost cost = {0};
+    MeshContext *previous = callback_context;
+    callback_context = ctx;
     status = decoder->plan(decoder, code, query, &cost);
+    callback_context = previous;
     if (status != MESH_STATUS_OK) {
         return status;
     }
 
     const size_t available = execution->limits.live_bytes - execution->usage.live_bytes;
     if (decoder->answer_bytes > available || cost.scratch_bytes > available - decoder->answer_bytes ||
-        decoder->answer_bytes > SIZE_MAX - cost.work) {
+        (ctx == NULL && decoder->answer_bytes > SIZE_MAX - cost.work)) {
+        size_t required;
+        if (!mesh_api_add_size(decoder->answer_bytes, cost.scratch_bytes, &required)) {
+            required = SIZE_MAX;
+        }
+        mesh_api_resource_failure(ctx, MESH_RESOURCE_LIVE_MEMORY, required, available);
         return MESH_STATUS_BUDGET_EXCEEDED;
     }
     /* The copy into the caller's answer is charged per byte. */
-    status = mesh_execution_charge(execution, cost.work + decoder->answer_bytes);
+    status = ctx != NULL ? MESH_STATUS_OK
+                        : mesh_execution_charge(execution, cost.work + decoder->answer_bytes);
     if (status != MESH_STATUS_OK) {
         return status;
     }
 
     MeshBuffer staging;
-    status = mesh_execution_allocate(execution, decoder->answer_bytes, &staging);
+    status = bridge_allocate(execution, decoder->answer_bytes, &staging);
     if (status != MESH_STATUS_OK) {
         return status;
     }
     MeshBuffer scratch;
-    status = mesh_execution_allocate(execution, cost.scratch_bytes, &scratch);
+    status = bridge_allocate(execution, cost.scratch_bytes, &scratch);
     if (status == MESH_STATUS_OK) {
-        status = decoder->run(decoder, code, query, staging, scratch);
+        status = mesh_core_facade_charge(ctx, 1);
+        if (status == MESH_STATUS_OK) {
+            previous = callback_context;
+            callback_context = ctx;
+            status = decoder->run(decoder, code, query, staging, scratch);
+            callback_context = previous;
+        }
         if (status == MESH_STATUS_OK && staging.size != 0) {
-            memcpy(answer, staging.data, staging.size);
+            status = mesh_core_facade_copy(ctx, staging.size);
+            if (status == MESH_STATUS_OK) {
+                memcpy(answer, staging.data, staging.size);
+            }
         }
         mesh_execution_free(execution, scratch);
     }

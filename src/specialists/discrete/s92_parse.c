@@ -113,14 +113,20 @@ static bool symbol(const MeshNum *x, size_t *id)
     return true;
 }
 
-static MeshApiStatus decode(const Plan *plan, const MeshNum *data, const MeshNum *word, Rule *rules)
+static MeshApiStatus decode(MeshContext *ctx, const Plan *plan, const MeshNum *data, const MeshNum *word, Rule *rules)
 {
     for (size_t i = 0; i < plan->n; ++i) {
+        MeshApiStatus s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            return s;
         size_t token;
         if (!symbol(word + i, &token))
             return MESH_INVALID;
     }
     for (size_t i = 0; i < plan->rows; ++i, data += 5) {
+        MeshApiStatus s = dense_visit(ctx, 1);
+        if (s != MESH_OK)
+            return s;
         size_t arity;
         Rule *r = rules + i;
         if (!symbol(data, &r->lhs) || r->lhs >= plan->symbols ||
@@ -216,17 +222,36 @@ static MeshApiStatus sweep(MeshContext *ctx, const Plan *plan, const Rule *rules
 {
     const size_t n = plan->n, m = plan->symbols;
     for (size_t pass = 0; pass < n; ++pass) {
+        MeshApiStatus visit = dense_visit(ctx, 2);
+        if (visit != MESH_OK)
+            return visit;
         const size_t len = gradient ? n - pass : pass + 1;
         for (size_t i = 0; i <= n - len; ++i) {
+            visit = dense_visit(ctx, 2);
+            if (visit != MESH_OK)
+                return visit;
             size_t token = 0;
             if (len == 1 && !symbol(word + i, &token))
                 return MESH_INVALID;
             for (size_t j = 0; j < plan->rows; ++j) {
+                visit = dense_visit(ctx, 3);
+                if (visit != MESH_OK)
+                    return visit;
                 const Rule *r = rules + j;
-                if (r->terminal != (len == 1) || (r->terminal && r->x != token))
+                if (r->terminal != (len == 1))
                     continue;
+                if (r->terminal) {
+                    visit = dense_visit(ctx, 1);
+                    if (visit != MESH_OK)
+                        return visit;
+                    if (r->x != token)
+                        continue;
+                }
                 Cell *parent = chart + ((len - 1) * n + i) * m + r->lhs;
                 for (size_t k = r->terminal ? 0 : 1; k < len; ++k) {
+                    visit = dense_visit(ctx, 2);
+                    if (visit != MESH_OK)
+                        return visit;
                     Cell *left = NULL, *right = NULL;
                     if (k) {
                         left = chart + ((k - 1) * n + i) * m + r->x;
@@ -252,6 +277,9 @@ static MeshApiStatus traceback(MeshContext *ctx, Cell *root, Cell **stack, MeshN
     size_t top = 0;
     stack[top++] = root;
     while (top) {
+        MeshApiStatus visit = dense_visit(ctx, 1);
+        if (visit != MESH_OK)
+            return visit;
         const Cell *cell = stack[--top];
         MeshApiStatus s = mesh_num_u64(ctx, Q, cell->choice - 1, output++);
         if (s != MESH_OK)
@@ -275,8 +303,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     void *storage = NULL;
     MeshApiStatus s = plan_parse(route, in, req, &meta, &bound, &plan);
     if (s == MESH_OK)
-        s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
-    if (s == MESH_OK)
+        s = mesh_api_admit_phase(ctx, bound.work, bound.live_bytes);
+    if (s == MESH_OK && !mesh_api_v2(ctx))
         s = mesh_api_charge(ctx, plan.steps);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &data);
@@ -286,13 +314,22 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = mesh_api_alloc(ctx, plan.bytes, &storage);
     if (s != MESH_OK)
         return s;
+    /* Prepay one traversal over the chart for both scalar fields on cleanup. */
+    s = dense_visit(ctx, mesh_api_byte_work(plan.bytes) + plan.cells);
+    if (s != MESH_OK) {
+        mesh_api_free(ctx, storage, plan.bytes);
+        return s;
+    }
     memset(storage, 0, plan.bytes);
     Cell *chart = storage, *root = chart + (plan.n - 1) * plan.n * plan.symbols;
     Rule *rules = (Rule *)(void *)(chart + plan.cells);
     Cell **stack = (Cell **)(void *)(rules + plan.rows);
-    s = decode(&plan, data, word, rules);
-    if (s == MESH_OK)
+    mesh_api_work_stage(ctx, "parse decoding");
+    s = decode(ctx, &plan, data, word, rules);
+    if (s == MESH_OK) {
+        mesh_api_work_stage(ctx, "parse inside sweep");
         s = sweep(ctx, &plan, rules, word, chart, NULL);
+    }
     if (s == MESH_OK && (plan.mode == MINIMUM || plan.mode == TRACE) && !root->choice)
         s = MESH_GUARANTEE;
     MeshValue *result = NULL;
@@ -304,14 +341,19 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
             s = traceback(ctx, root, stack, values);
         else if (s == MESH_OK) {
             s = mesh_num_u64(ctx, Q, 1, &root->outside);
-            if (s == MESH_OK)
+            if (s == MESH_OK) {
+                mesh_api_work_stage(ctx, "parse outside sweep");
                 s = sweep(ctx, &plan, rules, word, chart, values);
+            }
         }
         if (s == MESH_OK) {
             const size_t count = meta.layout[MESH_VECTOR_LENGTH];
-            for (size_t i = 0; i < count; ++i)
-                ids[i] = i;
-            dense_measure(result, values, count);
+            s = dense_visit(ctx, 3 * count);
+            if (s == MESH_OK) {
+                for (size_t i = 0; i < count; ++i)
+                    ids[i] = i;
+                dense_measure(result, values, count);
+            }
         }
     } else if (s == MESH_OK) {
         if (plan.mode == FEASIBLE)

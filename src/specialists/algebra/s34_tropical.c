@@ -36,8 +36,10 @@ MeshApiStatus mesh_separated_probe_tropical(const MeshBuiltinRoute *r, const Mes
         !mesh_api_add_size(ss, n, &ss) || !mesh_api_add_size(ss, 4096, &ss))
         return MESH_RANGE;
     *out = mesh_api_metadata(witness ? MESH_KIND_TUPLE : MESH_KIND_NUM_MINPLUS, 0, 0, 0);
-    out->info.domain = MESH_DOMAIN_MINPLUS;
-    out->info.coefficient_bits_upper = bits;
+    /* A witness is a heterogeneous tuple. Only its first child is min-plus. */
+    if (!witness)
+        out->info.domain = MESH_DOMAIN_MINPLUS;
+    out->info.coefficient_bits_upper = witness && bits < 64 ? 64 : bits;
     b->work = work;
     b->live_bytes = ss;
     return MESH_OK;
@@ -55,10 +57,12 @@ MeshApiStatus mesh_separated_run_tropical(MeshContext *ctx, const MeshBuiltinRou
            sum = v->meta.layout[MESH_PRODUCT_STRIDE], bytes = 0, bestrow = 0;
     bool eval = !strcmp(route->operation_id, "function.evaluate"), have = false;
     const MeshAttr *ind = mesh_native_attr(req, "indices", MESH_ATTR_U64_LIST);
-    s = mesh_api_admit(ctx, b.work, b.live_bytes);
+    const bool v2 = mesh_api_v2(ctx);
+    s = mesh_api_admit_phase(ctx, b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_begin_kernel(ctx, b.work);
+    if (!v2)
+        s = mesh_api_begin_kernel(ctx, b.work);
     if (s != MESH_OK)
         return s;
     uint64_t *coords = NULL;
@@ -73,13 +77,20 @@ MeshApiStatus mesh_separated_run_tropical(MeshContext *ctx, const MeshBuiltinRou
         if (s != MESH_OK)
             goto done;
     }
+    mesh_api_work_stage(ctx, "tropical coordinates");
     if (eval)
-        for (size_t k = 0; k < n; k++)
+        for (size_t k = 0; k < n; k++) {
+            if (v2 && (s = mesh_api_charge(ctx, 2)) != MESH_OK)
+                goto done;
             if (ind->as.u64_list.data[k] >= mesh_separated_arities(v)[k]) {
                 s = MESH_INVALID;
                 goto done;
             }
+        }
+    mesh_api_work_stage(ctx, "tropical terms");
     for (size_t r = 0; r < rank; r++) {
+        if (v2 && (s = mesh_api_charge(ctx, 1)) != MESH_OK)
+            goto done;
         s = mesh_num_i64(ctx, MESH_DOMAIN_MINPLUS, 0, &term);
         if (s != MESH_OK)
             goto done;
@@ -91,9 +102,13 @@ MeshApiStatus mesh_separated_run_tropical(MeshContext *ctx, const MeshBuiltinRou
                 goto done;
         }
         for (size_t k = 0; k < n; k++) {
+            if (v2 && (s = mesh_api_charge(ctx, 1)) != MESH_OK)
+                goto done;
             size_t chosen = eval ? (size_t)ind->as.u64_list.data[k] : 0;
             if (!eval)
                 for (size_t j = 1; j < (size_t)mesh_separated_arities(v)[k]; j++) {
+                    if (v2 && (s = mesh_api_charge(ctx, 1)) != MESH_OK)
+                        goto done;
                     int cmp;
                     s = mesh_num_compare(ctx, MESH_DOMAIN_MINPLUS,
                                          &mesh_separated_factors(v)[r * sum + off + j],
@@ -123,8 +138,11 @@ MeshApiStatus mesh_separated_run_tropical(MeshContext *ctx, const MeshBuiltinRou
             term = (MeshNum){0};
             bestrow = r;
             have = true;
-            if (!eval && n)
+            if (!eval && n) {
+                if (v2 && (s = mesh_api_charge(ctx, mesh_api_byte_work(bytes / 2))) != MESH_OK)
+                    goto done;
                 memcpy(coords, coords + n, n * sizeof(uint64_t));
+            }
         }
         mesh_num_clear(ctx, &term);
     }
@@ -170,6 +188,7 @@ done:
     mesh_num_clear(ctx, &term);
     if (coords)
         mesh_api_free(ctx, coords, bytes);
-    mesh_api_end_kernel(ctx);
+    if (!v2)
+        mesh_api_end_kernel(ctx);
     return s;
 }

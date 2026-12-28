@@ -173,3 +173,27 @@ typedef struct {
     const char *documentation;
 } MeshOperationRegistration;
 ```
+
+## MeshProbePricingV2
+
+Probe pricing in a v2 context. Fixed probes are trusted services charged
+their declared cost on every invocation. Metered probes charge through the
+metadata writer before each event up to the declared limit.
+
+```c
+typedef enum { MESH_PROBE_FIXED_V2 = 1, MESH_PROBE_METERED_V2 } MeshProbePricingV2;
+```
+
+## MeshCallbackContractV2
+
+Explicit v2 callback contract. Set version to 2. The registered probe
+limit must be positive. Execution and validation use mesh_scope_charge
+under the v2 tariff. The callback envelope covers both, including scratch.
+
+```c
+typedef struct {
+    uint32_t version;
+    MeshProbePricingV2 pricing;
+    size_t probe_limit;
+} MeshCallbackContractV2;
+```

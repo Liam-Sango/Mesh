@@ -25,6 +25,48 @@ typedef struct {
     MeshNum cells[];
 } RankOne;
 
+/* Local phases are bounded by the next visit or an unconditional pass.
+ * Shared numeric primitives debit their own stages. The plan owns the
+ * outer guaranteed reservation, while incremental execution needs only
+ * the next local batch. */
+static MeshApiStatus rank_work(MeshContext *ctx, size_t work)
+{
+    if (!mesh_api_v2(ctx))
+        return MESH_OK;
+    if (!mesh_api_incremental(ctx))
+        return mesh_api_charge(ctx, work);
+    MeshWorkScope phase = {0};
+    MeshApiStatus status = mesh_api_reserve_work(ctx, &phase, work);
+    if (status == MESH_OK) {
+        status = mesh_api_charge(ctx, work);
+        mesh_api_release_work(ctx, &phase);
+    }
+    return status;
+}
+
+static MeshApiStatus rank_new(MeshContext *ctx, const MeshMetadata *meta, MeshValue **out)
+{
+    /* Native payloads are zeroed, so release visits every cell even when
+     * initialization stops at the first cell. */
+    MeshApiStatus status = rank_work(ctx, meta->layout[MESH_RESPONSE_CELLS]);
+    return status == MESH_OK ? mesh_native_new(ctx, meta, meta->info.stored_bytes, out) : status;
+}
+
+static MeshApiStatus rank_scratch(MeshContext *ctx, size_t count, size_t bytes, void **out)
+{
+    void *storage = NULL;
+    MeshApiStatus status = mesh_api_alloc(ctx, bytes, &storage);
+    if (status == MESH_OK)
+        status = rank_work(ctx, mesh_api_byte_work(bytes) + count);
+    if (status == MESH_OK) {
+        memset(storage, 0, bytes);
+        *out = storage;
+    } else {
+        mesh_api_free(ctx, storage, bytes);
+    }
+    return status;
+}
+
 static bool sum_dimensions(size_t n, size_t k, MeshKind kind, size_t *count)
 {
     if (kind == MESH_KIND_RANK1_FAMILY) {
@@ -59,12 +101,58 @@ static MeshApiStatus rank_meta(MeshKind kind, MeshDomain domain, size_t n, size_
     return mesh_api_add_size(meta->retained_bytes, limbs, &meta->retained_bytes) ? MESH_OK : MESH_BUDGET;
 }
 
+static MeshApiStatus rank_integer_bits(MeshContext *ctx, const MeshInteger *integer, size_t *bits)
+{
+    MeshApiStatus status = rank_work(ctx, 1);
+    if (status != MESH_OK || !integer->size)
+        return status;
+    status = rank_work(ctx, 3);
+    if (status != MESH_OK)
+        return status;
+    const uint32_t *limbs = integer->heap ? integer->heap : integer->small;
+    size_t width = (integer->size - 1) * 32;
+    uint32_t top = limbs[integer->size - 1];
+    while (top) {
+        status = rank_work(ctx, 3);
+        if (status != MESH_OK)
+            return status;
+        ++width;
+        top >>= 1;
+    }
+    *bits = width;
+    return MESH_OK;
+}
+
 static MeshApiStatus publish_rank(MeshValue *value)
 {
     const RankOne *data = value->data.native.payload;
+    MeshContext *ctx = value->context;
+    const MeshDomain domain = value->meta.info.domain;
+    const bool metered_width = mesh_api_v2(ctx) && domain == MESH_DOMAIN_Q;
+    mesh_api_work_stage(ctx, "rank-one result metadata");
     size_t heap = 0, bits = 0;
     for (size_t i = 0; i < value->meta.layout[MESH_RESPONSE_CELLS]; ++i) {
-        const size_t width = mesh_num_bits(value->meta.info.domain, &data->cells[i]);
+        MeshApiStatus status = rank_work(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        size_t width = 0;
+        if (metered_width) {
+            size_t denominator = 0;
+            status = rank_integer_bits(ctx, &data->cells[i].numerator, &width);
+            if (status == MESH_OK)
+                status = rank_integer_bits(ctx, &data->cells[i].denominator, &denominator);
+            if (status == MESH_OK)
+                status = rank_work(ctx, 1);
+            if (status != MESH_OK)
+                return status;
+            if (denominator > width)
+                width = denominator;
+        } else {
+            width = mesh_num_bits(domain, &data->cells[i]);
+        }
+        status = rank_work(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         if (width > bits)
             bits = width;
         if (!mesh_api_add_size(heap, mesh_num_heap_bytes(&data->cells[i]), &heap))
@@ -101,14 +189,19 @@ static MeshApiStatus import_rank(MeshContext *ctx, const MeshRankOneFamilyInput 
     const MeshNumberInput *parts[] = {input->base_lower, input->direction, input->forcing, &input->offset,
                                       input->weights};
     MeshValue *value = NULL;
-    status = mesh_native_new(ctx, &meta, meta.info.stored_bytes, &value);
+    mesh_api_work_stage(ctx, "rank-one import");
+    status = rank_new(ctx, &meta, &value);
     if (status != MESH_OK)
         return status;
     RankOne *data = value->data.native.payload;
     size_t at = 0;
     for (size_t i = 0; status == MESH_OK && i < sizeof counts / sizeof counts[0]; ++i) {
-        for (size_t j = 0; status == MESH_OK && j < counts[i]; ++j)
-            status = mesh_num_import(ctx, domain, &parts[i][j], &data->cells[at++]);
+        status = rank_work(ctx, 1);
+        for (size_t j = 0; status == MESH_OK && j < counts[i]; ++j) {
+            status = rank_work(ctx, 1);
+            if (status == MESH_OK)
+                status = mesh_num_import(ctx, domain, &parts[i][j], &data->cells[at++]);
+        }
     }
     if (status == MESH_OK)
         status = publish_rank(value);
@@ -146,7 +239,9 @@ static MeshApiStatus dot(MeshContext *ctx, MeshDomain domain, const MeshNum *a, 
                          MeshNum *out)
 {
     for (size_t i = 0; i < n; ++i) {
-        MeshApiStatus status = add_product(ctx, domain, out, &a[i], &b[i], false);
+        MeshApiStatus status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = add_product(ctx, domain, out, &a[i], &b[i], false);
         if (status != MESH_OK)
             return status;
     }
@@ -163,15 +258,56 @@ static bool negative(MeshDomain domain, const MeshNum *value)
     return domain == MESH_DOMAIN_INTERVAL ? value->interval.upper < 0.0 : value->numerator.sign < 0;
 }
 
+static MeshApiStatus rank_zero(MeshContext *ctx, MeshDomain domain, const MeshNum *value, bool *zero)
+{
+    MeshApiStatus status = rank_work(ctx, 1);
+    if (status != MESH_OK)
+        return status;
+    if (domain != MESH_DOMAIN_INTERVAL) {
+        *zero = value->numerator.sign == 0;
+    } else {
+        *zero = value->interval.lower == 0;
+        if (*zero) {
+            status = rank_work(ctx, 1);
+            if (status == MESH_OK)
+                *zero = value->interval.upper == 0;
+        }
+    }
+    return status;
+}
+
+static MeshApiStatus require_positive(MeshContext *ctx, MeshDomain domain, const MeshNum *value)
+{
+    MeshApiStatus status = rank_work(ctx, 1);
+    if (status == MESH_OK && !positive(domain, value))
+        status = MESH_GUARANTEE;
+    return status;
+}
+
 static MeshApiStatus magnitude(MeshContext *ctx, MeshDomain domain, const MeshNum *value, MeshNum *out)
 {
-    if (domain == MESH_DOMAIN_INTERVAL && value->interval.lower < 0 && value->interval.upper > 0) {
-        out->interval = (MeshInterval){0, fmax(-value->interval.lower, value->interval.upper)};
-        return mesh_api_charge(ctx, 1);
+    if (domain == MESH_DOMAIN_INTERVAL) {
+        MeshApiStatus status = rank_work(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (value->interval.lower >= 0)
+            return mesh_num_copy(ctx, value, out);
+        status = rank_work(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (value->interval.upper > 0) {
+            status = rank_work(ctx, 2);
+            if (status != MESH_OK)
+                return status;
+            out->interval = (MeshInterval){0, fmax(-value->interval.lower, value->interval.upper)};
+            return mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, 1);
+        }
+        return mesh_num_neg(ctx, domain, value, out);
     }
-    return negative(domain, value) || (domain == MESH_DOMAIN_INTERVAL && value->interval.lower < 0)
-               ? mesh_num_neg(ctx, domain, value, out)
-               : mesh_num_copy(ctx, value, out);
+    MeshApiStatus status = rank_work(ctx, 1);
+    if (status != MESH_OK)
+        return status;
+    return negative(domain, value) ? mesh_num_neg(ctx, domain, value, out) : mesh_num_copy(ctx, value, out);
 }
 
 static size_t lower_index(size_t row, size_t col)
@@ -185,26 +321,42 @@ static MeshApiStatus factor_base(MeshContext *ctx, MeshDomain domain, const Mesh
                                  MeshNum *factor, bool full, bool strict)
 {
     for (size_t i = 0; i < n; ++i) {
+        MeshApiStatus status = rank_work(ctx, 1);
+        if (status != MESH_OK)
+            return status;
         for (size_t j = 0; j <= i; ++j) {
             MeshNum entry = {0};
-            MeshApiStatus status = mesh_num_copy(ctx, &base[full ? i * n + j : lower_index(i, j)], &entry);
+            status = rank_work(ctx, 1);
+            if (status == MESH_OK)
+                status = mesh_num_copy(ctx, &base[full ? i * n + j : lower_index(i, j)], &entry);
             for (size_t l = 0; status == MESH_OK && l < j; ++l) {
                 MeshNum product = {0};
-                status = mesh_num_mul(ctx, domain, &factor[lower_index(i, l)], &factor[lower_index(l, l)],
-                                      &product);
+                status = rank_work(ctx, 1);
+                if (status == MESH_OK)
+                    status = mesh_num_mul(ctx, domain, &factor[lower_index(i, l)],
+                                          &factor[lower_index(l, l)], &product);
                 if (status == MESH_OK)
                     status = add_product(ctx, domain, &entry, &product, &factor[lower_index(j, l)], true);
                 mesh_num_clear(ctx, &product);
             }
-            if (status == MESH_OK && i == j && !positive(domain, &entry) &&
-                (strict || !mesh_num_is_zero(domain, &entry)))
-                status = MESH_GUARANTEE;
+            if (status == MESH_OK && i == j) {
+                status = require_positive(ctx, domain, &entry);
+                if (status == MESH_GUARANTEE && !strict) {
+                    bool zero;
+                    status = rank_zero(ctx, domain, &entry, &zero);
+                    if (status == MESH_OK && !zero)
+                        status = MESH_GUARANTEE;
+                }
+            }
             if (status == MESH_OK && j < i) {
                 const MeshNum *pivot = &factor[lower_index(j, j)];
-                if (mesh_num_is_zero(domain, pivot)) {
-                    if (!mesh_num_is_zero(domain, &entry))
+                bool zero;
+                status = rank_zero(ctx, domain, pivot, &zero);
+                if (status == MESH_OK && zero) {
+                    status = rank_zero(ctx, domain, &entry, &zero);
+                    if (status == MESH_OK && !zero)
                         status = MESH_GUARANTEE;
-                } else {
+                } else if (status == MESH_OK) {
                     status = mesh_num_div(ctx, domain, &entry, pivot, &factor[lower_index(i, j)]);
                 }
             }
@@ -225,21 +377,32 @@ static MeshApiStatus solve_factored(MeshContext *ctx, MeshDomain domain, const M
 {
     MeshApiStatus status = MESH_OK;
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
-        status = mesh_num_copy(ctx, &rhs[i], &out[i]);
-        for (size_t j = 0; status == MESH_OK && j < i; ++j)
-            status = add_product(ctx, domain, &out[i], &factor[lower_index(i, j)], &out[j], true);
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_copy(ctx, &rhs[i], &out[i]);
+        for (size_t j = 0; status == MESH_OK && j < i; ++j) {
+            status = rank_work(ctx, 1);
+            if (status == MESH_OK)
+                status = add_product(ctx, domain, &out[i], &factor[lower_index(i, j)], &out[j], true);
+        }
     }
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
         MeshNum quotient = {0};
-        status = mesh_num_div(ctx, domain, &out[i], &factor[lower_index(i, i)], &quotient);
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_div(ctx, domain, &out[i], &factor[lower_index(i, i)], &quotient);
         if (status == MESH_OK) {
             mesh_num_clear(ctx, &out[i]);
             out[i] = quotient;
         }
     }
     for (size_t i = n; status == MESH_OK && i-- > 0;) {
-        for (size_t j = i + 1; status == MESH_OK && j < n; ++j)
-            status = add_product(ctx, domain, &out[i], &factor[lower_index(j, i)], &out[j], true);
+        status = rank_work(ctx, 1);
+        for (size_t j = i + 1; status == MESH_OK && j < n; ++j) {
+            status = rank_work(ctx, 1);
+            if (status == MESH_OK)
+                status = add_product(ctx, domain, &out[i], &factor[lower_index(j, i)], &out[j], true);
+        }
     }
     return status;
 }
@@ -256,30 +419,40 @@ static MeshApiStatus solve_family(MeshContext *ctx, const MeshValue *value, cons
     if (!mesh_api_add_size(triangle, 2 * n, &count) || !mesh_api_mul_size(count, sizeof(MeshNum), &bytes))
         return MESH_BUDGET;
     void *scratch = NULL;
-    MeshApiStatus status = mesh_api_alloc(ctx, bytes, &scratch);
+    mesh_api_work_stage(ctx, "rank-one factor setup");
+    MeshApiStatus status = rank_scratch(ctx, count, bytes, &scratch);
     if (status != MESH_OK)
         return status;
-    memset(scratch, 0, bytes);
     MeshNum *factor = scratch, *direction = factor + triangle, *base = direction + n;
+    mesh_api_work_stage(ctx, "rank-one base factorization");
     status = factor_base(ctx, d, input->cells, n, factor, false, true);
+    if (status == MESH_OK)
+        mesh_api_work_stage(ctx, "rank-one triangular solves");
     if (status == MESH_OK)
         status = solve_factored(ctx, d, factor, u, n, direction);
     if (status == MESH_OK)
         status = solve_factored(ctx, d, factor, f, n, base);
     MeshValue *response = NULL;
     if (status == MESH_OK)
-        status = mesh_native_new(ctx, meta, meta->info.stored_bytes, &response);
+        status = rank_new(ctx, meta, &response);
     if (status != MESH_OK)
         goto done;
     RankOne *result = response->data.native.payload;
     MeshNum *p = result->cells, *q = p + n, *c = q + n, *v = c + 1, *b = v + 1;
     MeshNum g = {0}, ratio = {0}, min_d = {0}, delta = {0};
+    mesh_api_work_stage(ctx, "rank-one response construction");
     status = dot(ctx, d, u, direction, n, v);
     bool zero_direction = true;
-    for (size_t i = 0; i < n; ++i)
-        zero_direction &= mesh_num_is_zero(d, &u[i]);
-    if (status == MESH_OK && !zero_direction && !positive(d, v))
-        status = MESH_GUARANTEE;
+    for (size_t i = 0; status == MESH_OK && i < n; ++i) {
+        bool zero;
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = rank_zero(ctx, d, &u[i], &zero);
+        if (status == MESH_OK)
+            zero_direction &= zero;
+    }
+    if (status == MESH_OK && !zero_direction)
+        status = require_positive(ctx, d, v);
     if (status == MESH_OK && !zero_direction) {
         status = dot(ctx, d, u, base, n, &g);
         if (status == MESH_OK)
@@ -292,17 +465,21 @@ static MeshApiStatus solve_family(MeshContext *ctx, const MeshValue *value, cons
     if (status == MESH_OK)
         status = mesh_num_copy(ctx, c, &min_d);
     for (size_t i = 0; status == MESH_OK && i < k; ++i) {
-        status = mesh_num_mul(ctx, d, &weights[i], v, &b[i]);
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_mul(ctx, d, &weights[i], v, &b[i]);
         if (status == MESH_OK)
             status = magnitude(ctx, d, &b[i], &delta);
         if (status == MESH_OK)
             status = accum(ctx, d, &min_d, &delta, true);
         mesh_num_clear(ctx, &delta);
     }
-    if (status == MESH_OK && !positive(d, &min_d))
-        status = MESH_GUARANTEE;
+    if (status == MESH_OK)
+        status = require_positive(ctx, d, &min_d);
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
-        status = mesh_num_mul(ctx, d, &ratio, &direction[i], &q[i]);
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_mul(ctx, d, &ratio, &direction[i], &q[i]);
         if (status == MESH_OK)
             status = mesh_num_sub(ctx, d, &base[i], &q[i], &p[i]);
     }
@@ -341,10 +518,17 @@ static MeshApiStatus denominator_at(MeshContext *ctx, const MeshValue *value, co
     const MeshDomain domain = value->meta.info.domain;
     const MeshNum *b = parameter_weights(value);
     MeshApiStatus status = mesh_num_copy(ctx, denominator_base(value), out);
-    for (size_t i = 0; status == MESH_OK && i < value->meta.layout[MESH_RESPONSE_PARAMETERS]; ++i)
-        status = bits[i] > 1 ? MESH_INVALID : accum(ctx, domain, out, &b[i], bits[i] == 0);
-    if (status == MESH_OK && !positive(domain, out))
-        status = MESH_GUARANTEE;
+    for (size_t i = 0; status == MESH_OK && i < value->meta.layout[MESH_RESPONSE_PARAMETERS]; ++i) {
+        status = rank_work(ctx, 2);
+        if (status == MESH_OK && bits[i] > 1)
+            status = MESH_INVALID;
+        if (status == MESH_OK)
+            status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = accum(ctx, domain, out, &b[i], bits[i] == 0);
+    }
+    if (status == MESH_OK)
+        status = require_positive(ctx, domain, out);
     return status;
 }
 
@@ -379,6 +563,7 @@ static MeshApiStatus evaluate_rank(MeshContext *ctx, const MeshValue *value, con
     const MeshDomain d = value->meta.info.domain;
     const uint64_t *bits = mesh_native_attr(request, "configuration", MESH_ATTR_U64_LIST)->as.u64_list.data;
     MeshNum denominator = {0};
+    mesh_api_work_stage(ctx, "rank-one configuration");
     MeshApiStatus status = denominator_at(ctx, value, bits, &denominator);
     if (status == MESH_OK && value->meta.kind == MESH_KIND_RANK1_OBSERVABLE) {
         MeshNum result = {0};
@@ -396,7 +581,11 @@ static MeshApiStatus evaluate_rank(MeshContext *ctx, const MeshValue *value, con
             status = mesh_num_mul(ctx, d, &denominator, &denominator, &square);
         if (status == MESH_OK)
             status = mesh_vector_new(ctx, meta, &result, &ids, &entries);
+        mesh_api_work_stage(ctx, "rank-one response evaluation");
         for (size_t i = 0; status == MESH_OK && i < n; ++i) {
+            status = rank_work(ctx, 1);
+            if (status != MESH_OK)
+                break;
             ids[i] = i;
             const MeshNum *divisor = model->derivative ? &square : &denominator;
             MeshNum term = {0};
@@ -420,8 +609,9 @@ static MeshApiStatus evaluate_rank(MeshContext *ctx, const MeshValue *value, con
 static MeshApiStatus sensitivity(MeshContext *ctx, const MeshValue *value, const MeshRequest *request,
                                  const MeshMetadata *meta, MeshValue **out)
 {
+    mesh_api_work_stage(ctx, "rank-one sensitivity construction");
     MeshValue *result;
-    MeshApiStatus status = mesh_native_new(ctx, meta, meta->info.stored_bytes, &result);
+    MeshApiStatus status = rank_new(ctx, meta, &result);
     if (status != MESH_OK)
         return status;
     RankOne *target = result->data.native.payload;
@@ -433,13 +623,18 @@ static MeshApiStatus sensitivity(MeshContext *ctx, const MeshValue *value, const
     const MeshNum *v = denominator_base(value) + 1;
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
         MeshNum scaled = {0};
-        status = mesh_num_mul(ctx, d, v, &source->cells[n + i], &scaled);
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_mul(ctx, d, v, &source->cells[n + i], &scaled);
         if (status == MESH_OK)
             status = mesh_num_neg(ctx, d, &scaled, &target->cells[n + i]);
         mesh_num_clear(ctx, &scaled);
     }
-    for (size_t i = 2 * n; status == MESH_OK && i < meta->layout[MESH_RESPONSE_CELLS]; ++i)
-        status = mesh_num_copy(ctx, &source->cells[i], &target->cells[i]);
+    for (size_t i = 2 * n; status == MESH_OK && i < meta->layout[MESH_RESPONSE_CELLS]; ++i) {
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_copy(ctx, &source->cells[i], &target->cells[i]);
+    }
     if (status == MESH_OK)
         status = publish_rank(result);
     if (status == MESH_OK)
@@ -458,14 +653,24 @@ static MeshApiStatus check_symmetric(MeshContext *ctx, MeshDomain domain, const 
     *psd = true;
     for (size_t i = 0; i < n; ++i) {
         MeshNum remainder = {0};
-        MeshApiStatus status = mesh_num_copy(ctx, &matrix[i * n + i], &remainder);
+        MeshApiStatus status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_copy(ctx, &matrix[i * n + i], &remainder);
         for (size_t j = 0; status == MESH_OK && j < n; ++j) {
+            status = rank_work(ctx, 2);
+            if (status != MESH_OK)
+                break;
             if (i == j)
                 continue;
             const MeshNum *a = &matrix[i * n + j], *b = &matrix[j * n + i];
             if (j < i) {
                 if (domain == MESH_DOMAIN_INTERVAL) {
-                    if (a->interval.lower != b->interval.lower || a->interval.upper != b->interval.upper)
+                    status = rank_work(ctx, 1);
+                    if (status == MESH_OK && a->interval.lower != b->interval.lower)
+                        status = MESH_INVALID;
+                    if (status == MESH_OK)
+                        status = rank_work(ctx, 1);
+                    if (status == MESH_OK && a->interval.upper != b->interval.upper)
                         status = MESH_INVALID;
                 } else {
                     int order;
@@ -481,10 +686,11 @@ static MeshApiStatus check_symmetric(MeshContext *ctx, MeshDomain domain, const 
                 status = accum(ctx, domain, &remainder, &absolute, true);
             mesh_num_clear(ctx, &absolute);
         }
-        if (domain == MESH_DOMAIN_INTERVAL)
-            *psd &= remainder.interval.lower >= 0;
-        else
-            *psd &= remainder.numerator.sign >= 0;
+        if (status == MESH_OK)
+            status = rank_work(ctx, 2);
+        if (status == MESH_OK)
+            *psd &= domain == MESH_DOMAIN_INTERVAL ? remainder.interval.lower >= 0
+                                                   : remainder.numerator.sign >= 0;
         mesh_num_clear(ctx, &remainder);
         if (status != MESH_OK)
             return status;
@@ -495,10 +701,10 @@ static MeshApiStatus check_symmetric(MeshContext *ctx, MeshDomain domain, const 
         if (!mesh_api_mul_size(triangle, sizeof(MeshNum), &bytes))
             return MESH_BUDGET;
         void *storage = NULL;
-        MeshApiStatus status = mesh_api_alloc(ctx, bytes, &storage);
+        mesh_api_work_stage(ctx, "rank-one definiteness factorization");
+        MeshApiStatus status = rank_scratch(ctx, triangle, bytes, &storage);
         if (status != MESH_OK)
             return status;
-        memset(storage, 0, bytes);
         MeshNum *factor = storage;
         status = factor_base(ctx, domain, matrix, n, factor, true, false);
         for (size_t i = 0; i < triangle; ++i)
@@ -516,7 +722,9 @@ static MeshApiStatus bilinear(MeshContext *ctx, MeshDomain d, const MeshNum *mat
 {
     for (size_t i = 0; i < n; ++i) {
         MeshNum row = {0};
-        MeshApiStatus status = dot(ctx, d, matrix + i * n, right, n, &row);
+        MeshApiStatus status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = dot(ctx, d, matrix + i * n, right, n, &row);
         if (status == MESH_OK)
             status = add_product(ctx, d, out, &left[i], &row, false);
         mesh_num_clear(ctx, &row);
@@ -538,11 +746,16 @@ static MeshApiStatus make_observation(MeshContext *ctx, const MeshValue *value, 
     MeshApiStatus status = mesh_vector_view(operand, &length, &ids, &data);
     if (status != MESH_OK)
         return status;
-    for (size_t i = 0; i < length; ++i)
+    mesh_api_work_stage(ctx, "rank-one operand validation");
+    for (size_t i = 0; i < length; ++i) {
+        status = rank_work(ctx, 2);
+        if (status != MESH_OK)
+            return status;
         if (ids[i] != i)
             return MESH_INVALID;
+    }
     MeshValue *result = NULL;
-    status = mesh_native_new(ctx, meta, meta->info.stored_bytes, &result);
+    status = rank_new(ctx, meta, &result);
     if (status != MESH_OK)
         return status;
     RankOne *observation = result->data.native.payload;
@@ -550,7 +763,10 @@ static MeshApiStatus make_observation(MeshContext *ctx, const MeshValue *value, 
     const MeshNum *p = response->cells, *q = p + n;
     MeshNum *coeff = observation->cells;
     if (energy) {
+        mesh_api_work_stage(ctx, "rank-one symmetry validation");
         status = check_symmetric(ctx, d, data, n, &observation->psd);
+        if (status == MESH_OK)
+            mesh_api_work_stage(ctx, "rank-one energy accumulation");
         if (status == MESH_OK)
             status = bilinear(ctx, d, data, p, p, n, &coeff[0]);
         if (status == MESH_OK)
@@ -560,6 +776,7 @@ static MeshApiStatus make_observation(MeshContext *ctx, const MeshValue *value, 
         if (status == MESH_OK)
             status = bilinear(ctx, d, data, q, q, n, &coeff[2]);
     } else {
+        mesh_api_work_stage(ctx, "rank-one observation accumulation");
         status = dot(ctx, d, data, p, n, &coeff[0]);
         if (status == MESH_OK)
             status = dot(ctx, d, data, q, n, &coeff[1]);
@@ -567,8 +784,11 @@ static MeshApiStatus make_observation(MeshContext *ctx, const MeshValue *value, 
     if (status == MESH_OK)
         status = mesh_num_copy(ctx, denominator_base(value), &coeff[3]);
     const MeshNum *weights = parameter_weights(value);
-    for (size_t i = 0; status == MESH_OK && i < k; ++i)
-        status = mesh_num_copy(ctx, &weights[i], &coeff[4 + i]);
+    for (size_t i = 0; status == MESH_OK && i < k; ++i) {
+        status = rank_work(ctx, 1);
+        if (status == MESH_OK)
+            status = mesh_num_copy(ctx, &weights[i], &coeff[4 + i]);
+    }
     if (status == MESH_OK)
         status = publish_rank(result);
     if (status == MESH_OK)
@@ -580,8 +800,10 @@ static MeshApiStatus make_observation(MeshContext *ctx, const MeshValue *value, 
 
 static const char *extrema_mode(const MeshRequest *request)
 {
+    if (request->attr_count != 1)
+        return NULL;
     const MeshAttr *mode = mesh_native_attr(request, "mode", MESH_ATTR_STRING);
-    if (request->attr_count != 1 || !mode)
+    if (!mode)
         return NULL;
     const char *const allowed[] = {"min", "max", "both", "min_with_witness", "max_with_witness"};
     for (size_t i = 0; i < sizeof allowed / sizeof allowed[0]; ++i)
@@ -593,6 +815,7 @@ static const char *extrema_mode(const MeshRequest *request)
 static MeshApiStatus rank_extrema(MeshContext *ctx, const MeshValue *value, const MeshRequest *request,
                                   MeshValue **out)
 {
+    mesh_api_work_stage(ctx, "rank-one extrema configurations");
     const char *mode = extrema_mode(request);
     const bool both = !strcmp(mode, "both"), maximum = !strncmp(mode, "max", 3);
     const bool witness = strstr(mode, "_with_witness") != NULL;
@@ -611,21 +834,33 @@ static MeshApiStatus rank_extrema(MeshContext *ctx, const MeshValue *value, cons
     uint64_t *low = storage, *high = k ? low + k : NULL;
     bool distinct = false;
     for (size_t i = 0; status == MESH_OK && i < k; ++i) {
+        status = rank_work(ctx, 2);
+        if (status != MESH_OK)
+            break;
         if (positive(d, &weights[i])) {
             low[i] = 0;
             high[i] = 1;
             distinct = true;
+        } else if ((status = rank_work(ctx, 1)) != MESH_OK) {
+            break;
         } else if (negative(d, &weights[i])) {
             low[i] = 1;
             high[i] = 0;
             distinct = true;
-        } else if (mesh_num_is_zero(d, &weights[i])) {
-            low[i] = 0;
-            high[i] = 0;
-        } else
-            status = MESH_GUARANTEE;
+        } else {
+            bool zero;
+            status = rank_zero(ctx, d, &weights[i], &zero);
+            if (status == MESH_OK && zero) {
+                low[i] = 0;
+                high[i] = 0;
+            } else if (status == MESH_OK) {
+                status = MESH_GUARANTEE;
+            }
+        }
     }
     MeshNum low_d = {0}, high_d = {0}, y_low = {0}, y_high = {0};
+    if (status == MESH_OK)
+        mesh_api_work_stage(ctx, "rank-one extrema evaluation");
     if (status == MESH_OK)
         status = denominator_at(ctx, value, low, &low_d);
     if (status == MESH_OK)
@@ -757,8 +992,10 @@ static MeshApiStatus rank_probe(const MeshBuiltinRoute *route, const MeshMetadat
         ops = 4 * n + k + 16;
         status = rank_meta(MESH_KIND_RANK1_OBSERVABLE, d, n, k, 1, bits, out);
     } else if (derivative) {
+        if (request->attr_count != 1)
+            return MESH_INVALID;
         const MeshAttr *axis = mesh_native_attr(request, "axis", MESH_ATTR_U64);
-        if (request->attr_count != 1 || !axis || axis->as.u64 >= k || a->layout[MESH_RESPONSE_DEGREE] != 1)
+        if (!axis || axis->as.u64 >= k || a->layout[MESH_RESPONSE_DEGREE] != 1)
             return MESH_INVALID;
         if (!mesh_api_mul_size(width, 2, &bits))
             return MESH_BUDGET;
@@ -774,8 +1011,10 @@ static MeshApiStatus rank_probe(const MeshBuiltinRoute *route, const MeshMetadat
             bits = 64;
         ops = 4 * n + 8 * k + 32;
         if (evaluate) {
+            if (request->attr_count != 1)
+                return MESH_INVALID;
             const MeshAttr *point = mesh_native_attr(request, "configuration", MESH_ATTR_U64_LIST);
-            if (request->attr_count != 1 || !point || point->as.u64_list.length != k)
+            if (!point || point->as.u64_list.length != k)
                 return MESH_INVALID;
         } else {
             const char *mode = extrema_mode(request);
@@ -825,10 +1064,14 @@ static MeshApiStatus run_rank(MeshContext *ctx, const MeshBuiltinRoute *route, c
     const MeshMetadata *inputs[] = {&in[0]->meta, route->input_count == 2 ? &in[1]->meta : NULL};
     MeshMetadata meta;
     MeshApiBound bound;
-    MeshApiStatus status = rank_probe(route, inputs, request, &meta, &bound);
+    const bool v2 = mesh_api_v2(ctx);
+    mesh_api_work_stage(ctx, "rank-one kernel setup");
+    MeshApiStatus status = rank_work(ctx, 1);
     if (status == MESH_OK)
-        status = mesh_api_admit(ctx, bound.work, bound.live_bytes);
+        status = rank_probe(route, inputs, request, &meta, &bound);
     if (status == MESH_OK)
+        status = mesh_api_admit(ctx, v2 ? 0 : bound.work, bound.live_bytes);
+    if (status == MESH_OK && !v2)
         status = mesh_api_begin_kernel(ctx, bound.work);
     if (status != MESH_OK)
         return status;
@@ -842,7 +1085,8 @@ static MeshApiStatus run_rank(MeshContext *ctx, const MeshBuiltinRoute *route, c
         status = rank_extrema(ctx, in[0], request, out);
     else
         status = make_observation(ctx, in[0], in[1], &meta, operation(request, "system.energy"), out);
-    mesh_api_end_kernel(ctx);
+    if (!v2)
+        mesh_api_end_kernel(ctx);
     return status;
 }
 

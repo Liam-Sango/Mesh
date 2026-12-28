@@ -1,6 +1,11 @@
 #include "../harness/check.h"
 #include <assert.h>
 #include <stdint.h>
+#include <string.h>
+
+#ifndef MESH_SHARED
+#include "api/context.h"
+#endif
 
 static void failed_creation(void)
 {
@@ -36,9 +41,330 @@ static void live_graph(void)
     TEST_STATUS("released graph", mesh_context_destroy(ctx), MESH_OK);
 }
 
+static MeshContextConfigV2 work_config(size_t limit, MeshWorkPolicy policy)
+{
+    return (MeshContextConfigV2){
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION, .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2, .work_policy = policy, .work_limit = limit,
+    };
+}
+
+typedef struct {
+    size_t calls, fail_call, live;
+} AllocatorFault;
+
+static void *fault_alloc(void *user, size_t bytes)
+{
+    AllocatorFault *fault = user;
+    if (++fault->calls == fault->fail_call) {
+        return NULL;
+    }
+    void *data = malloc(bytes);
+    if (data != NULL) {
+        ++fault->live;
+    }
+    return data;
+}
+
+static void *fault_realloc(void *user, void *data, size_t bytes)
+{
+    (void)user;
+    return realloc(data, bytes);
+}
+
+static void fault_free(void *user, void *data)
+{
+    AllocatorFault *fault = user;
+    if (data != NULL) {
+        --fault->live;
+        free(data);
+    }
+}
+
+static size_t versioned_creation(void)
+{
+    MeshContext *original = NULL;
+    TEST_STATUS("v1 context", mesh_context_create(NULL, &original), MESH_OK);
+    assert(strcmp(mesh_context_usage(original).work_model, "mesh.work.v1") == 0);
+    assert(mesh_context_work_diagnostic_v2(original).code == MESH_INVALID);
+
+    MeshContext *marker = original;
+    MeshContextConfigV2 config = work_config(SIZE_MAX, MESH_WORK_GUARANTEED);
+    config.version++;
+    TEST_STATUS("unknown config version", mesh_context_create_v2(&config, &marker), MESH_INVALID);
+    config.version--;
+    config.work_model = "mesh.work.v1";
+    TEST_STATUS("unknown model", mesh_context_create_v2(&config, &marker), MESH_INVALID);
+    config.work_model = MESH_WORK_MODEL_V2;
+    config.work_policy = 0;
+    TEST_STATUS("unknown policy", mesh_context_create_v2(&config, &marker), MESH_INVALID);
+    assert(marker == original);
+
+    MeshContext *ctx = NULL;
+    config.work_policy = MESH_WORK_GUARANTEED;
+    config.config.budget.work_units = 0;
+    TEST_STATUS("explicit work limit", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    assert(strcmp(mesh_context_usage(ctx).work_model, MESH_WORK_MODEL_V2) == 0);
+    const size_t initial_work = mesh_context_usage(ctx).charged_work;
+    assert(initial_work > 0);
+    const MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
+    assert(diagnostic.version == MESH_WORK_DIAGNOSTIC_V2_VERSION);
+    assert(diagnostic.code == MESH_OK && diagnostic.policy == MESH_WORK_GUARANTEED);
+    assert(diagnostic.charged_delta == initial_work && diagnostic.direct_work == initial_work);
+    assert(diagnostic.available_work == SIZE_MAX - initial_work && !diagnostic.reserved_work);
+    TEST_STATUS("destroy context", mesh_context_destroy(ctx), MESH_OK);
+
+    config.work_limit = 0;
+    TEST_STATUS("zero creation work", mesh_context_create_v2(&config, &marker), MESH_BUDGET);
+    config.work_limit = initial_work - 1;
+    TEST_STATUS("one less creation work", mesh_context_create_v2(&config, &marker), MESH_BUDGET);
+    assert(marker == original);
+
+    AllocatorFault fault = {0};
+    config.config.allocator = (MeshAllocator){ &fault, fault_alloc, fault_realloc, fault_free };
+    config.work_limit = initial_work;
+    config.work_policy = MESH_WORK_INCREMENTAL;
+    for (size_t fail_call = 1; fail_call <= 2; ++fail_call) {
+        fault = (AllocatorFault){ .fail_call = fail_call };
+        TEST_STATUS("provisional allocation faults", mesh_context_create_v2(&config, &marker),
+                    MESH_NOMEM);
+        assert(marker == original && fault.live == 0 && fault.calls == fail_call);
+    }
+    fault = (AllocatorFault){0};
+    TEST_STATUS("exact creation work", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    assert(mesh_context_usage(ctx).charged_work == initial_work && fault.live == 2);
+    assert(mesh_context_work_diagnostic_v2(ctx).available_work == 0);
+    TEST_STATUS("free at zero work", mesh_context_destroy(ctx), MESH_OK);
+    assert(fault.live == 0);
+    TEST_STATUS("original survives", mesh_context_destroy(original), MESH_OK);
+    return initial_work;
+}
+
+static size_t encoded_moments(MeshWorkPolicy work_policy)
+{
+    MeshContextConfigV2 config = work_config(100000, work_policy);
+    MeshContext *ctx = NULL;
+    TEST_STATUS("create encoded route context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    MeshGroupedBernoulli group = { .count = 2, .weight = 2, .probability = 0.5 };
+    MeshGroupedBernoulliInput model = { .bias = 1, .groups = &group, .group_count = 1 };
+    MeshValue *input = NULL, *result = NULL, *mean = NULL, *variance = NULL;
+    TEST_STATUS("encode Bernoulli model", mesh_value_import(ctx, "legacy.fp_groups@1",
+                                                           &model, sizeof model, &input), MESH_OK);
+    const MeshValue *arguments[] = { input };
+    MeshRequest request = { .operation_id = "distribution.moments12" };
+    MeshPolicy policy = mesh_policy_default();
+    policy.precision = MESH_PRECISION_ENCLOSED;
+    const size_t before_call = mesh_context_usage(ctx).charged_work;
+    TEST_STATUS("run encoded moments", mesh_call_specialist(ctx, "S02.moments.v1", &request,
+                                                            arguments, 1, &policy, &result), MESH_OK);
+    const MeshWorkDiagnosticV2 work = mesh_context_work_diagnostic_v2(ctx);
+    const size_t used = mesh_context_usage(ctx).charged_work - before_call;
+    assert(work.reserved_work == 0 && !work.broken_proof);
+    assert(work.charged_delta == used && used != 0);
+    TEST_STATUS("get mean", mesh_tuple_get(ctx, result, 0, &mean), MESH_OK);
+    TEST_STATUS("get variance", mesh_tuple_get(ctx, result, 1, &variance), MESH_OK);
+    MeshInterval enclosure;
+    TEST_STATUS("mean enclosure", mesh_value_get_interval(ctx, mean, &enclosure), MESH_OK);
+    assert(enclosure.lower <= 3.0 && enclosure.upper >= 3.0);
+    TEST_STATUS("variance enclosure", mesh_value_get_interval(ctx, variance, &enclosure), MESH_OK);
+    assert(enclosure.lower <= 2.0 && enclosure.upper >= 2.0);
+    mesh_value_release(variance);
+    mesh_value_release(mean);
+    mesh_value_release(result);
+    mesh_value_release(input);
+    TEST_STATUS("destroy encoded route context", mesh_context_destroy(ctx), MESH_OK);
+    return used;
+}
+
+#ifndef MESH_SHARED
+static void work_state(const MeshContext *ctx, size_t consumed, size_t reserved, size_t available)
+{
+    const MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
+    assert(diagnostic.direct_work + diagnostic.scoped_work == consumed);
+    assert(diagnostic.reserved_work == reserved && diagnostic.available_work == available);
+    assert(consumed + reserved + available == diagnostic.work_limit);
+}
+
+static void nested_work(size_t initial_work)
+{
+    MeshContextConfigV2 config = work_config(initial_work + 11, MESH_WORK_GUARANTEED);
+    MeshContext *ctx = NULL;
+    TEST_STATUS("creation", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    mesh_api_work_enter(ctx);
+    MeshWorkScope root = {0}, child = {0};
+    TEST_STATUS("guaranteed prefix capacity", mesh_api_reserve_work(ctx, &root, 11), MESH_OK);
+    TEST_STATUS("parent debit", mesh_api_charge(ctx, 3), MESH_OK);
+    TEST_STATUS("child delegate", mesh_api_reserve_work(ctx, &child, 8), MESH_OK);
+    assert(root.balance == 0 && child.balance == 8 && mesh_api_work_available(ctx) == 8);
+    work_state(ctx, initial_work + 3, 8, 0);
+    TEST_STATUS("child debit", mesh_api_charge_opaque(ctx, 2), MESH_OK);
+    mesh_api_release_work(ctx, &child);
+    assert(root.balance == 6 && mesh_context_work_diagnostic_v2(ctx).released_work == 0);
+    mesh_api_release_work(ctx, &root);
+    TEST_STATUS("finish", mesh_api_work_leave(ctx, MESH_OK), MESH_OK);
+    work_state(ctx, initial_work + 5, 0, 6);
+    MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
+    assert(diagnostic.peak_reserved_work == 11 && diagnostic.released_work == 6);
+    assert(diagnostic.charged_delta == 5 && diagnostic.opaque_work == 2);
+    TEST_STATUS("destruction", mesh_context_destroy(ctx), MESH_OK);
+
+    config.work_limit--;
+    TEST_STATUS("create short context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    mesh_api_work_enter(ctx);
+    TEST_STATUS("insufficient root capacity", mesh_api_reserve_work(ctx, &root, 11), MESH_BUDGET);
+    TEST_STATUS("finish budget refusal", mesh_api_work_leave(ctx, MESH_BUDGET), MESH_BUDGET);
+    work_state(ctx, initial_work, 0, 10);
+    assert(!root.active && !mesh_context_work_diagnostic_v2(ctx).broken_proof);
+
+    mesh_api_work_enter(ctx);
+    TEST_STATUS("reserve partial amount", mesh_api_reserve_work(ctx, &root, 10), MESH_OK);
+    TEST_STATUS("retain earlier charge", mesh_api_charge(ctx, 3), MESH_OK);
+    mesh_api_work_phase(ctx, 4, "delegation");
+    TEST_STATUS("rejected delegation", mesh_api_reserve_work(ctx, &child, 8), MESH_INTERNAL);
+    assert(root.balance == 7 && !child.active);
+    work_state(ctx, initial_work + 3, 7, 0);
+    mesh_api_release_work(ctx, &root);
+    TEST_STATUS("sticky overrun", mesh_api_charge(ctx, 1), MESH_INTERNAL);
+    TEST_STATUS("finish contract failure", mesh_api_work_leave(ctx, MESH_OK), MESH_INTERNAL);
+    work_state(ctx, initial_work + 3, 0, 7);
+    diagnostic = mesh_context_work_diagnostic_v2(ctx);
+    assert(diagnostic.broken_proof && diagnostic.code == MESH_INTERNAL);
+    assert(diagnostic.resource == MESH_RESOURCE_WORK && diagnostic.requested == 8);
+    assert(diagnostic.remaining == 7 && diagnostic.node == 4);
+    assert(strcmp(diagnostic.phase, "delegation") == 0);
+
+    mesh_api_work_enter(ctx);
+    TEST_STATUS("retry with bounded root", mesh_api_reserve_work(ctx, &root, 6), MESH_OK);
+    TEST_STATUS("delegate exclusive capacity", mesh_api_reserve_work(ctx, &child, 1), MESH_OK);
+    TEST_STATUS("child cannot borrow from ancestors or context", mesh_api_charge(ctx, 2), MESH_INTERNAL);
+    assert(root.balance == 5 && child.balance == 1);
+    mesh_api_release_work(ctx, &child);
+    mesh_api_release_work(ctx, &root);
+    TEST_STATUS("ignored debit failure", mesh_api_work_leave(ctx, MESH_OK), MESH_INTERNAL);
+    work_state(ctx, initial_work + 3, 0, 7);
+    TEST_STATUS("destruction after proof failure", mesh_context_destroy(ctx), MESH_OK);
+}
+
+/* Reuse a plan with duplicate output positions. Guaranteed execution must
+ * refuse before its first event. Incremental execution may reach the last
+ * copy, but a short budget must leave both caller slots intact. */
+static void publication_boundary(MeshWorkPolicy policy, bool short_budget)
+{
+    MeshContextConfigV2 config = work_config(1000000, policy);
+    MeshContext *ctx = NULL;
+    TEST_STATUS("publication context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    const int64_t n = 7;
+    MeshValue *value = NULL;
+    TEST_STATUS("input", mesh_value_import(ctx, "scalar.i64@1", &n, sizeof n, &value), MESH_OK);
+    MeshGraph *graph = NULL;
+    MeshNodeId slot;
+    TEST_STATUS("graph", mesh_graph_create(ctx, &graph), MESH_OK);
+    TEST_STATUS("slot", mesh_graph_input(graph, 0, &slot), MESH_OK);
+    const MeshNodeId roots[] = {slot, slot};
+    TEST_STATUS("duplicate roots", mesh_graph_set_outputs(graph, roots, 2), MESH_OK);
+    MeshPlan *plan = NULL;
+    const MeshValue *args[] = {value};
+    TEST_STATUS("compile", mesh_plan_compile(ctx, graph, args, 1, NULL, &plan), MESH_OK);
+    const MeshAccounting prepared = mesh_context_usage(ctx);
+    MeshValue *outputs[] = {NULL, value};
+    const size_t issued = mesh_context_work_diagnostic_v2(ctx).issued_work;
+    TEST_STATUS("calibration", mesh_plan_run(ctx, plan, args, 1, outputs, 2), MESH_OK);
+    const MeshWorkDiagnosticV2 first = mesh_context_work_diagnostic_v2(ctx);
+    mesh_value_release(outputs[0]);
+    mesh_value_release(outputs[1]);
+    outputs[0] = NULL;
+    const bool guaranteed = policy == MESH_WORK_GUARANTEED;
+    const size_t required = guaranteed ? first.issued_work - issued : first.charged_delta;
+    TEST_STATUS("leave replay capacity", mesh_api_charge(ctx, first.available_work - required + short_budget),
+                MESH_OK);
+    TEST_STATUS("replay", mesh_plan_run(ctx, plan, args, 1, outputs, 2),
+                short_budget ? MESH_BUDGET : MESH_OK);
+    const MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+    assert(!d.reserved_work && !d.broken_proof);
+    if (short_budget) {
+        assert(!outputs[0] && outputs[1] == value);
+        assert(d.resource == MESH_RESOURCE_WORK && d.requested == d.remaining + 1);
+        assert(!strcmp(d.phase, guaranteed ? "execution_admission" : "publication"));
+        assert(guaranteed ? !d.charged_delta : d.charged_delta > 0);
+    } else {
+        assert(outputs[0] == value && outputs[1] == value);
+        mesh_value_release(outputs[0]);
+        mesh_value_release(outputs[1]);
+    }
+    assert(mesh_context_usage(ctx).live_bytes == prepared.live_bytes);
+    assert(mesh_context_usage(ctx).emitted_bytes == prepared.emitted_bytes);
+    mesh_plan_release(plan);
+    mesh_graph_release(graph);
+    mesh_value_release(value);
+    TEST_STATUS("publication teardown", mesh_context_destroy(ctx), MESH_OK);
+}
+
+static void destroy_after_overrun(void)
+{
+    MeshContextConfigV2 config = work_config(1000000, MESH_WORK_INCREMENTAL);
+    MeshContext *ctx = NULL;
+    MeshGraph *graph = NULL;
+    TEST_STATUS("create", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    TEST_STATUS("retain graph", mesh_graph_create(ctx, &graph), MESH_OK);
+    mesh_api_work_enter(ctx);
+    TEST_STATUS("one event phase", mesh_api_begin_kernel(ctx, 1), MESH_OK);
+    TEST_STATUS("exact debit", mesh_api_charge(ctx, 1), MESH_OK);
+    TEST_STATUS("overrun with free context capacity", mesh_api_charge(ctx, 1), MESH_INTERNAL);
+    mesh_api_end_kernel(ctx);
+    TEST_STATUS("report failure", mesh_api_work_leave(ctx, MESH_OK), MESH_INTERNAL);
+    assert(mesh_context_work_diagnostic_v2(ctx).broken_proof);
+    TEST_STATUS("independent destruction refusal", mesh_context_destroy(ctx), MESH_INVALID);
+    const MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+    assert(!d.broken_proof && !d.charged_delta && d.code == MESH_INVALID);
+    assert(d.resource == MESH_RESOURCE_NONE && !d.reserved_work);
+    mesh_graph_release(graph);
+    TEST_STATUS("retry teardown", mesh_context_destroy(ctx), MESH_OK);
+}
+
+static void diagnostic_overflow(size_t initial_work)
+{
+    MeshContextConfigV2 config = work_config(SIZE_MAX, MESH_WORK_INCREMENTAL);
+    MeshContext *ctx = NULL;
+    TEST_STATUS("create maximum limit", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    const size_t available = SIZE_MAX - initial_work;
+    for (size_t i = 0; i < 2; ++i) {
+        TEST_STATUS("reserve all", mesh_api_begin_kernel(ctx, available), MESH_OK);
+        mesh_api_end_kernel(ctx);
+    }
+    MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
+    assert(diagnostic.issued_work == SIZE_MAX && diagnostic.issued_work_overflow);
+    assert(diagnostic.released_work == SIZE_MAX && diagnostic.released_work_overflow);
+    work_state(ctx, initial_work, 0, available);
+    TEST_STATUS("consume full amount", mesh_api_charge(ctx, available), MESH_OK);
+    TEST_STATUS("zero reservation", mesh_api_begin_kernel(ctx, 0), MESH_OK);
+    TEST_STATUS("zero debit", mesh_api_charge(ctx, 0), MESH_OK);
+    mesh_api_end_kernel(ctx);
+    TEST_STATUS("one more at exhaustion", mesh_api_charge(ctx, 1), MESH_BUDGET);
+    work_state(ctx, SIZE_MAX, 0, 0);
+    TEST_STATUS("destruction at exhaustion", mesh_context_destroy(ctx), MESH_OK);
+}
+#endif
+
 int main(void)
 {
     failed_creation();
     live_graph();
+    const size_t initial_work = versioned_creation();
+    const size_t guaranteed = encoded_moments(MESH_WORK_GUARANTEED);
+    const size_t incremental = encoded_moments(MESH_WORK_INCREMENTAL);
+    assert(guaranteed == incremental);
+    (void)guaranteed;
+    (void)incremental;
+#ifndef MESH_SHARED
+    nested_work(initial_work);
+    destroy_after_overrun();
+    diagnostic_overflow(initial_work);
+    publication_boundary(MESH_WORK_GUARANTEED, true);
+    publication_boundary(MESH_WORK_GUARANTEED, false);
+    publication_boundary(MESH_WORK_INCREMENTAL, true);
+    publication_boundary(MESH_WORK_INCREMENTAL, false);
+#else
+    (void)initial_work;
+#endif
     return 0;
 }

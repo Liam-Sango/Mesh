@@ -23,6 +23,38 @@ static inline bool combine_bound(MeshApiBound left, MeshApiBound right, MeshApiB
            mesh_api_add_size(left.live_bytes, right.live_bytes, &out->live_bytes);
 }
 
+/* Individual phases retain finite bounds. The aggregate flag distinguishes
+ * an incremental work overflow from an exact SIZE_MAX sum. */
+typedef struct {
+    MeshApiBound bound;
+    bool work_overflow;
+} AggregateBound;
+
+static inline bool combine_aggregate_bound(const MeshContext *ctx, AggregateBound left,
+                                            AggregateBound right, AggregateBound *out)
+{
+    if (left.work_overflow || right.work_overflow ||
+        !mesh_api_add_size(left.bound.work, right.bound.work, &out->bound.work)) {
+        if (!mesh_api_incremental(ctx))
+            return false;
+        out->bound.work = SIZE_MAX;
+        out->work_overflow = true;
+    } else {
+        out->work_overflow = false;
+    }
+    return mesh_api_add_size(left.bound.live_bytes, right.bound.live_bytes, &out->bound.live_bytes);
+}
+
+static inline bool aggregate_work_fits(AggregateBound actual, MeshApiBound upper, bool upper_overflow)
+{
+    return upper_overflow || (!actual.work_overflow && actual.bound.work <= upper.work);
+}
+
+static inline size_t mesh_plan_admission_work(const MeshContext *ctx, size_t upper)
+{
+    return mesh_api_incremental(ctx) ? 1 : upper;
+}
+
 static inline bool tolerance_requested(const MeshPolicy *policy)
 {
     return policy->use_abs_tolerance || policy->use_rel_tolerance;
@@ -34,20 +66,22 @@ static inline bool interval_vector(const MeshMetadata *meta)
 }
 
 /* Return a static pattern ID if the consumer can reuse a shared normalization. */
-MESH_PRIVATE const char *mesh_plan_shared_fusion(const MeshPlan *plan, const Node *consumer);
+MESH_PRIVATE const char *mesh_plan_shared_fusion(const MeshPlan *plan, const Node *consumer, MeshApiStatus *status);
 /* Only on a match, report the producer and a static reason. The returned ID is static. */
 MESH_PRIVATE const char *mesh_plan_skipped_fusion(const MeshPlan *plan, const Node *node,
-                                                  MeshNodeId *producer, const char **reason);
-MESH_PRIVATE MeshApiStatus mesh_plan_probe_route(const MeshBuiltinRoute *route,
+                                                  MeshNodeId *producer, const char **reason, MeshApiStatus *status);
+MESH_PRIVATE MeshApiStatus mesh_plan_probe_route(MeshContext *ctx, const MeshBuiltinRoute *route,
                                                  const MeshMetadata *const *inputs,
                                                  const MeshRequest *request, MeshMetadata *meta,
                                                  MeshApiBound *bound);
+/* The prediction does not participate in resource admission. */
+MESH_PRIVATE bool mesh_plan_predict(const Node *node, size_t *estimate);
 MESH_PRIVATE int mesh_plan_compare_implementations(const Node *left, const Node *right);
 MESH_PRIVATE size_t mesh_plan_conversion_steps(const Node *node);
 MESH_PRIVATE MeshApiStatus mesh_plan_select_route(MeshPlan *plan, Node *node, Node *nodes,
                                                   const MeshPolicy *policy, const char *pin,
                                                   const char **why, ConsiderRoute consider, void *state);
-MESH_PRIVATE Node *mesh_plan_single_consumer(const MeshPlan *plan, MeshNodeId producer);
+MESH_PRIVATE Node *mesh_plan_single_consumer(const MeshPlan *plan, MeshNodeId producer, MeshApiStatus *status);
 MESH_PRIVATE MeshApiStatus mesh_plan_try_fusion(MeshPlan *plan, MeshNodeId producer_id, Node *consumer,
                                                 bool *used_fusion, FusedRequest **retained);
 MESH_PRIVATE bool mesh_plan_overhead(const MeshPlan *plan, const Node *nodes, MeshApiBound *bound);
@@ -57,7 +91,7 @@ MESH_PRIVATE MeshApiStatus mesh_plan_compile_pinned(MeshContext *ctx, const Mesh
                                                     const MeshValue *const *inputs, size_t count,
                                                     const MeshPolicy *policy, const char *pin,
                                                     MeshPlan **out);
-MESH_PRIVATE MeshApiStatus mesh_plan_output_tolerance(const MeshValue *value, const MeshMetadata *planned,
+MESH_PRIVATE MeshApiStatus mesh_plan_output_tolerance(MeshContext *ctx, const MeshValue *value, const MeshMetadata *planned,
                                                       const MeshPolicy *policy);
 MESH_PRIVATE bool mesh_plan_metadata_within(const MeshMetadata *actual, const MeshMetadata *limit);
 

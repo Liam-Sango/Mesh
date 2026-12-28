@@ -14,14 +14,13 @@ if __package__ in (None, ""):
 from compare import CLOCK_FIELDS, ENVIRONMENT_FIELDS, FLOOR_MULTIPLE, MAD_MULTIPLE
 from compare import finite_number, observation_ratio, summarize
 from inventory.catalogue import read_json, require
-from registrations.report import unsigned, validate
+from registrations.report import BASE_TRIALS, TOTAL_PROFILES, unsigned, validate
 from reporting.contracts import digest
 from reporting.evidence import publish
 
 
-TRIALS = ("success", "fixed", "work_admission", "work_refusal", "byte_admission", "byte_refusal")
 SHAPE_FIELDS = ("pin", "operation", "variant", "shape", "attribute_shape", "attribute_count", "work_model")
-TRACKED_FIELDS = ("baseline_live_bytes", "comparison", *TRIALS)
+TRACKED_FIELDS = ("baseline_live_bytes", "comparison", *BASE_TRIALS, "work_only", "output_only", *TOTAL_PROFILES)
 
 
 def value_shape(value):
@@ -65,6 +64,8 @@ def read_report(path, *, compare_widths=False):
             for row in data["observations"]:
                 key = (pin, source, row["shape"])
                 fixture = {field: row[field] for field in SHAPE_FIELDS}
+                if "operand_exports" in row:
+                    fixture["operand_exports"] = row["operand_exports"]
                 fixture["inputs"] = [value_shape(value) for value in row["inputs"]]
                 fixture["result"] = value_shape(row["result"])
                 fixture["receipts"] = sorted(map(digest, data["receipts"]))
@@ -78,7 +79,7 @@ def read_report(path, *, compare_widths=False):
                             value.pop("coefficient_bits_upper")
                 require(key not in fixtures, f"ambiguous comparison identity for {key}")
                 fixtures[key] = fixture
-                resources[key] = {field: row[field] for field in TRACKED_FIELDS}
+                resources[key] = {field: row.get(field) for field in TRACKED_FIELDS}
                 resources[key]["input_widths"] = [v["coefficient_bits_upper"] for v in row["inputs"]]
                 resources[key]["result_width"] = row["result"]["coefficient_bits_upper"]
                 resources[key]["full_shape"] = row["shape"]
@@ -150,6 +151,7 @@ def check_pairs(baseline, candidate):
                               for key, timing in sorted(capture["samples"].items()) if key[-1] == method])
                 require(raw not in vectors, f"{path}: repeated sample vectors for {method}")
                 vectors.add(raw)
+            require(report.get("work_policy") == native.get("work_policy"), "differing work policies")
             for field in ("schema", "selection", "budget", "work_model", "platform", "precise"):
                 require(report[field] == native[field], f"{path}: differing registration benchmark {field}")
             for field in (*ENVIRONMENT_FIELDS, "runner_sha256", "python"):
@@ -205,6 +207,19 @@ def identity(capture):
                 binaries=report["binaries"])
 
 
+def require_alternating(baseline, candidate):
+    """Require consecutive AB, BA pairs (or BA, AB) in timestamp order."""
+    require(len(baseline) == len(candidate) and len(baseline) >= 4,
+            "accounting review requires at least four complete pairs")
+    previous_end = None
+    previous_order = None
+    for old, new in zip(baseline, candidate):
+        a, b = old["stamp"], new["stamp"]
+        require(a != b and (previous_end is None or previous_end < min(a, b)) and
+                (a < b) != previous_order, "expected chronological pairs with alternating build order")
+        previous_end, previous_order = max(a, b), a < b
+
+
 def compare(baseline, candidate, slowdown_percent=15):
     require(finite_number(slowdown_percent) and slowdown_percent > 0, "minimum slowdown percent must be positive and finite")
     check_pairs(baseline, candidate)
@@ -215,7 +230,11 @@ def compare(baseline, candidate, slowdown_percent=15):
     refs = Counter(metric["status"] for metric in metrics if metric["reference"])
     status = ("regression" if mesh["repeatable_slowdown"] else "passed"
               if mesh["within_threshold"] or mesh["unconfirmed_slowdown"] else "inconclusive")
+    report = baseline[0]["report"]
+    if report.get("work_policy") and status == "passed" and (mesh["near_clock_floor"] or mesh["unconfirmed_slowdown"]):
+        status = "inconclusive"
     return dict(schema="mesh.registration-benchmark-comparison.v1", status=status, mode="registration",
+                work_model=report["work_model"], work_policy=report.get("work_policy"),
                 compare_widths=baseline[0]["compare_widths"],
                 selection=baseline[0]["report"]["selection"], budget=baseline[0]["report"]["budget"],
                 minimum_slowdown_percent=slowdown_percent, clock_floor_multiple=FLOOR_MULTIPLE,
@@ -229,6 +248,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", nargs="+", type=Path, required=True)
     parser.add_argument("--candidate", nargs="+", type=Path, required=True)
+    parser.add_argument("--accounting-review", action="store_true",
+                        help="require four or more alternating pairs and the 15 percent threshold")
     parser.add_argument("--compare-widths", action="store_true",
                         help="track changes to input and result coefficient widths as resource differences")
     parser.add_argument("--min-slowdown-percent", type=float, default=15)
@@ -245,7 +266,15 @@ def main():
             except (ArithmeticError, AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
                 raise ValueError(f"{path}: {error}") from error
         split = len(args.baseline)
+        if args.accounting_review:
+            require(args.min_slowdown_percent == 15, "accounting review threshold must be 15 percent")
+            require_alternating(captures[:split], captures[split:])
         report = compare(captures[:split], captures[split:], args.min_slowdown_percent)
+        if args.accounting_review:
+            report["accounting_review"] = True
+            if report["status"] == "passed" and any(
+                    metric["status"] != "within_threshold" for metric in report["metrics"] if not metric["reference"]):
+                report["status"] = "inconclusive"
         publish(args.json, report)
     except (ArithmeticError, AttributeError, IndexError, KeyError, OSError, TypeError, ValueError) as error:
         parser.error(str(error))

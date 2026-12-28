@@ -28,7 +28,7 @@ At each boundary, compare `charged_work` and `emitted_bytes` from two
 `peak_bytes` is the highest live storage seen since context creation.
 Subtracting peaks does not measure a phase’s temporary storage.
 
-## Work admission and reservations
+## Default work admission and reservations
 
 The default context allows 100,000,000 cumulative work units. Imports,
 planning, execution and exports share that allowance. Compiling a plan
@@ -50,6 +50,36 @@ operands require multiprecision division. An imported rational vector whose
 canonical entries are all integers can avoid denominator growth in some
 plans. A different input may invalidate that proof. Recompile on
 `MESH_STALE_PLAN` and remeasure representative workloads after upgrades.
+
+## Evaluate the experimental v2 policies
+
+The development branch also accepts an explicit model, policy and lifetime work allowance. Existing calls to `mesh_context_create` continue to select v1. The separate limit overrides `config.budget.work_units`. Zero is a real limit and cannot fund context creation.
+
+```c
+MeshContextConfigV2 cfg2 = {
+    .version = MESH_CONTEXT_CONFIG_V2_VERSION,
+    .config = mesh_config_default(),
+    .work_model = MESH_WORK_MODEL_V2,
+    .work_policy = MESH_WORK_INCREMENTAL,
+    .work_limit = 1000000
+};
+MeshContext *trial = NULL;
+MeshApiStatus created = mesh_context_create_v2(&cfg2, &trial);
+if (created == MESH_OK) {
+    MeshWorkDiagnosticV2 initial = mesh_context_work_diagnostic_v2(trial);
+    /* Inspect initial.available_work before importing operands. */
+    (void)initial;
+    mesh_context_destroy(trial);
+}
+```
+
+With `MESH_WORK_GUARANTEED`, the planner checks a whole-run capacity estimate and execution reserves it again after planning. With `MESH_WORK_INCREMENTAL`, a compiled plan can consume work and later refuse a phase. Some kernels still require one indivisible reservation. Neither policy automatically retries a failed call. Context ownership, memory limits, numerical guarantees and output limits still apply.
+
+Use `mesh_context_work_diagnostic_v2` immediately after a call. The snapshot requires no allocation. A work refusal reports the requested amount and the available balance for the failed step. An overrun inside an accepted allowance reports a broken proof and `MESH_INTERNAL`. Save the input, build and plan explanation for investigation. Avoid retrying the same plan under a larger limit as a remedy for a broken proof.
+
+Direct and scoped work sum to consumption. Opaque callback charges are a subset. Released work counts unused capacity returned to the context. It may exceed the configured limit over repeated runs. A release never removes a prior charge. Use `issued_work_overflow` and `released_work_overflow` before interpreting cumulative diagnostics.
+
+The [v2 specification and status](../development/resource-accounting-v2.md) describe outstanding pricing and proof work. No conversion factor relates v1 and v2 work. Retain separate baselines for each policy and route.
 
 ## Admission and observed memory
 

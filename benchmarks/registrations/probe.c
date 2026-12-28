@@ -2,6 +2,7 @@
 #include "probe.h"
 #include "../harness/timing.h"
 #include "api/value.h"
+#include "api/work_ledger.h"
 #include "core/execution.h"
 #include "specialists/discrete/inference.h"
 
@@ -29,6 +30,8 @@ typedef struct {
     MeshValue *expected;
     MeshContext original;
     MeshExecution execution;
+    MeshWorkLedger *ledger;
+    MeshWorkPolicy policy_work;
     size_t references[MESH_API_INPUTS];
     size_t expected_references;
 } Fixture;
@@ -43,6 +46,8 @@ typedef struct {
     size_t allocations;
     Caps caps;
     size_t reserved, inner;
+    MeshWorkDiagnosticV2 work;
+    uint64_t debit_fingerprint;
 } Trial;
 
 typedef struct {
@@ -119,6 +124,11 @@ static void reset_usage(const Fixture *fixture)
     MeshContext *ctx = fixture->ctx;
     ctx->emitted_bytes = 0;
     ctx->execution->usage.work = 0;
+    if (fixture->ledger) {
+        if (ctx->execution->facade_work_v2)
+            mesh_api_work_detach(ctx);
+        mesh_api_work_attach(ctx, fixture->ledger, fixture->policy_work);
+    }
     ctx->execution->reserved_total = ctx->execution->undebited_total = 0;
     ctx->execution->usage.peak_bytes = fixture->execution.usage.live_bytes;
 }
@@ -144,6 +154,7 @@ static void check_cleanup(const Fixture *fixture, const Allocations *allocations
     const MeshContext *ctx = fixture->ctx;
     if (ctx->handles != fixture->original.handles || ctx->generation != fixture->original.generation ||
         ctx->execution->usage.live_bytes != fixture->execution.usage.live_bytes ||
+        (fixture->ledger && (fixture->ledger->scope || fixture->ledger->operation_depth)) ||
         ctx->execution->work_reserved || (allocations && allocations->outstanding) ||
         fixture->expected->references != fixture->expected_references)
         fail(fixture, "context or result ownership after cleanup");
@@ -198,10 +209,21 @@ static Trial replay(const Fixture *fixture, Caps caps)
     Allocations allocations;
     reset(fixture, caps, &allocations);
     MeshValue *result = fixture->expected;
+    uint64_t trace = UINT64_C(14695981039346656037);
+    if (fixture->ledger)
+        fixture->ledger->debit_fingerprint = &trace;
     const MeshApiStatus status = invoke(fixture, &result);
+    if (fixture->ledger)
+        fixture->ledger->debit_fingerprint = NULL;
     const MeshExecution *exec = fixture->ctx->execution;
+    const MeshWorkDiagnosticV2 work = mesh_context_work_diagnostic_v2(fixture->ctx);
     const Trial trial = {status, mesh_context_usage(fixture->ctx), allocations.calls, caps,
-                         exec->reserved_total, exec->reserved_total - exec->undebited_total};
+                         fixture->ledger ? work.issued_work : exec->reserved_total,
+                         fixture->ledger ? work.scoped_work : exec->reserved_total - exec->undebited_total,
+                         work, trace};
+    if (fixture->ledger && (work.reserved_work || work.broken_proof ||
+        work.available_work != caps.work - trial.usage.charged_work || work.code != status))
+        fail(fixture, "work ledger balance");
     if (mesh_context_diagnostic(fixture->ctx).code != status || trial.usage.charged_work > caps.work ||
         trial.usage.peak_bytes > caps.live || trial.usage.emitted_bytes > caps.output)
         fail(fixture, "trial diagnostics or limits");
@@ -245,6 +267,8 @@ static void reset_verification_budget(MeshContext *ctx)
     ctx->config.budget.live_bytes = live_limit;
     ctx->config.budget.output_bytes = extra;
     ctx->execution->limits = (MeshLimits){ctx->config.budget.work_units, live_limit};
+    if (ctx->execution->facade_work_v2)
+        mesh_api_work_detach(ctx);
     ctx->execution->usage.work = 0;
     ctx->execution->reserved_total = ctx->execution->undebited_total = 0;
     ctx->emitted_bytes = 0;
@@ -416,6 +440,35 @@ static uint64_t hash_text(uint64_t hash, const char *text)
             hash *= UINT64_C(1099511628211);
         }
     return hash_number(hash, text != NULL);
+}
+
+/* Use only named representations. Hashing the native storage would
+ * include padding and process-local addresses. Preserve missing evidence. */
+static void print_operands(const Fixture *fixture)
+{
+    MeshContext *ctx = fixture->ctx;
+    reset(fixture, unlimited, NULL);
+    fputs(",\"operand_exports\":[", stdout);
+    for (size_t i = 0; i < fixture->arity; ++i) {
+        if (i)
+            putchar(',');
+        MeshBlob blob = {0};
+        reset_verification_budget(ctx);
+        const MeshApiStatus status = mesh_value_export(ctx, fixture->inputs[i], "text/canonical",
+                                                      NULL, 0, &blob);
+        if (status != MESH_OK) {
+            fputs("null", stdout);
+            continue;
+        }
+        uint64_t hash = UINT64_C(14695981039346656037);
+        const unsigned char *bytes = blob.data;
+        for (size_t j = 0; j < blob.size; ++j)
+            hash = (hash ^ bytes[j]) * UINT64_C(1099511628211);
+        printf("\"%016" PRIx64 "\"", hash);
+        mesh_blob_release(ctx, &blob);
+    }
+    putchar(']');
+    check_cleanup(fixture, NULL);
 }
 
 static uint64_t hash_numbers(uint64_t hash, const size_t *values, size_t count)
@@ -644,6 +697,22 @@ static void print_trial(const char *label, const Trial *trial)
     printf(",\"%s\":{\"status\":", label);
     print_string(mesh_status_string(trial->status));
     printf(",\"reserved_units\":%zu,\"inner_units\":%zu", trial->reserved, trial->inner);
+    if (trial->work.policy) {
+        printf(",\"released_units\":%zu,\"peak_reserved\":%zu,\"largest_reservation\":%zu,"
+               "\"direct_units\":%zu,\"opaque_units\":%zu,\"resource\":%d,\"saturated\":%s",
+               trial->work.released_work, trial->work.peak_reserved_work, trial->work.largest_reservation,
+               trial->work.direct_work, trial->work.opaque_work, (int)trial->work.resource,
+               trial->work.issued_work_overflow || trial->work.released_work_overflow ? "true" : "false");
+        printf(",\"debit_fingerprint\":\"%016" PRIx64 "\"", trial->debit_fingerprint);
+        printf(",\"largest_phase\":%zu", trial->work.largest_phase);
+        printf(",\"requested\":%zu,\"remaining\":%zu,\"node\":%" PRIu32
+               ",\"broken_proof\":%s,\"phase\":", trial->work.requested, trial->work.remaining,
+               trial->work.node, trial->work.broken_proof ? "true" : "false");
+        if (trial->work.phase)
+            print_string(trial->work.phase);
+        else
+            fputs("null", stdout);
+    }
     printf(",\"status_code\":%d,\"work_units\":%zu,\"live_bytes\":%zu,\"peak_bytes\":%zu,"
            "\"output_bytes\":%zu,\"alloc_calls\":%zu,\"work_limit\":%zu,\"live_limit\":%zu,\"output_limit\":%zu}",
            (int)trial->status, trial->usage.charged_work, trial->usage.live_bytes, trial->usage.peak_bytes,
@@ -686,6 +755,13 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     const MeshApiStatus status = mesh_call_specialist(ctx, pin, request, inputs, arity, policy, out);
     if (status != MESH_OK || !requested(pin) || ctx->extensions)
         return status;
+    if (ctx->execution->facade_work_v2) {
+        const MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+        if (d.broken_proof || d.reserved_work)
+            return MESH_INTERNAL;
+        printf("mesh_application %s %zu\n", pin, d.charged_delta);
+        return status;
+    }
     const int saved_errno = errno;
     inputs = operands;
     Fixture fixture = {
@@ -710,9 +786,23 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     for (size_t i = 0; i < arity; ++i)
         fixture.references[i] = inputs[i]->references;
 
+    /* Replay the same prepared handles in an isolated ledger. Setup and
+     * the original oracle continue under their original context contract. */
+    MeshWorkLedger ledger;
+    const char *work_policy = getenv("MESH_BENCH_WORK_POLICY");
+    if (work_policy && *work_policy) {
+        if (strcmp(work_policy, "guaranteed") && strcmp(work_policy, "incremental"))
+            fail(&fixture, "unknown work policy");
+        fixture.policy_work = !strcmp(work_policy, "guaranteed") ? MESH_WORK_GUARANTEED : MESH_WORK_INCREMENTAL;
+        fixture.ledger = &ledger;
+    }
     const Trial success = replay(&fixture, unlimited);
-    if (success.status != MESH_OK)
+    if (success.status != MESH_OK) {
+        fprintf(stderr, "status=%d resource=%d phase=%s requested=%zu available=%zu charged=%zu\n",
+                success.status, success.work.resource, success.work.phase ? success.work.phase : "-",
+                success.work.requested, success.work.remaining, success.usage.charged_work);
         fail(&fixture, "unlimited replay");
+    }
     const Comparison comparison = verify_repetition(&fixture);
 
     const size_t live = fixture.execution.usage.live_bytes;
@@ -741,6 +831,9 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     check_cleanup(&fixture, NULL);
     const Trial fixed = replay(&fixture, fixed_caps);
     const Trial work_only = cap_trial(&fixture, true, fixed_caps.work);
+    Trial output_only = {0};
+    if (fixture.ledger)
+        output_only = replay(&fixture, (Caps){SIZE_MAX, SIZE_MAX, fixed_caps.output});
     /* Total live caps include the prepared operands. Never run a context
      * whose starting residency already exceeds its limit. */
     const Caps profiles[] = {{100000000, 256u << 20, 16u << 20},
@@ -770,11 +863,12 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     const uint64_t throughput_four = measure_throughput ? batch(&fixture, 4) : 0;
     const uint64_t throughput_sixteen = measure_throughput ? batch(&fixture, 16) : 0;
 
-    *ctx->execution = fixture.execution;
-    *ctx = fixture.original;
-
     fputs("mesh_pin {\"pin\":", stdout);
     print_string(pin);
+    if (fixture.ledger)
+        print_operands(&fixture);
+    *ctx->execution = fixture.execution;
+    *ctx = fixture.original;
     fputs(",\"operation\":", stdout);
     print_string(request->operation_id);
     fputs(",\"variant\":", stdout);
@@ -797,6 +891,10 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     }
     fputs(",\"work_model\":", stdout);
     print_string(success.usage.work_model);
+    if (fixture.ledger) {
+        fputs(",\"work_policy\":", stdout);
+        print_string(work_policy);
+    }
     printf(",\"baseline_live_bytes\":%zu,\"comparison\":{\"canonical\":%zu,\"dense_i64\":%zu,"
            "\"numeric_vector\":%zu,\"unsigned_vector\":%zu,\"identity\":%zu,\"metadata_only\":%zu}",
            live, comparison.canonical, comparison.dense, comparison.numeric_vector, comparison.unsigned_vector,
@@ -805,6 +903,8 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
            admitted == MESH_OK ? "true" : "false", duration, extra);
     print_trial("success", &success);
     print_trial("work_only", &work_only);
+    if (fixture.ledger)
+        print_trial("output_only", &output_only);
     for (size_t i = 0; i < 2; ++i)
         if (live <= profiles[i].live)
             print_trial(i ? "high_capacity" : "default_budget", &measured[i]);

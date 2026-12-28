@@ -175,6 +175,8 @@ endif
 $(BUILD_DIR)/tests/integration/portability_test $(BUILD_DIR)/tests/stress/plan_reuse_stress_test: LDLIBS += $(THREADFLAGS)
 $(OBJ_DIR)/tests/integration/portability_test.o $(OBJ_DIR)/tests/stress/plan_reuse_stress_test.o: CPPFLAGS += $(THREADFLAGS)
 
+$(OBJ_DIR)/tests/unit/context_test.o: CPPFLAGS += -Iinclude/internal
+
 $(OBJ_DIR)/tests/%.o: tests/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) -UNDEBUG $(FPFLAGS) -MMD -MP -c $< -o $@

@@ -16,7 +16,8 @@ from registrations.resources import audit, projection, work_attribution
 from registrations.contracts import catalogue
 from registrations.report import BUDGET, GRIDS, GRID_OWNERS, programs, select, validate
 from registrations.sources import check_sources
-from registrations.compare_pins import compare, read_report
+from registrations.work_contracts import check_grid, records
+from registrations.compare_pins import compare, read_report, require_alternating
 
 DIRECTORY = Path(sys.argv.pop(1)).resolve()
 RUN = [sys.executable, str(BENCH / "run.py"), "--registrations", "--binary", str(DIRECTORY / "mesh_benchmark")]
@@ -44,6 +45,96 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(len(self.report["registrations"]), 4)
         self.assertEqual(validate(self.report)["references"], 12)
         self.assertEqual(self.report["analysis"]["scaled_pins"], 4)
+
+    def test_lifecycle_evidence(self):
+        grid = dict(sha256="a" * 64, complete=True, exit_code=0,
+                    calls={"pin": [1, 2, 3]}, creation_work=[0],
+                    contexts=[dict(work=6, direct=4, scoped=2)])
+        check_grid(grid, ["pin"], grid["sha256"])
+        for change in (dict(sha256="b" * 64), dict(calls={"pin": [1, 2]}),
+                       dict(contexts=[dict(work=6, direct=4, scoped=1)]),
+                       dict(creation_work=[]), dict(complete=False)):
+            with self.assertRaises(ValueError):
+                check_grid({**grid, **change}, ["pin"], grid["sha256"])
+
+    def test_v2_enrollment(self):
+        registry = select()
+        enrolled = list(records())
+        self.assertEqual([row["implementation"] for row in enrolled], sorted(registry))
+        for row in enrolled:
+            pin = row["implementation"]
+            self.assertEqual(row["version"], 2)
+            self.assertEqual(set(row["policies"]), {"incremental", "guaranteed"})
+            self.assertEqual(row["oracle"], registry[pin]["contract_evidence"])
+            self.assertEqual(row["comparison"]["grid"], GRIDS[registry[pin]["specialist"]])
+            for field in ("pricing", "phases", "capacity", "cleanup", "external_effects", "proof_dependencies"):
+                self.assertTrue(row[field], (pin, field))
+
+    def test_accounting_pair_order(self):
+        a = [dict(stamp=t) for t in (1, 4, 5, 8)]
+        b = [dict(stamp=t) for t in (2, 3, 6, 7)]
+        require_alternating(a, b)
+        require_alternating(b, a)
+        for invalid in (b[:3], list(reversed(b)), [*b[:3], dict(stamp=9)]):
+            with self.assertRaises(ValueError):
+                require_alternating(a, invalid)
+
+    def test_v2_prepared_replays(self):
+        pin = "S08.add.sparse.v1"
+        reports = {}
+        for policy in ("guaranteed", "incremental"):
+            path = Path(self.folder.name) / f"{policy}.json"
+            subprocess.run([*RUN, "--operation", pin, "--work-policy", policy,
+                            "--work-cap", "1", "--json", path], check=True)
+            report = reports[policy] = json.loads(path.read_bytes())
+            result = audit(report, report)
+            self.assertEqual(result["work_model"], "mesh.work.v2")
+            self.assertEqual(result["work_policy"], policy)
+            self.assertEqual(result["baseline_comparison"]["changes"], [])
+            # A matching shape may conceal a different input or charge path.
+            for reason in ("operand_exports_changed", "debit_stream_changed"):
+                changed = copy.deepcopy(report)
+                row = changed["registrations"][pin]["sources"]["counts"]["observations"][0]
+                if reason == "operand_exports_changed":
+                    row["operand_exports"][0] = "0123456789abcdef"
+                else:
+                    for trial in row.values():
+                        if isinstance(trial, dict) and "debit_fingerprint" in trial:
+                            trial["debit_fingerprint"] = "fedcba9876543210"
+                paired = audit(changed, report)["baseline_comparison"]
+                self.assertIn(reason, [item["reason"] for item in paired["excluded"]])
+                self.assertEqual(paired["changes"], [])
+            self.assertEqual(result["overview"]["measured_output_only"], {"ok": result["fixtures"]})
+            profile = result["overview"]["profiles"]["constrained"]
+            self.assertEqual(profile["failed"], result["fixtures"])
+            self.assertEqual(profile["attempted"], profile["prepared"])
+            for row in result["rows"]:
+                self.assertEqual(row["direct_units"] + row["inner_units"], row["work"])
+                self.assertEqual(row["inner_units"] + row["released_units"], row["reserved_units"])
+                self.assertEqual(row["refusals"]["work_only"]["resource"], "work")
+                self.assertEqual(row["refusals"]["byte_refusal"]["resource"], "live_memory")
+                self.assertEqual(row["work_admission_gap"], row["admitted_work"] - row["work"])
+            for trial, field, value in (("work_refusal", "resource", 2), ("byte_refusal", "requested", 0),
+                                        ("output_only", "broken_proof", True), ("success", "saturated", True),
+                                        ("work_only", "direct_units", 123), ("fixed", "node", -1),
+                                        ("byte_admission", "released_units", -1), ("success", "resource", 1)):
+                damaged = copy.deepcopy(report)
+                point = damaged["registrations"][pin]["sources"]["counts"]["observations"][0]
+                point[trial][field] = value
+                with self.subTest(policy=policy, field=field), self.assertRaises(ValueError):
+                    validate(damaged, generating=True)
+            for field in ("output_only", "work_policy", "work_model"):
+                damaged = copy.deepcopy(report)
+                point = damaged["registrations"][pin]["sources"]["counts"]["observations"][0]
+                if field == "work_model":
+                    point[field] = "mesh.work.v1"
+                else:
+                    del point[field]
+                with self.subTest(policy=policy, field=field), self.assertRaises(ValueError):
+                    validate(damaged, generating=True)
+        for baseline in (self.report, reports["incremental"]):
+            with self.assertRaisesRegex(ValueError, "incompatible work models or policies"):
+                audit(reports["guaranteed"], baseline)
 
     def test_resource_audit(self):
         result = audit(self.report)
@@ -349,6 +440,11 @@ class RegistrationTests(unittest.TestCase):
         base = [capture(1, 10000), capture(2, 10000)]
         after = [capture(3, 10000), capture(4, 10000)]
         self.assertEqual(compare(base, after)["status"], "passed")
+        for field, value in (("work_policy", "incremental"), ("work_model", "mesh.work.v2")):
+            mixed = copy.deepcopy(after)
+            mixed[0]["report"][field] = value
+            with self.assertRaisesRegex(ValueError, "differing"):
+                compare(base, mixed)
         recycled = copy.deepcopy(after)
         for key in base[0]["samples"]:
             if key[-1] == "pinned":
