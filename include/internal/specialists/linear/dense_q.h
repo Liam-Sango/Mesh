@@ -2,7 +2,8 @@
 #define MESH_LINEAR_DENSE_Q_H
 
 /* Row-major rational kernels shared by spectral transforms and projections.
- * Views borrow canonical vector storage. Products require empty destinations. */
+ * Views borrow canonical vector storage. A dot product adds into the supplied
+ * accumulator, which may start with an existing rational value. */
 #include "api/native.h"
 #include "core/vector.h"
 

@@ -24,9 +24,6 @@ void *mesh_grid_array(MeshContext *ctx, size_t count, size_t width, MeshApiStatu
         return NULL;
     }
     void *storage = NULL;
-#ifdef MESH_BENCH_RECOUNT
-    mesh_recount_expected(count * width);
-#endif
     *status = mesh_api_charge(ctx, bytes);
     if (*status == MESH_OK)
         *status = mesh_api_alloc(ctx, bytes, &storage);
@@ -68,10 +65,6 @@ static MeshApiStatus import_kernel(MeshContext *ctx, MeshKind kind, const MeshGr
     size_t work;
     if (!mesh_api_mul_size(n, n, &work))
         return MESH_BUDGET;
-#ifdef MESH_BENCH_RECOUNT
-    /* A visit for each axis and two visits for each unordered pair. */
-    mesh_recount_expected(n + n * (n - 1));
-#endif
     MeshApiStatus status = mesh_api_charge(ctx, work);
     MeshMetadata meta = mesh_api_metadata(kind, sizeof(Kernel), n, n);
     meta.info.domain = spec->domain;

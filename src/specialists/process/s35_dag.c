@@ -6,6 +6,9 @@
  * widths. */
 
 #include "specialists/process/process_module.h"
+#include "specialists/process/weighted_dag_storage.h"
+#include <mesh/formats/dag.h>
+#include <string.h>
 
 MeshApiStatus mesh_process_probe_dag(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                      const MeshRequest *req, MeshMetadata *out, MeshApiBound *b)
@@ -30,21 +33,12 @@ MeshApiStatus mesh_process_probe_dag(const MeshBuiltinRoute *r, const MeshMetada
     return MESH_OK;
 }
 
-#include "core/numeric.h"
-#include <mesh/formats/dag.h>
-#include <string.h>
+typedef MeshWeightedDagEdge Edge;
+typedef MeshWeightedDag WeightedDag;
 
-typedef struct {
-    size_t from, to;
-    MeshNum weight;
-} Edge;
-typedef struct {
-    size_t n, e, ns, nt;
-    MeshDomain domain;
-} WeightedDag;
 static Edge *edges(WeightedDag *p)
 {
-    return (Edge *)(p + 1);
+    return (Edge *)(void *)((unsigned char *)p + mesh_weighted_dag_edges_offset());
 }
 static size_t *sources(WeightedDag *p)
 {
@@ -125,7 +119,7 @@ static MeshApiStatus dag_import(MeshContext *c, const char *id, const void *arg,
     if (!arg || size != sizeof(MeshNumericDagInput))
         return MESH_INVALID;
     const MeshNumericDagInput *x = arg;
-    size_t a, b, bytes, bits = 1, w, scratch, heap, work, live;
+    size_t a, b, bytes, logical_bytes, bits = 1, w, scratch, heap, work, live;
     if (!x->vertex_count || !x->source_count || !x->sink_count || !x->sources || !x->sinks ||
         (x->edge_count && !x->edges))
         return MESH_INVALID;
@@ -133,8 +127,9 @@ static MeshApiStatus dag_import(MeshContext *c, const char *id, const void *arg,
         x->domain != MESH_DOMAIN_MINPLUS)
         return MESH_UNSUPPORTED;
     if (!add(x->source_count, x->sink_count, &a) || !mul(a, sizeof(size_t), &a) ||
-        !mul(x->edge_count, sizeof(Edge), &b) || !add(sizeof(WeightedDag), a, &bytes) ||
-        !add(bytes, b, &bytes))
+        !mul(x->edge_count, sizeof(Edge), &b) || !add(sizeof(WeightedDag), a, &logical_bytes) ||
+        !add(logical_bytes, b, &logical_bytes) ||
+        !add(logical_bytes, mesh_weighted_dag_edges_offset() - sizeof(WeightedDag), &bytes))
         return MESH_RANGE;
     if (x->edge_count > c->config.budget.max_terms || x->vertex_count > c->config.budget.max_terms)
         return MESH_BUDGET;
@@ -170,7 +165,7 @@ static MeshApiStatus dag_import(MeshContext *c, const char *id, const void *arg,
                                                                    : 0;
     size_t width_work;
     if (!mul(x->edge_count, width_per_edge, &width_work) || !mesh_num_bound(x->domain, bits, &w, &scratch) ||
-        !mul(x->edge_count, w, &work) || !add(work, bytes, &work) || !add(work, width_work, &work) ||
+        !mul(x->edge_count, w, &work) || !add(work, logical_bytes, &work) || !add(work, width_work, &work) ||
         !add(work, 4096, &work) || !mesh_num_heap_bound(x->domain, bits, x->edge_count, &heap) ||
         !add(bytes, heap, &live) || !add(live, scratch, &live) || !add(live, sizeof(MeshValue), &live))
         return MESH_RANGE;

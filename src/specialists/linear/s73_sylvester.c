@@ -12,6 +12,8 @@ static const MeshBuiltinRoute routes[] = {
      MESH_PRECISION_EXACT, &mesh_sylvester_module, false}
 };
 
+/* The spectrum retains the source vector and borrows its row-major slices.
+ * Preparation checks both U U^-1 = I and A U = U diag(lambda). */
 typedef struct {
     MeshValue *source;
     const MeshNum *basis, *inverse, *eigenvalues;
@@ -156,6 +158,8 @@ static MeshApiStatus solve(MeshContext *ctx, const MeshValue *const *inputs, con
         return s;
     memset(storage, 0, 2 * count * sizeof(MeshNum));
     MeshNum *tmp = storage, *d = tmp + count;
+    /* For A X + X B = C, transform the right-hand side to U^-1 C V.
+     * Each transformed coefficient then divides by lambda_i + mu_j. */
     s = product(ctx, a, a, b, u->inverse, c, tmp);
     if (s == MESH_OK)
         s = product(ctx, a, b, b, tmp, v->basis, d);
@@ -206,13 +210,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshApiStatus s = probe(route, in, req, &meta, &bound);
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
-#ifdef MESH_BENCH_RECOUNT
-    if (s == MESH_OK) {
-        const size_t a = meta.kind == MESH_KIND_SYLVESTER ? meta.layout[0] : in[0]->layout[0];
-        mesh_recount_expected(meta.kind == MESH_KIND_SYLVESTER
-                                  ? a * (a + a + a + 1) : a * in[1]->layout[0]);
-    }
-#endif
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, meta.info.terms_upper);
     if (s != MESH_OK)

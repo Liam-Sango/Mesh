@@ -186,7 +186,9 @@ typedef enum {
 
 Development-only opt-in work model. Set version to MESH_CONTEXT_CONFIG_V2_VERSION
 and work_model to MESH_WORK_MODEL_V2. work_limit is mandatory and overrides
-config.budget.work_units; zero is a valid limit.
+config.budget.work_units. Zero is a valid configuration, but creation
+requires work for allocation and initialization and returns MESH_BUDGET
+when this allowance is insufficient.
 
 ```c
 typedef struct {
@@ -297,9 +299,15 @@ typedef enum {
 ## MeshWorkDiagnosticV2
 
 Allocation-free snapshot of the development work model. Direct and scoped work are
-cumulative. charged_delta measures work since the latest diagnostic reset. Phase text
-is borrowed. largest_phase counts the largest accepted debit or indivisible
-kernel reservation, excluding the whole-plan reservation. A saturated released_work value is never used for admission.
+cumulative and sum to charged_work. opaque_work is already included in that sum.
+charged_delta measures work since the last outer diagnostic reset. Copy the
+borrowed failure phase before the next operation. requested and remaining
+use the limiting resource's units. available_work excludes reserved_work.
+issued_work and released_work count root reservations and unused returns.
+Their overflow flags indicate saturation, which never affects admission.
+largest_phase counts the largest accepted debit or indivisible kernel
+reservation, excluding the whole-plan reservation. broken_proof means
+execution violated an admitted bound or a callback contract.
 
 ```c
 typedef struct {

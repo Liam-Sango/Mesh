@@ -71,10 +71,6 @@ MeshApiStatus mesh_polynomial_import(MeshContext *ctx, const MeshUnivariateInput
         return MESH_INVALID;
     MeshMetadata meta;
     MeshApiStatus status = mesh_polynomial_poly_meta(input->domain, input->term_count, 0, 0, &meta);
-#ifdef MESH_BENCH_RECOUNT
-    if (status == MESH_OK && mesh_api_v2(ctx))
-        mesh_recount_expected(meta.info.stored_bytes / sizeof(PolyTerm));
-#endif
     if (status == MESH_OK)
         status = mesh_api_charge(ctx, input->term_count);
     if (status != MESH_OK)

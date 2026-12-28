@@ -31,13 +31,21 @@ def exports(binary, mode, tool):
     return {line.removeprefix('_') if mode == 'darwin' else line for line in output.splitlines() if line}
 
 
-def check_headers(compiler, cxx, msvc, shared):
+def private_headers():
+    # These four tables are definitions included once by their owning C file.
+    # The index and contracts also depend on local types in that file.
+    tables = {'registry/' + name + '.h' for name in ('contracts', 'index', 'specialists', 'work_v2')}
+    root = ROOT / 'include/internal'
+    return sorted({p.relative_to(root).as_posix() for p in root.rglob('*.h')} - tables)
+
+
+def check_headers(compiler, cxx, msvc, shared, *, private=False):
     # Translation units are intentionally separate so one header cannot
     # accidentally supply another's missing include or type declaration.
     with tempfile.TemporaryDirectory() as temp:
         suffix = '.cpp' if cxx else '.c'
         files = []
-        for i, name in enumerate(public_headers()):
+        for i, name in enumerate(private_headers() if private else public_headers()):
             path = Path(temp) / f'header_{i}{suffix}'
             path.write_text(f'#include <{name}>\n#include <{name}>\nint main(void) {{ return 0; }}\n')
             files.append(str(path))
@@ -46,10 +54,13 @@ def check_headers(compiler, cxx, msvc, shared):
             flags = ['/nologo', '/Zs', f'/std:{standard}', '/I' + str(ROOT / 'include')]
         else:
             flags = ['-fsyntax-only', f'-std={standard}', '-pedantic-errors', '-I' + str(ROOT / 'include')]
+        if private:
+            flags.append(('/I' if msvc else '-I') + str(ROOT / 'include/internal'))
         if shared:
             flags.append('/DMESH_SHARED' if msvc else '-DMESH_SHARED')
         subprocess.run([compiler, *flags, *files], check=True)
-        print(f'{len(files)} standalone {standard} headers passed')
+        kind = 'private' if private else 'public'
+        print(f'{len(files)} standalone {kind} {standard} headers passed')
 
 
 def main():
@@ -86,6 +97,8 @@ def main():
     for compiler, cxx in [(args.cc, False), (args.cxx, True)]:
         if compiler:
             check_headers(compiler, cxx, args.mode == 'msvc', args.shared)
+            if not cxx:
+                check_headers(compiler, False, args.mode == 'msvc', args.shared, private=True)
 
 
 if __name__ == '__main__':

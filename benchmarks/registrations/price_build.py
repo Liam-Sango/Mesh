@@ -94,7 +94,7 @@ VARIABLE = {
         210: Tariff('mesh_api_charge', 'p->noutputs', 'p->noutputs', (0, ('status = v2 ? mesh_api_charge(c, p->noutputs) : MESH_OK;',))),
         220: Tariff('mesh_api_charge', 'p->nodes[i].ninputs', 'p->nodes[i].ninputs', (0, ('status = v2 ? mesh_api_charge(c, p->nodes[i].ninputs) : MESH_OK;',))),
         240: Tariff('mesh_api_charge', 'node->ninputs', 'node->ninputs', (2, ('continue;', '}', 'status = v2 ? mesh_api_charge(c, node->ninputs) : MESH_OK;'))),
-        255: Tariff('mesh_api_charge', 'node->ninputs', 'node->ninputs', (2, ('goto done;', '}', 'status = v2 ? mesh_api_charge(c, node->ninputs) : MESH_OK;'))),
+        255: Tariff('mesh_api_charge', 'node->ninputs', 'node->ninputs', (2, ('return status;', '}', 'status = v2 ? mesh_api_charge(c, node->ninputs) : MESH_OK;'))),
         290: Tariff('mesh_api_charge', 'WORDS(sizeof *outputs * p->noutputs)', 'mesh_api_byte_work(p->noutputs * sizeof *outputs)', (0, ('status = v2 ? mesh_api_charge(c, mesh_api_byte_work(p->noutputs * sizeof *outputs)) : MESH_OK;',))),
     },
     "src/specialists/legacy/routes.c": {
@@ -281,6 +281,45 @@ def resolve_rules(source, rules):
     return resolved
 
 
+def specialist_observers(schedule):
+    """Read independent C observers grouped by source and exact call context."""
+    groups = {}
+    current = None
+    for block in schedule.strip().split("\n\n"):
+        lines = block.splitlines()
+        if not lines:
+            raise ValueError("empty specialist observer block")
+        if lines[0].startswith("// source: "):
+            path = Path(lines[0].removeprefix("// source: "))
+            if (len(lines) != 1 or path in groups or '..' in path.parts
+                    or not ((path.parts[:2] == ('src', 'specialists') and path.suffix == '.c')
+                            or (path.parts[:3] == ('include', 'internal', 'specialists') and path.suffix == '.h'))):
+                raise ValueError(f"invalid observer source: {block}")
+            current = groups[path] = []
+            continue
+        anchor = []
+        while lines and lines[0].startswith("// before: "):
+            anchor.append(lines.pop(0).removeprefix("// before: "))
+        body = '\n'.join(lines)
+        if current is None or len(anchor) < 2 or 'mesh_recount_expected(' not in body:
+            raise ValueError(f"malformed specialist observer: {block}")
+        current.append((tuple(anchor), body))
+    if not groups or not all(groups.values()):
+        raise ValueError("missing specialist observers")
+    return groups
+
+
+def insert_observers(text, blocks):
+    """Insert before unique statements in the isolated build, never by line number."""
+    rules = {i: Tariff('', '', '', (0, anchor)) for i, (anchor, _) in enumerate(blocks)}
+    positions = resolve_rules(text, rules)
+    bodies = dict(blocks)
+    lines = text.splitlines(keepends=True)
+    for line, rule in positions.items():
+        lines[line - 1] = bodies[rule.anchor[1]] + '\n' + lines[line - 1]
+    return ''.join(lines)
+
+
 def source_files():
     """Use tracked paths in a checkout and the same input roots in an archive."""
     if (ROOT / '.git').exists():
@@ -315,17 +354,21 @@ def prepare(destination):
         price = str(int(price))
         rules[path][line] = Tariff(name, price, price, (before, tuple(snippet)))
 
+    observers = specialist_observers((HERE / 'observers.inc').read_text())
     files = source_files()
-    missing = sorted(set(rules).difference(files))
+    missing = sorted((set(rules) | set(observers)).difference(files))
     if missing:
         raise ValueError(f"missing tariff sources {', '.join(map(str, missing))}")
     for path in files:
         if not (ROOT / path).is_file():
             raise ValueError(f"missing benchmark input: {path}")
     observed = {}
-    for path, entries in rules.items():
+    for path in sorted(set(rules) | set(observers)):
         try:
             text = (ROOT / path).read_text()
+            if path in observers:
+                text = insert_observers(text, observers[path])
+            entries = rules.get(path, {})
             observed[path] = instrument(text, resolve_rules(text, entries))
         except ValueError as error:
             raise ValueError(f'{path}: {error}') from error

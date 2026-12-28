@@ -139,10 +139,6 @@ MeshApiStatus mesh_separated_run_tropical(MeshContext *ctx, const MeshBuiltinRou
             bestrow = r;
             have = true;
             if (!eval && n) {
-#ifdef MESH_BENCH_RECOUNT
-                if (v2)
-                    mesh_recount_expected(n * (sizeof *coords / 4));
-#endif
                 if (v2 && (s = mesh_api_charge(ctx, mesh_api_byte_work(bytes / 2))) != MESH_OK)
                     goto done;
                 memcpy(coords, coords + n, n * sizeof(uint64_t));

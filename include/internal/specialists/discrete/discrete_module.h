@@ -12,6 +12,7 @@
 #include <mesh/formats/discrete.h>
 #include <string.h>
 
+/* Views borrow the native payload. The owner must outlive every pointer. */
 typedef struct {
     size_t m, n, w;
     const uint64_t *ids, *rows, *a, *b;
@@ -54,8 +55,11 @@ MESH_PRIVATE MeshApiStatus mesh_discrete_probe_linear(const MeshBuiltinRoute *r,
                                                       MeshMetadata *out, MeshApiBound *b);
 MESH_PRIVATE size_t mesh_discrete_eliminate(uint8_t *a, size_t m, size_t n, const size_t *order, size_t cols);
 MESH_PRIVATE bool mesh_discrete_inconsistent(const uint8_t *a, size_t m, size_t n);
+/* The final word of each row stores its right-hand side separately from
+ * the packed coefficients. Elimination changes the two together. */
 MESH_PRIVATE size_t mesh_discrete_eliminate_packed(uint64_t *rows, size_t m, size_t stride,
                                                    const size_t *order, size_t cols, bool reduced);
+/* On success, the caller owns *out and frees exactly *bytes through ctx. */
 MESH_PRIVATE MeshApiStatus mesh_discrete_copy_packed_rows(MeshContext *ctx, LinearView x, bool image,
                                                           const MeshAttr *target, uint64_t **out,
                                                           size_t *stride, size_t *bytes);

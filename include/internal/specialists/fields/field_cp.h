@@ -1,8 +1,8 @@
 #ifndef MESH_API_FIELD_CP_H
 #define MESH_API_FIELD_CP_H
 
-/* CP field queries retain the factored representation until the requested samples or tile must be
- * emitted. Bound the explicit result as well as contraction scratch. */
+/* Projection keeps one output term per input term, even when every axis
+ * is summed out. Samples and tiles emit one scalar per requested point. */
 
 #include "api/native.h"
 MeshApiStatus mesh_field_cp_probe(MeshContext *, const MeshBuiltinRoute *, const MeshMetadata *const *,

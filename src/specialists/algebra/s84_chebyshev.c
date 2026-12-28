@@ -170,11 +170,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     const size_t len = in[0]->layout[MESH_VECTOR_LENGTH];
     const MeshNum *model, *point;
-#ifdef MESH_BENCH_RECOUNT
-    if (s == MESH_OK && mesh_api_v2(ctx))
-        mesh_recount_expected((in[0]->info.stored_bytes + in[1]->info.stored_bytes) /
-                              (sizeof(MeshNum) + sizeof(uint64_t)));
-#endif
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, len + 1);
     if (s == MESH_OK)

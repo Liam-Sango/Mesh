@@ -1,3 +1,7 @@
+#ifndef MESH_BENCH_PROBE
+static void check_instance_bounds_v2(MeshWorkPolicy work_policy);
+#endif
+
 static void instance_repeat_test(void)
 {
     const uint64_t counts[] = {8, UINT64_C(1000000000000), UINT64_MAX};
@@ -8,6 +12,10 @@ static void instance_repeat_test(void)
     }
     printf("Grouped instance hull sweep: %zu work, %zu peak bytes through UINT64_MAX repeats.\n",
            first.charged_work, first.peak_bytes);
+#ifndef MESH_BENCH_PROBE
+    check_instance_bounds_v2(MESH_WORK_GUARANTEED);
+    check_instance_bounds_v2(MESH_WORK_INCREMENTAL);
+#endif
 }
 
 static void check_affine_axes(MeshValue *map)
@@ -259,3 +267,125 @@ static void check_geometry_hull(MeshContext *ctx, const MeshValue *v, MeshDomain
         }
     }
 }
+
+#ifndef MESH_BENCH_PROBE
+static void *instance_test_alloc(void *user, size_t bytes)
+{
+    bool *fail = user;
+    if (*fail) {
+        *fail = false;
+        return NULL;
+    }
+    return malloc(bytes);
+}
+
+static void *instance_test_realloc(void *user, void *value, size_t bytes)
+{
+    bool *fail = user;
+    if (*fail) {
+        *fail = false;
+        return NULL;
+    }
+    return realloc(value, bytes);
+}
+
+static void instance_test_free(void *user, void *value)
+{
+    (void)user;
+    free(value);
+}
+
+static void check_instance_bounds_v2(MeshWorkPolicy work_policy)
+{
+    bool fail = false;
+    MeshContextConfigV2 config = {
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION, .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2, .work_policy = work_policy, .work_limit = SIZE_MAX,
+    };
+    config.config.allocator = (MeshAllocator){&fail, instance_test_alloc, instance_test_realloc, instance_test_free};
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    MeshAffine3Input identity = {.domain = MESH_DOMAIN_INTERVAL};
+    for (size_t i = 0; i < 3; ++i)
+        identity.matrix[3 * i + i].interval = (MeshInterval){1, 1};
+    MeshValue *transform = NULL, *boxes[2] = {0};
+    assert(mesh_value_import(ctx, "geometry.affine3@1", &identity, sizeof identity, &transform) == MESH_OK);
+    for (size_t k = 0; k < 2; ++k) {
+        MeshNumberInput lower[3] = {0}, upper[3] = {0};
+        const double radius = (double)(k + 1);
+        for (size_t i = 0; i < 3; ++i) {
+            lower[i].interval = (MeshInterval){-radius, -radius};
+            upper[i].interval = (MeshInterval){radius, radius};
+        }
+        const MeshBoxInput spec = {MESH_DOMAIN_INTERVAL, 3, lower, upper};
+        assert(mesh_value_import(ctx, "bounds.box@1", &spec, sizeof spec, &boxes[k]) == MESH_OK);
+    }
+    MeshPolicy policy = mesh_policy_default();
+    policy.precision = MESH_PRECISION_ENCLOSED;
+    /* Same capacity and allocation work. A malformed group must stop
+     * charging at that group, without prepaying the unvisited suffix. */
+    size_t rejected[2];
+    for (size_t i = 0; i < 2; ++i) {
+        MeshAffine3InstanceGroup groups[] = {
+            {transform, boxes[0], 1}, {transform, boxes[0], 1}, {transform, boxes[0], 1}};
+        groups[i + 1].repeats = 0;
+        const MeshAffine3InstancesInput input = {3, groups};
+        MeshValue *marker = transform;
+        MeshAccounting before = mesh_context_usage(ctx);
+        assert(mesh_value_import(ctx, "geometry.affine3_instances@1", &input, sizeof input, &marker)
+               == MESH_INVALID);
+        MeshAccounting after = mesh_context_usage(ctx);
+        assert(after.live_bytes == before.live_bytes && marker == transform);
+        rejected[i] = after.charged_work - before.charged_work;
+    }
+    assert(rejected[1] == rejected[0] + 1);
+    size_t work[4];
+    for (size_t k = 0; k < 4; ++k) {
+        const MeshAffine3InstanceGroup groups[] = {{transform, boxes[0], 1},
+                                                 {transform, boxes[k == 2], k ? UINT64_MAX : 1}};
+        const MeshAffine3InstancesInput spec = {k == 3 ? 1 : 2, groups};
+        MeshValue *instances = NULL;
+        assert(mesh_value_import(ctx, "geometry.affine3_instances@1", &spec, sizeof spec, &instances) == MESH_OK);
+        const MeshValue *inputs[] = {instances};
+        if (k == 2) {
+            MeshValue *marker = transform;
+            const MeshAccounting before = mesh_context_usage(ctx);
+            fail = true;
+            assert(mesh_call_specialist(ctx, geometry_pins[3], &geometry_operations[3],
+                                        inputs, 1, &policy, &marker) == MESH_NOMEM);
+            const MeshAccounting after = mesh_context_usage(ctx);
+            assert(!fail && marker == transform && after.live_bytes == before.live_bytes &&
+                   after.emitted_bytes == before.emitted_bytes && after.charged_work > before.charged_work);
+        }
+        MeshValue *hull = NULL;
+        const size_t before = mesh_context_usage(ctx).charged_work;
+        assert(mesh_call_specialist(ctx, geometry_pins[3], &geometry_operations[3], inputs, 1, &policy, &hull)
+               == MESH_OK);
+        work[k] = mesh_context_usage(ctx).charged_work - before;
+        const double radius = k == 2 ? 2 : 1;
+        const MeshInterval expected[] = {{-radius, radius}, {-radius, radius}, {-radius, radius}};
+        check_geometry_hull(ctx, hull, MESH_DOMAIN_INTERVAL, &policy, expected);
+        mesh_value_release(hull);
+        mesh_value_release(instances);
+    }
+    /* Repeat counts leave the work invariant. Widening both endpoints on
+     * three axes adds six interval copies after the same comparisons. */
+    assert(work[0] == work[1] && work[2] == work[1] + 6);
+    /* The second identical group needs one child hull, a group visit and
+     * six endpoint visits and comparisons. The public child call includes
+     * dispatch and therefore gives a conservative independent ceiling.
+     * Restoring the old aggregate charge would exceed it. */
+    const MeshValue *child_inputs[] = {transform, boxes[0]};
+    MeshValue *child = NULL;
+    const size_t before_child = mesh_context_usage(ctx).charged_work;
+    assert(mesh_call_specialist(ctx, geometry_pins[2], &geometry_operations[2], child_inputs, 2,
+                                &policy, &child) == MESH_OK);
+    const size_t child_work = mesh_context_usage(ctx).charged_work - before_child;
+    assert(work[0] > work[3] && work[0] - work[3] <= child_work + 13);
+    mesh_value_release(child);
+    mesh_value_release(boxes[1]);
+    mesh_value_release(boxes[0]);
+    mesh_value_release(transform);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+#endif

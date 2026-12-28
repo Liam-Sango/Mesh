@@ -180,6 +180,9 @@ static MeshStatus combine(const void *meter, MeshFpInterval x, MeshFpInterval y,
     return MESH_STATUS_OK;
 }
 
+/* Independent groups combine by XOR. If their odd probabilities are
+ * p and q, the combined probability is p(1-q) + (1-p)q. Start from the
+ * even identity and accumulate the requested number of copies by squaring. */
 static MeshStatus parity(const MeshOperation *operation, const MeshCode *const *inputs, MeshBuffer output,
                          MeshBuffer scratch)
 {

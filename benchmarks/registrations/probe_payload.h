@@ -6,12 +6,14 @@
 #include "specialists/algebra/symbolic_module.h"
 #include "specialists/discrete/diagrams.h"
 #include "specialists/discrete/circuit.h"
+#include "specialists/discrete/factor_graph_storage.h"
 #include "specialists/fields/grid_module.h"
 #include "specialists/linear/bareiss.h"
 #include "specialists/linear/inverse.h"
 #include "specialists/linear/pattern.h"
 #include "specialists/linear/tensor_module.h"
 #include "specialists/process/process_module.h"
+#include "specialists/process/weighted_dag_storage.h"
 
 static uint64_t payload_bytes(uint64_t hash, const void *buffer, size_t count)
 {
@@ -546,10 +548,9 @@ static bool payload_value(uint64_t *digest, const MeshValue *value)
         break;
     }
     case MESH_KIND_WEIGHTED_DAG: {
-        typedef struct { size_t from, to; MeshNum weight; } Edge;
-        typedef struct { size_t n, e, ns, nt; MeshDomain domain; } WeightedDag;
-        const WeightedDag *p = native;
-        const Edge *edges = (const Edge *)(const void *)(p + 1);
+        const MeshWeightedDag *p = native;
+        const unsigned char *base = native;
+        const MeshWeightedDagEdge *edges = (const void *)(base + mesh_weighted_dag_edges_offset());
         const size_t *terminals = (const size_t *)(const void *)(edges + p->e);
         for (size_t i = 0; i < p->e; ++i) {
             hash = hash_number(hash, edges[i].from);
@@ -560,17 +561,13 @@ static bool payload_value(uint64_t *digest, const MeshValue *value)
         break;
     }
     case MESH_KIND_FACTOR_GRAPH: {
-        typedef struct { uint64_t id; size_t arity; } Axis;
-        typedef struct { uint64_t scope; size_t size, start; } Factor;
-        typedef struct {
-            size_t n, f, k, total, max_cells, final_cells;
-            MeshDomain domain;
-            bool observable;
-        } Graph;
-        const Graph *p = native;
-        const Axis *axes = (const Axis *)(const void *)(p + 1);
-        const size_t *order = (const size_t *)(const void *)(axes + p->n);
-        const Factor *factors = (const Factor *)(const void *)(order + p->k);
+        const MeshFactorGraphPayload *p = native;
+        const unsigned char *base = native;
+        const MeshFactorGraphAxis *axes = (const void *)(base + mesh_factor_graph_axes_offset());
+        const size_t *order = (const void *)(base + mesh_factor_graph_order_offset(p->n));
+        const MeshFactorGraphFactor *factors =
+            (const void *)(base + mesh_factor_graph_factors_offset(p->n, p->k));
+        const MeshNum *entries = (const void *)(base + mesh_factor_graph_entries_offset(p->n, p->k, p->f));
         hash = hash_number(hash, p->observable);
         for (size_t i = 0; i < p->n; ++i) {
             hash = hash_number(hash, axes[i].id);
@@ -582,7 +579,7 @@ static bool payload_value(uint64_t *digest, const MeshValue *value)
             hash = hash_number(hash, factors[i].size);
             hash = hash_number(hash, factors[i].start);
         }
-        hash = payload_numbers(hash, domain, (const MeshNum *)(const void *)(factors + p->f), p->total);
+        hash = payload_numbers(hash, domain, entries, p->total);
         break;
     }
     case MESH_KIND_CIRCUIT: {
@@ -602,14 +599,7 @@ static bool payload_value(uint64_t *digest, const MeshValue *value)
         break;
     }
     case MESH_KIND_FRONTIER: {
-        typedef struct {
-            size_t n, values, count;
-            MeshNum *weight;
-            uint64_t *ids;
-            size_t *arity, *forget, *base;
-            MeshFrontierConstraint *table;
-        } Frontier;
-        const Frontier *p = native;
+        const MeshFrontierPayload *p = native;
         hash = payload_words(hash, p->ids, p->n);
         hash = hash_numbers(hash, p->arity, p->n);
         hash = hash_numbers(hash, p->forget, p->n);

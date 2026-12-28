@@ -99,6 +99,26 @@ counters reset on each profile run. Instrumented builds omit the external
 installed consumer. Keep performance runs in an uninstrumented build using
 the [benchmark suite](../benchmarks/README.md).
 
+## Check packed storage on 32-bit x86
+
+On a GCC host with multilib and support for 32-bit executables, use a
+separate build for the stricter eight-byte scalar alignment. Compile both
+the consumer and the library with the same flags. The three programs
+exercise factor tables after an odd elimination count, weighted DAG edges
+and frontier weights. Alignment violations trap at the access site.
+
+```sh
+set -e
+dir=build/strict32
+flags="-std=c11 -O1 -m32 -msse2 -mfpmath=sse -malign-double"
+flags="$flags -fsanitize=alignment -fsanitize-undefined-trap-on-error"
+for name in factor_graph dag circuit; do
+    program="$dir/tests/specialists/${name}_test"
+    make -j1 CC=gcc BUILD_DIR="$dir" CFLAGS="$flags" "$program"
+    "$program"
+done
+```
+
 ## Add or change a case
 
 1. Add the native `*_test.c` driver or extend its related cases. Keep driver

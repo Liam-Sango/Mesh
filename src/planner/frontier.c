@@ -14,8 +14,9 @@ typedef struct {
     PlanScore score;
 } PlanState;
 
-/* States borrow requests but own a reference to each conversion suffix
- * in their evaluated prefix. Unused slots never contain initialized nodes. */
+/* States borrow requests from the plan or the temporary fusion list and
+ * own one reference per operand suffix in their evaluated prefix. The
+ * suffix of the node array can carry future rewrites, but owns no paths. */
 static void release_state_paths(MeshContext *ctx, PlanState *state)
 {
     for (size_t i = 0; i < state->owned_prefix; ++i)
@@ -241,6 +242,202 @@ restore:
     return status;
 }
 
+/* The banks and liveness arrays are freed before execution. Budget the run
+ * against the remaining resident allocations while those arrays still exist. */
+static MeshApiStatus select_winner(MeshPlan *plan, const PlanState *current, size_t count,
+                                   size_t scratch_bytes, const PlanState **winner)
+{
+    MeshContext *ctx = plan->ctx;
+    MeshApiStatus status;
+    const bool v2 = mesh_api_v2(ctx);
+    if (v2) {
+        mesh_api_work_phase(ctx, UINT32_MAX, "plan_selection");
+        size_t visits;
+        if (!mesh_api_add_size(plan->count, plan->noutputs, &visits) ||
+            !mesh_api_mul_size(visits, count, &visits))
+            return MESH_BUDGET;
+        status = mesh_api_charge(ctx, visits);
+        if (status != MESH_OK)
+            return status;
+    }
+    const MeshAccounting usage = mesh_context_usage(ctx);
+    const bool incremental = mesh_api_incremental(ctx);
+    const size_t remaining_work = v2 ? mesh_api_work_available(ctx)
+                                     : ctx->config.budget.work_units - usage.charged_work;
+    const size_t resident = usage.live_bytes - scratch_bytes;
+    const size_t remaining_live = ctx->config.budget.live_bytes - resident;
+    const PlanState *best = NULL;
+    MeshResourceKind refused = MESH_RESOURCE_ARITHMETIC_RANGE;
+    size_t requested = 0, available = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const PlanScore score = current[i].score;
+        MeshApiBound overhead;
+        size_t work, live;
+        if (!mesh_plan_overhead(plan, current[i].nodes, &overhead) ||
+            !mesh_api_add_size(overhead.live_bytes, score.peak, &live) ||
+            !mesh_api_add_size(overhead.work, score.work, &work))
+            continue;
+        /* Compilation still visits each output and recomputes overhead
+         * after selection. Leave capacity for those events and the run. */
+        if (v2) {
+            size_t pending;
+            if (!mesh_api_add_size(plan->count, plan->noutputs, &pending) ||
+                !mesh_api_add_size(pending, plan->noutputs, &pending) ||
+                !mesh_api_add_size(pending, plan->count, &pending) ||
+                !mesh_api_add_size(pending, incremental ? 1 : work, &work))
+                continue;
+        }
+        if (live > remaining_live || work > remaining_work) {
+            const bool memory = live > remaining_live;
+            refused = memory ? MESH_RESOURCE_LIVE_MEMORY : MESH_RESOURCE_WORK;
+            requested = memory ? live : work;
+            available = memory ? remaining_live : remaining_work;
+            continue;
+        }
+        if (!best || state_better(score, current[i].nodes, best, plan->count - 1, plan->policy.prefer_memory, v2))
+            best = &current[i];
+    }
+    if (!best) {
+        if (v2) {
+            if (plan->search_truncated)
+                mesh_api_resource_failure(ctx, MESH_RESOURCE_SEARCH, 1, 0);
+            else
+                mesh_api_resource_failure(ctx, refused, requested, available);
+        }
+        return plan->search_truncated && v2
+                   ? mesh_api_fail(ctx, MESH_NO_ROUTE, UINT32_MAX, NULL, NULL, "search_limit")
+                   : MESH_BUDGET;
+    }
+    *winner = best;
+    return MESH_OK;
+}
+
+/* Transfer the selected prefix node by node. Each installed node owns its
+ * request and paths immediately so normal plan teardown handles partial adoption. */
+static MeshApiStatus adopt_winner(MeshPlan *plan, const PlanState *best)
+{
+    MeshContext *ctx = plan->ctx;
+    const bool incremental = mesh_api_incremental(ctx);
+    MeshApiStatus status;
+    plan->work = best->score.work;
+    plan->peak = best->score.peak;
+    for (size_t i = 0; i < plan->count; ++i) {
+        const Node *selected = &best->nodes[i];
+        status = mesh_plan_v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        if (incremental && selected->used && !selected->input)
+            (void)mesh_plan_sum_node_work(plan, selected);
+        /* Candidates borrow request storage while competing. Preserve the original owner or copy the
+         * chosen rewrite before releasing the temporary fusion list. */
+        MeshRequest owned = plan->nodes[i].req;
+        if (selected->fusion) {
+            status = mesh_plan_copy_request(ctx, &selected->req, &owned);
+            if (status != MESH_OK)
+                return status;
+            mesh_plan_free_request(ctx, &plan->nodes[i].req);
+        }
+        plan->nodes[i] = *selected;
+        plan->nodes[i].req = owned;
+        mesh_plan_retain_paths(&plan->nodes[i]);
+    }
+    return MESH_OK;
+}
+
+/* Grow the next bank by one graph node. Route rejections can be superseded
+ * by another candidate, while graph rewrite and allocation failures abort. */
+static MeshApiStatus expand_frontier(PlanFrontier *frontier, PlanState *current, size_t count,
+                                     const MeshValue *const *inputs, bool fuse, bool *used_fusion,
+                                     FusedRequest **retained)
+{
+    MeshPlan *plan = frontier->plan;
+    MeshContext *ctx = plan->ctx;
+    MeshApiStatus status;
+    const char *reason = "unsupported";
+    MeshApiStatus rejection = MESH_NO_ROUTE;
+    for (size_t j = 0; j < count; ++j) {
+        status = mesh_plan_v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            return status;
+        frontier->current = current[j].nodes;
+        Node *node = &frontier->current[frontier->index];
+        if (node->used && node->input)
+            node->meta = inputs[node->slot]->meta;
+        if (fuse && node->used && !node->input) {
+            MeshPlan variant = *plan;
+            variant.nodes = frontier->current;
+            status = MESH_OK;
+            Node *consumer = mesh_plan_single_consumer(&variant, (MeshNodeId)frontier->index, &status);
+            if (status != MESH_OK)
+                return status;
+            if (consumer) {
+                const Node original = *consumer;
+                status = mesh_plan_try_fusion(&variant, (MeshNodeId)frontier->index, consumer,
+                                              used_fusion, retained);
+                if (status != MESH_OK)
+                    return status;
+                if (!node->used) {
+                    /* The frontier owns a copy of the fused graph state.
+                     * Restore the source state before probing the producer. */
+                    status = consider_state(frontier, node);
+                    *consumer = original;
+                    node->used = true;
+                    if (status != MESH_OK)
+                        return status;
+                }
+            }
+        }
+        if (!node->used || node->input) {
+            status = consider_state(frontier, node);
+            if (status != MESH_OK)
+                return status;
+            continue;
+        }
+        MeshPolicy policy = plan->policy;
+        if (!node->output)
+            policy.result_format = NULL;
+        const char *why;
+        if (fuse) {
+            MeshPlan variant = *plan;
+            variant.nodes = frontier->current;
+            status = MESH_OK;
+            const char *pattern = mesh_plan_shared_fusion(&variant, node, &status);
+            if (status != MESH_OK)
+                return status;
+            if (pattern) {
+                const Node original = *node;
+                node->req.operation_id = MESH_UNIT_MASS_EXPECTATION;
+                node->fusion = pattern;
+                *used_fusion = true;
+                status = mesh_plan_select_route(plan, node, frontier->current, &policy, NULL,
+                                                &why, consider_state, frontier);
+                *node = original;
+                if (status == MESH_NOMEM || (mesh_api_v2(ctx) && status == MESH_INTERNAL))
+                    return status;
+            }
+        }
+        status = mesh_plan_select_route(plan, node, frontier->current, &policy, NULL, &why,
+                                        consider_state, frontier);
+        if (status == MESH_NOMEM || (mesh_api_v2(ctx) && status == MESH_INTERNAL))
+            return status;
+        if (status != MESH_OK && (j == 0 || status != MESH_NO_ROUTE || !strcmp(why, "search_limit"))) {
+            rejection = status;
+            reason = why;
+        }
+    }
+    if (!frontier->count) {
+        if (mesh_api_v2(ctx) && plan->search_truncated &&
+            (rejection == MESH_NO_ROUTE || rejection == MESH_GUARANTEE)) {
+            mesh_api_resource_failure(ctx, MESH_RESOURCE_SEARCH, 1, 0);
+            rejection = MESH_NO_ROUTE;
+            reason = "search_limit";
+        }
+        return mesh_api_fail(ctx, rejection, (MeshNodeId)frontier->index,
+                             plan->nodes[frontier->index].req.operation_id, NULL, reason);
+    }
+    return MESH_OK;
+}
+
 MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const *inputs, size_t width,
                                          bool fuse, bool *used_fusion)
 {
@@ -282,88 +479,11 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
             goto done;
         frontier.index = i;
         frontier.count = 0;
-        const char *reason = "unsupported";
-        MeshApiStatus rejection = MESH_NO_ROUTE;
-        for (size_t j = 0; j < count; ++j) {
-            status = mesh_plan_v2_charge(ctx, 1);
-            if (status != MESH_OK)
-                goto done;
-            frontier.current = current[j].nodes;
-            Node *node = &frontier.current[i];
-            if (node->used && node->input)
-                node->meta = inputs[node->slot]->meta;
-            if (fuse && node->used && !node->input) {
-                MeshPlan variant = *plan;
-                variant.nodes = frontier.current;
-                status = MESH_OK;
-                Node *consumer = mesh_plan_single_consumer(&variant, (MeshNodeId)i, &status);
-                if (status != MESH_OK)
-                    goto done;
-                if (consumer) {
-                    const Node original = *consumer;
-                    status = mesh_plan_try_fusion(&variant, (MeshNodeId)i, consumer, used_fusion, &retained);
-                    if (status != MESH_OK)
-                        goto done;
-                    if (!node->used) {
-                        /* The frontier owns a copy of the fused graph state.
-                         * Restore the source state before probing the producer. */
-                        status = consider_state(&frontier, node);
-                        *consumer = original;
-                        node->used = true;
-                        if (status != MESH_OK)
-                            goto done;
-                    }
-                }
-            }
-            if (!node->used || node->input) {
-                status = consider_state(&frontier, node);
-                if (status != MESH_OK)
-                    goto done;
-                continue;
-            }
-            MeshPolicy policy = plan->policy;
-            if (!node->output)
-                policy.result_format = NULL;
-            const char *why;
-            if (fuse) {
-                MeshPlan variant = *plan;
-                variant.nodes = frontier.current;
-                status = MESH_OK;
-                const char *pattern = mesh_plan_shared_fusion(&variant, node, &status);
-                if (status != MESH_OK)
-                    goto done;
-                if (pattern) {
-                    const Node original = *node;
-                    node->req.operation_id = MESH_UNIT_MASS_EXPECTATION;
-                    node->fusion = pattern;
-                    *used_fusion = true;
-                    status = mesh_plan_select_route(plan, node, frontier.current, &policy, NULL,
-                                                    &why, consider_state, &frontier);
-                    *node = original;
-                    if (status == MESH_NOMEM || (mesh_api_v2(ctx) && status == MESH_INTERNAL))
-                        goto done;
-                }
-            }
-            status = mesh_plan_select_route(plan, node, frontier.current, &policy, NULL, &why,
-                                            consider_state, &frontier);
-            if (status == MESH_NOMEM || (mesh_api_v2(ctx) && status == MESH_INTERNAL))
-                goto done;
-            if (status != MESH_OK && (j == 0 || status != MESH_NO_ROUTE || !strcmp(why, "search_limit"))) {
-                rejection = status;
-                reason = why;
-            }
-        }
-        if (!frontier.count) {
-            if (mesh_api_v2(ctx) && plan->search_truncated &&
-                (rejection == MESH_NO_ROUTE || rejection == MESH_GUARANTEE)) {
-                mesh_api_resource_failure(ctx, MESH_RESOURCE_SEARCH, 1, 0);
-                rejection = MESH_NO_ROUTE;
-                reason = "search_limit";
-            }
-            status =
-                mesh_api_fail(ctx, rejection, (MeshNodeId)i, plan->nodes[i].req.operation_id, NULL, reason);
+        status = expand_frontier(&frontier, current, count, inputs, fuse, used_fusion, &retained);
+        if (status != MESH_OK)
             goto done;
-        }
+        /* Retire the old bank only after every next state has retained
+         * its paths. The next expansion can reuse the emptied bank. */
         for (size_t j = 0; j < count; ++j)
             release_state_paths(ctx, &current[j]);
         PlanState *previous = current;
@@ -372,91 +492,10 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
         count = frontier.count;
     }
 
-    const bool v2 = mesh_api_v2(ctx);
-    if (v2) {
-        mesh_api_work_phase(ctx, UINT32_MAX, "plan_selection");
-        size_t visits;
-        if (!mesh_api_add_size(plan->count, plan->noutputs, &visits) ||
-            !mesh_api_mul_size(visits, count, &visits)) {
-            status = MESH_BUDGET;
-            goto done;
-        }
-        status = mesh_api_charge(ctx, visits);
-        if (status != MESH_OK)
-            goto done;
-    }
-    const MeshAccounting usage = mesh_context_usage(ctx);
-    const bool incremental = mesh_api_incremental(ctx);
-    const size_t remaining_work = v2 ? mesh_api_work_available(ctx)
-                                     : ctx->config.budget.work_units - usage.charged_work;
-    const size_t resident = usage.live_bytes - all_nodes - all_states - aux_bytes;
-    const size_t remaining_live = ctx->config.budget.live_bytes - resident;
     const PlanState *best = NULL;
-    MeshResourceKind refused = MESH_RESOURCE_ARITHMETIC_RANGE;
-    size_t requested = 0, available = 0;
-    for (size_t i = 0; i < count; ++i) {
-        const PlanScore score = current[i].score;
-        MeshApiBound overhead;
-        size_t work, live;
-        if (!mesh_plan_overhead(plan, current[i].nodes, &overhead) ||
-            !mesh_api_add_size(overhead.live_bytes, score.peak, &live) ||
-            !mesh_api_add_size(overhead.work, score.work, &work))
-            continue;
-        /* Compilation still visits each output and recomputes overhead
-         * after selection. Leave capacity for those events and the run. */
-        if (v2) {
-            size_t pending;
-            if (!mesh_api_add_size(plan->count, plan->noutputs, &pending) ||
-                !mesh_api_add_size(pending, plan->noutputs, &pending) ||
-                !mesh_api_add_size(pending, plan->count, &pending) ||
-                !mesh_api_add_size(pending, incremental ? 1 : work, &work))
-                continue;
-        }
-        if (live > remaining_live || work > remaining_work) {
-            const bool memory = live > remaining_live;
-            refused = memory ? MESH_RESOURCE_LIVE_MEMORY : MESH_RESOURCE_WORK;
-            requested = memory ? live : work;
-            available = memory ? remaining_live : remaining_work;
-            continue;
-        }
-        if (!best || state_better(score, current[i].nodes, best, plan->count - 1, plan->policy.prefer_memory, v2))
-            best = &current[i];
-    }
-    if (!best) {
-        if (v2) {
-            if (plan->search_truncated)
-                mesh_api_resource_failure(ctx, MESH_RESOURCE_SEARCH, 1, 0);
-            else
-                mesh_api_resource_failure(ctx, refused, requested, available);
-        }
-        status = plan->search_truncated && v2
-                     ? mesh_api_fail(ctx, MESH_NO_ROUTE, UINT32_MAX, NULL, NULL, "search_limit")
-                     : MESH_BUDGET;
-        goto done;
-    }
-    plan->work = best->score.work;
-    plan->peak = best->score.peak;
-    for (size_t i = 0; i < plan->count; ++i) {
-        const Node *selected = &best->nodes[i];
-        status = mesh_plan_v2_charge(ctx, 1);
-        if (status != MESH_OK)
-            goto done;
-        if (incremental && selected->used && !selected->input)
-            (void)mesh_plan_sum_node_work(plan, selected);
-        /* Candidates borrow request storage while competing. Preserve the original owner or copy the
-         * chosen rewrite before releasing the temporary fusion list. */
-        MeshRequest owned = plan->nodes[i].req;
-        if (selected->fusion) {
-            status = mesh_plan_copy_request(ctx, &selected->req, &owned);
-            if (status != MESH_OK)
-                goto done;
-            mesh_plan_free_request(ctx, &plan->nodes[i].req);
-        }
-        plan->nodes[i] = *selected;
-        plan->nodes[i].req = owned;
-        mesh_plan_retain_paths(&plan->nodes[i]);
-    }
-    status = MESH_OK;
+    status = select_winner(plan, current, count, all_nodes + all_states + aux_bytes, &best);
+    if (status == MESH_OK)
+        status = adopt_winner(plan, best);
 
 done:
     for (size_t i = 0; i < initialized; ++i)

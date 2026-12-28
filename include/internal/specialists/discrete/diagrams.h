@@ -13,6 +13,8 @@ typedef struct {
     MeshNum number;
     size_t head, next; /* one-based chains, zero means end */
 } DiagramCell;
+/* Cells occupy the capacity-sized region, followed by axis labels.
+ * Publishing updates used-cell metadata while labels stay at capacity. */
 typedef struct {
     size_t n, used, root, capacity;
     DiagramCell cells[];

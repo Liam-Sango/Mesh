@@ -57,6 +57,45 @@ static void check_f05(MeshContext *c, MeshValue *f, MeshValue *h)
     mesh_graph_release(g);
 }
 
+static void check_packed_factor_graph(void)
+{
+    const uint64_t axis = 17, point = 1;
+    const size_t arity = 2, order = 0;
+    const uint32_t two = 2, three = 3;
+    const MeshNumberInput weights[] = {{.numerator = {1, 1, &two}}, {.numerator = {1, 1, &three}}};
+    const MeshFactorInput factor = {1, 2, weights};
+    const MeshFactorGraphInput input = {MESH_DOMAIN_Q, 1, 1, 1, &axis, &arity, &order, &factor};
+    MeshAttr where = {.key = "input", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {&point, 1}};
+    const MeshConfig config = mesh_config_default();
+    MeshContext *ctx = NULL;
+    MeshValue *graph = NULL;
+    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    const size_t baseline = mesh_context_usage(ctx).live_bytes;
+
+    /* One elimination index requires padding before the factor on strict ILP32. */
+    assert(mesh_value_import(ctx, "factor.graph@1", &input, sizeof input, &graph) == MESH_OK);
+    text(ctx, call(ctx, graph, "function.evaluate", &where, 1), "3");
+    MeshValue *normalized = call(ctx, graph, "distribution.normalize", NULL, 0);
+    text(ctx, call(ctx, normalized, "function.evaluate", &where, 1), "3/5");
+    mesh_value_release(normalized);
+
+    /* The marginal has one scalar factor and empty axis and order regions. */
+    MeshValue *marginal = call(ctx, graph, "function.marginal", NULL, 0);
+    where.as.u64_list.data = NULL;
+    where.as.u64_list.length = 0;
+    text(ctx, call(ctx, marginal, "function.evaluate", &where, 1), "5");
+    mesh_value_release(marginal);
+    mesh_value_release(graph);
+
+    /* A graph with no factor or entry region still eliminates its lone axis. */
+    const MeshFactorGraphInput empty = {MESH_DOMAIN_Q, 1, 0, 1, &axis, &arity, &order, NULL};
+    assert(mesh_value_import(ctx, "factor.graph@1", &empty, sizeof empty, &graph) == MESH_OK);
+    text(ctx, call(ctx, graph, "function.sum", NULL, 0), "2");
+    mesh_value_release(graph);
+    assert(mesh_context_usage(ctx).live_bytes == baseline);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 static void check_elimination_fill_limit(void)
 {
     MeshConfig config = mesh_config_default();
@@ -766,6 +805,7 @@ int main(void)
 {
     check_import_failure_preserves_value();
     check_elimination_fill_limit();
+    check_packed_factor_graph();
     check_probability_budget();
     check_interval_coefficient_cap();
     check_probability_oracles(MESH_DOMAIN_Q);

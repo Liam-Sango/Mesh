@@ -521,30 +521,62 @@ static MeshApiStatus tensor_probe_metered(MeshContext *ctx, const MeshBuiltinRou
     return tensor_probe_for(ctx, route, in, req, out, bound);
 }
 
-static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshValue *const *in,
-                         const MeshRequest *req, MeshValue **out)
+/* SIZE_MAX marks a physical axis to sum out. The caller owns the table as
+ * soon as allocation succeeds, including when later validation fails. */
+static MeshApiStatus tensor_scalar_selection(MeshContext *ctx, const MeshValue *v, size_t n,
+                                             const MeshAttr *axes, const MeshAttr *indices,
+                                             size_t **selection, size_t *selection_bytes)
 {
-    if (mesh_tensor_is_tt_distribution(route))
-        return mesh_tensor_run_tt_distribution(ctx, route, in, req, out);
-    if (route->input_count == 3 && route->inputs[0] == MESH_KIND_TT)
-        return mesh_tensor_run_mpo_transfer(ctx, in, req, out);
-    if (route->input_count == 3)
-        return mesh_tensor_run_contract_applied(ctx, in, req, out);
-    if (route->inputs[0] == MESH_KIND_MPO)
-        return mesh_tensor_run_mpo(ctx, route, in, req, out);
-    if (route->inputs[0] == MESH_KIND_KRONECKER && route->output == MESH_KIND_MPO)
-        return mesh_tensor_run_k_to_mpo(ctx, in[0], req, out);
-    if (route->inputs[0] == MESH_KIND_KRONECKER)
-        return mesh_tensor_run_kronecker(ctx, route, in, req, out);
-    if (route->inputs[0] == MESH_KIND_CP)
-        return mesh_tensor_run_cp_to_tt(ctx, in[0], req, out);
-    if (!strcmp(route->operation_id, "function.condition"))
-        return mesh_tensor_run_tt_condition(ctx, in[0], req, out);
-    if (route->output == MESH_KIND_TT)
-        return mesh_tensor_run_transform(ctx, route, in[0], in[1], req, out);
-    if (route->input_count == 2)
-        return mesh_tensor_run_contract(ctx, in[0], in[1], req, out);
-    const MeshValue *v = in[0];
+    MeshApiStatus s = tensor_step(ctx, 1);
+    if (s != MESH_OK)
+        return s;
+    if (!mesh_api_mul_size(n, sizeof **selection, selection_bytes))
+        return MESH_RANGE;
+    s = mesh_api_alloc(ctx, *selection_bytes, (void **)selection);
+    if (s != MESH_OK)
+        return s;
+    s = tensor_step(ctx, n);
+    if (s != MESH_OK)
+        return s;
+    for (size_t k = 0; k < n; k++)
+        (*selection)[k] = SIZE_MAX;
+    for (size_t i = 0; i < axes->as.u64_list.length; i++) {
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        size_t k = 0;
+        for (; k < n; k++) {
+            s = tensor_step(ctx, 2);
+            if (s != MESH_OK)
+                return s;
+            if (mesh_tensor_ids(v)[k] == axes->as.u64_list.data[i])
+                break;
+        }
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (k == n)
+            return MESH_INVALID;
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if ((*selection)[k] != SIZE_MAX)
+            return MESH_INVALID;
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (indices->as.u64_list.data[i] >= mesh_tensor_dims(v)[k])
+            return MESH_INVALID;
+        (*selection)[k] = (size_t)indices->as.u64_list.data[i];
+    }
+    return MESH_OK;
+}
+
+/* Summing or fixing each physical index leaves one boundary vector per bond.
+ * The final bond has rank one, so its only entry is the requested scalar. */
+static MeshApiStatus tensor_run_tt_scalar(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshValue *v,
+                                         const MeshRequest *req, MeshValue **out)
+{
     const MeshMetadata *im[] = {&v->meta};
     MeshMetadata m;
     MeshApiBound b;
@@ -581,60 +613,9 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
     size_t *selection = NULL, selection_bytes = 0;
     MeshDomain domain = v->meta.info.domain;
     if (axes && axes->as.u64_list.length) {
-        s = tensor_step(ctx, 1);
+        s = tensor_scalar_selection(ctx, v, n, axes, indices, &selection, &selection_bytes);
         if (s != MESH_OK)
             goto done;
-        if (!mesh_api_mul_size(n, sizeof *selection, &selection_bytes)) {
-            s = MESH_RANGE;
-            goto done;
-        }
-        s = mesh_api_alloc(ctx, selection_bytes, (void **)&selection);
-        if (s != MESH_OK)
-            goto done;
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected(selection_bytes / sizeof *selection);
-#endif
-        s = tensor_step(ctx, n);
-        if (s != MESH_OK)
-            goto done;
-        for (size_t k = 0; k < n; k++)
-            selection[k] = SIZE_MAX;
-        for (size_t i = 0; i < axes->as.u64_list.length; i++) {
-            s = tensor_step(ctx, 1);
-            if (s != MESH_OK)
-                goto done;
-            size_t k = 0;
-            for (; k < n; k++) {
-                s = tensor_step(ctx, 2);
-                if (s != MESH_OK)
-                    goto done;
-                if (mesh_tensor_ids(v)[k] == axes->as.u64_list.data[i])
-                    break;
-            }
-            s = tensor_step(ctx, 1);
-            if (s != MESH_OK)
-                goto done;
-            if (k == n) {
-                s = MESH_INVALID;
-                goto done;
-            }
-            s = tensor_step(ctx, 1);
-            if (s != MESH_OK)
-                goto done;
-            if (selection[k] != SIZE_MAX) {
-                s = MESH_INVALID;
-                goto done;
-            }
-            s = tensor_step(ctx, 1);
-            if (s != MESH_OK)
-                goto done;
-            if (indices->as.u64_list.data[i] >= mesh_tensor_dims(v)[k]) {
-                s = MESH_INVALID;
-                goto done;
-            }
-            selection[k] = (size_t)indices->as.u64_list.data[i];
-        }
     }
     s = tensor_step(ctx, 1);
     if (s != MESH_OK)
@@ -715,10 +696,6 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
                 }
             }
         }
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected(mesh_tensor_ranks(v)[k]);
-#endif
         s = tensor_step(ctx, left);
         if (s != MESH_OK)
             goto done;
@@ -752,6 +729,32 @@ done:
     if (!metered)
         mesh_api_end_kernel(ctx);
     return s;
+}
+
+static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshValue *const *in,
+                                const MeshRequest *req, MeshValue **out)
+{
+    if (mesh_tensor_is_tt_distribution(route))
+        return mesh_tensor_run_tt_distribution(ctx, route, in, req, out);
+    if (route->input_count == 3 && route->inputs[0] == MESH_KIND_TT)
+        return mesh_tensor_run_mpo_transfer(ctx, in, req, out);
+    if (route->input_count == 3)
+        return mesh_tensor_run_contract_applied(ctx, in, req, out);
+    if (route->inputs[0] == MESH_KIND_MPO)
+        return mesh_tensor_run_mpo(ctx, route, in, req, out);
+    if (route->inputs[0] == MESH_KIND_KRONECKER && route->output == MESH_KIND_MPO)
+        return mesh_tensor_run_k_to_mpo(ctx, in[0], req, out);
+    if (route->inputs[0] == MESH_KIND_KRONECKER)
+        return mesh_tensor_run_kronecker(ctx, route, in, req, out);
+    if (route->inputs[0] == MESH_KIND_CP)
+        return mesh_tensor_run_cp_to_tt(ctx, in[0], req, out);
+    if (!strcmp(route->operation_id, "function.condition"))
+        return mesh_tensor_run_tt_condition(ctx, in[0], req, out);
+    if (route->output == MESH_KIND_TT)
+        return mesh_tensor_run_transform(ctx, route, in[0], in[1], req, out);
+    if (route->input_count == 2)
+        return mesh_tensor_run_contract(ctx, in[0], in[1], req, out);
+    return tensor_run_tt_scalar(ctx, route, in[0], req, out);
 }
 
 static MeshApiStatus tensor_export_value(MeshContext *ctx, const MeshValue *v, const char *target,

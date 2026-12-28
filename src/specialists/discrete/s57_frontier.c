@@ -5,13 +5,14 @@
 #include <mesh/formats/structured_discrete.h>
 #include <string.h>
 
-typedef struct {
-    size_t n, values, count;
-    MeshNum *weight;
-    uint64_t *ids;
-    size_t *arity, *forget, *base;
-    MeshFrontierConstraint *table;
-} Frontier;
+typedef MeshFrontierPayload Frontier;
+
+/* Both payload size and pointer construction use the same checked offsets.
+ * Padding is resident storage but carries no logical input data. */
+static size_t aligned_offset(size_t used, size_t alignment)
+{
+    return circuit_add(used, (alignment - used % alignment) % alignment);
+}
 
 static void destroy(MeshValue *v)
 {
@@ -87,12 +88,16 @@ static MeshApiStatus import_frontier(MeshContext *ctx, const char *format, const
     }
     if (nodes > limit || edges > limit || values > limit || rows > limit || incidences > limit)
         return MESH_BUDGET;
-    size_t bytes = circuit_add(sizeof(Frontier), circuit_mul(values, sizeof(MeshNum)));
-    bytes = circuit_add(bytes, circuit_mul(n, sizeof(uint64_t)));
-    bytes = circuit_add(bytes, circuit_mul(count, sizeof(MeshFrontierConstraint)));
-    size_t indices = circuit_add(incidences, circuit_add(circuit_mul(3, n), 1));
-    bytes = circuit_add(bytes, circuit_mul(indices, sizeof(size_t)));
-    bytes = circuit_add(bytes, rows);
+    const size_t weights = circuit_mul(values, sizeof(MeshNum));
+    const size_t ids = circuit_mul(n, sizeof(uint64_t));
+    const size_t tables = circuit_mul(count, sizeof(MeshFrontierConstraint));
+    const size_t indices = circuit_add(incidences, circuit_add(circuit_mul(3, n), 1));
+    const size_t tail = circuit_add(circuit_mul(indices, sizeof(size_t)), rows);
+    const size_t weight_offset = aligned_offset(sizeof(Frontier), _Alignof(MeshNum));
+    const size_t id_offset = aligned_offset(circuit_add(weight_offset, weights), _Alignof(uint64_t));
+    const size_t table_offset = aligned_offset(circuit_add(id_offset, ids), _Alignof(MeshFrontierConstraint));
+    const size_t index_offset = aligned_offset(circuit_add(table_offset, tables), _Alignof(size_t));
+    const size_t bytes = circuit_add(index_offset, tail);
     if (bytes == SIZE_MAX || nodes == SIZE_MAX || edges == SIZE_MAX)
         return MESH_BUDGET;
     MeshMetadata meta = mesh_api_metadata(MESH_KIND_FRONTIER, bytes, n, n);
@@ -104,7 +109,9 @@ static MeshApiStatus import_frontier(MeshContext *ctx, const char *format, const
     meta.info.terms_upper = circuit_add(rows, incidences);
     meta.info.coefficient_bits_upper = 1;
     MeshValue *v = NULL;
-    s = mesh_api_charge(ctx, bytes);
+    /* The unpadded sum fits because the checked padded size fits. */
+    const size_t logical_bytes = sizeof(Frontier) + weights + ids + tables + tail;
+    s = mesh_api_charge(ctx, logical_bytes);
     if (s == MESH_OK)
         s = mesh_native_new(ctx, &meta, bytes, &v);
     if (s != MESH_OK)
@@ -113,10 +120,10 @@ static MeshApiStatus import_frontier(MeshContext *ctx, const char *format, const
     f->n = n;
     f->count = count;
     f->values = values;
-    f->weight = (void *)(f + 1);
-    f->ids = (void *)(f->weight + values);
-    f->table = (void *)(f->ids + n);
-    f->arity = (void *)(f->table + count);
+    f->weight = (void *)((unsigned char *)f + weight_offset);
+    f->ids = (void *)((unsigned char *)f + id_offset);
+    f->table = (void *)((unsigned char *)f + table_offset);
+    f->arity = (void *)((unsigned char *)f + index_offset);
     f->forget = f->arity + n;
     f->base = f->forget + n;
     memcpy(f->ids, x->axis_ids, n * sizeof(uint64_t));

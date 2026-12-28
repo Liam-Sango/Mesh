@@ -450,6 +450,18 @@ static size_t frontier_case(size_t width, size_t fail_at, const MeshFormatRegist
         MeshValue *result = NULL;
         assert(mesh_plan_explain(ctx, plan, &explain) == MESH_OK);
         assert(strstr(explain.data, alternate.implementation_id));
+        /* Failing to allocate a new registry entry must preserve the
+         * generation and the address of the selected route. */
+        MeshOperationRegistration extra = alternate;
+        extra.implementation_id = "example.double.extra.v1";
+        const MeshAccounting before = mesh_context_usage(ctx);
+        const size_t live = fault.live;
+        fault.fail_at = fault.calls + 1;
+        assert(mesh_register_operation(ctx, &extra) == MESH_NOMEM);
+        fault.fail_at = 0;
+        const MeshAccounting after = mesh_context_usage(ctx);
+        assert(fault.live == live && after.live_bytes == before.live_bytes &&
+               after.emitted_bytes == before.emitted_bytes && after.charged_work > before.charged_work);
         assert(mesh_plan_run(ctx, plan, args, 1, &result, 1) == MESH_OK);
         assert(mesh_value_export(ctx, result, "application/octet-stream", NULL, 0, &blob) == MESH_OK);
         assert(blob.size == sizeof expected && !memcmp(blob.data, &expected, sizeof expected));
@@ -604,6 +616,35 @@ static void conversion_combinations(const MeshFormatRegistration *format, const 
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
+/* Replay every allocation in a successful run. This includes the staging
+ * arrays, conversion outputs and any previous node still live on failure. */
+static void check_run_allocation_failures(MeshContext *ctx, const MeshPlan *plan, MeshValue *input,
+                                          Fault *fault)
+{
+    const MeshValue *inputs[] = {input};
+    MeshValue *outputs[3] = {0};
+    const size_t start = fault->calls;
+    assert(mesh_plan_run(ctx, plan, inputs, 1, outputs, 3) == MESH_OK);
+    const size_t allocations = fault->calls - start;
+    assert(allocations > 3);
+    assert(outputs[0] == input && outputs[1] == outputs[2] && outputs[1] != input);
+    for (size_t i = 0; i < 3; ++i)
+        mesh_value_release(outputs[i]);
+    for (size_t i = 1; i <= allocations; ++i) {
+        const MeshAccounting before = mesh_context_usage(ctx);
+        const size_t live = fault->live;
+        fault->fail_at = fault->calls + i;
+        MeshValue *sentinels[] = {input, NULL, input};
+        assert(mesh_plan_run(ctx, plan, inputs, 1, sentinels, 3) == MESH_NOMEM);
+        assert(fault->calls >= fault->fail_at);
+        fault->fail_at = 0;
+        const MeshAccounting after = mesh_context_usage(ctx);
+        assert(sentinels[0] == input && !sentinels[1] && sentinels[2] == input);
+        assert(fault->live == live && after.live_bytes == before.live_bytes &&
+               after.emitted_bytes == before.emitted_bytes && after.charged_work > before.charged_work);
+    }
+}
+
 /* Two equivalent fourth edges force a search branch after the common
  * prefix has been retained. A second consumer exercises frontier sharing. */
 static size_t deep_conversion_case(const MeshFormatRegistration *format, const MeshOperationRegistration *op,
@@ -645,13 +686,15 @@ static size_t deep_conversion_case(const MeshFormatRegistration *format, const M
     MeshValue *input = NULL;
     assert(mesh_value_import(ctx, ids[0], &n, sizeof n, &input) == MESH_OK);
     MeshGraph *graph = NULL;
-    MeshNodeId node;
+    MeshNodeId slot, node;
     const MeshRequest request = {.operation_id = edge.operation_id};
     assert(mesh_graph_create(ctx, &graph) == MESH_OK);
-    assert(mesh_graph_input(graph, 0, &node) == MESH_OK);
+    assert(mesh_graph_input(graph, 0, &slot) == MESH_OK);
+    node = slot;
     for (size_t i = 0; i < operations; ++i)
         assert(mesh_graph_add(graph, &request, &node, 1, &node) == MESH_OK);
-    assert(mesh_graph_set_outputs(graph, &node, 1) == MESH_OK);
+    const MeshNodeId roots[] = {slot, node, node};
+    assert(mesh_graph_set_outputs(graph, roots, 3) == MESH_OK);
     const size_t calls = fault.calls, live = fault.live, bytes = mesh_context_usage(ctx).live_bytes;
     if (fail_at)
         fault.fail_at = calls + fail_at;
@@ -669,6 +712,7 @@ static size_t deep_conversion_case(const MeshFormatRegistration *format, const M
         assert(strstr(description.data, "step=3 conversion=chain.d"));
         assert(!strstr(description.data, "chain.z"));
         mesh_blob_release(ctx, &description);
+        check_run_allocation_failures(ctx, plan, input, &fault);
         MeshPlan *other = NULL;
         const size_t retained = mesh_context_usage(ctx).live_bytes;
         assert(mesh_plan_compile(ctx, graph, inputs, 1, NULL, &other) == MESH_OK && other != plan);
@@ -684,13 +728,15 @@ static size_t deep_conversion_case(const MeshFormatRegistration *format, const M
                 plan = other;
                 assert(mesh_context_usage(ctx).live_bytes == retained);
             }
-            MeshValue *result = NULL;
+            MeshValue *results[3] = {0};
             MeshBlob output = {0};
-            assert(mesh_plan_run(ctx, plan, inputs, 1, &result, 1) == MESH_OK);
-            assert(mesh_value_export(ctx, result, "application/octet-stream", NULL, 0, &output) == MESH_OK);
+            assert(mesh_plan_run(ctx, plan, inputs, 1, results, 3) == MESH_OK);
+            assert(results[0] == input && results[1] == results[2]);
+            assert(mesh_value_export(ctx, results[1], "application/octet-stream", NULL, 0, &output) == MESH_OK);
             assert(output.size == sizeof n && !memcmp(output.data, &n, sizeof n));
             mesh_blob_release(ctx, &output);
-            mesh_value_release(result);
+            for (size_t i = 0; i < 3; ++i)
+                mesh_value_release(results[i]);
         }
         mesh_plan_release(plan);
     }
@@ -993,6 +1039,51 @@ static MeshProbe metered_double(const void *user, const MeshMeta *const *inputs,
     return result;
 }
 
+/* A limit of one buys only the framework's entry. Deliberately ignore a
+ * rejected body debit so a later successful probe cannot conceal it. */
+static MeshProbe minimal_probe(const void *user, const void *typed, size_t size,
+                               MeshMetaWriter *writer, MeshEnvelope *envelope)
+{
+    const size_t *limits = user;
+    if (limits[0])
+        (void)mesh_meta_charge_v2(writer, limits[0]);
+    MeshProbe probe = import_probe(NULL, typed, size, writer, envelope);
+    if (probe == MESH_PROBE_MATCH)
+        envelope->work_upper = limits[1];
+    return probe;
+}
+
+static void test_minimal_callback(MeshFormatRegistration format, const MeshContextConfigV2 *config)
+{
+    const MeshCallbackContractV2 contract = {2, MESH_PROBE_METERED_V2, 1};
+    size_t limits[] = {0, 4};
+    format.user = limits;
+    format.import_probe = minimal_probe;
+    format.probe_work_upper = 0;
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(config, &ctx) == MESH_OK);
+    assert(mesh_register_format_v2(ctx, &format, &contract) == MESH_OK);
+    const int64_t n = 17;
+    const size_t live = mesh_context_usage(ctx).live_bytes;
+    for (size_t i = 0; i < 4; ++i) {
+        /* Import and validation each consume an entry and one body unit. */
+        limits[0] = i == 1;
+        limits[1] = i == 2 ? 3 : 4;
+        MeshValue *value = NULL;
+        MeshApiStatus status = mesh_value_import(ctx, format.format_id, &n, sizeof n, &value);
+        MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
+        if (i == 1 || i == 2) {
+            assert(status == MESH_INTERNAL && d.broken_proof && !value);
+            assert(d.requested == 1 && !d.remaining);
+        } else {
+            assert(status == MESH_OK && value && !d.broken_proof);
+            mesh_value_release(value);
+        }
+        assert(!d.reserved_work && mesh_context_usage(ctx).live_bytes == live);
+    }
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 static void test_v2_callbacks(MeshFormatRegistration format, MeshOperationRegistration op)
 {
     const MeshCallbackContractV2 fixed = {2, MESH_PROBE_FIXED_V2, 17};
@@ -1007,6 +1098,7 @@ static void test_v2_callbacks(MeshFormatRegistration format, MeshOperationRegist
             MESH_CONTEXT_CONFIG_V2_VERSION, mesh_config_default(), MESH_WORK_MODEL_V2,
             i ? MESH_WORK_INCREMENTAL : MESH_WORK_GUARANTEED, 1000000
         };
+        test_minimal_callback(format, &config);
         assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
         assert(mesh_register_format(ctx, &format) == MESH_UNSUPPORTED);
         assert(mesh_register_format_v2(ctx, &format, NULL) == MESH_INVALID);

@@ -6,6 +6,8 @@
 
 enum { INVERSE_N, INVERSE_A_NNZ, INVERSE_M_NNZ, INVERSE_PRODUCTS };
 
+/* The pair owns both imported matrices. Verification uses M as a proposed left
+ * inverse of A and certifies the contraction for that particular pair. */
 typedef struct {
     MeshValue *a, *m;
 } MeshInverse;

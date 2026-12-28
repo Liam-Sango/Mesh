@@ -18,7 +18,7 @@ read-only admission test against `h` requires that much free capacity in the
 current scope. A child reservation does not consume `h`. Closing the child
 returns its unused balance to its immediate parent. The precondition for
 delegation and the debit rules give the child exclusive control of its
-balance. See `src/api/context.c`.
+balance. See `src/api/work_ledger.c`.
 
 For one observed sequence in a given scope let `c_i` be consumption in that
 scope and completed descendants before gate `i`, and `h_i` its required

@@ -22,7 +22,7 @@ PATTERNS = (
     'tests/*/*.py', 'tests/*/*.tsv', 'tests/compatibility/*.json', 'tests/*/*/*.inc', 'benchmarks/README.md', 'benchmarks/results-linux-x86_64.txt',
     'benchmarks/*.def', 'benchmarks/*.c', 'benchmarks/*.py', 'benchmarks/*/*.inc',
     'benchmarks/*/*.c', 'benchmarks/*/*.h', 'benchmarks/*/*.py', 'benchmarks/*/*.md',
-    'benchmarks/*/*.json', 'benchmarks/*/*.cmake', 'benchmarks/*/*.mk', 'benchmarks/*/*.list',
+    'benchmarks/*/*.json', 'benchmarks/*/*.tsv', 'benchmarks/*/*.cmake', 'benchmarks/*/*.mk', 'benchmarks/*/*.list',
     'tools/*.py', 'tools/*.json', 'tools/*.c', 'tools/manual/*.css', 'tools/manual/*.js',
     'tools/manual/requirements.txt',
 )

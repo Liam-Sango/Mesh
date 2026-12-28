@@ -1,5 +1,7 @@
-/* Update statistics before replacing the mass. On failure the partial
- * product is scratch and remains safe to clear. */
+/* A row stores mass followed by mass-weighted additive statistics.
+ * For input masses a and b, statistic h becomes a * b[h] + b * a[h].
+ * Update statistics first so every component sees the original masses.
+ * A failed product leaves each scratch cell safe to clear. */
 #include "specialists/discrete/inference.h"
 
 MeshApiStatus inf_product(MeshContext *c, const Inference *m, MeshNum *a, const MeshNum *b)

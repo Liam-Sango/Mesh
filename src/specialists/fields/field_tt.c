@@ -14,6 +14,8 @@ typedef struct {
     size_t kept, rows;
 } Query;
 
+/* The train view borrows the source coefficients. Each removed core's
+ * summed matrix occupies the start of its original extent in summed[]. */
 typedef struct {
     MeshTensorTrainView train;
     bool *removed;
@@ -162,10 +164,6 @@ static void *array(MeshContext *ctx, size_t count, size_t width, MeshApiStatus *
     if (*s == MESH_OK)
         *s = mesh_api_alloc(ctx, bytes, &out);
     if (*s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected((count * width - 1) / 4 + 1);
-#endif
         *s = visit(ctx, mesh_api_byte_work(bytes));
     }
     if (*s == MESH_OK)
@@ -181,10 +179,6 @@ static MeshNum *number_array(MeshContext *ctx, size_t rows, size_t columns, Mesh
 {
     const size_t count = rows * columns;
     if (*s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected(columns * rows);
-#endif
         *s = visit(ctx, count);
     }
     return array(ctx, count, sizeof(MeshNum), s);
@@ -311,10 +305,6 @@ static MeshApiStatus sample(MeshContext *ctx, MeshDomain d, const Prepared *p, c
         /* Only the current left bond is populated. Clearing the maximum
          * rank at every axis can exceed a bound based on core lengths. */
         if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-            if (mesh_api_v2(ctx))
-                mesh_recount_expected((size_t)tt->ranks[i]);
-#endif
             s = visit(ctx, left);
         }
         if (s != MESH_OK)
@@ -410,22 +400,16 @@ static MeshApiStatus sample_output(MeshContext *ctx, const MeshMetadata *meta, c
     return s;
 }
 
+/* Contract the removed cores in [first, end). The live matrix after core i
+ * has ranks[first] rows and ranks[i + 1] columns. An empty gap is identity. */
 static MeshApiStatus gap(MeshContext *ctx, MeshDomain d, const Prepared *p, size_t first, size_t end,
                          size_t rank, MeshNum *a, MeshNum *b, MeshNum **out)
 {
     const size_t square = rank * rank;
     const MeshTensorTrainView *tt = &p->train;
     const size_t rows = (size_t)tt->ranks[first];
-#ifdef MESH_BENCH_RECOUNT
-    if (mesh_api_v2(ctx))
-        mesh_recount_expected(rank * rank);
-#endif
     MeshApiStatus s = visit(ctx, square);
     if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected(rank * rank);
-#endif
         s = visit(ctx, square);
     }
     if (s != MESH_OK)
@@ -450,10 +434,6 @@ static MeshApiStatus gap(MeshContext *ctx, MeshDomain d, const Prepared *p, size
             }
         }
         if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-            if (mesh_api_v2(ctx))
-                mesh_recount_expected(rank * rank);
-#endif
             s = visit(ctx, square);
         }
         if (s != MESH_OK)
@@ -472,21 +452,8 @@ static MeshApiStatus new_train(MeshContext *ctx, const MeshMetadata *meta, const
                                const uint64_t *dims, const uint64_t *ranks, MeshValue **out,
                                MeshNum **cells)
 {
-#ifdef MESH_BENCH_RECOUNT
-    const size_t axes = meta->layout[MESH_TRAIN_AXES];
-    size_t entries = 0;
-    if (mesh_api_v2(ctx)) {
-        for (size_t i = 0; i < axes; ++i)
-            entries += (size_t)(ranks[i] * dims[i] * ranks[i + 1]);
-        mesh_recount_expected(axes ? entries : 1);
-    }
-#endif
     MeshApiStatus s = visit(ctx, meta->layout[MESH_TRAIN_CELLS]);
     if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected(6 * axes + 2);
-#endif
         s = visit(ctx, 2 * (3 * meta->layout[MESH_TRAIN_AXES] + 1));
     }
     if (s == MESH_OK)
@@ -560,6 +527,8 @@ static MeshApiStatus project(MeshContext *ctx, const MeshMetadata *meta, const P
     MeshNum *result = NULL, *carry = NULL;
     if (s == MESH_OK)
         s = new_train(ctx, &actual, ids, dims, ranks, &value, &result);
+    /* Absorb each gap into the next surviving core on its left bond.
+     * The final surviving core also absorbs the suffix on its right bond. */
     const size_t suffix = old[kept - 1] + 1;
     if (s == MESH_OK)
         s = gap(ctx, d, p, suffix, tt->axis_count, rank, a, b, &carry);

@@ -17,6 +17,8 @@ typedef struct {
     size_t count, *axes, start, next;
 } InferenceFactor;
 
+/* IDs, index arrays and numeric slots are regions of one allocation.
+ * Only the first initialized numeric slots own limbs. */
 typedef struct MeshInferenceModel {
     MeshDomain domain;
     size_t n, bags, factors, cuts, stride;
@@ -29,6 +31,8 @@ typedef struct MeshInferenceModel {
     size_t bits, visits, validation, incidences;
 } Inference;
 
+/* Retains the source decomposition, independently of the caller. The
+ * cache owns count numeric cells in its flexible array. */
 typedef struct {
     MeshValue *source;
     size_t count;
@@ -48,6 +52,8 @@ static inline size_t inf_mul(size_t a, size_t b)
     return mesh_api_mul_size(a, b, &result) ? result : SIZE_MAX;
 }
 
+/* The final listed axis varies fastest. The axis list can describe a bag,
+ * a separator or a factor using the same full assignment array. */
 static inline void inf_decode(const Inference *m, size_t count, const size_t *axes, size_t row,
                               size_t *assignment)
 {

@@ -61,6 +61,21 @@ class RecountTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 instrument(bad, resolve_rules(bad, rules))
 
+    def test_specialist_observer_isolation(self):
+        from registrations.price_build import insert_observers, specialist_observers
+        path = Path("src/specialists/example.c")
+        block = "// before: if (ok)\n// before: charge();\nif (ok) mesh_recount_expected(1);"
+        schedule = f"// source: {path}\n\n{block}"
+        entries = specialist_observers(schedule)[path]
+        text = "if (ok)\n    charge();\n"
+        self.assertEqual(insert_observers(text, entries), "if (ok) mesh_recount_expected(1);\n" + text)
+        for stale in (text * 2, text.replace("charge", "skip")):
+            with self.assertRaises(ValueError):
+                insert_observers(stale, entries)
+        for bad in ("", block, schedule + "\n\n// source: " + str(path), schedule.replace("expected", "other")):
+            with self.assertRaises(ValueError):
+                specialist_observers(bad)
+
     def test_policy_pair_identity(self):
         from registrations.work_contracts import capture_identity
         from registrations.recount import price_stream, PRICES

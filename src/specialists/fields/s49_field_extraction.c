@@ -130,6 +130,68 @@ static MeshApiStatus accum(MeshContext *c, MeshDomain d, MeshNum *a, const MeshN
     }
     return s;
 }
+/* A CP term is a product of one factor per axis. Summing an axis replaces
+ * its factor with the sum of its entries, independently of every other term. */
+static MeshApiStatus project_cp_term(MeshContext *c, MeshDomain domain, const MeshAttr *axes,
+                                     size_t n, const uint64_t *ids, const uint64_t *dims,
+                                     const MeshNum *source, MeshNum *target)
+{
+    MeshNum scale = {0}, local = {0};
+    MeshApiStatus s = mesh_num_i64(c, domain, 1, &scale);
+    size_t offset = 0;
+    for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+        bool removed;
+        s = visit(c, 2);
+        if (s == MESH_OK)
+            s = contains(c, axes, ids[i], &removed);
+        if (s == MESH_OK && removed) {
+            s = mesh_num_i64(c, domain, 0, &local);
+            for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {
+                s = visit(c, 4);
+                if (s == MESH_OK)
+                    s = accum(c, domain, &local, &source[offset + q], false);
+            }
+            if (s == MESH_OK)
+                s = accum(c, domain, &scale, &local, true);
+            mesh_num_clear(c, &local);
+        }
+        offset += (size_t)dims[i];
+    }
+    if (s != MESH_OK)
+        goto done;
+    if (n == axes->as.u64_list.length) {
+        /* With no surviving axis, the term is represented by one scalar. */
+        s = mesh_num_copy(c, &scale, target);
+    } else {
+        offset = 0;
+        size_t dest = 0;
+        /* One surviving factor carries the scale for the entire term. */
+        bool first = true;
+        for (size_t i = 0; s == MESH_OK && i < n; ++i) {
+            bool removed;
+            s = visit(c, 2);
+            if (s == MESH_OK)
+                s = contains(c, axes, ids[i], &removed);
+            if (s == MESH_OK && !removed) {
+                for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {
+                    s = visit(c, 8);
+                    if (s != MESH_OK)
+                        break;
+                    s = first ? mesh_num_mul(c, domain, &scale, &source[offset + q], &target[dest + q])
+                              : mesh_num_copy(c, &source[offset + q], &target[dest + q]);
+                }
+                dest += (size_t)dims[i];
+                first = false;
+            }
+            offset += (size_t)dims[i];
+        }
+    }
+done:
+    mesh_num_clear(c, &local);
+    mesh_num_clear(c, &scale);
+    return s;
+}
+
 MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, const MeshValue *const *in,
                                 const MeshRequest *req, MeshValue **out)
 {
@@ -208,19 +270,11 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
     if (axisbytes)
         s = mesh_api_alloc(c, axisbytes, (void **)&array);
     if (s == MESH_OK && factorbytes) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(c))
-            mesh_recount_expected(rank * sum);
-#endif
         s = visit(c, count);
     }
     if (s == MESH_OK && factorbytes) {
         s = mesh_api_alloc(c, factorbytes, (void **)&factors);
         if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-            if (mesh_api_v2(c))
-                mesh_recount_expected((rank * sum * sizeof(MeshNum) - 1) / 4 + 1);
-#endif
             s = visit(c, mesh_api_byte_work(factorbytes));
             if (s != MESH_OK) {
                 mesh_api_free(c, factors, factorbytes);
@@ -246,71 +300,13 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
             ++j;
         }
     }
-    MeshDomain d = im[0]->info.domain;
-    for (size_t r = 0; s == MESH_OK && r < rank; ++r) {
-        MeshNum scale = {0}, local = {0};
-        s = mesh_num_i64(c, d, 1, &scale);
-        size_t offset = 0;
-        for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-            bool removed;
-            s = visit(c, 2);
-            if (s == MESH_OK)
-                s = contains(c, axes, ids[i], &removed);
-            if (s == MESH_OK && removed) {
-                s = mesh_num_i64(c, d, 0, &local);
-                for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {
-                    s = visit(c, 4);
-                    if (s == MESH_OK)
-                        s = accum(c, d, &local, &f[r * oldsum + offset + q], false);
-                }
-                if (s == MESH_OK)
-                    s = accum(c, d, &scale, &local, true);
-                mesh_num_clear(c, &local);
-            }
-            offset += (size_t)dims[i];
-        }
-        if (s == MESH_OK && n == k)
-            s = mesh_num_copy(c, &scale, &factors[r * sum]);
-        if (s == MESH_OK && n != k) {
-            offset = 0;
-            size_t dest = 0;
-            bool first = true;
-            for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-                bool removed;
-                s = visit(c, 2);
-                if (s == MESH_OK)
-                    s = contains(c, axes, ids[i], &removed);
-                if (s == MESH_OK && !removed) {
-                    for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {
-                        s = visit(c, 8);
-                        if (s != MESH_OK)
-                            break;
-                        s = first
-                                ? mesh_num_mul(c, d, &scale, &f[r * oldsum + offset + q],
-                                               &factors[r * sum + dest + q])
-                                : mesh_num_copy(c, &f[r * oldsum + offset + q], &factors[r * sum + dest + q]);
-                    }
-                    dest += (size_t)dims[i];
-                    first = false;
-                }
-                offset += (size_t)dims[i];
-            }
-        }
-        mesh_num_clear(c, &local);
-        mesh_num_clear(c, &scale);
-    }
+    const MeshDomain domain = im[0]->info.domain;
+    for (size_t r = 0; s == MESH_OK && r < rank; ++r)
+        s = project_cp_term(c, domain, axes, n, ids, dims, f + r * oldsum, factors + r * sum);
     if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(c))
-            mesh_recount_expected((n - k) * (2 * sizeof(uint64_t) / 4));
-#endif
         s = visit(c, mesh_api_byte_work(axisbytes));
     }
     if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(c))
-            mesh_recount_expected(rank * sum);
-#endif
         s = visit(c, count);
     }
     if (s == MESH_OK)
@@ -479,18 +475,10 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
         goto done;
     }
     if (sb) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(c))
-            mesh_recount_expected(im[0]->layout[MESH_PRODUCT_TERMS]);
-#endif
         s = visit(c, rank);
         if (s == MESH_OK)
             s = mesh_api_alloc(c, sb, (void **)&scale);
         if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-            if (mesh_api_v2(c))
-                mesh_recount_expected((rank * sizeof(MeshNum) - 1) / 4 + 1);
-#endif
             s = visit(c, mesh_api_byte_work(sb));
             if (s != MESH_OK) {
                 mesh_api_free(c, scale, sb);

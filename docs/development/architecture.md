@@ -15,7 +15,7 @@ with the files on disk.
 | --- | --- |
 | `include/mesh/` | Installed headers. Start with `mesh.h`, then select an adapter or a typed format. |
 | `include/internal/` | Private layouts and interfaces. API layouts live under `api/`. The registry owns route and module declarations. Specialist headers mirror the kernel directories. |
-| `src/api/` | Single requests in `call.c`, context lifetime, configuration and diagnostics in `context.c`, value access in `value.c`, native payload construction in `native.c`, bounded exports in `blob.c`. |
+| `src/api/` | Single requests in `call.c`, context lifetime and configuration in `context.c`, diagnostics in `diagnostics.c`, work admission and scopes in `work_ledger.c`, value access in `value.c`, native payload construction in `native.c`, bounded exports in `blob.c`. |
 | `src/core/` | Execution accounting, checked numeric primitives, intervals, labelled vectors and the original family registry. |
 | `src/registry/` | Built-in module lookup and import dispatch in `modules.c`, route descriptions in `catalogue.c`, context-local registration in `extension.c`. |
 | `src/planner/` | Graph mutation in `graph.c`, request ownership in `request.c`, reuse checks in `signatures.c`, route and conversion search in `routes.c`, pattern matching in `fusion.c`, state selection in `frontier.c`, orchestration in `compile.c`, numerical checks in `validation.c`, execution in `execute.c` and plan descriptions in `explain.c`. |
@@ -120,6 +120,27 @@ and the tests in `tests/integration/api_planner_test.c`.
 - Keep a specialist’s resource estimate beside the corresponding algorithm when possible. Explain where the estimate includes temporary storage, coefficient growth and validation. A probe can succeed on a shape even when a later value-dependent check fails.
 - When editing a kernel, preserve the order of admission, reservation, execution and cleanup. Release partial results on every failure path. Compare charged work, emitted bytes and peak storage alongside numerical outputs in the benchmark suite.
 - Recheck routes and conversions through the public API. A pinned call alone cannot verify automatic selection. Compare the direct and routed cases under identical compiler flags and budgets.
+
+### Reviewing a specialist change
+
+Describe the mathematical object and its axis order at the point where
+the representation is defined. For packed payloads, check each region's
+alignment and size before allocating. Explain which cells own numeric
+limbs, which cells are initialized, and when scratch storage can be reused.
+Keep shape validation, numerical traversal and result publication distinct
+where each phase has different failure or ownership rules.
+
+For a resource estimate, identify the dimensions of each loop and the
+widest intermediate. Distinguish a conservative bound from the events
+actually charged on an early exit. Keep independent observation code in
+the [registration benchmark](../performance/benchmarking.md).
+Exercise exact limits, partial initialization and ordinary cleanup in the
+test corpus before comparing the baseline and candidate across all routes.
+
+Run `python3 tools/check_abi.py --cc cc --cxx c++` to compile each public
+header twice in its own C and C++ translation units, and each private
+interface twice in C. Four registry tables define file-local data and
+are compiled only in the context of their owning source.
 
 ## Build directories
 

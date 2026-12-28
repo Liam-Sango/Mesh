@@ -26,6 +26,8 @@ typedef struct {
 } Layered;
 
 typedef struct {
+    /* Each row occupies a fixed-capacity slice of both term arrays.
+     * The count delimits the sorted support prefix. */
     size_t *counts;
     uint64_t *supports;
     MeshNum *coefficients;
@@ -316,6 +318,8 @@ static int compare_support(MeshContext *ctx, const uint64_t *a, const uint64_t *
     return 0;
 }
 
+/* A new support takes ownership of the coefficient. A merge leaves the
+ * argument owned by the caller and replaces the existing cell with its sum. */
 static MeshApiStatus insert(MeshContext *ctx, MeshDomain domain, PolynomialVector *vector, size_t row,
                             size_t cap, size_t words, const uint64_t *support, MeshNum *coefficient)
 {
@@ -445,18 +449,15 @@ static MeshApiStatus layer_solve(MeshContext *ctx, const MeshValue *input, const
                     bits = b;
             }
         }
-        if (status != MESH_OK) {
-            mesh_value_release(value);
-            mesh_api_free(ctx, support, words * sizeof(uint64_t));
-            return status;
+        if (status == MESH_OK) {
+            value->meta.info.coefficient_bits_upper = bits;
+            value->meta.info.terms_upper = terms;
+            value->meta.info.stored_bytes = value->meta.retained_bytes - sizeof *value;
+            *out = value;
         }
-        value->meta.info.coefficient_bits_upper = bits;
-        value->meta.info.terms_upper = terms;
-        value->meta.info.stored_bytes = value->meta.retained_bytes - sizeof *value;
-        *out = value;
-    } else {
-        mesh_value_release(value);
     }
+    if (status != MESH_OK)
+        mesh_value_release(value);
     mesh_api_free(ctx, support, words * sizeof(uint64_t));
     return status;
 }

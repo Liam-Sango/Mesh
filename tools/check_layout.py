@@ -34,7 +34,11 @@ def check_layout():
                     raise ValueError(f"Public header {path} depends on {name}")
     for path in [*src.rglob("*.c"), *private.rglob("*.h"),
                  ROOT / "tests/harness/registration_checks.c"]:
-        for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', path.read_text(encoding="utf-8"), re.M):
+        text = path.read_text(encoding="utf-8")
+        if "specialists" in path.relative_to(ROOT).parts and re.search(
+                r"\b(?:MESH_BENCH_RECOUNT|mesh_recount_\w+)\b", text):
+            raise ValueError(f"Keep specialist observers in benchmarks/registrations/observers.inc: {path}")
+        for name in re.findall(r'^\s*#\s*include\s*"([^"]+)"', text, re.M):
             if ".." in Path(name).parts or not (private / name).is_file():
                 raise ValueError(f"Invalid private include in {path}: {name}")
 

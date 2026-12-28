@@ -489,10 +489,16 @@ zero-based offset and a sequence of nonblank lines. The generator
 requires a unique match and checks the debit argument before writing
 the copy. It tolerates unrelated line shifts. Review stale or ambiguous
 matches against the caller before updating the schedule. The variable rules in
-`price_build.py` and the conditional C observers derive expected amounts
+`price_build.py` and the specialist C observers in `observers.inc` derive expected amounts
 from storage dimensions, metadata and runtime branches. They share some
 inputs with the implementation. A changed tariff needs a fresh capture.
 Do not regenerate the schedule from the build under test.
+
+Each observer block starts with two or more consecutive nonblank source
+lines marked `// before:` under its `// source:` path. The builder inserts
+the C body immediately before the unique match, in the isolated copy only.
+Keep the same conditional execution as the debit. Separate blocks with a
+blank line. A changed or ambiguous context stops preparation.
 
 Each accepted debit must have one observer, including zero-unit debits.
 Only the two registry sites are priced offline. The runner rejects nonzero

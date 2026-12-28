@@ -37,7 +37,7 @@ MeshApiStatus mesh_context_create_v2(const MeshContextConfigV2 *config,
                                                MeshContext **out);
 ```
 
-Create a context with the explicitly selected development accounting model and policy. Unknown versions, models and policies return MESH_INVALID. The output is unchanged on failure. Routes without a reviewed v2 contract are unavailable.
+Create a context with the explicitly selected development accounting model and policy. Unknown versions, models and policies return MESH_INVALID. The output is unchanged on failure. Only routes enrolled in the development model are eligible. Enrollment does not imply independent verification of every bound.
 
 ## mesh_context_destroy
 

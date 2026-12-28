@@ -27,10 +27,6 @@ static inline MeshApiStatus tensor_zero_scratch(MeshContext *ctx, size_t count, 
     /* Pay for initialization and the final cleanup traversal before any
      * slot is initialized. Refusing this gate needs only a raw free. */
     const size_t clear_work = mesh_api_byte_work(bytes);
-#ifdef MESH_BENCH_RECOUNT
-    if (mesh_api_v2(ctx) && count <= SIZE_MAX - clear_work)
-        mesh_recount_expected(bytes / sizeof(MeshNum) + bytes / 4 + (bytes % 4 != 0));
-#endif
     if (mesh_api_v2(ctx))
         status = count <= SIZE_MAX - clear_work
                      ? mesh_api_charge(ctx, count + clear_work)

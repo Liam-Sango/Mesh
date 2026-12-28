@@ -5,9 +5,21 @@
 #include "core/numeric.h"
 #include <mesh/formats/circuit.h>
 
+/* The frontier owns a single allocation. Pointers borrow aligned regions
+ * within it, including the axis and row data referenced by each table. */
+typedef struct {
+    size_t n, values, count;
+    MeshNum *weight;
+    uint64_t *ids;
+    size_t *arity, *forget, *base;
+    MeshFrontierConstraint *table;
+} MeshFrontierPayload;
+
 /* Metadata layout in order: n, nodes, edges, values. Offsets delimit
  * literal weights per axis. branch[start[i]+j] includes the decision's
  * literal and all missing child scopes. total includes missing root axes. */
+/* All array pointers borrow regions of the containing native payload.
+ * It owns the numeric limbs in weight, mass, branch and total. */
 typedef struct {
     size_t n, nodes, edges, values;
     uint64_t *ids;

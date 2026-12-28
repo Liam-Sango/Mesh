@@ -22,6 +22,8 @@ typedef struct {
     const Format *format;
 } Operation;
 
+/* Entries have stable addresses for values and compiled routes. Specialist
+ * names borrow storage from the first operation registered under that ID. */
 struct MeshExtensionRegistry {
     Format *formats[EXTENSION_FORMATS];
     Operation *operations[EXTENSION_ROUTES];
@@ -232,6 +234,8 @@ static MeshApiStatus register_format(MeshContext *ctx, const MeshFormatRegistrat
         format->callbacks.probe_work_upper = contract->probe_limit;
         ((RegistryV2 *)ctx->extensions)->formats[ctx->extensions->format_count] = contract->pricing;
     }
+    /* Publish the fully initialized entry and invalidate old plans only
+     * after the last allocation and work debit can no longer fail. */
     ctx->extensions->formats[ctx->extensions->format_count++] = format;
     ++ctx->generation;
     return MESH_OK;
@@ -351,6 +355,8 @@ static MeshApiStatus register_operation(MeshContext *ctx, const MeshOperationReg
         operation->callbacks.probe_work_upper = contract->probe_limit;
         ((OperationV2 *)storage)->pricing = contract->pricing;
     }
+    /* The route and specialist index are committed together with the
+     * generation. A rejected registration leaves existing plans usable. */
     registry->operations[registry->operation_count++] = operation;
     if (new_specialist)
         registry->specialists[registry->specialist_count++] = operation->specialist;

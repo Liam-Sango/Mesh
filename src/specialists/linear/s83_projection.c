@@ -1,5 +1,5 @@
-/* Certify a proposed column space without materializing its projector.
- * Orthogonality makes the energy difference exact even for tiny residuals. */
+/* Certify Q^T Q = I before applying Q(Q^T A). The squared residual is
+ * ||A||_F^2 - ||Q^T A||_F^2, and both routes stream one column at a time. */
 #include "specialists/linear/dense_q.h"
 #include <string.h>
 
@@ -158,10 +158,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = dense_dot(ctx, length, a, 1, a, 1, &norm);
     else {
         s = mesh_vector_new(ctx, &meta, &result, &ids, &projected);
-#ifdef MESH_BENCH_RECOUNT
-        if (s == MESH_OK && mesh_api_v2(ctx))
-            mesh_recount_expected(result->meta.layout[MESH_VECTOR_LENGTH]);
-#endif
         if (s == MESH_OK)
             s = dense_visit(ctx, length);
         if (s == MESH_OK)
@@ -173,22 +169,12 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = mesh_api_alloc(ctx, r * sizeof(MeshNum), &storage);
     MeshNum *column = storage;
     if (column) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx)) {
-            const size_t bytes = sizeof *column * (in[0]->layout[MESH_VECTOR_LENGTH] / n);
-            mesh_recount_expected(bytes / 4 + (bytes % 4 != 0));
-        }
-#endif
         s = dense_visit(ctx, mesh_api_byte_work(r * sizeof *column));
         if (s == MESH_OK)
             memset(column, 0, r * sizeof *column);
     }
     for (size_t j = 0; s == MESH_OK && j < m; ++j) {
         /* Prepay clearing every column slot, including an interrupted column. */
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected(in[0]->layout[MESH_VECTOR_LENGTH] / n + 1);
-#endif
         s = dense_visit(ctx, 1 + r);
         if (s != MESH_OK)
             break;
@@ -216,10 +202,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     mesh_num_clear(ctx, &norm);
     mesh_num_clear(ctx, &captured);
     mesh_num_clear(ctx, &loss);
-#ifdef MESH_BENCH_RECOUNT
-    if (s == MESH_OK && projected && mesh_api_v2(ctx))
-        mesh_recount_expected(n * m + n * m);
-#endif
     if (s == MESH_OK && projected)
         s = dense_visit(ctx, 2 * length);
     if (s == MESH_OK && projected)

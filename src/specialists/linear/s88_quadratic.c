@@ -1,4 +1,6 @@
-/* S88. Verify a rational KKT witness for min x'Hx/2 + c'x, Ax <= b. */
+/* S88. Verify a rational KKT witness for min x'Hx/2 + c'x, Ax <= b.
+ * The model packs H, c, then one [A_i, b_i] row per inequality. The
+ * witness packs x then lambda. A PSD H makes the KKT conditions sufficient. */
 #include "specialists/linear/dense_q.h"
 #include <string.h>
 
@@ -120,9 +122,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         return s;
     const size_t n = (size_t)req->attrs[0].as.u64, m = in[1]->layout[MESH_VECTOR_LENGTH] - n;
     const MeshNum *h, *x;
-#ifdef MESH_BENCH_RECOUNT
-    mesh_recount_expected(n * (n + 1) + (m ? m * (n + 2) : 0) + n);
-#endif
     s = mesh_api_charge(ctx, in[0]->layout[MESH_VECTOR_LENGTH] + n + m);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &h);

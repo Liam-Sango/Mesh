@@ -169,10 +169,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         status = mesh_expression_labelled(in[2], code, &direction);
     const size_t bytes = 4 * n * sizeof(MeshNum);
     void *storage = NULL;
-#ifdef MESH_BENCH_RECOUNT
-    if (status == MESH_OK && mesh_api_v2(ctx))
-        mesh_recount_expected(sizeof(MeshNum[4]) * in[0]->meta.info.terms_upper);
-#endif
     if (status == MESH_OK)
         status = mesh_api_charge(ctx, bytes);
     if (status == MESH_OK)

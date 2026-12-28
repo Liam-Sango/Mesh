@@ -402,6 +402,8 @@ MeshApiStatus mesh_api_probe_builtin(const MeshBuiltinRoute *r, const MeshMetada
     return mesh_api_probe_builtin_for(NULL, r, in, req, out, bound);
 }
 
+/* The tuple takes ownership immediately. The returned pointer lets the
+ * caller fill the child and stays valid until tuple release. */
 static MeshApiStatus child(MeshContext *ctx, MeshValue *tuple, MeshKind kind, MeshValue **v)
 {
     MeshMetadata m = mesh_api_metadata(kind, 0, 0, 0);

@@ -7,6 +7,8 @@
 
 enum { ROWS, COLS, FILL, AREA };
 
+/* The packed schedule lists columns in pivot order. Each front has sorted
+ * row indices and references only earlier fronts in its prior list. */
 typedef struct {
     size_t *order, *row_offsets, *rows, *prior_offsets, *prior;
 } Schedule;
@@ -193,6 +195,8 @@ MeshApiStatus mesh_qr_probe(const MeshBuiltinRoute *route, const MeshMetadata *c
     return MESH_OK;
 }
 
+/* With pivot permutation P, AP = U R and U^T U = diag(d). The off-diagonal
+ * entries of the unit upper triangular R use the schedule's prior lists. */
 typedef struct {
     Schedule f;
     MeshNum *u, *d, *r;

@@ -145,10 +145,6 @@ static inline MeshApiStatus poly_open(DensePoly *p, size_t count)
         size_t bytes = count * sizeof(MeshNum); /* checked by poly_bound */
         void *memory = NULL;
         POLY_TRY(mesh_api_alloc(p->ctx, bytes, &memory));
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(p->ctx))
-            mesh_recount_expected((bytes + 3) / 4 + bytes / sizeof(MeshNum));
-#endif
         const MeshApiStatus status = poly_pass(p->ctx, bytes, count, 1);
         if (status != MESH_OK) {
             mesh_api_free(p->ctx, memory, bytes);
@@ -176,14 +172,6 @@ static inline void poly_close(DensePoly *p)
 
 static inline MeshApiStatus poly_reset(DensePoly *p, MeshNum *cells, size_t n)
 {
-#ifdef MESH_BENCH_RECOUNT
-    if (mesh_api_v2(p->ctx)) {
-        size_t visits = 0;
-        for (size_t remaining = n; remaining != 0; --remaining)
-            ++visits;
-        mesh_recount_expected(visits);
-    }
-#endif
     POLY_TRY(poly_visit(p->ctx, n));
     poly_clear(p, cells, n);
     return MESH_OK;
@@ -254,10 +242,6 @@ static inline MeshApiStatus poly_vector(DensePoly *p, const MeshMetadata *meta, 
 {
     uint64_t *ids;
     POLY_TRY(mesh_vector_new(p->ctx, meta, out, &ids, coefficients));
-#ifdef MESH_BENCH_RECOUNT
-    if (mesh_api_v2(p->ctx))
-        mesh_recount_expected(meta->info.stored_bytes / (sizeof(MeshNum) + sizeof(uint64_t)));
-#endif
     POLY_TRY(poly_visit(p->ctx, meta->layout[MESH_VECTOR_LENGTH]));
     for (size_t i = 0; i < meta->layout[MESH_VECTOR_LENGTH]; ++i)
         ids[i] = i;

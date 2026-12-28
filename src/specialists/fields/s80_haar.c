@@ -233,10 +233,6 @@ static MeshApiStatus construct(MeshContext *ctx, const MeshValue *input, const M
         }
     }
     /* Destruction visits every coefficient in the initialized payload. */
-#ifdef MESH_BENCH_RECOUNT
-    if (mesh_api_v2(ctx))
-        mesh_recount_expected((m->info.stored_bytes - sizeof(Haar)) / sizeof(Coefficient));
-#endif
     s = dense_visit(ctx, m->info.terms_upper);
     if (s == MESH_OK)
         s = mesh_native_new(ctx, m, m->info.stored_bytes, out);
@@ -283,10 +279,6 @@ static MeshApiStatus lookup(MeshContext *ctx, const Coefficient *a, size_t count
         else
             hi = mid;
     }
-#ifdef MESH_BENCH_RECOUNT
-    if (mesh_api_v2(ctx))
-        mesh_recount_expected(lo == count ? 0 : 1);
-#endif
     const MeshApiStatus s = dense_visit(ctx, lo < count);
     if (s == MESH_OK)
         *out = lo < count && a[lo].label == label ? &a[lo].value : &zero;
@@ -337,10 +329,6 @@ static MeshApiStatus reconstruct(MeshContext *ctx, const Coefficient *a, size_t 
     MeshApiStatus s = mesh_vector_new(ctx, meta, out, &labels, &v);
     if (s != MESH_OK)
         return s;
-#ifdef MESH_BENCH_RECOUNT
-    if (mesh_api_v2(ctx))
-        mesh_recount_expected((*out)->meta.info.stored_bytes / (sizeof(uint64_t) + sizeof(MeshNum)));
-#endif
     s = dense_visit(ctx, n);
     if (s != MESH_OK)
         return s;
@@ -450,10 +438,6 @@ static MeshApiStatus threshold(MeshContext *ctx, const Haar *src, size_t count, 
         s = field_meta(n, retained, plan->layout[MESH_HAAR_COEFFICIENT_BITS],
                        plan->layout[MESH_HAAR_ERROR_BITS], plan->integer_entries, &meta);
     if (s == MESH_OK) {
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected((meta.info.stored_bytes - sizeof(Haar)) / sizeof(Coefficient));
-#endif
         s = dense_visit(ctx, retained);
     }
     if (s == MESH_OK)
@@ -515,10 +499,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     }
     if (meta.kind == MESH_KIND_HAAR) {
         mesh_api_work_stage(ctx, "Haar result validation");
-#ifdef MESH_BENCH_RECOUNT
-        if (mesh_api_v2(ctx))
-            mesh_recount_expected(2 * ((result->meta.info.stored_bytes - sizeof(Haar)) / sizeof(Coefficient)));
-#endif
         s = dense_visit(ctx, 2 * result->meta.info.terms_upper);
         if (s != MESH_OK) {
             mesh_value_release(result);

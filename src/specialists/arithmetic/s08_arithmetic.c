@@ -1,10 +1,10 @@
+/* S08 — symbolic cardinalities. */
 /* Store a signed sum of integer multiples of powers of two. Convert integral scalars to rational
  * values or enclose exact scalars in binary64. Sparse terms need strictly increasing unsigned
  * exponents and nonzero coefficients. Different term lists may have equal value. */
 /* Merging lists visits O(s+t) terms plus coefficient arithmetic. Comparison may require
  * expansion. Materialization charges for the expanded bit width. */
 #include "api/blob.h"
-/* S08 — symbolic cardinalities. */
 #include "api/native.h"
 #include "core/numeric.h"
 
@@ -210,8 +210,9 @@ static size_t term_count(const MeshValue *value)
                                                : value->meta.layout[MESH_COUNT_TERMS];
 }
 
-/* Legacy cardinalities use inline signed i64 coefficients. Read them as
- * the same compact expression, without a heap allocation or an expansion. */
+/* Read either representation without allocating or expanding. A sparse
+ * coefficient borrows any heap limbs from the value, including after the
+ * returned struct is copied or its sign is changed. */
 static DyadicTerm get_term(const MeshValue *value, size_t i)
 {
     if (value->meta.kind == MESH_KIND_COUNT_SPARSE)
@@ -428,6 +429,9 @@ static MeshApiStatus arithmetic_probe(const MeshBuiltinRoute *route, const MeshM
     return MESH_OK;
 }
 
+/* Inputs are sorted by exponent. Equal exponents combine into one cell,
+ * and cancellation leaves that cell available for the next term. The
+ * payload owns the full allocation so partial output can be released. */
 static MeshApiStatus merge_count(MeshContext *ctx, const MeshValue *a, const MeshValue *b, bool subtract,
                                  uint64_t shift, MeshValue **out)
 {

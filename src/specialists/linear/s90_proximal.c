@@ -1,4 +1,6 @@
-/* Independent scalar proximal problems over contiguous closed intervals. */
+/* Each coordinate minimizes f(x) + rho/2 * (x - center)^2. Contiguous
+ * quadratic pieces agree in value and have nondecreasing slopes at joins.
+ * Positive rho makes the minimizer unique, including on unbounded rays. */
 #include "specialists/linear/dense_q.h"
 
 #define Q MESH_DOMAIN_Q
@@ -179,9 +181,6 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         return s;
     const size_t length = in[0]->layout[MESH_VECTOR_LENGTH], cells = in[1]->layout[MESH_VECTOR_LENGTH];
     const MeshNum *pairs, *pieces;
-#ifdef MESH_BENCH_RECOUNT
-    mesh_recount_expected(2 * (length / 2) + STRIDE * (cells / STRIDE));
-#endif
     s = mesh_api_charge(ctx, length + cells);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &pairs);

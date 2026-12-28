@@ -19,6 +19,11 @@ typedef struct MeshWorkScope {
     bool active;
 } MeshWorkScope;
 
+/* Sum of active balances == reserved. Until a reporting counter saturates,
+ * issued == released + scoped + reserved. Nested transfers never change
+ * issued or released. A refusal outside a scope is a budget failure, but
+ * exhausting an admitted scope breaks the proof and poisons this operation.
+ * Only the outermost diagnostic reset may start another operation. */
 typedef struct MeshWorkLedger {
     MeshContext *owner;
     MeshWorkPolicy policy;

@@ -122,9 +122,8 @@ static MeshApiStatus probe(const MeshBuiltinRoute *r, const MeshMetadata *const 
                      sym_add(out->retained_bytes, colors ? n : 0), bound);
 }
 
-/* A fixed coloring is exactly one independent choice per cycle. A fixed
- * point belongs to a single set of singleton cycles. Both are products
- * of finite sets with known cardinalities, as required by S13. */
+/* A fixed coloring has one independent color choice per cycle. A point
+ * is fixed exactly when its cycle has length one. */
 static MeshApiStatus fixed(MeshContext *ctx, const size_t *p, size_t n, size_t colors,
                            unsigned char *seen, MeshNum *out)
 {
@@ -146,6 +145,8 @@ static MeshApiStatus fixed(MeshContext *ctx, const size_t *p, size_t n, size_t c
     return mesh_discrete_product_count(ctx, count, NULL, colors, out);
 }
 
+/* Burnside's lemma counts orbits by averaging the fixed counts over the
+ * validated group. The sum is divisible by the group order. */
 static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *r, const MeshValue *const *inputs,
                          const MeshRequest *req, MeshValue **out)
 {

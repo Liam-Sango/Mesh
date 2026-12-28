@@ -6,40 +6,31 @@
  * slots. Witnesses also retain choices for traceback. */
 
 #include "api/native.h"
-#include "core/numeric.h"
+#include "specialists/discrete/factor_graph_storage.h"
 #include <mesh/formats/structured_discrete.h>
 #include <string.h>
 
 enum { MESH_FACTOR_AXES = 0, MESH_FACTOR_COUNT = 1, MESH_FACTOR_MAX_CELLS = 2, MESH_FACTOR_STEPS = 3 };
 
-typedef struct {
-    uint64_t id;
-    size_t arity;
-} Axis;
-typedef struct {
-    uint64_t scope;
-    size_t size, start;
-} Factor;
-typedef struct {
-    size_t n, f, k, total, max_cells, final_cells;
-    MeshDomain domain;
-    bool observable;
-} Graph;
+typedef MeshFactorGraphAxis Axis;
+typedef MeshFactorGraphFactor Factor;
+typedef MeshFactorGraphPayload Graph;
+
 static Axis *ax(Graph *g)
 {
-    return (Axis *)(g + 1);
+    return (Axis *)(void *)((unsigned char *)g + mesh_factor_graph_axes_offset());
 }
 static size_t *order(Graph *g)
 {
-    return (size_t *)(ax(g) + g->n);
+    return (size_t *)(void *)((unsigned char *)g + mesh_factor_graph_order_offset(g->n));
 }
 static Factor *factors(Graph *g)
 {
-    return (Factor *)(void *)(order(g) + g->k);
+    return (Factor *)(void *)((unsigned char *)g + mesh_factor_graph_factors_offset(g->n, g->k));
 }
 static MeshNum *entries(Graph *g)
 {
-    return (MeshNum *)(void *)(factors(g) + g->f);
+    return (MeshNum *)(void *)((unsigned char *)g + mesh_factor_graph_entries_offset(g->n, g->k, g->f));
 }
 static bool szadd(size_t a, size_t b, size_t *out)
 {
@@ -49,12 +40,22 @@ static bool szmul(size_t a, size_t b, size_t *out)
 {
     return mesh_api_mul_size(a, b, out);
 }
+static bool append_region(size_t *offset, size_t count, size_t width, size_t alignment)
+{
+    size_t bytes;
+    return szadd(*offset, mesh_factor_graph_padding(*offset, alignment), offset) &&
+           szmul(count, width, &bytes) && szadd(*offset, bytes, offset);
+}
 static bool payload_size(size_t n, size_t k, size_t f, size_t t, size_t *z)
 {
-    size_t a, b;
-    return szmul(n, sizeof(Axis), &a) && szmul(k, sizeof(size_t), &b) && szadd(a, b, &a) &&
-           szmul(f, sizeof(Factor), &b) && szadd(a, b, &a) && szmul(t, sizeof(MeshNum), &b) &&
-           szadd(a, b, &a) && szadd(a, sizeof(Graph), z);
+    size_t bytes = sizeof(Graph);
+    if (!append_region(&bytes, n, sizeof(Axis), _Alignof(Axis)) ||
+        !append_region(&bytes, k, sizeof(size_t), _Alignof(size_t)) ||
+        !append_region(&bytes, f, sizeof(Factor), _Alignof(Factor)) ||
+        !append_region(&bytes, t, sizeof(MeshNum), _Alignof(MeshNum)))
+        return false;
+    *z = bytes;
+    return true;
 }
 /* A structural step has an exact debit. Its reservation closes immediately,
  * so a refusal cannot strand capacity or retain unfinished numeric work. */
@@ -110,6 +111,93 @@ static MeshApiStatus limb_width(MeshContext *c, bool v2, uint32_t x, size_t *wid
     *width = n;
     return MESH_OK;
 }
+
+/* Simulate variable elimination using scopes alone. Unary identities keep
+ * isolated axes in the analysis. Retired scopes become zero, and each
+ * elimination adds at most one new slot. A final dense cardinality that
+ * cannot fit size_t does not invalidate a compact factorization. */
+static MeshApiStatus simulate_fill(MeshContext *c, const MeshFactorGraphInput *x,
+                                   const size_t *arity, size_t slots, size_t *peak, size_t *final)
+{
+    const bool v2 = mesh_api_v2(c);
+    const size_t n = x->axis_count, f = x->factor_count, k = x->elimination_count;
+    size_t sb = slots * sizeof(uint64_t);
+    void *mem = NULL;
+    MeshApiStatus s = mesh_api_alloc(c, sb, &mem);
+    if (s != MESH_OK)
+        return s;
+    uint64_t *sc = mem;
+    size_t used = 0, maxcells = 1, finalcells = 1;
+    s = GRAPH_STEP(v2, c, f);
+    if (s == MESH_OK) {
+        for (size_t i = 0; i < f; i++)
+            sc[used++] = x->factors[i].scope;
+        s = GRAPH_STEP(v2, c, 2 * n);
+    }
+    if (s == MESH_OK)
+        for (size_t i = 0; i < n; i++)
+            sc[used++] = UINT64_C(1) << i;
+    for (size_t i = 0; i < k && s == MESH_OK; i++) {
+        s = GRAPH_STEP(v2, c, 3);
+        if (s != MESH_OK)
+            break;
+        uint64_t bit = UINT64_C(1) << x->elimination_order[i], union_scope = 0;
+        for (size_t j = 0; j < used; j++) {
+            s = GRAPH_STEP(v2, c, 2);
+            if (s != MESH_OK)
+                break;
+            if (sc[j] & bit) {
+                s = GRAPH_STEP(v2, c, 1);
+                if (s != MESH_OK)
+                    break;
+                union_scope |= sc[j];
+                sc[j] = 0;
+            }
+        }
+        if (s != MESH_OK)
+            break;
+        size_t cells;
+        s = scope_size(c, v2, union_scope, arity, n, &cells);
+        if (s != MESH_OK)
+            break;
+        s = GRAPH_STEP(v2, c, 2);
+        if (s != MESH_OK)
+            break;
+        if (cells > c->config.budget.max_terms) {
+            s = MESH_BUDGET;
+            break;
+        }
+        if (cells > maxcells)
+            maxcells = cells;
+        s = GRAPH_STEP(v2, c, 2);
+        if (s == MESH_OK)
+            sc[used++] = union_scope & ~bit;
+    }
+    if (s == MESH_OK) {
+        uint64_t u = 0;
+        size_t scan;
+        if (!szmul(used, 2, &scan))
+            s = MESH_RANGE;
+        else
+            s = GRAPH_STEP(v2, c, scan);
+        if (s == MESH_OK) {
+            for (size_t j = 0; j < used; j++)
+                u |= sc[j];
+            s = scope_size(c, v2, u, arity, n, &finalcells);
+            if (s == MESH_RANGE) {
+                finalcells = SIZE_MAX;
+                s = MESH_OK;
+            }
+        }
+    }
+    mesh_api_free(c, mem, sb);
+    if (s != MESH_OK)
+        return s;
+    *peak = maxcells;
+    *final = finalcells;
+    return MESH_OK;
+}
+
 static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *arg, size_t size,
                                   MeshValue **out)
 {
@@ -234,8 +322,7 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
     }
     if (total > c->config.budget.max_terms)
         return MESH_BUDGET;
-    /* Symbolic fill simulation: unary identity factors represent isolated axes.
-     */
+    /* Reserve input factors, unary identities, fill scopes and a sentinel. */
     size_t slots;
     if (!szadd(f, n, &slots) || !szadd(slots, k, &slots) || !szadd(slots, 1, &slots) ||
         !payload_size(n, k, f, total, &bytes) || !szmul(slots, sizeof(uint64_t), &live) ||
@@ -259,76 +346,8 @@ static MeshApiStatus import_graph(MeshContext *c, const char *id, const void *ar
     s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, work);
     if (s != MESH_OK)
         return s;
-    size_t sb = slots * sizeof(uint64_t);
-    void *mem = NULL;
-    s = mesh_api_alloc(c, sb, &mem);
-    if (s != MESH_OK)
-        goto done;
-    uint64_t *sc = mem;
-    size_t used = 0, maxcells = 1, finalcells = 1;
-    s = GRAPH_STEP(v2, c, f);
-    if (s == MESH_OK) {
-        for (size_t i = 0; i < f; i++)
-            sc[used++] = x->factors[i].scope;
-        s = GRAPH_STEP(v2, c, 2 * n);
-    }
-    if (s == MESH_OK)
-        for (size_t i = 0; i < n; i++)
-            sc[used++] = UINT64_C(1) << i;
-    for (size_t i = 0; i < k && s == MESH_OK; i++) {
-        s = GRAPH_STEP(v2, c, 3);
-        if (s != MESH_OK)
-            break;
-        uint64_t bit = UINT64_C(1) << x->elimination_order[i], union_scope = 0;
-        for (size_t j = 0; j < used; j++) {
-            s = GRAPH_STEP(v2, c, 2);
-            if (s != MESH_OK)
-                break;
-            if (sc[j] & bit) {
-                s = GRAPH_STEP(v2, c, 1);
-                if (s != MESH_OK)
-                    break;
-                union_scope |= sc[j];
-                sc[j] = 0;
-            }
-        }
-        if (s != MESH_OK)
-            break;
-        size_t cells;
-        s = scope_size(c, v2, union_scope, arity, n, &cells);
-        if (s != MESH_OK)
-            break;
-        s = GRAPH_STEP(v2, c, 2);
-        if (s != MESH_OK)
-            break;
-        if (cells > c->config.budget.max_terms) {
-            s = MESH_BUDGET;
-            break;
-        }
-        if (cells > maxcells)
-            maxcells = cells;
-        s = GRAPH_STEP(v2, c, 2);
-        if (s == MESH_OK)
-            sc[used++] = union_scope & ~bit;
-    }
-    if (s == MESH_OK) {
-        uint64_t u = 0;
-        size_t scan;
-        if (!szmul(used, 2, &scan))
-            s = MESH_RANGE;
-        else
-            s = GRAPH_STEP(v2, c, scan);
-        if (s == MESH_OK) {
-            for (size_t j = 0; j < used; j++)
-                u |= sc[j];
-            s = scope_size(c, v2, u, arity, n, &finalcells);
-            if (s == MESH_RANGE) {
-                finalcells = SIZE_MAX;
-                s = MESH_OK;
-            }
-        }
-    }
-    mesh_api_free(c, mem, sb);
+    size_t maxcells = 0, finalcells = 0;
+    s = simulate_fill(c, x, arity, slots, &maxcells, &finalcells);
     if (s != MESH_OK)
         goto done;
     if (v2)

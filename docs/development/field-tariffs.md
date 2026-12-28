@@ -16,13 +16,13 @@ when applying those functions. The scalar work derivation is in
 ## S44 affine geometry
 
 - `S44.affine3.instance_bounds.v1` visits each of the `g` physically
-  retained groups once. The recount recovers `g` from the array payload.
-  The outer debit is `g*(512+12*U(d,B))`. Each group has two endpoints
-  in each of three dimensions, allowing one comparison and one replacement
-  copy apiece. In the recount, fixed domains use 256 units per scalar.
-  Other domains use `48*(floor(B/32)+2)^2`, except rational widths 26
-  through 31 use 224 and larger rational widths add
-  `128*B*(floor(B/32)+2)`. Input import has one structural unit per group.
+  retained groups once. The v1 aggregate debit `g*(512+12*U(d,B))`
+  remains part of the v2 admission ceiling. In v2 import charges one
+  visit per reached group. Execution charges a group visit before each
+  hull and six endpoint visits after each successful hull. The first hull
+  initializes the union. Each later interval hull compares six endpoints
+  in the direction of expansion. Exact comparisons charge through the
+  numeric kernel. Only replaced endpoints incur numeric copy charges.
   Repetition counts affect the semantics of the stored groups and do not
   replicate the hull or merge calls.
 - `S44.affine3.aabb.v1` copies twelve affine coefficients into the
@@ -56,8 +56,8 @@ when applying those functions. The scalar work derivation is in
   allocation fits within the 4096 structural units. The instance merge
   takes at most another 12 scalar allowances, for at most `198*U(d,B)`
   covering the hull and its merge. The child allowance of
-  `512*U(d,B)+4096` has enough slack to cover the merge even after the
-  independent outer `g*W` debit. Each earlier child plus its subsequent
+  `512*U(d,B)+4096` covers the scalar work. The separate
+  512 structural units per group cover at most 13 merge visits and comparisons. Each earlier child plus its subsequent
   merge therefore fits one full child allowance, leaving enough for the
   next child's admission and scoped work. The final 4096 units cover the
   fixed-size outer box allocation. The retained union and one current

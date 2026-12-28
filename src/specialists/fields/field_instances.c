@@ -44,10 +44,7 @@ MeshApiStatus mesh_instances_import(MeshContext *c, const void *data, size_t siz
     m.layout[MESH_INSTANCE_GROUPS] = x->group_count;
     m.info.domain = first->meta.info.domain;
     m.info.guarantee = first->meta.info.guarantee;
-#ifdef MESH_BENCH_RECOUNT
-    mesh_recount_expected(m.info.stored_bytes / sizeof(Group));
-#endif
-    MeshApiStatus s = mesh_api_charge(c, x->group_count);
+    MeshApiStatus s = mesh_api_v2(c) ? MESH_OK : mesh_api_charge(c, x->group_count);
     MeshValue *v = NULL;
     if (s == MESH_OK)
         s = mesh_native_new(c, &m, bytes, &v);
@@ -55,6 +52,8 @@ MeshApiStatus mesh_instances_import(MeshContext *c, const void *data, size_t siz
         return s;
     size_t bits = 0, retained = v->meta.retained_bytes;
     for (size_t i = 0; s == MESH_OK && i < x->group_count; ++i) {
+        if (mesh_api_v2(c) && (s = mesh_api_charge(c, 1)) != MESH_OK)
+            break;
         const MeshValue *a = x->groups[i].transform, *b = x->groups[i].box;
         if (!a || !b || a->context != c || b->context != c || a->meta.kind != MESH_KIND_AFFINE3 ||
             b->meta.kind != MESH_KIND_BOX || b->meta.layout[MESH_BOUNDS_ROWS] != 3 ||
@@ -91,22 +90,6 @@ MeshApiStatus mesh_instances_import(MeshContext *c, const void *data, size_t siz
         mesh_value_release(v);
     return s;
 }
-#ifdef MESH_BENCH_RECOUNT
-static size_t instance_merge_price(MeshDomain domain, size_t bits, size_t count)
-{
-    size_t scalar = 256;
-    if (domain != MESH_DOMAIN_INTERVAL && domain != MESH_DOMAIN_BOOL && domain != MESH_DOMAIN_GF2) {
-        const size_t words = (bits >> 5) + 2;
-        const bool rational = domain == MESH_DOMAIN_Q || domain == MESH_DOMAIN_MINPLUS;
-        scalar = 48 * words * words;
-        if (rational && bits >= 26)
-            scalar = bits < 32 ? 224 : scalar + 128 * bits * words;
-    }
-    /* Lower and upper endpoints in three dimensions, with one comparison and
-     * one copy allowed per endpoint, plus per-group overhead. */
-    return count * (512 + 2 * 3 * 2 * scalar);
-}
-#endif
 
 static const MeshBuiltinRoute *hull_route(void)
 {
@@ -134,6 +117,8 @@ MeshApiStatus mesh_instances_probe(const MeshBuiltinRoute *r, const MeshMetadata
     MeshApiStatus s = hr->module->probe(hr, args, req, out, &hb);
     if (s != MESH_OK)
         return s;
+    /* Each group can compare and replace all six endpoints. Reserve the
+     * ceiling here. Exact comparisons and copies meter their own work. */
     size_t sw, ss, compare, extra;
     if (!mesh_num_bound(in[0]->info.domain, out->info.coefficient_bits_upper, &sw, &ss) ||
         !mesh_api_mul_size(sw, 12, &compare) || !mesh_api_add_size(compare, hb.work, &compare) ||
@@ -158,20 +143,22 @@ MeshApiStatus mesh_instances_run(MeshContext *c, const MeshBuiltinRoute *r, cons
     s = mesh_api_admit(c, b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    size_t sw, ss, work;
-    if (!mesh_num_bound(m.info.domain, m.info.coefficient_bits_upper, &sw, &ss) ||
-        !mesh_api_mul_size(sw, 12, &work) || !mesh_api_add_size(work, 512, &work) ||
-        !mesh_api_mul_size(work, im[0]->layout[MESH_INSTANCE_GROUPS], &work))
-        return MESH_RANGE;
-#ifdef MESH_BENCH_RECOUNT
-    mesh_recount_expected(instance_merge_price(m.info.domain, m.info.coefficient_bits_upper,
-                                             im[0]->info.stored_bytes / sizeof(Group)));
-#endif
-    s = mesh_api_charge(c, work);
+    /* Keep the legacy aggregate price for v1. Charging this ceiling in
+     * v2 would duplicate scalar work and prepay groups never reached. */
+    if (!mesh_api_v2(c)) {
+        size_t sw, ss, work;
+        if (!mesh_num_bound(m.info.domain, m.info.coefficient_bits_upper, &sw, &ss) ||
+            !mesh_api_mul_size(sw, 12, &work) || !mesh_api_add_size(work, 512, &work) ||
+            !mesh_api_mul_size(work, im[0]->layout[MESH_INSTANCE_GROUPS], &work))
+            return MESH_RANGE;
+        s = mesh_api_charge(c, work);
+    }
     MeshValue *result = NULL, *hull = NULL;
     if (s == MESH_OK)
         s = mesh_native_new(c, &m, m.info.stored_bytes, &result);
     for (size_t i = 0; s == MESH_OK && i < im[0]->layout[MESH_INSTANCE_GROUPS]; ++i) {
+        if (mesh_api_v2(c) && (s = mesh_api_charge(c, 1)) != MESH_OK)
+            break;
         const MeshValue *args[] = {groups(in[0])[i].transform, groups(in[0])[i].box};
         const MeshBuiltinRoute *hr = hull_route();
         s = hr->module->run(c, hr, args, req, &hull);
@@ -179,10 +166,16 @@ MeshApiStatus mesh_instances_run(MeshContext *c, const MeshBuiltinRoute *r, cons
             break;
         MeshNum *dst = result->data.native.payload, *src = hull->data.native.payload;
         for (size_t j = 0; s == MESH_OK && j < 6; ++j) {
+            if (mesh_api_v2(c) && (s = mesh_api_charge(c, 1)) != MESH_OK)
+                break;
             int cmp = 0;
             if (i && m.info.domain == MESH_DOMAIN_INTERVAL) {
+                /* Interval bounds are point endpoints. Compare only in the
+                 * direction that can extend this half of the box. */
+                if (mesh_api_v2(c) && (s = mesh_api_charge(c, 1)) != MESH_OK)
+                    break;
                 double a = src[j].interval.lower, bv = dst[j].interval.lower;
-                cmp = (a > bv) - (a < bv);
+                cmp = j < 3 ? -(a < bv) : (a > bv);
             } else if (i)
                 s = mesh_num_compare(c, m.info.domain, &src[j], &dst[j], &cmp);
             if (s == MESH_OK && (!i || (j < 3 ? cmp < 0 : cmp > 0))) {

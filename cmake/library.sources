@@ -2,8 +2,10 @@ src/adapters/adapters.c
 src/api/blob.c
 src/api/call.c
 src/api/context.c
+src/api/diagnostics.c
 src/api/native.c
 src/api/value.c
+src/api/work_ledger.c
 src/core/core.c
 src/core/family.c
 src/core/interval.c

@@ -376,9 +376,6 @@ static MeshApiStatus band_solve_tridiagonal(MeshContext *ctx, const MeshValue *c
             s = mesh_api_alloc(ctx, bytes, (void **)&c);
         if (s == MESH_OK && mesh_api_v2(ctx)) {
             /* Fund initialization and the mandatory cleanup walk together. */
-#ifdef MESH_BENCH_RECOUNT
-            mesh_recount_expected(meta.layout[MESH_VECTOR_LENGTH] + bytes / 4 + (bytes % 4 != 0));
-#endif
             s = mesh_api_charge(ctx, mesh_api_byte_work(bytes) + n);
             if (s != MESH_OK) {
                 mesh_api_free(ctx, c, bytes);

@@ -1,5 +1,6 @@
 #ifndef MESH_INTERNAL_PROCESS_MOMENTS_H
 #define MESH_INTERNAL_PROCESS_MOMENTS_H
+
 #include "api/native.h"
 #include "core/numeric.h"
 #include <mesh/formats/moments.h>
@@ -18,7 +19,8 @@ static inline size_t moment_mul(size_t a, size_t b)
 size_t mesh_multi_index_count(size_t dimensions, size_t order);
 void mesh_multi_index_next(uint64_t *alpha, size_t dimensions);
 
-/* At each coordinate, count all shorter suffixes before the given one. */
+/* Count all shorter suffixes before the given one. Callers first bound
+ * the dimension and total degree by a representable basis size. */
 static inline size_t mesh_multi_index_rank(const uint64_t *alpha, size_t d)
 {
     size_t suffix = 0, index = 0;
