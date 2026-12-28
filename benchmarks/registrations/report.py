@@ -69,8 +69,17 @@ RECEIPT = re.compile(r"registration_oracle (\S+) inputs=(\(none\)|[0-8](?:,[0-8]
                      r"domain=([0-8]) case=([a-z0-9-]+) checks=([1-9]\d*)")
 
 
-def select(owner=None, operation=None):
+def select(owner=None, operation=None, pins=None):
     rows = registrations()
+    if pins is not None:
+        require(owner is None and operation is None, "pin lists cannot be combined with owner or operation")
+        require(isinstance(pins, (list, tuple)) and pins and all(isinstance(pin, str) for pin in pins),
+                "expected a nonempty list of exact registration pins")
+        wanted = set(pins)
+        require(len(wanted) == len(pins), "duplicate pin in registration selection")
+        missing = wanted - {row["implementation"] for row in rows}
+        require(not missing, f"unknown registration pins: {', '.join(sorted(missing))}")
+        rows = [row for row in rows if row["implementation"] in wanted]
     if owner:
         rows = [row for row in rows if row["specialist"] == owner]
     if operation:
@@ -144,7 +153,7 @@ def decode(stdout, source, pins, clock):
     return evidence
 
 
-def capture(directory, source, pins, limits, precise, temp, work_policy=None, timing_profile="quick"):
+def capture(directory, source, pins, limits, precise, temp, work_policy=None, timing_profile="quick", windows=None):
     executable = directory / ("mesh_pin_" + source + (".exe" if os.name == "nt" else ""))
     if not executable.is_file():
         raise ValueError(f"missing {executable}, build benchmark-pin-build or mesh_pin_benchmarks")
@@ -155,6 +164,8 @@ def capture(directory, source, pins, limits, precise, temp, work_policy=None, ti
                              MESH_BENCH_WORK_CAP=str(limits["work"]), MESH_BENCH_BYTE_CAP=str(limits["bytes"]),
                              MESH_BENCH_OUTPUT_CAP=str(limits["output"]))
     env["MESH_BENCH_WORK_POLICY"] = work_policy or ""
+    if windows:
+        env["MESH_BENCH_WINDOWS"] = windows
     digest = fingerprint(executable)
     process = subprocess.run([str(executable)], env=env, stdout=subprocess.PIPE, text=True)
     require(process.returncode == 0, f"{source} failed with exit code {process.returncode}")
@@ -184,20 +195,30 @@ def library_identity(directory, destination):
 def run(args, destination):
     check_sources()
     selection = dict(owner=args.specialist, operation=args.operation)
+    if getattr(args, "pins", None) is not None:
+        selection["pins"] = args.pins
     work_policy = getattr(args, "work_policy", None)
     timing_profile = getattr(args, "timing_profile", None) or "quick"
+    windows = os.getenv("MESH_BENCH_WINDOWS")
     selected = select(**selection)
     directory = args.binary.resolve().parent
     limits = dict(work=args.work_cap or 1000000, bytes=args.byte_cap or 1048576,
                   output=args.output_cap or 1048576, time_ns=args.time_cap_ns or 1000000)
     require(destination.resolve() != args.binary.resolve() and not destination.name.startswith("mesh_pin_"),
             "refusing to replace a benchmark executable")
+    if windows:
+        # Native programs append to a shared sidecar within this arm. The
+        # guard may already have created the empty file before launch.
+        path = Path(windows)
+        require(path.resolve() != destination.resolve() and not path.is_symlink() and
+                (not path.exists() or (path.is_file() and path.stat().st_size == 0)),
+                "MESH_BENCH_WINDOWS requires a separate new or empty file")
     library = library_identity(directory, destination)
     binaries, records = {}, {pin: dict(registration=r, sources={}) for pin, r in selected.items()}
     with tempfile.TemporaryDirectory() as folder:
         for source, pins in programs(selected).items():
             info, evidence = capture(directory, source, pins, limits, args.precise, Path(folder),
-                                     work_policy=work_policy, timing_profile=timing_profile)
+                                     work_policy=work_policy, timing_profile=timing_profile, windows=windows)
             binaries[source] = info
             for pin, receipt in evidence.items():
                 records[pin]["sources"][source] = receipt
@@ -549,10 +570,12 @@ def validate(report, generating=False):
     require(report.get("work_policy") in (("guaranteed", "incremental") if v2 else (None,)),
             "incorrect work policy")
     validate_identity(report)
-    require(set(report["selection"]) == {"owner", "operation"} and
+    selection = report["selection"]
+    require((set(selection) == {"owner", "operation"} or
+             set(selection) == {"owner", "operation", "pins"} and isinstance(selection["pins"], list)) and
             set(report["budget"]) == {"work", "bytes", "output", "time_ns"} and
             all(unsigned(v) and v > 0 for v in report["budget"].values()), "invalid selection or limits")
-    selected = select(**report["selection"])
+    selected = select(**selection)
     groups = programs(selected)
     sources = defaultdict(set)
     for source, pins in groups.items():

@@ -265,7 +265,8 @@ static void check_answer(MeshContext *ctx, const Route *route, const Operands *i
     }
 }
 
-static uint64_t time_batch(const Operands *input, Operation op, size_t batch, const Answer *expected)
+static uint64_t time_batch(const Operands *input, Operation op, size_t batch, const Answer *expected,
+                           BenchWindow *window)
 {
     Answer answer = {0};
     const uint64_t start = bench_time_ns();
@@ -277,6 +278,8 @@ static uint64_t time_batch(const Operands *input, Operation op, size_t batch, co
     require(finish >= start && answer.count == expected->count &&
             !memcmp(answer.entries, expected->entries, answer.count * sizeof *answer.entries),
             "unstable dense reference");
+    if (window)
+        *window = (BenchWindow){start, finish};
     return finish - start;
 }
 
@@ -284,15 +287,17 @@ static void report(const Operands *input, const Route *route, const Scale *scale
                    size_t left_nnz, size_t right_nnz)
 {
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     size_t batch = 1;
     for (;;) {
-        const size_t next = bench_timing_batch(batch, time_batch(input, route->op, batch, expected));
+        const size_t next = bench_timing_batch(batch, time_batch(input, route->op, batch, expected, NULL));
         if (next == batch)
             break;
         batch = next;
     }
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
-        elapsed[i] = time_batch(input, route->op, batch, expected);
+        elapsed[i] = time_batch(input, route->op, batch, expected, &windows[i]);
+    grid_timing_windows(route->pin, windows);
     const char *axis = route->format == VECTOR ? "vector_length" : "matrix_order";
     Answer limited = {0};
     GRID_CAPACITY(route->pin, scale->label, sizeof expected->count + expected->count * sizeof *expected->entries,

@@ -46,6 +46,11 @@ offers `benchmark-registrations`, `benchmark-registration-test` and
 settings whenever reusing a build. Use `JSON=...`, `SPECIALIST=...`,
 `OPERATION=...`, `WORK_CAP=...`, `BYTE_CAP=...`, `OUTPUT_CAP=...` and `TIME_CAP_NS=...` as needed.
 
+For several exact IDs, pass `--pins S08.add.sparse.v1 S08.compare.left.v1`
+with `--registrations`. The list replaces the owner and operation selectors.
+The [grouped qualification guide](regression.md#grouping-and-recovery)
+covers resumable campaigns and verification of the combined inventory.
+
 ## What the report establishes
 
 The runner invokes the [native probe](probe.md) and requires a successful

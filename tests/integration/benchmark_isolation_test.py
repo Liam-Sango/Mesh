@@ -1,5 +1,6 @@
 """Exercise Linux capture isolation with deterministic load and control inputs."""
 import copy
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,12 @@ def receipt():
     return dict(valid=True, reasons=[], started=True, returncode=0, cpu=0, siblings=[1],
                 limits={"cpu_ceiling": 70.0}, telemetry=[sample()],
                 controls=dict(before=controls(), after=controls()))
+
+
+def timed_receipt(windows, readings):
+    return dict(receipt(), timed_windows=windows, timed_windows_count=len(windows),
+                telemetry=[dict(reading, start_ns=index * 100, end_ns=(index + 1) * 100)
+                           for index, reading in enumerate(readings)])
 
 
 class PairTests(unittest.TestCase):
@@ -72,6 +79,54 @@ class PairTests(unittest.TestCase):
                 self.assertEqual(isolation.pair_reasons(a, b), [reason])
                 self.assertEqual(isolation.pair_reasons(b, a), [reason])
 
+    def test_untimed_sibling_load_and_frequency_do_not_distort_timed_comparison(self):
+        a = timed_receipt([[100, 200]], [sample(), sample(), sample()])
+        idle_load = sample(host=65, sibling=90, khz=3_000_000)
+        b = timed_receipt([[100, 200]], [idle_load, sample(), idle_load])
+        self.assertEqual(isolation.pair_reasons(a, b), [])
+
+        b["telemetry"][0]["host_busy_pct"] = 71
+        self.assertEqual(isolation.pair_reasons(a, b), ["host_cpu_ceiling"])
+
+    def test_timed_sibling_spike_is_weighted_by_overlap(self):
+        a = timed_receipt([[0, 100], [190, 200]], [sample(sibling=0), sample(sibling=35)])
+        overlaps, summary, reasons = isolation.timed_interference(a, isolation.LOCAL_CEILING)
+        self.assertEqual(overlaps, [100, 10])
+        self.assertEqual(summary["covered_ns"], 110)
+        self.assertAlmostEqual(summary["siblings"]["1"]["busy_pct"], 350 / 110)
+        self.assertEqual(summary["siblings"]["1"]["peak_pct"], 35)
+        self.assertEqual(summary["siblings"]["1"]["above_ceiling_ns"], 10)
+        self.assertEqual(reasons, set())
+
+        b = timed_receipt([[0, 10], [100, 200]], a["telemetry"])
+        self.assertEqual(isolation.pair_reasons(b, b), ["sibling_cpu_ceiling"])
+
+    def test_sustained_and_severe_interference_reject_below_cumulative_ceiling(self):
+        windows = [[90, 110], [200, 300]]
+        a = timed_receipt(windows, [sample(sibling=25), sample(sibling=25), sample(sibling=0)])
+        self.assertEqual(isolation.pair_reasons(a, a), ["sibling_cpu_sustained"])
+
+        b = timed_receipt(windows, [sample(sibling=45), sample(sibling=0), sample(sibling=0)])
+        self.assertEqual(isolation.pair_reasons(b, b), ["sibling_cpu_severe"])
+
+    def test_timed_sibling_imbalance_rejects_each_pair_order(self):
+        a = timed_receipt([[0, 100]], [sample(sibling=2)])
+        b = timed_receipt([[0, 100]], [sample(sibling=16)])
+        self.assertEqual(isolation.pair_reasons(a, b), ["pair_sibling_load_drift"])
+        self.assertEqual(isolation.pair_reasons(b, a), ["pair_sibling_load_drift"])
+
+    def test_missing_incomplete_or_invalid_timed_data_rejects_the_pair(self):
+        cases = (
+            ("timed_windows_missing", [], sample()),
+            ("timed_windows_uncovered", [[90, 110]], sample()),
+            ("timed_windows_invalid", [[0, 90], [70, 100]], sample()),
+            ("sibling_load_unavailable", [[0, 100]], sample(sibling=None)),
+        )
+        for reason, windows, reading in cases:
+            with self.subTest(reason=reason):
+                a = timed_receipt(windows, [reading])
+                self.assertIn(reason, isolation.pair_reasons(a, a))
+
     def test_independent_control_drift_and_stability(self):
         a, b = receipt(), receipt()
         b["controls"]["after"]["memory_copy_ns"] = [240] * 5
@@ -106,28 +161,39 @@ class PairTests(unittest.TestCase):
 @unittest.skipUnless(sys.platform == "linux", "Linux CPU affinity required")
 class CaptureTests(unittest.TestCase):
     def test_auto_cpu_selection_accounts_for_siblings_outside_affinity(self):
-        before = {"cpu0": (0, 0), "cpu1": (0, 0), "cpu2": (0, 0), "cpu3": (0, 0)}
-        after = {"cpu0": (5, 100), "cpu1": (10, 100), "cpu2": (80, 100), "cpu3": (15, 100)}
-        with patch.object(os, "sched_getaffinity", return_value={0, 1}), \
-             patch.object(isolation, "cpu_ticks", side_effect=[before, after]), \
-             patch.object(isolation, "thread_siblings", side_effect=lambda cpu, _online: [cpu + 2]), \
-             patch.object(isolation.time, "sleep"):
-            self.assertEqual(isolation.select_cpu(), 1)
+        loads = [[5] * 5, [10] * 5, [0, 40, 40, 40, 40], [15, 30, 15, 15, 15]]
+        readings = [{f"cpu{cpu}": (sum(load[:index]), 100 * index) for cpu, load in enumerate(loads)}
+                    for index in range(isolation.CORE_PROFILE_INTERVALS + 1)]
+        profile = {}
+        with patch.object(os, "sched_getaffinity", return_value={0, 1, 3}), \
+             patch.object(isolation, "cpu_ticks", side_effect=readings), \
+             patch.object(isolation, "thread_siblings", side_effect=lambda cpu, _online: [cpu ^ 2]) as siblings, \
+             patch.object(isolation.time, "sleep") as sleep:
+            self.assertEqual(isolation.select_cpu(profile=profile), 1)
             self.assertEqual(isolation.select_cpu(0), 0)
             with self.assertRaisesRegex(ValueError, "outside the allowed affinity"):
                 isolation.select_cpu(2)
+        self.assertEqual(sleep.call_count, isolation.CORE_PROFILE_INTERVALS)
+        self.assertEqual(siblings.call_count, 2)
+        self.assertEqual(profile["selected_cpu"], 1)
+        self.assertEqual([core["allowed"] for core in profile["cores"]], [[1, 3], [0]])
+        self.assertEqual(profile["cores"][1]["lane_busy_pct"]["2"], loads[2])
 
-    def launch(self, source, readings, *, ready=True, prelaunch=True, sample_interval=0.1, **options):
+    def launch(self, source, readings, *, ready=True, prelaunch=True, sample_interval=0.1, windowed=False,
+               sibling=1, **options):
         effective = os.sched_getaffinity(0)
         cpu = max(effective)
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder) / "capture.log"
-            with patch.object(isolation, "thread_siblings", return_value=[1]), \
+            env = {key: value for key, value in os.environ.items() if key != isolation.WINDOWS_ENV}
+            if windowed:
+                env[isolation.WINDOWS_ENV] = str(Path(folder) / "capture.windows")
+            with patch.object(isolation, "thread_siblings", return_value=[sibling]), \
                  patch.object(isolation, "idle_samples",
                               side_effect=[([sample()], ready), ([sample()], prelaunch)]), \
                  patch.object(isolation, "measure_controls", return_value=controls()), \
                  patch.object(isolation, "load_sample", side_effect=readings):
-                result = isolation.run_guarded([sys.executable, "-c", source], None, cpu, log,
+                result = isolation.run_guarded([sys.executable, "-c", source], env, cpu, log,
                                                sample_interval=sample_interval, **options)
             lines = log.read_text()
         self.assertEqual(os.sched_getaffinity(0), effective)
@@ -152,6 +218,38 @@ time.sleep(30)
         self.assertFalse(result["valid"])
         self.assertLess(result["returncode"], 0)
         self.assertEqual(log.strip(), "started")
+
+    def test_guard_records_batch_windows_against_its_tick_intervals(self):
+        program = """
+import os, time
+start = time.monotonic_ns()
+time.sleep(0.015)
+end = time.monotonic_ns()
+with open(os.environ['MESH_BENCH_WINDOWS'], 'a') as output:
+    output.write(f'{start} {end}\\n')
+"""
+        result, _ = self.launch(program, [sample()] * 10, windowed=True)
+        self.assertTrue(result["valid"], result)
+        self.assertEqual(result["timed_windows_count"], 1)
+        (start, end), = result["timed_windows"]
+        self.assertEqual(result["timed_windows_sha256"], sha256(f"{start} {end}\n".encode()).hexdigest())
+        self.assertEqual(sum(row["timed_overlap_ns"] for row in result["telemetry"]), end - start)
+        self.assertEqual(result["sibling_interference"]["siblings"]["1"]["busy_pct"], 5)
+
+    def test_guard_rejects_missing_windows_and_keeps_whole_capture_reasons(self):
+        result, _ = self.launch("pass", [sample(sibling=35)] * 10, windowed=True)
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["reasons"], ["sibling_cpu_ceiling", "timed_windows_missing"])
+        self.assertEqual(result["timed_windows_count"], 0)
+
+    def test_whole_arm_sibling_policy_allows_isolated_moderate_spike(self):
+        result, _ = self.launch("import time; time.sleep(0.22)",
+                                [sample(sibling=25)] + [sample(sibling=0)] * 10,
+                                whole_arm_sibling=True)
+        self.assertTrue(result["valid"], result)
+        self.assertTrue(result["whole_arm_sibling"])
+        self.assertEqual(result["sibling_interference"]["siblings"]["1"]["peak_pct"], 25)
+        self.assertLess(result["sibling_interference"]["siblings"]["1"]["busy_pct"], isolation.LOCAL_CEILING)
 
     def test_idle_failure_never_launches_command(self):
         result, log = self.launch("raise SystemExit(7)", [], ready=False)
@@ -191,6 +289,22 @@ time.sleep(30)
     def test_failure_is_retained_when_final_sample_exceeds_ceiling(self):
         result, _ = self.launch("raise SystemExit(7)", [sample(host=80)], sample_interval=1)
         self.assertCountEqual(result["reasons"], ["capture_exit", "host_cpu_ceiling"])
+
+    def test_final_zero_tick_lane_cannot_mask_observed_load(self):
+        cpu = max(os.sched_getaffinity(0))
+        target, peer = f"cpu{cpu}", f"cpu{cpu + 1}"
+        for host, extended_host in ((70, 50), (71, 50), (60, 75)):
+            ticks = [{"cpu": (0, 0), target: (0, 0), peer: (0, 0)},
+                     {"cpu": (host, 100), target: (0, 0), peer: (1, 1)},
+                     {"cpu": (extended_host * 2, 200), target: (1, 5), peer: (1, 5)}]
+            with self.subTest(host=host, extended_host=extended_host), \
+                 patch.object(isolation, "cpu_ticks", side_effect=ticks) as read:
+                record, _ = self.launch("pass", isolation.load_sample, sample_interval=1,
+                                        whole_arm_sibling=True, sibling=cpu + 1)
+                self.assertEqual(read.call_count, 2 if host > 70 else 3)
+                self.assertEqual("host_cpu_ceiling" in record["reasons"], max(host, extended_host) > 70)
+                self.assertIn("sibling_cpu_severe", record["reasons"])
+                self.assertEqual(record["telemetry"][0]["sibling_busy_pct"][str(cpu + 1)], 100)
 
     def test_missing_sibling_telemetry_stops_capture(self):
         result, _ = self.launch("import time; time.sleep(30)", [sample(sibling=None)])

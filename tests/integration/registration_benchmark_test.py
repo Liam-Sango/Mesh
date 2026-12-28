@@ -1,4 +1,5 @@
 """Exercise real pin captures and rejection of missing, stale or corrupted evidence."""
+from collections import Counter
 import copy
 from datetime import timedelta
 import json
@@ -6,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -240,6 +242,59 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(len(self.report["registrations"]), 4)
         self.assertEqual(validate(self.report)["references"], 12)
         self.assertEqual(self.report["analysis"]["scaled_pins"], 4)
+
+    def test_exact_pin_group_with_measured_windows(self):
+        folder = Path(self.folder.name)
+        target, sidecar = folder / "group.json", folder / "group.windows"
+        pins = ["S14.relation.endpoint.v1", "S08.add.sparse.v1", "S08.add.left.v1"]
+        clock = getattr(time, "CLOCK_MONOTONIC", None)
+        if clock is not None:
+            sidecar.touch(exist_ok=False)
+        env = {"MESH_BENCH_WINDOWS": str(sidecar) if clock is not None else ""}
+        before = time.clock_gettime_ns(clock) if clock is not None else None
+        with patch.dict("os.environ", env):
+            subprocess.run([*RUN, "--pins", pins[0], "--pins", *pins[1:], "--json", target], check=True)
+        report = json.loads(target.read_bytes())
+        self.assertEqual(report["selection"], dict(owner=None, operation=None, pins=pins))
+        self.assertEqual(set(report["registrations"]), set(pins))
+        self.assertEqual(validate(report)["references"], 9)
+
+        if clock is not None:
+            after = time.clock_gettime_ns(clock)
+            windows = [tuple(map(int, line.split())) for line in sidecar.read_text().splitlines()]
+            elapsed = Counter(t for record in report["registrations"].values() for data in record["sources"].values()
+                              for kind in ("observations", "references") for row in data[kind] for t in row["elapsed_ns"])
+            self.assertEqual(Counter(end - start for start, end in windows), elapsed)
+            self.assertTrue(all(before <= start <= end <= after for start, end in windows))
+            self.assertTrue(all(first[1] <= second[0] for first, second in zip(windows, windows[1:])))
+
+        for invalid in (pins[1:], [*pins, pins[0]], [pins[0], "count.add"], []):
+            report["selection"]["pins"] = invalid
+            with self.subTest(pins=invalid), self.assertRaises(ValueError):
+                validate(report)
+
+    def test_invalid_pin_group_cli(self):
+        pin = "S08.add.sparse.v1"
+        for flags, error in ((["--pins", pin, pin], "duplicate pin"),
+                             (["--pins", pin, "--pins", pin], "duplicate pin"),
+                             (["--pins", "count.add"], "unknown registration pins"),
+                             (["--pins", pin, "--operation", pin], "cannot be combined")):
+            with self.subTest(flags=flags):
+                result = subprocess.run([*RUN, *flags, "--json", self.path], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stderr)
+                self.assertEqual(json.loads(self.path.read_bytes()), self.report)
+
+    def test_window_sidecar_does_not_overwrite_or_mix_evidence(self):
+        target = Path(self.folder.name) / "additional.json"
+        for path in (target, self.path):
+            with self.subTest(sidecar=path), patch.dict("os.environ", {"MESH_BENCH_WINDOWS": str(path)}):
+                result = subprocess.run([*RUN, "--pins", "S08.add.sparse.v1", "--json", target],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("MESH_BENCH_WINDOWS", result.stderr)
+                self.assertFalse(target.exists())
+                self.assertEqual(json.loads(self.path.read_bytes()), self.report)
 
     def test_lifecycle_evidence(self):
         grid = dict(sha256="a" * 64, complete=True, exit_code=0,

@@ -40,7 +40,13 @@ endforeach()
 add_executable(mesh_benchmark_controls EXCLUDE_FROM_ALL
     "${pin_dir}/control_workload.c" benchmarks/harness/timing.c)
 target_compile_features(mesh_benchmark_controls PRIVATE c_std_11)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(mesh_benchmark_interference EXCLUDE_FROM_ALL "${pin_dir}/interference_workload.c")
+    target_compile_features(mesh_benchmark_interference PRIVATE c_std_11)
+    target_link_libraries(mesh_benchmark_interference PRIVATE m)
+endif()
 add_custom_target(mesh_reliability_checks
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_interference_test.py"
     COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_inference_test.py"
     COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_isolation_test.py"
     COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_qualification_test.py"

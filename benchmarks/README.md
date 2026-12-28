@@ -60,6 +60,8 @@ An audit on a busy machine checks correctness and coverage only.
 | Where do the measured costs change order? | `benchmark-scaling` | Qualified timing curves and adjacent observed switches |
 | Does compiling and retaining intermediates help? | `benchmark-workflows` or `benchmark-reuse` | Complete multi-specialist jobs and amortization |
 | Are the validated outputs still useful at scale? | `benchmark-numerical`, `benchmark-stress` | Enclosures, exact checks and refusals |
+| Can an interrupted campaign keep completed measurements? | [Grouped qualification](registrations/regression.md#grouping-and-recovery) | Resume with `RESUME=1` after a scheduling stop |
+| How does SMT contention affect timing? | [`benchmark-interference`](registrations/regression.md#measure-sibling-interference) | Linux synthetic workload and duty-cycle study |
 | Did prepared calls stay within the slowdown margin? | [`benchmark-qualify`](registrations/regression.md) | Guarded paired measurements across all three accounting modes |
 | Has a change regressed? | `benchmark-regression BASELINE="a1.json a2.json" CANDIDATE="b1.json b2.json"` | Paired comparisons and measurement limits |
 

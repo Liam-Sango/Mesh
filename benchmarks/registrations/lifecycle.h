@@ -35,6 +35,11 @@ static inline bool grid_selected_case(const char *pin, const char *scale)
     return grid_selected_scale(scale) && grid_selected_pin(pin);
 }
 
+static inline void grid_timing_windows(const char *pin, const BenchWindow windows[BENCH_TIMING_REPS])
+{
+    if (mesh_bench_pin_requested(pin)) bench_timing_windows(windows);
+}
+
 static inline void grid_variant(const char *scale)
 {
     grid_scale = scale;

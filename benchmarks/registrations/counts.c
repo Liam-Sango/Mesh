@@ -246,6 +246,7 @@ static void report(const Case *test, const Answer *expected, const char *axis, s
     const char *method = test->operation == INTERVAL ? "binary64_exact_bracketing" :
                          test->operation == RATIONAL ? "limb_copy_unit_denominator" : "dense_binary_limbs";
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     size_t batch = 1;
     for (int rep = -1; rep < BENCH_TIMING_REPS;) {
         Answer answer = {0};
@@ -254,7 +255,8 @@ static void report(const Case *test, const Answer *expected, const char *axis, s
             reference(test, &answer);
             BENCH_KEEP(answer);
         }
-        const uint64_t duration = bench_time_ns() - start;
+        const uint64_t end = bench_time_ns();
+        const uint64_t duration = end - start;
         if (test->operation == INTERVAL)
             require(answer.interval.lower == expected->interval.lower &&
                     answer.interval.upper == expected->interval.upper, "unstable interval reference");
@@ -269,9 +271,11 @@ static void report(const Case *test, const Answer *expected, const char *axis, s
             }
         } else {
             elapsed[rep] = duration;
+            windows[rep] = (BenchWindow){start, end};
         }
         ++rep;
     }
+    grid_timing_windows(pin, windows);
     const size_t bytes = (test->words * sizeof(uint32_t) + sizeof(size_t)) *
         (test->operation <= CMP || test->operation == INTERVAL ? 2 : 1) +
         (test->operation == INTERVAL ? sizeof(MeshInterval) : sizeof(uint32_t));

@@ -68,15 +68,34 @@ $(BR_CONTROL): $(BR_CONTROL_OBJ) $(OBJ_DIR)/benchmarks/harness/timing.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
 
+# Controlled SMT experiments are opt-in and never part of the library.
+BR_LOAD := $(PIN_DIR)/mesh_benchmark_interference
+BR_LOAD_OBJ := $(OBJ_DIR)/benchmarks/registrations/interference_workload.o
+PIN_FILES += $(BR_LOAD) $(BR_LOAD_OBJ) $(BR_LOAD_OBJ:.o=.d)
+-include $(BR_LOAD_OBJ:.o=.d)
+$(BR_LOAD): $(BR_LOAD_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
+
+.PHONY: benchmark-interference
+benchmark-interference: $(BR_LOAD)
+	python3 benchmarks/registrations/interference.py --binary "$<" --profile "$(or $(PROFILE),smoke)" --json "$(or $(JSON),$(BUILD_DIR)/interference.json)"
+
 .PHONY: benchmark-controls benchmark-reliability-test benchmark-qualify
 benchmark-controls: $(BR_CONTROL)
 	python3 benchmarks/registrations/controls.py --binary "$<" --json "$(if $(JSON),$(JSON),$(BUILD_DIR)/controls.json)"
 
 benchmark-reliability-test: $(BR_CONTROL)
+	python3 tests/integration/benchmark_interference_test.py
 	python3 tests/integration/benchmark_inference_test.py
 	python3 tests/integration/benchmark_isolation_test.py
 	python3 tests/integration/benchmark_qualification_test.py "$(BR_CONTROL)"
 
 benchmark-qualify: benchmark-pin-build $(BENCHMARK) $(BR_CONTROL)
 	@test -n "$(BASELINE)" && test -n "$(EVIDENCE)" || { echo "Set BASELINE to a mesh_benchmark path and EVIDENCE to a new directory"; exit 2; }
-	python3 benchmarks/registrations/qualification.py --baseline "$(BASELINE)" --candidate "$(BENCHMARK)" --build "$(CC) $(CFLAGS) $(FPFLAGS)" --output "$(EVIDENCE)" $(if $(PLAN),--plan "$(PLAN)") $(if $(OPERATION),--operation "$(OPERATION)")
+	python3 benchmarks/registrations/qualification.py --baseline "$(BASELINE)" --candidate "$(BENCHMARK)" --build "$(CC) $(CFLAGS) $(FPFLAGS)" --output "$(EVIDENCE)" $(if $(filter 1,$(RESUME)),--resume) $(if $(GROUP_SIZE),--group-size "$(GROUP_SIZE)") $(if $(SECONDS_LIMIT),--seconds "$(SECONDS_LIMIT)") $(if $(PLAN),--plan "$(PLAN)") $(if $(OPERATION),--operation "$(OPERATION)")
+
+# Compare grouped replays with an existing full audit, outside qualification.
+.PHONY: benchmark-group-audit
+benchmark-group-audit: benchmark-pin-build $(BENCHMARK)
+	python3 tests/integration/benchmark_group_audit.py "$(BENCHMARK)" "$(AUDIT_DIR)" $(if $(GROUP_SIZE),--group-size "$(GROUP_SIZE)")

@@ -80,22 +80,87 @@ can break that assumption. Do not repeat a campaign until it passes.
 * Touching or straddling 1.15, missing pairs, clock-limited observations
   or insufficient rank support leave the decision inconclusive.
 
+## Grouping and recovery
+
+Each look sorts the pending implementation IDs, then divides them into
+balanced groups of at most 32 registrations. A group is the unit of
+collection and retry. Its two arms use exactly the same pins and profile.
+The full default selection produces 13 groups per model on the first look.
+The error budget still covers all 8,211 observations. Later looks can
+regroup unresolved pins, with no pooling of pairs across profiles.
+
+Use `--group-size N` (1 through 394) to trade capture duration against
+process startup and control overhead. A group of one still runs the
+relevant oracle and scale generators. To reproduce a group outside a
+campaign, use `--registrations --pins PIN1 PIN2` with the registration
+runner. Supply exact implementation IDs once each, without other selectors.
+
+Each campaign uses a new directory. To continue a stopped campaign, repeat
+the same command with `--resume`. The following example gives each invocation
+a separate ten-minute scheduling budget.
+
+```sh
+make BUILD_DIR=build/candidate benchmark-qualify \
+  BASELINE=build/base/benchmarks/mesh_benchmark \
+  EVIDENCE=build/review-02 GROUP_SIZE=16 SECONDS_LIMIT=600
+make BUILD_DIR=build/candidate benchmark-qualify \
+  BASELINE=build/base/benchmarks/mesh_benchmark \
+  EVIDENCE=build/review-02 GROUP_SIZE=16 SECONDS_LIMIT=600 RESUME=1
+```
+
+Keep the same Linux boot, CPU, build directories, benchmark sources, flags,
+models, thresholds, review file contents and sampling plan. An exclusive lock
+prevents concurrent collectors. The atomic `checkpoint.json` records the plan
+digest, ordered evidence directories and one pending attempt. Preserve the
+entire tree, including rejected evidence. The collector verifies file hashes,
+replays the decisions from raw captures and continues the original alternating
+sequence. A resume retains rejected attempts against the retry limit and
+never replaces a completed verdict. An interrupted pair without complete
+evidence can consume an attempt. Inconsistent evidence, including a finished
+arm without host records, requires investigation. These checks detect
+accidental changes and do not authenticate a hostile archive.
+
 ## Host controls and failure handling
 
-A single worker uses the selected logical CPU (`--cpu` or automatic
-selection). Linux affinity, CPU ticks and sibling telemetry are required.
-The idle gate reserves room for one worker and checks again immediately
-before launch. The default host ceiling is 70%, adjustable downwards
-with `--cpu-ceiling`. Sampling every 250 ms cannot prevent transient
-load from other jobs. Contaminated captures are discarded, never paused
-and resumed. Five control workloads check arithmetic, floating point,
-memory copy, allocation and pointer chasing before and after each arm.
-See [isolation.py](isolation.py) for thresholds and telemetry checks.
+A single worker uses the selected logical CPU. Automatic selection observes
+all eligible physical cores over five 250 ms intervals. Each core is ranked
+by the median, mean and peak load of its busiest thread per interval.
+The plan records the observations. Use `--cpu` to choose a permitted CPU
+explicitly. Affinity alone does not reserve the other hardware thread.
+
+Before launch the collector requires headroom for a full worker, checks
+the target and sibling idle limits and repeats the check after the control
+workloads. The default system ceiling is 70%, adjustable downwards with
+`--cpu-ceiling`. An observed violation during an arm stops the process
+group immediately. Sampling cannot prevent intervening spikes or control
+unrelated processes. Captures are never suspended and resumed for timing.
+
+Each registration arm writes a separate `.windows` file. Every line contains
+the start and end in monotonic nanoseconds of a reported Mesh or conventional
+batch. The timestamps come from the batch timer. Calibration, untimed
+verification and unrelated generator work have no reported windows. The
+collector matches durations to the seven raw samples per measurement.
+
+The monitor intersects the windows with CPU sampling intervals. It estimates
+sibling utilisation by weighting each interval's measured load by its timed
+overlap. A sample can include both setup and execution. Attribution is limited
+by the 250 ms sampling resolution. The following observations reject timing.
+
+* Weighted sibling load above 20%, two consecutive timed intervals above
+  20%, or any overlapping interval above 40%.
+* More than ten percentage points of difference between paired sibling means.
+* Missing required load data, malformed intervals or incomplete coverage.
+
+These are conservative operating limits subject to experimental review.
+The native control uses its entire arm for sibling monitoring. Five
+additional workloads check arithmetic, floating point, memory copy,
+allocation and pointer chasing before and after each arm. See
+[isolation.py](isolation.py) for drift thresholds.
 
 Alternate AB and BA, repeating the rejected order on retry. With at least
 12 usable conventional timings, a median reference ratio (geometric midpoint for even counts) outside
 [0.8, 1.25] also rejects the pair. Reference times never rescale Mesh.
-Default limits are three extra attempts per group, 1,800 seconds per arm
+Default limits are three extra attempts per group and look, 1,800 seconds per arm
 and 86,400 seconds for starting new pairs. Override with `--retries`,
 `--timeout` and `--seconds`. A started pair may finish after the budget.
 A completed benchmark failure or inconsistent evidence invalidates the run.
@@ -129,6 +194,54 @@ rationale. Each key binds policy, pin, source, shape, field and both values.
 Review cannot waive output mismatches or inconsistent counters. Single-call
 deadline changes are listed separately and do not establish a throughput
 regression.
+
+## Measure sibling interference
+
+The Linux development workload pairs a target worker with a load generator
+on the same physical core. It needs two permitted SMT threads. Run it
+separately from qualification or builds. The start gate reserves two full
+worker shares and the monitor stops the process group on an observed host
+ceiling violation. Supply a fresh output filename for each experiment.
+
+```sh
+make BUILD_DIR=build/candidate benchmark-interference \
+  PROFILE=characterize JSON=build/sibling-study.json
+```
+
+Alternatively build `mesh_benchmark_interference` with CMake, then run
+`python3 benchmarks/registrations/interference.py --binary PATH --json FILE`.
+Use `--cpu` and `--sibling-cpu` for a specific permitted pair. The default
+`smoke` profile checks the instrumentation once. `characterize` repeats
+each cell 12 times and `full` repeats it 24 times with longer interventions.
+
+Each repeat randomizes the 40 combinations of arithmetic, memory, allocation,
+symbolic and numerical work with requested sibling duty cycles of 0, 5, 10,
+20, 30, 50, 75 and 100 percent. Each cell has a quiet arm, a loaded arm and
+a loaded arm with 30% additional work. Arm order rotates through all six
+permutations. Each arm uses the mean duration of its completed timed batches
+to capture short bursts of contention. Medians of the paired ratios summarize
+the repeats. Inspect actual CPU time and window coverage. The study excludes
+trials with a descheduled target, inadequate coverage or an unrealized duty.
+The study reports realized duty, timing bias, variance, usable
+trial counts and whether the extra work was distinguishable at the 15%
+margin. Read the per-arm issues and actual duty before interpreting a cell.
+A completed run may still have insufficient usable observations. An aborted
+run retains available evidence and exits 2.
+
+The workloads are synthetic. The report identifies candidates for further
+host-specific study and never changes the qualification limits. Keep host
+settings and the hardware topology with the report. Do not generalize a
+single machine's results to all processors or Mesh operations.
+
+## Verify group coverage
+
+After `benchmark-audit`, use the same build and audit directory to run
+`make benchmark-group-audit`. Set `BUILD_DIR`, `AUDIT_DIR` and `GROUP_SIZE`
+when using nondefault locations or sizes. This replays all three accounting
+modes in groups, matches the union of fixtures and reference points against
+the full reports, and checks every raw duration against its timing window.
+Single-call deadline classifications can vary. This functional check cannot
+establish throughput preservation.
 
 ## Archived comparisons
 

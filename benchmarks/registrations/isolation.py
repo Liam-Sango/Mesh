@@ -2,6 +2,7 @@
 from array import array
 from contextlib import contextmanager
 from functools import partial
+from hashlib import sha256
 import math
 import os
 from pathlib import Path
@@ -16,7 +17,9 @@ import time
 CPU_CEILING = 70.0
 IDLE_WAIT = 10.0
 SAMPLE_INTERVAL = 0.25
+CORE_PROFILE_INTERVALS = 5
 LOCAL_CEILING = 20.0
+WINDOWS_ENV = "MESH_BENCH_WINDOWS"
 # One moderately shifted control can be noisy. Reject a broad shift or a
 # severe shift in a single control. Compare to the faster of both medians
 # so a pair's classification does not depend on its execution order.
@@ -30,26 +33,62 @@ CONTROL_NAMES = ("arithmetic_ns", "memory_copy_ns", "allocation_ns",
 CPU_SYSFS = Path("/sys/devices/system/cpu")
 
 
-def select_cpu(cpu=None):
+def select_cpu(cpu=None, *, profile=None):
     """Choose a permitted logical CPU on the quietest observed physical core."""
     if sys.platform != "linux" or not hasattr(os, "sched_getaffinity"):
         raise ValueError("guarded benchmark captures require Linux CPU affinity")
     allowed = os.sched_getaffinity(0)
     if cpu is None:
-        before = cpu_ticks()
-        time.sleep(SAMPLE_INTERVAL)
-        after = cpu_ticks()
-
-        def core_load(candidate):
-            cpus = [candidate, *thread_siblings(candidate, after)]
-            loads = [percent_busy(before, after, f"cpu{lane}") for lane in cpus]
-            # Prefer a quiet whole core and use high CPU IDs to break ties.
-            return max(load if load is not None else math.inf for load in loads), -candidate
-
-        return min(allowed, key=core_load)
+        return profile_cores(allowed, profile)
     if type(cpu) is not int or cpu not in allowed:
         raise ValueError(f"CPU {cpu} is outside the allowed affinity mask {sorted(allowed)}")
     return cpu
+
+
+def profile_cores(allowed, profile):
+    previous = cpu_ticks()
+    remaining = set(allowed)
+    cores = []
+    while remaining:
+        lane = min(remaining)
+        lanes = sorted([lane, *thread_siblings(lane, previous)])
+        candidates = sorted(remaining.intersection(lanes))
+        cores.append(dict(lanes=lanes, allowed=candidates, busy_pct=[],
+                          lane_busy_pct={str(lane): [] for lane in lanes}))
+        remaining.difference_update(candidates)
+
+    host_loads = []
+    for _ in range(CORE_PROFILE_INTERVALS):
+        time.sleep(SAMPLE_INTERVAL)
+        current = cpu_ticks()
+        host_loads.append(percent_busy(previous, current, "cpu"))
+        for core in cores:
+            loads = []
+            for label, readings in core["lane_busy_pct"].items():
+                load = percent_busy(previous, current, f"cpu{label}")
+                readings.append(load)
+                loads.append(load)
+            core["busy_pct"].append(None if None in loads else max(loads))
+        previous = current
+
+    def score(loads):
+        if None in loads:
+            return (math.inf,) * 3
+        return median(loads), sum(loads) / len(loads), max(loads)
+
+    # Give recurring load more weight than an isolated peak. High CPU IDs
+    # break exact ties, and a missing reading always ranks last.
+    for core in cores:
+        core["preferred_cpu"] = min(core["allowed"], key=lambda lane: (
+            *score(core["lane_busy_pct"][str(lane)]), -lane))
+    cores.sort(key=lambda core: (*score(core["busy_pct"]), -core["preferred_cpu"]))
+    selected = cores[0]["preferred_cpu"] if cores and None not in cores[0]["busy_pct"] else None
+    if profile is not None:
+        profile.update(sample_interval=SAMPLE_INTERVAL, host_busy_pct=host_loads,
+                       selected_cpu=selected, cores=cores)
+    if selected is None:
+        raise ValueError("no allowed physical core has complete load telemetry")
+    return selected
 
 
 @contextmanager
@@ -230,35 +269,152 @@ def control_drift(left, right):
     return reasons
 
 
+def unavailable_percent(value):
+    return type(value) not in (int, float) or not 0 <= value <= 100
+
+
 def load_reasons(sample, siblings, cpu_ceiling, local_ceiling):
     reasons = []
-
-    def unavailable(value):
-        return type(value) not in (int, float) or not 0 <= value <= 100
-
     host = sample.get("host_busy_pct")
-    if unavailable(host):
+    if unavailable_percent(host):
         reasons.append("host_load_unavailable")
     elif host > cpu_ceiling:
         reasons.append("host_cpu_ceiling")
-    if unavailable(sample.get("cpu_busy_pct")):
+    if unavailable_percent(sample.get("cpu_busy_pct")):
         reasons.append("cpu_load_unavailable")
     peers = sample.get("sibling_busy_pct", {})
     for peer in siblings:
         value = peers.get(str(peer))
-        if unavailable(value):
+        if unavailable_percent(value):
             reasons.append("sibling_load_unavailable")
         elif value > local_ceiling:
             reasons.append("sibling_cpu_ceiling")
     return reasons
 
 
+def read_timed_windows(path, record):
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        return
+    record["timed_windows_sha256"] = sha256(raw).hexdigest()
+    if not raw:
+        return
+    if not raw.endswith(b"\n"):
+        raise ValueError("timed_windows_invalid")
+    windows = []
+    for line in raw[:-1].split(b"\n"):
+        start, separator, end = line.partition(b" ")
+        if not separator or not (start.isdigit() and end.isdigit()) or max(len(start), len(end)) > 20:
+            raise ValueError("timed_windows_invalid")
+        windows.append([int(start), int(end)])
+    record["timed_windows"] = windows
+    record["timed_windows_count"] = len(windows)
+
+
+def check_interval(start, end, previous_end, reason):
+    if type(start) is not int or type(end) is not int or not previous_end <= start < end:
+        raise ValueError(reason)
+
+
+def timed_overlaps(windows, telemetry):
+    """Measure the intersection of the batch windows and CPU tick intervals."""
+    previous_end = 0
+    for window in windows:
+        if not isinstance(window, list) or len(window) != 2:
+            raise ValueError("timed_windows_invalid")
+        start, end = window
+        check_interval(start, end, previous_end, "timed_windows_invalid")
+        previous_end = end
+
+    overlaps = []
+    index = previous_end = 0
+    for sample in telemetry:
+        start, end = sample.get("start_ns"), sample.get("end_ns")
+        check_interval(start, end, previous_end, "timed_telemetry_invalid")
+        previous_end = end
+        overlap = 0
+        while index < len(windows):
+            window_start, window_end = windows[index]
+            if window_start >= end:
+                break
+            overlap += max(0, min(end, window_end) - max(start, window_start))
+            if window_end > end:
+                break
+            index += 1
+        overlaps.append(overlap)
+    return overlaps
+
+
+def timed_interference(record, local_ceiling):
+    telemetry = record.get("telemetry", [])
+    if record.get("whole_arm_sibling") is True:
+        if "timed_windows" in record:
+            raise ValueError("timed_windows_invalid")
+        if not telemetry:
+            raise ValueError("sibling_load_unavailable")
+        windows = [[telemetry[0].get("start_ns"), telemetry[-1].get("end_ns")]]
+    else:
+        windows = record.get("timed_windows")
+        if not isinstance(windows, list) or len(windows) != record.get("timed_windows_count"):
+            raise ValueError("timed_windows_invalid")
+        if not windows:
+            raise ValueError("timed_windows_missing")
+    overlaps = timed_overlaps(windows, telemetry)
+    timed_ns = sum(end - start for start, end in windows)
+    covered_ns = sum(overlaps)
+    summary = dict(timed_ns=timed_ns, covered_ns=covered_ns,
+                   sample_count=sum(bool(ns) for ns in overlaps), siblings={})
+    reasons = set()
+    if covered_ns != timed_ns:
+        reasons.add("timed_windows_uncovered")
+    for peer in record.get("siblings", []):
+        label = str(peer)
+        observed_ns = above_ns = consecutive = longest = 0
+        peak = None
+        busy_time = 0.0
+        previous_end = None
+        for sample, overlap in zip(telemetry, overlaps):
+            load = sample.get("sibling_busy_pct", {}).get(label)
+            if overlap and not unavailable_percent(load):
+                observed_ns += overlap
+                busy_time += overlap * load
+                peak = load if peak is None else max(peak, load)
+                if load > local_ceiling:
+                    above_ns += overlap
+                    consecutive = consecutive + 1 if sample["start_ns"] == previous_end else 1
+                    longest = max(longest, consecutive)
+                    previous_end = sample["end_ns"]
+                    continue
+            consecutive = 0
+        busy = busy_time / observed_ns if observed_ns == timed_ns else None
+        summary["siblings"][label] = dict(observed_ns=observed_ns, busy_pct=busy, peak_pct=peak,
+                                          above_ceiling_ns=above_ns, consecutive_samples=longest)
+        if observed_ns != covered_ns:
+            reasons.add("sibling_load_unavailable")
+        if busy is not None and busy > local_ceiling:
+            reasons.add("sibling_cpu_ceiling")
+        # Allow an isolated moderate spike only when timed cumulative load
+        # remains within the original ceiling.
+        if longest >= 2:
+            reasons.add("sibling_cpu_sustained")
+        if peak is not None and peak > 2 * local_ceiling:
+            reasons.add("sibling_cpu_severe")
+    return overlaps, summary, reasons
+
+
 def run_guarded(command, env, cpu, log_path, *, cpu_ceiling=CPU_CEILING, idle_wait=IDLE_WAIT,
-                sample_interval=SAMPLE_INTERVAL, local_ceiling=LOCAL_CEILING, timeout=None, cwd=None):
-    """Run one capture with a bounded idle gate and a whole-command CPU monitor."""
+                sample_interval=SAMPLE_INTERVAL, local_ceiling=LOCAL_CEILING, timeout=None, cwd=None,
+                whole_arm_sibling=False):
+    """Apply the host ceiling throughout and evaluate sibling load during timed work."""
     cpu = select_cpu(cpu)
+    window_setting = (os.environ if env is None else env).get(WINDOWS_ENV)
+    if whole_arm_sibling and window_setting is not None:
+        raise ValueError("whole-arm sibling scope requires an arm without batch windows")
+    assess_siblings = whole_arm_sibling or window_setting is not None
+    local_maximum = LOCAL_CEILING if assess_siblings else 100
     for name, value, lower, upper in (
-        ("CPU ceiling", cpu_ceiling, 0, CPU_CEILING), ("local CPU ceiling", local_ceiling, 0, 100),
+        ("CPU ceiling", cpu_ceiling, 0, CPU_CEILING), ("local CPU ceiling", local_ceiling, 0, local_maximum),
         ("idle wait", idle_wait, 0, math.inf), ("sample interval", sample_interval, 0, math.inf),
     ):
         if not math.isfinite(value) or not lower < value <= upper:
@@ -272,6 +428,11 @@ def run_guarded(command, env, cpu, log_path, *, cpu_ceiling=CPU_CEILING, idle_wa
                   elapsed_seconds=None, limits=dict(cpu_ceiling=cpu_ceiling, idle_wait=idle_wait,
                                                      sample_interval=sample_interval,
                                                      local_ceiling=local_ceiling, timeout=timeout))
+    if window_setting is not None:
+        record.update(timed_windows=[], timed_windows_count=0, timed_windows_sha256=None,
+                      sibling_interference=None)
+    if whole_arm_sibling:
+        record.update(whole_arm_sibling=True, sibling_interference=None)
     reasons = record["reasons"]
     with path.open("wb") as log:
         process = None
@@ -291,7 +452,14 @@ def run_guarded(command, env, cpu, log_path, *, cpu_ceiling=CPU_CEILING, idle_wa
             if not ready:
                 reasons.append("prelaunch_load")
                 return record
+            windows = None
+            if window_setting is not None:
+                if not window_setting:
+                    raise ValueError(f"empty {WINDOWS_ENV}")
+                windows = Path(cwd or ".") / window_setting
+                windows.touch(exist_ok=False)
             prior_ticks = cpu_ticks()
+            prior_ns = time.monotonic_ns()
             began = time.monotonic()
             with affinity(cpu):
                 process = subprocess.Popen(command, env=env, cwd=cwd, stdout=log,
@@ -308,21 +476,34 @@ def run_guarded(command, env, cpu, log_path, *, cpu_ceiling=CPU_CEILING, idle_wa
                     reasons.append("capture_exit")
                 elapsed = time.monotonic() - began
                 ticks = cpu_ticks()
+                now_ns = time.monotonic_ns()
                 # A short final interval can contain no ticks for a lane.
-                # Extend that observation once instead of ignoring the gap.
-                if process.returncode is not None and any(
-                        percent_busy(prior_ticks, ticks, f"cpu{lane}") is None
-                        for lane in (cpu, *siblings)):
-                    time.sleep(min(sample_interval, 0.05))
-                    ticks = cpu_ticks()
-                sample = load_sample(prior_ticks, ticks, cpu, siblings, elapsed)
+                # Extend only missing readings. Post-exit idle time must not
+                # dilute a measured sibling spike or lengthen its overlap.
+                if process.returncode is not None:
+                    host_load = percent_busy(prior_ticks, ticks, "cpu")
+                    missing = [f"cpu{lane}" for lane in (cpu, *siblings)
+                               if percent_busy(prior_ticks, ticks, f"cpu{lane}") is None]
+                    if missing and (host_load is None or host_load <= cpu_ceiling):
+                        time.sleep(min(sample_interval, 0.05))
+                        extended = cpu_ticks()
+                        for label in missing:
+                            if label in extended:
+                                ticks[label] = extended[label]
+                        extended_host = percent_busy(prior_ticks, extended, "cpu")
+                        if extended_host is not None and (host_load is None or extended_host > cpu_ceiling):
+                            ticks["cpu"] = extended["cpu"]
+                sample = dict(load_sample(prior_ticks, ticks, cpu, siblings, elapsed),
+                              start_ns=prior_ns, end_ns=now_ns)
+                if assess_siblings:
+                    sample["timed_overlap_ns"] = None
                 record["telemetry"].append(sample)
-                reasons.extend(load_reasons(sample, siblings, cpu_ceiling, local_ceiling))
+                reasons.extend(load_reasons(sample, () if assess_siblings else siblings, cpu_ceiling, local_ceiling))
                 if timeout is not None and elapsed >= timeout:
                     reasons.append("capture_timeout")
                 if reasons or process.returncode is not None:
                     break
-                prior_ticks = ticks
+                prior_ticks, prior_ns = ticks, now_ns
 
             record["elapsed_seconds"] = elapsed
             killed = kill_group(process)
@@ -334,6 +515,22 @@ def run_guarded(command, env, cpu, log_path, *, cpu_ceiling=CPU_CEILING, idle_wa
                 reasons.append("capture_exit")
             record["controls"]["after"] = measure_controls(cpu)
             reasons.extend(control_drift(record["controls"]["before"], record["controls"]["after"]))
+            if assess_siblings:
+                try:
+                    if windows is not None:
+                        read_timed_windows(windows, record)
+                    overlaps, summary, timing_reasons = timed_interference(record, local_ceiling)
+                    record["sibling_interference"] = summary
+                    for sample, overlap in zip(record["telemetry"], overlaps):
+                        sample["timed_overlap_ns"] = overlap
+                except ValueError as error:
+                    timing_reasons = {str(error)}
+                if timing_reasons.intersection({"timed_windows_missing", "timed_windows_invalid",
+                                                "timed_windows_uncovered", "timed_telemetry_invalid"}):
+                    # The sidecar cannot establish that suspicious readings were untimed.
+                    for sample in record["telemetry"]:
+                        timing_reasons.update(load_reasons(sample, siblings, cpu_ceiling, local_ceiling))
+                reasons.extend(sorted(timing_reasons.difference(reasons)))
         except (OSError, ValueError) as error:
             reasons.append("isolation_error")
             record["error"] = str(error)
@@ -346,14 +543,26 @@ def run_guarded(command, env, cpu, log_path, *, cpu_ceiling=CPU_CEILING, idle_wa
     return record
 
 
-def telemetry_median(record, key, *, positive=False, maximum=math.inf):
+def telemetry_median(record, key, *, overlaps=None, positive=False, maximum=math.inf):
     values = [sample.get(key) for sample in record.get("telemetry", [])]
     if any(value is not None and (type(value) not in (int, float) or
                                   not math.isfinite(value) or not 0 <= value <= maximum or
                                   (positive and value == 0)) for value in values):
         raise ValueError("invalid telemetry")
-    observed = [value for value in values if value is not None]
-    return median(observed) if observed else None
+    if overlaps is None:
+        observed = [value for value in values if value is not None]
+        return median(observed) if observed else None
+
+    observed = sorted((value, overlap) for value, overlap in zip(values, overlaps) if value is not None and overlap)
+    total = sum(weight for _, weight in observed)
+    elapsed = 0
+    for index, (value, weight) in enumerate(observed):
+        elapsed += weight
+        if 2 * elapsed > total:
+            return value
+        if 2 * elapsed == total:
+            return (value + observed[index + 1][0]) / 2
+    return None
 
 
 def pair_reasons(a, b):
@@ -374,18 +583,49 @@ def pair_reasons(a, b):
         reasons.update(f"pair_{reason}" for reason in control_drift(
             a.get("controls", {}).get(endpoint, {}), b.get("controls", {}).get(endpoint, {})))
     try:
-        for record in (a, b):
+        profiles = [("timed_windows" in record, record.get("whole_arm_sibling") is True) for record in (a, b)]
+        if profiles[0] != profiles[1]:
+            reasons.add("pair_sibling_scope_mismatch")
+        overlaps_by_arm = []
+        summaries = []
+        for record, profile in zip((a, b), profiles):
             limits = record.get("limits", {})
+            cpu_ceiling = limits.get("cpu_ceiling", CPU_CEILING)
+            local_ceiling = limits.get("local_ceiling", LOCAL_CEILING)
+            assess_siblings = any(profile)
+            local_maximum = LOCAL_CEILING if assess_siblings else 100
+            if not 0 < cpu_ceiling <= CPU_CEILING or not 0 < local_ceiling <= local_maximum:
+                raise ValueError("invalid telemetry limits")
+            siblings = record.get("siblings", [])
+            overlaps = summary = None
+            if assess_siblings:
+                try:
+                    overlaps, summary, timing_reasons = timed_interference(record, local_ceiling)
+                    reasons.update(timing_reasons)
+                except ValueError as error:
+                    reasons.add(str(error))
+            verified_windows = summary is not None and summary["covered_ns"] == summary["timed_ns"]
             for sample in record.get("telemetry", []):
-                reasons.update(load_reasons(sample, record.get("siblings", []),
-                                            limits.get("cpu_ceiling", CPU_CEILING),
-                                            limits.get("local_ceiling", LOCAL_CEILING)))
-        host_a, host_b = (telemetry_median(record, "host_busy_pct", maximum=100) for record in (a, b))
+                reasons.update(load_reasons(sample, () if verified_windows else siblings, cpu_ceiling, local_ceiling))
+            overlaps_by_arm.append(overlaps)
+            summaries.append(summary)
+
+        if all(summary is not None for summary in summaries):
+            left, right = (summary["siblings"] for summary in summaries)
+            drift_limit = min(record.get("limits", {}).get("local_ceiling", LOCAL_CEILING) for record in (a, b)) / 2
+            for label in left.keys() & right.keys():
+                busy_a, busy_b = left[label]["busy_pct"], right[label]["busy_pct"]
+                if busy_a is not None and busy_b is not None and abs(busy_a - busy_b) > drift_limit:
+                    reasons.add("pair_sibling_load_drift")
+
+        host_a, host_b = (telemetry_median(record, "host_busy_pct", overlaps=overlaps, maximum=100)
+                          for record, overlaps in zip((a, b), overlaps_by_arm))
         if host_a is None or host_b is None:
             reasons.add("pair_host_load_missing")
         elif abs(host_a - host_b) > HOST_LOAD_DRIFT:
             reasons.add("pair_host_load_drift")
-        freq_a, freq_b = (telemetry_median(record, "frequency_khz", positive=True) for record in (a, b))
+        freq_a, freq_b = (telemetry_median(record, "frequency_khz", overlaps=overlaps, positive=True)
+                          for record, overlaps in zip((a, b), overlaps_by_arm))
         if (freq_a is None) != (freq_b is None):
             reasons.add("pair_frequency_availability_mismatch")
         elif freq_a is not None and max(freq_a, freq_b) > min(freq_a, freq_b) * (1 + FREQUENCY_DRIFT):

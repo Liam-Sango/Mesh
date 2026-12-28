@@ -16,7 +16,13 @@ typedef struct {
     int status;
 } BenchSeries;
 
+typedef struct {
+    uint64_t start_ns, end_ns;
+} BenchWindow;
+
 uint64_t bench_time_ns(void);
+/* Publish completed measurement windows after the timed repetitions. */
+void bench_timing_windows(const BenchWindow windows[BENCH_TIMING_REPS]);
 double bench_timing_seconds(void);
 bool bench_timing_precise(void);
 size_t bench_timing_batch(size_t iterations, uint64_t elapsed_ns);

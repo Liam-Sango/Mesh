@@ -517,7 +517,7 @@ static Comparison verify_repetition(const Fixture *fixture, uint64_t *output_dig
     return comparison;
 }
 
-static uint64_t batch(const Fixture *fixture, size_t count)
+static uint64_t batch(const Fixture *fixture, size_t count, BenchWindow *window)
 {
     reset(fixture, unlimited, NULL);
     const uint64_t start = bench_time_ns();
@@ -533,6 +533,8 @@ static uint64_t batch(const Fixture *fixture, size_t count)
     check_cleanup(fixture, NULL);
     if (end < start)
         fail(fixture, "clock moved backwards");
+    if (window)
+        *window = (BenchWindow){start, end};
     return end - start;
 }
 
@@ -778,7 +780,7 @@ static bool observe(const Fixture *fixture, const char *variant, uint64_t *shape
     return false;
 }
 
-static bool requested(const char *pin)
+bool mesh_bench_pin_requested(const char *pin)
 {
     const char *list = getenv("MESH_BENCH_PINS");
     if (!list || !pin || !*pin)
@@ -996,7 +998,7 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     if (inputs && arity <= MESH_API_INPUTS)
         memcpy(operands, inputs, arity * sizeof *inputs);
     const MeshApiStatus status = mesh_call_specialist(ctx, pin, request, inputs, arity, policy, out);
-    if (status != MESH_OK || !requested(pin) || ctx->extensions)
+    if (status != MESH_OK || !mesh_bench_pin_requested(pin) || ctx->extensions)
         return status;
     if (ctx->execution->facade_work_v2) {
         const MeshWorkDiagnosticV2 d = mesh_context_work_diagnostic_v2(ctx);
@@ -1136,18 +1138,20 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
 
     size_t count = 1;
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     for (;;) {
-        const size_t next = bench_timing_batch(count, batch(&fixture, count));
+        const size_t next = bench_timing_batch(count, batch(&fixture, count, NULL));
         if (next == count)
             break;
         count = next;
     }
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
-        elapsed[i] = batch(&fixture, count);
-    const uint64_t throughput_one = batch(&fixture, 1);
+        elapsed[i] = batch(&fixture, count, &windows[i]);
+    bench_timing_windows(windows);
+    const uint64_t throughput_one = batch(&fixture, 1, NULL);
     const bool measure_throughput = throughput_one < UINT64_C(1000000);
-    const uint64_t throughput_four = measure_throughput ? batch(&fixture, 4) : 0;
-    const uint64_t throughput_sixteen = measure_throughput ? batch(&fixture, 16) : 0;
+    const uint64_t throughput_four = measure_throughput ? batch(&fixture, 4, NULL) : 0;
+    const uint64_t throughput_sixteen = measure_throughput ? batch(&fixture, 16, NULL) : 0;
 
     check_operands(&fixture);
     fputs("mesh_pin {\"pin\":", stdout);

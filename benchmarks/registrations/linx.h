@@ -298,7 +298,7 @@ static inline double lx_solve(const double *a, const double *b, size_t n, double
 }
 
 static inline uint64_t lx_batch(LxReference reference, const void *data, size_t task,
-                                size_t n, size_t iterations, const double *expected)
+                                size_t n, size_t iterations, const double *expected, BenchWindow *window)
 {
     double answer[LX_MAX_CELLS];
     lx_require(n <= LX_MAX_CELLS, "oversized reference answer");
@@ -309,6 +309,8 @@ static inline uint64_t lx_batch(LxReference reference, const void *data, size_t 
     }
     const uint64_t finish = bench_time_ns();
     lx_require(finish >= start && !memcmp(expected, answer, n * sizeof *answer), "unstable reference");
+    if (window)
+        *window = (BenchWindow){start, finish};
     return finish - start;
 }
 
@@ -318,15 +320,18 @@ static inline void lx_report(const LxRoute *route, size_t scale, const char *axi
                              const double *expected, size_t n)
 {
     uint64_t samples[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     size_t iterations = 1;
     for (;;) {
-        const size_t next = bench_timing_batch(iterations, lx_batch(reference, data, task, n, iterations, expected));
+        const size_t next = bench_timing_batch(iterations,
+                                               lx_batch(reference, data, task, n, iterations, expected, NULL));
         if (next == iterations)
             break;
         iterations = next;
     }
     for (size_t i = 0; i < LX_COUNT(samples); ++i)
-        samples[i] = lx_batch(reference, data, task, n, iterations, expected);
+        samples[i] = lx_batch(reference, data, task, n, iterations, expected, &windows[i]);
+    grid_timing_windows(route->pin, windows);
     GRID_CAPACITY(route->pin, lx_scales[scale], reference_bytes, {
         double result[LX_MAX_CELLS];
         reference(data, task, result);

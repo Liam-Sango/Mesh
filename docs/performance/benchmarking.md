@@ -108,3 +108,11 @@ checks host conditions and reports simultaneous intervals for the median
 slowdown across selected fixtures. Its diagnostic plan cannot establish
 preservation. Keep the raw reports, rejection logs, native controls and
 resource reviews with the final decision.
+
+For long campaigns, choose a group size before collecting data and retain
+the complete evidence directory. Repeat the qualification command with
+`--resume` (Make `RESUME=1`) to verify the checkpoint and continue. The
+sampling budget and statistical family apply across groups. The separate
+Linux `benchmark-interference` target measures the effect of activity on
+the sibling hardware thread using synthetic workloads. It leaves the
+qualification thresholds unchanged.

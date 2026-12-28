@@ -318,6 +318,7 @@ static void reference(const Route *route, const Fixture *f, const Scale *s, cons
     if (!conversion) values(f, q, route, expected, true);
     size_t batch = 1;
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     for (int rep = -1; rep < BENCH_TIMING_REPS;) {
         const uint64_t start = bench_time_ns();
         for (size_t i = 0; i < batch; ++i) {
@@ -329,7 +330,8 @@ static void reference(const Route *route, const Fixture *f, const Scale *s, cons
                 BENCH_KEEP(*actual);
             }
         }
-        const uint64_t duration = bench_time_ns() - start;
+        const uint64_t end = bench_time_ns();
+        const uint64_t duration = end - start;
         if (conversion)
             require(selected.label == target && selected.value == f->values[route->form],
                     "reference selected the wrong label");
@@ -343,12 +345,14 @@ static void reference(const Route *route, const Fixture *f, const Scale *s, cons
             }
         } else {
             elapsed[rep] = duration;
+            windows[rep] = (BenchWindow){start, end};
         }
         ++rep;
     }
     const size_t coefficients = route->form == CP ? f->rank * f->cp_offsets[D] : f->tt_offsets[D];
     const size_t extent = route->operation == SELECT ? s->components : route->operation == WRAP ?
         coefficients : sums_axis(route->operation) ? f->shape[q->removed] : q->count;
+    grid_timing_windows(route->pin, windows);
     const size_t bytes = conversion ? sizeof selected : q->count * sizeof *actual +
         D * sizeof(uint64_t) + (route->form == CP ? 0 : f->rank * sizeof(int64_t));
     GRID_CAPACITY(route->pin, s->name, bytes, {

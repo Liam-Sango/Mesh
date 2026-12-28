@@ -13,6 +13,7 @@
 enum { CLOCK_PROBES = 256, MAX_BATCH = 4096, TARGET_BATCH_NS = 50000 };
 
 static FILE *sample_file;
+static FILE *window_file;
 static const char *specialist;
 static size_t row, max_batch;
 static bool initialized, precise;
@@ -63,6 +64,40 @@ uint64_t bench_time_ns(void)
     if (ticks == (clock_t)-1) fail("clock failed");
     return (uint64_t)((long double)ticks * 1e9L / CLOCKS_PER_SEC);
 #endif
+}
+
+static void close_windows(void)
+{
+    if (fclose(window_file)) {
+        fputs("benchmark timing: could not write MESH_BENCH_WINDOWS\n", stderr);
+        fflush(stderr);
+        _Exit(2);
+    }
+}
+
+void bench_timing_windows(const BenchWindow windows[BENCH_TIMING_REPS])
+{
+    static bool initialized_windows;
+    if (!initialized_windows) {
+        initialized_windows = true;
+        const char *path = getenv("MESH_BENCH_WINDOWS");
+        if (path && *path) {
+#if defined(_WIN32) || !defined(CLOCK_MONOTONIC)
+            fail("MESH_BENCH_WINDOWS requires CLOCK_MONOTONIC");
+#endif
+            window_file = fopen(path, "a");
+            if (!window_file) fail("could not open MESH_BENCH_WINDOWS");
+            if (atexit(close_windows)) fail("could not register MESH_BENCH_WINDOWS cleanup");
+        }
+    }
+    if (!window_file) return;
+
+    for (size_t i = 0; i < BENCH_TIMING_REPS; ++i) {
+        const BenchWindow window = windows[i];
+        if (window.end_ns < window.start_ns) fail("clock moved backwards");
+        if (fprintf(window_file, "%" PRIu64 " %" PRIu64 "\n", window.start_ns, window.end_ns) < 0)
+            fail("could not write MESH_BENCH_WINDOWS");
+    }
 }
 
 static uint64_t clock_resolution(const char **name)

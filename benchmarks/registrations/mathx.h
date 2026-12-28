@@ -259,7 +259,7 @@ static inline void mathx_expect_vector(MeshContext *ctx, const MeshValue *result
 typedef void (*MathxReference)(const void *problem, void *answer);
 
 static inline uint64_t mathx_batch(MathxReference reference, const void *problem, const void *expected,
-                                    void *answer, size_t answer_bytes, size_t batch)
+                                    void *answer, size_t answer_bytes, size_t batch, BenchWindow *window)
 {
     const uint64_t start = bench_time_ns();
     for (size_t i = 0; i < batch; ++i) {
@@ -268,6 +268,8 @@ static inline uint64_t mathx_batch(MathxReference reference, const void *problem
     }
     const uint64_t finish = bench_time_ns();
     mathx_require(finish >= start && !memcmp(answer, expected, answer_bytes), "unstable reference computation");
+    if (window)
+        *window = (BenchWindow){start, finish};
     return finish - start;
 }
 
@@ -276,17 +278,19 @@ static inline void mathx_report(const MathxRoute *route, size_t scale, const cha
                                 size_t answer_bytes, size_t scratch_bytes)
 {
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     size_t batch = 1;
     for (;;) {
         const size_t next = bench_timing_batch(batch, mathx_batch(reference, problem, expected, answer,
-                                                                answer_bytes, batch));
+                                                                answer_bytes, batch, NULL));
         if (next == batch)
             break;
         batch = next;
     }
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
-        elapsed[i] = mathx_batch(reference, problem, expected, answer, answer_bytes, batch);
+        elapsed[i] = mathx_batch(reference, problem, expected, answer, answer_bytes, batch, &windows[i]);
 #ifdef GRID_CAPACITY
+    grid_timing_windows(route->pin, windows);
     GRID_CAPACITY(route->pin, mathx_scales[scale], answer_bytes + scratch_bytes,
                   reference(problem, answer); BENCH_KEEP(*(const unsigned char *)answer));
 #endif

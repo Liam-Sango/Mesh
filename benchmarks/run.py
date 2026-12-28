@@ -115,6 +115,8 @@ def main():
     parser.add_argument("--binary", type=Path, default=Path("build/make/benchmarks/mesh_benchmark"))
     parser.add_argument("--specialist", type=str.upper, metavar="ID")
     parser.add_argument("--operation", help="exact pin or operation in a measured pipeline")
+    parser.add_argument("--pins", action="extend", nargs="+", metavar="PIN",
+                        help="exact registration implementation IDs")
     parser.add_argument("--precise", action="store_true", help="calibrate batches before measuring")
     parser.add_argument("--timing-profile", choices=REGISTRATION_TIMING_PROFILES,
                         help="registration batch target (default: quick)")
@@ -130,6 +132,10 @@ def main():
         parser.error("--work-policy requires --registrations")
     if args.timing_profile and args.mode != "registrations":
         parser.error("--timing-profile requires --registrations")
+    if args.pins and args.mode != "registrations":
+        parser.error("--pins requires --registrations")
+    if args.pins and (args.specialist or args.operation):
+        parser.error("--pins cannot be combined with --specialist or --operation")
     if args.mode == "registrations":
         from registrations.report import run
         if args.specialist == "CORE":

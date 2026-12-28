@@ -169,23 +169,29 @@ static void reference(const Job *job, const char *scale, size_t n, const int64_t
             require(actual[x] == table[x] - MEAN, "inverse fails Laplacian identity");
     }
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     size_t batch = 1;
     for (int rep = -1; rep < BENCH_TIMING_REPS;) {
-        uint64_t start = bench_time_ns();
+        const uint64_t start = bench_time_ns();
         for (size_t k = 0; k < batch; ++k) {
             dense(job->action, n, table, actual);
             BENCH_KEEP(actual);
         }
-        const uint64_t delta = bench_time_ns() - start;
+        const uint64_t end = bench_time_ns();
+        const uint64_t delta = end - start;
         require(!memcmp(actual, expected, length * sizeof *actual), "unstable reference");
         const size_t next = bench_timing_batch(batch, delta);
         if (rep < 0 && next != batch) {
             batch = next;
             continue;
         }
-        if (rep >= 0) elapsed[rep] = delta;
+        if (rep >= 0) {
+            elapsed[rep] = delta;
+            windows[rep] = (BenchWindow){start, end};
+        }
         ++rep;
     }
+    grid_timing_windows(job->pin, windows);
     GRID_CAPACITY(job->pin, scale, length * sizeof *actual,
                   dense(job->action, n, table, actual); BENCH_KEEP(actual));
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"axes\",\"size\":%zu,"

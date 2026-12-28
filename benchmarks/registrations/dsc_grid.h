@@ -234,7 +234,7 @@ static inline uint64_t dsc_read_bits(MeshContext *ctx, const MeshValue *value, s
 typedef void (*DscReference)(const void *input, size_t operation, int64_t *answer);
 
 static inline uint64_t dsc_batch(DscReference run, const void *input, size_t operation, size_t batch,
-                                 const int64_t *expected, size_t count)
+                                 const int64_t *expected, size_t count, BenchWindow *window)
 {
     dsc_require(count <= DSC_MAX_ANSWER, "oversized timed result");
     int64_t answer[DSC_MAX_ANSWER];
@@ -245,6 +245,8 @@ static inline uint64_t dsc_batch(DscReference run, const void *input, size_t ope
     }
     const uint64_t end = bench_time_ns();
     dsc_require(end >= start && !memcmp(answer, expected, count * sizeof *answer), "unstable reference");
+    if (window)
+        *window = (BenchWindow){start, end};
     return end - start;
 }
 
@@ -253,15 +255,17 @@ static inline void dsc_report(const DscRoute *route, size_t scale, const char *a
                               const int64_t *expected, size_t count, size_t scratch_bytes)
 {
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     size_t batch = 1;
     for (;;) {
-        const size_t next = bench_timing_batch(batch, dsc_batch(run, input, operation, batch, expected, count));
+        const size_t next = bench_timing_batch(batch, dsc_batch(run, input, operation, batch, expected, count, NULL));
         if (next == batch)
             break;
         batch = next;
     }
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
-        elapsed[i] = dsc_batch(run, input, operation, batch, expected, count);
+        elapsed[i] = dsc_batch(run, input, operation, batch, expected, count, &windows[i]);
+    grid_timing_windows(route->pin, windows);
     GRID_CAPACITY(route->pin, dsc_scales[scale], scratch_bytes + count * sizeof *expected, {
         int64_t answer[DSC_MAX_ANSWER];
         run(input, operation, answer);

@@ -263,6 +263,7 @@ static void check_grid(MeshContext *ctx, MeshValue *out, const Grid *grid, const
 static void report(const Grid *grid, const Result *expected)
 {
     uint64_t elapsed[BENCH_TIMING_REPS];
+    BenchWindow windows[BENCH_TIMING_REPS];
     size_t batch = 1;
     for (int rep = -1; rep < BENCH_TIMING_REPS;) {
         Result result;
@@ -271,7 +272,8 @@ static void report(const Grid *grid, const Result *expected)
             reference(grid, &result);
             BENCH_KEEP(result);
         }
-        const uint64_t duration = bench_time_ns() - start;
+        const uint64_t end = bench_time_ns();
+        const uint64_t duration = end - start;
         require(result.size == expected->size && result.divisor == expected->divisor &&
                 !memcmp(result.value, expected->value, result.size * sizeof *result.value),
                 "unstable grid reference");
@@ -283,9 +285,11 @@ static void report(const Grid *grid, const Result *expected)
             }
         } else {
             elapsed[rep] = duration;
+            windows[rep] = (BenchWindow){start, end};
         }
         ++rep;
     }
+    grid_timing_windows(pin, windows);
     const size_t bytes = expected->size * sizeof *expected->value + sizeof expected->size +
         sizeof expected->divisor + (grid->function[0].tt ? 2 * grid->function[0].rank * sizeof(uint64_t) : 0);
     GRID_CAPACITY(pin, scale, bytes, {
