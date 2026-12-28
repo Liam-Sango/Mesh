@@ -1,0 +1,40 @@
+# Explicitly requested development target. No fixture executable is installed.
+set(pin_dir "${CMAKE_CURRENT_LIST_DIR}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${pin_dir}/sources.list")
+file(STRINGS "${pin_dir}/sources.list" pin_sources)
+file(GLOB extra_grids CONFIGURE_DEPENDS "${pin_dir}/*_grid.c")
+list(APPEND pin_sources "${pin_dir}/counts.c" "${pin_dir}/fields.c" ${extra_grids})
+add_library(mesh_pin_support OBJECT EXCLUDE_FROM_ALL "${pin_dir}/probe.c" benchmarks/harness/timing.c)
+target_link_libraries(mesh_pin_support PRIVATE Mesh::mesh)
+target_include_directories(mesh_pin_support PRIVATE include/internal benchmarks)
+add_custom_target(mesh_pin_benchmarks)
+foreach(source IN LISTS pin_sources)
+    get_filename_component(name "${source}" NAME_WE)
+    set(target "mesh_pin_${name}")
+    add_executable(${target} EXCLUDE_FROM_ALL "${source}")
+    target_include_directories(${target} PRIVATE benchmarks)
+    target_link_libraries(${target} PRIVATE mesh_pin_support Mesh::mesh)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /UNDEBUG "/FI${pin_dir}/probe.h")
+    else()
+        target_compile_options(${target} PRIVATE -UNDEBUG -include "${pin_dir}/probe.h")
+    endif()
+    if(name STREQUAL "corpus")
+        target_compile_definitions(${target} PRIVATE MESH_REFERENCE_RECEIPTS)
+        target_include_directories(${target} PRIVATE "${PROJECT_BINARY_DIR}")
+        if(NOT TARGET mesh_registry_examples_source)
+            add_custom_target(mesh_registry_examples_source DEPENDS "${registry_example_source}")
+        endif()
+        add_dependencies(${target} mesh_registry_examples_source)
+    endif()
+    add_dependencies(mesh_pin_benchmarks ${target})
+endforeach()
+
+add_custom_target(mesh_pin_checks
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/registration_benchmark_test.py"
+            "$<TARGET_FILE_DIR:mesh_pin_corpus>"
+    DEPENDS mesh_pin_benchmarks VERBATIM)
+
+# A shared build can change without relinking any fixture executable.
+file(GENERATE OUTPUT "$<TARGET_FILE_DIR:mesh_pin_corpus>/mesh_pin_link.txt"
+    CONTENT "$<IF:$<STREQUAL:$<TARGET_PROPERTY:mesh,TYPE>,SHARED_LIBRARY>,$<TARGET_FILE:mesh>,static>\n")

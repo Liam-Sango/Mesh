@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -228,6 +229,8 @@ def main():
     native = parser.add_mutually_exclusive_group()
     native.add_argument("--registry", type=Path, help="text from mesh_registry_dump")
     native.add_argument("--registry-dump", type=Path, help="compiled mesh_registry_dump executable")
+    parser.add_argument("--registration-report", type=Path,
+                        help="validate complete isolated benchmark evidence for every registration")
     parser.add_argument("--matrix", type=Path, help="registration oracle and guard matrix JSON")
     parser.add_argument("--report", type=Path, help="complete quick/full report JSON, or a family report")
     try:
@@ -239,12 +242,22 @@ def main():
             verify_registry(subprocess.check_output([args.registry_dump.resolve()], text=True), routes)
         if args.matrix:
             verify_contract_evidence(read_json(args.matrix), routes)
+        if args.registration_report:
+            sys.path.insert(0, str(HERE.parent))
+            from registrations.report import validate
+            measurements = read_json(args.registration_report)
+            require(measurements["selection"] == {"owner": None, "operation": None},
+                    "expected all registrations without a selection")
+            summary = validate(measurements)
+            print(f'Isolated calls verified for {len(routes)} pins, {summary["observations"]} observations, '
+                  f'{summary["references"]} timed reference cases')
         if args.report:
             verify_report(read_json(args.report), families)
-    except (OSError, subprocess.CalledProcessError, KeyError, TypeError, ValueError) as error:
+    except (OSError, subprocess.CalledProcessError, AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
         parser.error(str(error))
     counts = Counter(row["coverage"] for row in routes)
     print(f"Validated {len(routes)} registrations across {len(families)} benchmark families and core")
+    print("Family grid roles (quick/full only)")
     for role in ALL_COVERAGE:
         print(f"  {role} {counts[role]}")
 

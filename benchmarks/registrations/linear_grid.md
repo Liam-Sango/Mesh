@@ -1,0 +1,7 @@
+# Exact vector and matrix registration grid
+
+The twelve pins cover core vector entry, sum and contraction, five low-rank operations, and four CSR operations. Each pin runs with `small`, `medium` and `large` variants. Vector lengths are 7, 15 and 27. Matrix orders are 4, 9 and 18. The low-rank factors have ranks 2, 3 and 5. CSR half-bandwidths are 1, 2 and 3. Operands contain deterministic signed entries. The core contraction imports integer entries in the rational domain. All remaining operands use the integer domain.
+
+A conventional signed 64-bit dense calculation supplies the exact mathematical result for these bounded fixtures. The reference calculation starts with decoded dense arrays. Creating the arrays from low-rank factors or CSR storage is outside the timer, as are Mesh input import and result checking. The reference produces the entire output and reports seven raw duration and iteration pairs under `mesh_reference`. Its `pin` and `scale` identify the native observation with the corresponding `pin` and `variant`.
+
+Scalar results are read as exact integers. Vector results are exported and checked entry by entry with their coordinate IDs. Matrix results are applied to every standard basis vector and the full matrix is checked column by column against the independent dense calculation. The basis applications are outside both timers. The grid reports the matrix rank or the actual input nonzero counts where applicable.

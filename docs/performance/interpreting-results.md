@@ -2,6 +2,21 @@
 
 A `mesh.benchmark.v1` report groups measurements under `specialists`. Read one case before comparing summary columns. The table ranges span different input sizes and seeds. The maximum peak in one column may come from a different row than the slowest time in another.
 
+## Read an isolated registration capture
+
+Start with `analysis.profiles` for work ranges and fixed-budget outcomes,
+then inspect the matching entry under `registrations` for inputs, result
+format, verification scope and raw batches. The timing includes result
+disposal on prepared operands. The byte limit applies above baseline
+residency. Result storage and bytes emitted through the API measure different
+costs. Use a workflow capture to include preparation and reuse.
+
+All 394 registrations have individual timings. Only 109 have three explicit
+input scales with separately timed conventional references. Check the
+reference scope for shortcuts and conversion costs. The fixed caps apply to
+Mesh alone in this mode. Repetition throughput on fixed operands cannot
+establish growth with problem size or equal-budget advantage.
+
 ## Inspect one case
 
 After [running S20](benchmarking.md), inspect the dimensions, rank and methods together.

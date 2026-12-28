@@ -1,0 +1,41 @@
+# Separate executables preserve the oracle programs' static data and assertions.
+PIN_DIR := $(BUILD_DIR)/benchmarks
+PIN_SOURCES := $(shell cat benchmarks/registrations/sources.list) $(wildcard benchmarks/registrations/*_grid.c) benchmarks/registrations/counts.c benchmarks/registrations/fields.c
+PIN_NAMES := $(basename $(notdir $(PIN_SOURCES)))
+PIN_PROGRAMS := $(addprefix $(PIN_DIR)/mesh_pin_,$(PIN_NAMES))
+PIN_PROBE := $(OBJ_DIR)/benchmarks/registrations/probe.o
+PIN_SUPPORT := $(PIN_PROBE) $(OBJ_DIR)/benchmarks/harness/timing.o
+PIN_GENERATED := $(PIN_DIR)/mesh_registry_examples.c
+PIN_OBJECTS := $(addprefix $(OBJ_DIR)/pin-fixtures/,$(addsuffix .o,$(PIN_NAMES)))
+PIN_FILES := $(PIN_OBJECTS) $(PIN_OBJECTS:.o=.d) $(PIN_PROGRAMS) $(PIN_PROBE) $(PIN_GENERATED) $(PIN_PROBE:.o=.d)
+$(PIN_PROBE): CPPFLAGS += -Iinclude/internal -Ibenchmarks
+$(PIN_GENERATED): tools/mesh_registry_docs.py tools/mesh_request_schemas.py tools/specialists.json tools/mesh_inventory.py $(wildcard include/mesh/formats/*.h)
+	@mkdir -p $(@D)
+	python3 tools/mesh_registry_docs.py --examples-c $@
+$(OBJ_DIR)/pin-fixtures/corpus.o: CPPFLAGS += -DMESH_REFERENCE_RECEIPTS
+$(OBJ_DIR)/pin-fixtures/corpus.o: $(PIN_GENERATED)
+
+define pin_fixture
+$(OBJ_DIR)/pin-fixtures/$(basename $(notdir $(1))).o: $(1) benchmarks/registrations/probe.h
+	@mkdir -p $$(@D)
+	$$(CC) $$(CPPFLAGS) -Iinclude -Ibenchmarks -I$$(PIN_DIR) $$(CFLAGS) -UNDEBUG $$(FPFLAGS) -include benchmarks/registrations/probe.h -MMD -MP -c $(1) -o $$@
+endef
+$(foreach src,$(PIN_SOURCES),$(eval $(call pin_fixture,$(src))))
+$(PIN_PROGRAMS): $(PIN_DIR)/mesh_pin_%: $(OBJ_DIR)/pin-fixtures/%.o $(PIN_SUPPORT) $(LIBRARY)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
+-include $(PIN_OBJECTS:.o=.d) $(PIN_PROBE:.o=.d)
+
+.PHONY: benchmark-pin-build benchmark-registrations
+benchmark-pin-build: $(PIN_PROGRAMS)
+	@echo static > "$(PIN_DIR)/mesh_pin_link.txt"
+PIN_FILES += $(PIN_DIR)/mesh_pin_link.txt
+benchmark-registrations: benchmark-pin-build
+	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --registrations $(BENCH_FILTERS) $(BENCH_FLAGS) $(BENCH_CAPS)
+
+.PHONY: benchmark-registration-test benchmark-registration-regression
+benchmark-registration-test: benchmark-pin-build
+	python3 tests/integration/registration_benchmark_test.py "$(PIN_DIR)"
+
+benchmark-registration-regression:
+	python3 benchmarks/registrations/compare_pins.py --baseline $(BASELINE) --candidate $(CANDIDATE) $(if $(JSON),--json "$(JSON)")

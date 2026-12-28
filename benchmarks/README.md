@@ -23,6 +23,7 @@ with an error before writing results. Run on an idle host for timing studies.
 
 | Question | Make target | JSON evidence |
 | --- | --- | --- |
+| What does a specific implementation cost on prepared inputs? | [`benchmark-registrations`](registrations/README.md) | All 394 pins, isolated timings, allocation and admission probes |
 | Did the fixture and both controls give the expected answer? | `benchmark-quick`, `benchmark-full` | Cases, routes, resource ceilings and boundary checks |
 | Which fixture exercises an implementation? | `benchmark-specialist SPECIALIST=S16 OPERATION=S16.grouped.sum.v1` | Selected case indices and full family evidence |
 | What still completes under one fixed budget? | `benchmark-capacity WORK_CAP=10000 BYTE_CAP=8192` | Observed sizes, statuses and refusal stages |
@@ -44,7 +45,10 @@ reporting and failure paths.
 
 All 100 specialist families are present. The [registration audit](inventory/README.md)
 distinguishes measured kernels, parts of a pipeline, supporting operations,
-contract checks and unmeasured work. Exact pin or operation filters identify
+contract checks and gaps in quick/full workloads. For any of the 394
+registrations, use the [isolated suite](registrations/README.md) to time
+the call itself. Six additional grids compare 109 registrations with
+independently timed references at three sizes. In quick/full mode, exact pin or operation filters identify
 matching pipelines. An operation selection keeps its complete family alongside
 `selection.rows` for verification. A pipeline measurement cannot isolate the
 time spent in an individual call. An operation without a measured pipeline

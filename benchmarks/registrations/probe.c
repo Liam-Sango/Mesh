@@ -1,0 +1,750 @@
+#define MESH_BENCH_PROBE_IMPLEMENTATION
+#include "probe.h"
+#include "../harness/timing.h"
+#include "api/value.h"
+#include "core/execution.h"
+#include "specialists/discrete/inference.h"
+
+#include <errno.h>
+#include <fenv.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { MAX_SHAPES = 16, SHAPES_PER_DOMAIN = 4, RESERVED_DOMAIN_SHAPES = 4, MAX_PINS = 512 };
+
+typedef struct {
+    size_t calls, outstanding;
+} Allocations;
+
+typedef struct {
+    MeshContext *ctx;
+    const char *pin;
+    const MeshRequest *request;
+    const MeshValue *const *inputs;
+    size_t arity;
+    const MeshPolicy *policy;
+    MeshValue *expected;
+    MeshContext original;
+    MeshExecution execution;
+    size_t references[MESH_API_INPUTS];
+    size_t expected_references;
+} Fixture;
+
+typedef struct {
+    size_t work, live, output;
+} Caps;
+
+typedef struct {
+    MeshApiStatus status;
+    MeshAccounting usage;
+    size_t allocations;
+    Caps caps;
+} Trial;
+
+typedef struct {
+    uint64_t pin;
+    uint64_t shape[MAX_SHAPES], domains[MAX_SHAPES];
+    size_t count;
+} Seen;
+
+static Seen observations[MAX_PINS];
+static const Caps unlimited = { SIZE_MAX, SIZE_MAX, SIZE_MAX };
+
+static void fail(const Fixture *fixture, const char *why)
+{
+    fprintf(stderr, "mesh_pin probe failed for %s (%s)\n", fixture->pin, why);
+    exit(2);
+}
+
+/* Timed calls use the same system allocator without counting callbacks.
+ * Neither path touches a fixture's custom allocator (possibly a fault injector). */
+static void *system_allocate(void *user, size_t size)
+{
+    (void)user;
+    return malloc(size);
+}
+
+static void *system_reallocate(void *user, void *memory, size_t size)
+{
+    (void)user;
+    return realloc(memory, size);
+}
+
+static void system_free(void *user, void *memory)
+{
+    (void)user;
+    free(memory);
+}
+
+static void *count_allocate(void *user, size_t size)
+{
+    Allocations *allocations = user;
+    ++allocations->calls;
+    void *memory = malloc(size ? size : 1);
+    if (memory)
+        ++allocations->outstanding;
+    return memory;
+}
+
+static void count_free(void *user, void *memory)
+{
+    Allocations *allocations = user;
+    if (memory) {
+        if (!allocations->outstanding)
+            abort();
+        --allocations->outstanding;
+    }
+    free(memory);
+}
+
+static void *count_reallocate(void *user, void *memory, size_t size)
+{
+    if (!memory)
+        return count_allocate(user, size);
+    if (!size) {
+        count_free(user, memory);
+        return NULL;
+    }
+    Allocations *allocations = user;
+    ++allocations->calls;
+    return realloc(memory, size);
+}
+
+static void reset_usage(const Fixture *fixture)
+{
+    MeshContext *ctx = fixture->ctx;
+    ctx->emitted_bytes = 0;
+    ctx->execution->usage.work = 0;
+    ctx->execution->usage.peak_bytes = fixture->execution.usage.live_bytes;
+}
+
+static void reset(const Fixture *fixture, Caps caps, Allocations *allocations)
+{
+    MeshContext *ctx = fixture->ctx;
+    if (allocations) {
+        *allocations = (Allocations){0};
+        ctx->config.allocator = (MeshAllocator){allocations, count_allocate, count_reallocate, count_free};
+    } else {
+        ctx->config.allocator = (MeshAllocator){NULL, system_allocate, system_reallocate, system_free};
+    }
+    ctx->config.budget.work_units = caps.work;
+    ctx->config.budget.live_bytes = caps.live;
+    ctx->config.budget.output_bytes = caps.output;
+    ctx->execution->limits = (MeshLimits){caps.work, caps.live};
+    reset_usage(fixture);
+}
+
+static void check_cleanup(const Fixture *fixture, const Allocations *allocations)
+{
+    const MeshContext *ctx = fixture->ctx;
+    if (ctx->handles != fixture->original.handles || ctx->generation != fixture->original.generation ||
+        ctx->execution->usage.live_bytes != fixture->execution.usage.live_bytes ||
+        ctx->execution->work_reserved || (allocations && allocations->outstanding) ||
+        fixture->expected->references != fixture->expected_references)
+        fail(fixture, "context or result ownership after cleanup");
+    for (size_t i = 0; i < fixture->arity; ++i)
+        if (fixture->inputs[i]->references != fixture->references[i])
+            fail(fixture, "input ownership after cleanup");
+    /* The counting allocator's user data is local to the caller. */
+    fixture->ctx->config.allocator = fixture->original.config.allocator;
+}
+
+static MeshApiStatus invoke(const Fixture *fixture, MeshValue **result)
+{
+    return mesh_call_specialist(fixture->ctx, fixture->pin, fixture->request, fixture->inputs,
+                                fixture->arity, fixture->policy, result);
+}
+
+static bool same_info(const MeshValueInfo *a, const MeshValueInfo *b)
+{
+    return a->domain == b->domain && a->guarantee == b->guarantee && !strcmp(a->format_id, b->format_id) &&
+           !strcmp(a->semantic_kind, b->semantic_kind) && a->stored_bytes == b->stored_bytes &&
+           a->logical_axis_count == b->logical_axis_count && a->coefficient_bits_upper == b->coefficient_bits_upper &&
+           a->terms_upper == b->terms_upper && a->rank_upper == b->rank_upper &&
+           a->context_bits_upper == b->context_bits_upper && a->bounds_known == b->bounds_known &&
+           a->logical_axis_count_known == b->logical_axis_count_known;
+}
+
+static bool same_metadata(const MeshMetadata *a, const MeshMetadata *b)
+{
+    if (!same_info(&a->info, &b->info) || a->kind != b->kind || a->unit_mass != b->unit_mass ||
+        a->normalized_enclosure != b->normalized_enclosure || a->integer_entries != b->integer_entries ||
+        a->axis.id_base != b->axis.id_base || a->axis.count != b->axis.count || a->axis.arity != b->axis.arity ||
+        a->axis_count_high != b->axis_count_high || a->exponent_upper != b->exponent_upper ||
+        a->group_count != b->group_count || a->retained_bytes != b->retained_bytes ||
+        a->factor_table_bits_upper != b->factor_table_bits_upper)
+        return false;
+    if (mesh_inference_kind(a->kind))
+        return a->inference == b->inference;
+    if (a->kind == MESH_KIND_SCHUR) {
+        if (a->schur.boundary != b->schur.boundary || a->schur.blocks != b->schur.blocks ||
+            a->schur.dimension != b->schur.dimension)
+            return false;
+        for (size_t i = 0; i < a->schur.blocks; ++i)
+            if (a->schur.sizes[i] != b->schur.sizes[i])
+                return false;
+        return true;
+    }
+    return !memcmp(a->layout, b->layout, sizeof a->layout);
+}
+
+static Trial replay(const Fixture *fixture, Caps caps)
+{
+    Allocations allocations;
+    reset(fixture, caps, &allocations);
+    MeshValue *result = fixture->expected;
+    const MeshApiStatus status = invoke(fixture, &result);
+    const Trial trial = {status, mesh_context_usage(fixture->ctx), allocations.calls, caps};
+    if (mesh_context_diagnostic(fixture->ctx).code != status || trial.usage.charged_work > caps.work ||
+        trial.usage.peak_bytes > caps.live || trial.usage.emitted_bytes > caps.output)
+        fail(fixture, "trial diagnostics or limits");
+    if (status == MESH_OK) {
+        if (!result || !same_metadata(&fixture->expected->meta, &result->meta))
+            fail(fixture, "trial result metadata");
+        mesh_value_release(result);
+    } else if (result != fixture->expected) {
+        fail(fixture, "refusal published a value");
+    }
+    check_cleanup(fixture, &allocations);
+    return trial;
+}
+
+typedef struct {
+    size_t canonical, dense, numeric_vector, unsigned_vector, identity, metadata;
+} Comparison;
+
+static bool same_integer(const MeshInteger *a, const MeshInteger *b)
+{
+    return a->sign == b->sign && a->size == b->size &&
+           (!a->size || !memcmp(a->heap ? a->heap : a->small, b->heap ? b->heap : b->small,
+                                a->size * sizeof *a->small));
+}
+
+static bool same_number(MeshDomain domain, const MeshNum *a, const MeshNum *b)
+{
+    if (domain == MESH_DOMAIN_INTERVAL)
+        return a->interval.lower == b->interval.lower && a->interval.upper == b->interval.upper;
+    return a->positive_infinity == b->positive_infinity &&
+           (a->positive_infinity ||
+            (same_integer(&a->numerator, &b->numerator) && same_integer(&a->denominator, &b->denominator)));
+}
+
+static void reset_verification_budget(MeshContext *ctx)
+{
+    const size_t live = ctx->execution->usage.live_bytes;
+    const size_t extra = 16 * (size_t)1024 * 1024;
+    const size_t live_limit = live > SIZE_MAX - extra ? SIZE_MAX : live + extra;
+    ctx->config.budget.work_units = 10000000;
+    ctx->config.budget.live_bytes = live_limit;
+    ctx->config.budget.output_bytes = extra;
+    ctx->execution->limits = (MeshLimits){ctx->config.budget.work_units, live_limit};
+    ctx->execution->usage.work = 0;
+    ctx->emitted_bytes = 0;
+}
+
+static void compare_value(const Fixture *fixture, const MeshValue *expected, const MeshValue *actual,
+                          Comparison *comparison)
+{
+    if (!same_metadata(&expected->meta, &actual->meta))
+        fail(fixture, "verification result metadata");
+    if (expected == actual) {
+        ++comparison->identity;
+        return;
+    }
+    if (expected->meta.kind == MESH_KIND_TUPLE) {
+        const size_t count = expected->data.tuple.count;
+        if (count != actual->data.tuple.count)
+            fail(fixture, "verification tuple length");
+        for (size_t i = 0; i < count; ++i)
+            compare_value(fixture, expected->data.tuple.items[i], actual->data.tuple.items[i], comparison);
+        return;
+    }
+    if (expected->meta.kind == MESH_KIND_NUM_VECTOR) {
+        /* src/core/vector.c stores all IDs first, then all numeric cells.
+         * Its private view helper is unavailable to shared-library clients. */
+        const size_t count = expected->meta.layout[MESH_VECTOR_LENGTH];
+        const size_t stride = sizeof(uint64_t) + sizeof(MeshNum);
+        const uint64_t *a_ids = expected->data.native.payload;
+        const uint64_t *b_ids = actual->data.native.payload;
+        /* mesh_native_new allocates one backing byte for an empty array. */
+        if (count > SIZE_MAX / stride || expected->data.native.bytes != (count ? count * stride : 1) ||
+            actual->data.native.bytes != expected->data.native.bytes || !a_ids || !b_ids)
+            fail(fixture, "verification numeric vector size");
+        const MeshNum *a = count ? (const MeshNum *)(const void *)(a_ids + count) : NULL;
+        const MeshNum *b = count ? (const MeshNum *)(const void *)(b_ids + count) : NULL;
+        for (size_t i = 0; i < count; ++i)
+            if (a_ids[i] != b_ids[i] || !same_number(expected->meta.info.domain, &a[i], &b[i]))
+                fail(fixture, "verification numeric vector entry");
+        ++comparison->numeric_vector;
+        return;
+    }
+    if (expected->meta.kind == MESH_KIND_U64_VECTOR) {
+        const size_t bytes = expected->data.native.bytes;
+        if (bytes != actual->data.native.bytes ||
+            (bytes && memcmp(expected->data.native.payload, actual->data.native.payload, bytes)))
+            fail(fixture, "verification unsigned vector entry");
+        ++comparison->unsigned_vector;
+        return;
+    }
+    const char *targets[] = {"text/canonical", "array/row-major-i64"};
+    for (size_t i = 0; i < sizeof targets / sizeof *targets; ++i) {
+        MeshBlob a = {0}, b = {0};
+        MeshContext *ctx = fixture->ctx;
+        reset_verification_budget(ctx);
+        const MeshApiStatus first = mesh_value_export(ctx, expected, targets[i], NULL, 0, &a);
+        if (first != MESH_OK)
+            continue;
+        reset_verification_budget(ctx);
+        const MeshApiStatus second = mesh_value_export(ctx, actual, targets[i], NULL, 0, &b);
+        const bool equal = second == MESH_OK && a.size == b.size && (!a.size || !memcmp(a.data, b.data, a.size));
+        mesh_blob_release(ctx, &b);
+        mesh_blob_release(ctx, &a);
+        if (!equal)
+            fail(fixture, "verification output bytes");
+        if (i == 0)
+            ++comparison->canonical;
+        else
+            ++comparison->dense;
+        return;
+    }
+    ++comparison->metadata;
+}
+
+static Comparison verify_repetition(const Fixture *fixture)
+{
+    Allocations allocations;
+    reset(fixture, unlimited, &allocations);
+    MeshValue *result = NULL;
+    if (invoke(fixture, &result) != MESH_OK || !result)
+        fail(fixture, "verification call failed");
+
+    Comparison comparison = {0};
+    compare_value(fixture, fixture->expected, result, &comparison);
+    mesh_value_release(result);
+    check_cleanup(fixture, &allocations);
+    return comparison;
+}
+
+static uint64_t batch(const Fixture *fixture, size_t count)
+{
+    reset(fixture, unlimited, NULL);
+    const uint64_t start = bench_time_ns();
+    for (size_t i = 0; i < count; ++i) {
+        reset_usage(fixture);
+        MeshValue *result = NULL;
+        if (invoke(fixture, &result) != MESH_OK || !result)
+            fail(fixture, "timed operation failed");
+        BENCH_KEEP(result);
+        mesh_value_release(result);
+    }
+    const uint64_t end = bench_time_ns();
+    check_cleanup(fixture, NULL);
+    if (end < start)
+        fail(fixture, "clock moved backwards");
+    return end - start;
+}
+
+static Trial cap_trial(const Fixture *fixture, bool work, size_t limit)
+{
+    Caps caps = unlimited;
+    if (work)
+        caps.work = limit;
+    else
+        caps.live = limit;
+    const Trial trial = replay(fixture, caps);
+    if (trial.status != MESH_OK && trial.status != MESH_BUDGET)
+        fail(fixture, "unexpected boundary status");
+    return trial;
+}
+
+static void boundary(const Fixture *fixture, bool work, size_t estimate, Trial *admit, Trial *refuse)
+{
+    const size_t floor = work ? 0 : fixture->execution.usage.live_bytes;
+    *admit = cap_trial(fixture, work, estimate);
+    size_t high = estimate;
+    while (admit->status != MESH_OK && high < SIZE_MAX) {
+        const size_t width = high - floor;
+        high = width >= SIZE_MAX - high ? SIZE_MAX : high + (width ? width : 1);
+        *admit = cap_trial(fixture, work, high);
+    }
+    if (admit->status != MESH_OK || high == floor)
+        fail(fixture, "missing boundary admission");
+    *refuse = cap_trial(fixture, work, high - 1);
+    if (refuse->status == MESH_BUDGET)
+        return;
+    *refuse = cap_trial(fixture, work, floor);
+    if (refuse->status != MESH_BUDGET)
+        fail(fixture, "missing boundary refusal");
+
+    size_t low = floor;
+    while (high - low > 1) {
+        const size_t middle = low + (high - low) / 2;
+        const Trial trial = cap_trial(fixture, work, middle);
+        if (trial.status == MESH_OK) {
+            high = middle;
+            *admit = trial;
+        } else {
+            low = middle;
+            *refuse = trial;
+        }
+    }
+}
+
+static uint64_t hash_number(uint64_t hash, uint64_t value)
+{
+    for (unsigned i = 0; i < 8; ++i) {
+        hash ^= value & UINT64_C(255);
+        hash *= UINT64_C(1099511628211);
+        value >>= 8;
+    }
+    return hash;
+}
+
+static uint64_t hash_text(uint64_t hash, const char *text)
+{
+    if (text)
+        for (; *text; ++text) {
+            hash ^= (unsigned char)*text;
+            hash *= UINT64_C(1099511628211);
+        }
+    return hash_number(hash, text != NULL);
+}
+
+static uint64_t hash_numbers(uint64_t hash, const size_t *values, size_t count)
+{
+    for (size_t i = 0; i < count; ++i)
+        hash = hash_number(hash, values[i]);
+    return hash;
+}
+
+static uint64_t hash_metadata(uint64_t hash, const MeshMetadata *metadata)
+{
+    const MeshValueInfo *info = &metadata->info;
+    hash = hash_text(hash_text(hash, info->format_id), info->semantic_kind);
+    const size_t shape[] = {
+        metadata->kind, info->domain, info->guarantee,
+        info->coefficient_bits_upper, info->terms_upper, info->rank_upper,
+        info->context_bits_upper, info->bounds_known, info->logical_axis_count_known,
+        metadata->group_count, metadata->factor_table_bits_upper,
+        metadata->unit_mass, metadata->normalized_enclosure, metadata->integer_entries,
+    };
+    hash = hash_numbers(hash, shape, sizeof shape / sizeof *shape);
+    hash = hash_number(hash, info->logical_axis_count);
+    hash = hash_number(hash, metadata->axis.id_base);
+    hash = hash_number(hash, metadata->axis.count);
+    hash = hash_number(hash, metadata->axis.arity);
+    hash = hash_number(hash, metadata->axis_count_high);
+    hash = hash_number(hash, metadata->exponent_upper);
+    if (metadata->kind == MESH_KIND_SCHUR) {
+        const size_t dimensions[] = {metadata->schur.boundary, metadata->schur.blocks, metadata->schur.dimension};
+        hash = hash_numbers(hash, dimensions, sizeof dimensions / sizeof *dimensions);
+        return hash_numbers(hash, metadata->schur.sizes, metadata->schur.blocks);
+    }
+    if (mesh_inference_kind(metadata->kind)) {
+        const Inference *model = metadata->inference;
+        const size_t dimensions[] = {
+            model->n, model->bags, model->factors, model->cuts, model->cells, model->edges, model->width,
+            model->bits, model->cases, model->visits, model->max_degree, model->validation,
+        };
+        hash = hash_numbers(hash, dimensions, sizeof dimensions / sizeof *dimensions);
+        hash = hash_numbers(hash, model->arity, model->n);
+        for (size_t i = 0; i < model->bags; ++i) {
+            hash = hash_number(hash, model->bag[i].cells);
+            hash = hash_number(hash, model->bag[i].shared);
+        }
+        return hash;
+    }
+    return hash_numbers(hash, metadata->layout, sizeof metadata->layout / sizeof *metadata->layout);
+}
+
+static uint64_t hash_float(uint64_t hash, double value)
+{
+    char number[64];
+    snprintf(number, sizeof number, "%a", value);
+    return hash_text(hash, number);
+}
+
+static uint64_t hash_policy(uint64_t hash, const MeshPolicy *policy)
+{
+    const MeshPolicy defaults = mesh_policy_default();
+    if (!policy)
+        policy = &defaults;
+    const size_t flags[] = {
+        policy->precision, policy->compact_only, policy->allow_dense, policy->prefer_memory,
+        policy->use_abs_tolerance, policy->use_rel_tolerance, policy->disable_fusion,
+    };
+    hash = hash_numbers(hash, flags, sizeof flags / sizeof *flags);
+    if (policy->use_abs_tolerance)
+        hash = hash_float(hash, policy->abs_tolerance);
+    if (policy->use_rel_tolerance)
+        hash = hash_float(hash, policy->rel_tolerance);
+    return hash_text(hash, policy->result_format);
+}
+
+static uint64_t hash_attr(uint64_t hash, const MeshAttr *attr)
+{
+    hash = hash_number(hash_text(hash, attr->key), attr->kind);
+    switch (attr->kind) {
+    case MESH_ATTR_U64: return hash_number(hash, attr->as.u64);
+    case MESH_ATTR_I64: return hash_number(hash, (uint64_t)attr->as.i64);
+    case MESH_ATTR_BOOL: return hash_number(hash, attr->as.boolean);
+    case MESH_ATTR_F64: return hash_float(hash, attr->as.f64);
+    case MESH_ATTR_STRING: return hash_text(hash, attr->as.string);
+    case MESH_ATTR_U64_LIST:
+        hash = hash_number(hash, attr->as.u64_list.length);
+        for (size_t i = 0; i < attr->as.u64_list.length; ++i)
+            hash = hash_number(hash, attr->as.u64_list.data[i]);
+        return hash;
+    }
+    return hash;
+}
+
+static const char *active_variant;
+
+void mesh_bench_variant(const char *label)
+{
+    active_variant = label;
+}
+
+static bool observe(const Fixture *fixture, const char *variant, uint64_t *shape, uint64_t *attribute_shape)
+{
+    const uint64_t seed = UINT64_C(14695981039346656037);
+    const uint64_t pin = hash_text(seed, fixture->pin);
+    uint64_t attrs = hash_number(seed, fixture->request->attr_count);
+    for (size_t i = 0; i < fixture->request->attr_count; ++i)
+        attrs = hash_attr(attrs, &fixture->request->attrs[i]);
+    *attribute_shape = attrs;
+    *shape = hash_number(hash_text(hash_text(pin, variant), fixture->request->operation_id), attrs);
+    *shape = hash_policy(*shape, fixture->policy);
+    uint64_t domains = hash_number(seed, fixture->expected->meta.info.domain);
+    *shape = hash_metadata(hash_number(*shape, fixture->arity), &fixture->expected->meta);
+    for (size_t i = 0; i < fixture->arity; ++i) {
+        const MeshMetadata *operand = &fixture->inputs[i]->meta;
+        domains = hash_number(domains, operand->info.domain);
+        *shape = hash_metadata(*shape, operand);
+    }
+    for (size_t i = 0; i < MAX_PINS; ++i) {
+        Seen *seen = &observations[i];
+        if (seen->count && seen->pin != pin)
+            continue;
+        if (seen->count == MAX_SHAPES)
+            return false;
+        size_t domain_shapes = 0;
+        for (size_t j = 0; j < seen->count; ++j) {
+            if (seen->shape[j] == *shape)
+                return false;
+            if (seen->domains[j] == domains)
+                ++domain_shapes;
+        }
+        if (domain_shapes && seen->count >= MAX_SHAPES - RESERVED_DOMAIN_SHAPES)
+            return false;
+        if (domain_shapes >= SHAPES_PER_DOMAIN && !*variant)
+            return false;
+        seen->pin = pin;
+        seen->domains[seen->count] = domains;
+        seen->shape[seen->count++] = *shape;
+        return true;
+    }
+    fail(fixture, "pin catalogue full");
+    return false;
+}
+
+static bool requested(const char *pin)
+{
+    const char *list = getenv("MESH_BENCH_PINS");
+    if (!list || !pin || !*pin)
+        return false;
+    const size_t pin_length = strlen(pin);
+    for (const char *p = list; *p;) {
+        const size_t length = strcspn(p, ",");
+        if (length == pin_length && !memcmp(p, pin, length))
+            return true;
+        p += length;
+        if (*p == ',')
+            ++p;
+    }
+    return false;
+}
+
+static size_t cap_setting(const Fixture *fixture, const char *name, size_t fallback)
+{
+    const char *text = getenv(name);
+    if (!text)
+        return fallback;
+    char *end = NULL;
+    errno = 0;
+    const uintmax_t cap = strtoumax(text, &end, 10);
+    if (*text < '0' || *text > '9' || *end || errno || cap > SIZE_MAX)
+        fail(fixture, "invalid fixed budget environment setting");
+    return (size_t)cap;
+}
+
+static void print_string(const char *text)
+{
+    putchar('"');
+    for (; *text; ++text) {
+        const unsigned char c = (unsigned char)*text;
+        if (c == '"' || c == '\\')
+            printf("\\%c", c);
+        else if (c < 0x20)
+            printf("\\u%04x", (unsigned)c);
+        else
+            putchar(c);
+    }
+    putchar('"');
+}
+
+static void print_info(const MeshMetadata *metadata)
+{
+    const MeshValueInfo *info = &metadata->info;
+    fputs("{\"format\":", stdout);
+    print_string(info->format_id);
+    fputs(",\"semantic_kind\":", stdout);
+    print_string(info->semantic_kind);
+    printf(",\"domain\":%d,\"guarantee\":%d,\"stored_bytes\":%zu,"
+           "\"logical_axes\":%" PRIu64 ",\"logical_axes_known\":%s,"
+           "\"coefficient_bits_upper\":%zu,\"terms_upper\":%zu,\"rank_upper\":%zu,"
+           "\"context_bits_upper\":%zu,\"bounds_known\":%s",
+           (int)info->domain, (int)info->guarantee, info->stored_bytes, info->logical_axis_count,
+           info->logical_axis_count_known ? "true" : "false", info->coefficient_bits_upper,
+           info->terms_upper, info->rank_upper, info->context_bits_upper, info->bounds_known ? "true" : "false");
+    if (metadata->kind == MESH_KIND_SCHUR) {
+        printf(",\"layout\":[%zu,%zu,%zu]", metadata->schur.boundary, metadata->schur.blocks,
+               metadata->schur.dimension);
+    } else if (mesh_inference_kind(metadata->kind)) {
+        const Inference *model = metadata->inference;
+        printf(",\"layout\":[%zu,%zu,%zu,%zu,%zu]", model->n, model->bags, model->factors,
+               model->cuts, model->cells);
+    } else {
+        printf(",\"layout\":[%zu,%zu,%zu,%zu]", metadata->layout[0], metadata->layout[1],
+               metadata->layout[2], metadata->layout[3]);
+    }
+    putchar('}');
+}
+
+static void print_trial(const char *label, const Trial *trial)
+{
+    printf(",\"%s\":{\"status\":", label);
+    print_string(mesh_status_string(trial->status));
+    printf(",\"status_code\":%d,\"work_units\":%zu,\"live_bytes\":%zu,\"peak_bytes\":%zu,"
+           "\"output_bytes\":%zu,\"alloc_calls\":%zu,\"work_limit\":%zu,\"live_limit\":%zu,\"output_limit\":%zu}",
+           (int)trial->status, trial->usage.charged_work, trial->usage.live_bytes, trial->usage.peak_bytes,
+           trial->usage.emitted_bytes, trial->allocations, trial->caps.work, trial->caps.live, trial->caps.output);
+}
+
+MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, const MeshRequest *request,
+    const MeshValue *const *inputs, size_t arity, const MeshPolicy *policy, MeshValue **out)
+{
+    /* A successful call can publish into a slot in the operand array. */
+    const MeshValue *operands[MESH_API_INPUTS];
+    if (inputs && arity <= MESH_API_INPUTS)
+        memcpy(operands, inputs, arity * sizeof *inputs);
+    const MeshApiStatus status = mesh_call_specialist(ctx, pin, request, inputs, arity, policy, out);
+    if (status != MESH_OK || !requested(pin) || ctx->extensions)
+        return status;
+    const int saved_errno = errno;
+    inputs = operands;
+    Fixture fixture = {
+        .ctx = ctx, .pin = pin, .request = request, .inputs = inputs, .arity = arity, .policy = policy,
+        .expected = *out, .original = *ctx, .execution = *ctx->execution, .expected_references = (*out)->references,
+    };
+    fenv_t environment;
+    if (fegetenv(&environment))
+        fail(&fixture, "cannot save floating-point environment");
+    uint64_t shape, attributes;
+    const char *variant = active_variant ? active_variant : getenv("MESH_BENCH_VARIANT");
+    if (!variant)
+        variant = "";
+    if (!observe(&fixture, variant, &shape, &attributes)) {
+        if (fesetenv(&environment))
+            fail(&fixture, "cannot restore floating-point environment");
+        errno = saved_errno;
+        return status;
+    }
+    if (ctx->execution->allocator != &ctx->config.allocator || ctx->execution->work_reserved)
+        fail(&fixture, "invalid baseline execution state");
+    for (size_t i = 0; i < arity; ++i)
+        fixture.references[i] = inputs[i]->references;
+
+    const Trial success = replay(&fixture, unlimited);
+    if (success.status != MESH_OK)
+        fail(&fixture, "unlimited replay");
+    const Comparison comparison = verify_repetition(&fixture);
+
+    const size_t live = fixture.execution.usage.live_bytes;
+    const size_t extra = cap_setting(&fixture, "MESH_BENCH_BYTE_CAP", 64 * 1024);
+    const Caps fixed_caps = {
+        cap_setting(&fixture, "MESH_BENCH_WORK_CAP", 50000),
+        extra > SIZE_MAX - live ? SIZE_MAX : live + extra,
+        cap_setting(&fixture, "MESH_BENCH_OUTPUT_CAP", 64 * 1024),
+    };
+    const Trial fixed = replay(&fixture, fixed_caps);
+    if (fixed.status != MESH_OK && fixed.status != MESH_BUDGET)
+        fail(&fixture, "fixed budget status");
+    Trial work_admission, work_refusal, byte_admission, byte_refusal;
+    boundary(&fixture, true, success.usage.charged_work, &work_admission, &work_refusal);
+    boundary(&fixture, false, success.usage.peak_bytes, &byte_admission, &byte_refusal);
+
+    size_t count = 1;
+    uint64_t elapsed[BENCH_TIMING_REPS];
+    for (;;) {
+        const size_t next = bench_timing_batch(count, batch(&fixture, count));
+        if (next == count)
+            break;
+        count = next;
+    }
+    for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
+        elapsed[i] = batch(&fixture, count);
+    const uint64_t throughput_one = batch(&fixture, 1);
+    const bool measure_throughput = throughput_one < UINT64_C(1000000);
+    const uint64_t throughput_four = measure_throughput ? batch(&fixture, 4) : 0;
+    const uint64_t throughput_sixteen = measure_throughput ? batch(&fixture, 16) : 0;
+
+    *ctx->execution = fixture.execution;
+    *ctx = fixture.original;
+
+    fputs("mesh_pin {\"pin\":", stdout);
+    print_string(pin);
+    fputs(",\"operation\":", stdout);
+    print_string(request->operation_id);
+    fputs(",\"variant\":", stdout);
+    print_string(variant);
+    printf(",\"shape\":\"%016" PRIx64 "\",\"attribute_shape\":\"%016" PRIx64
+           "\",\"attribute_count\":%zu,\"inputs\":[", shape, attributes, request->attr_count);
+    for (size_t i = 0; i < arity; ++i) {
+        if (i)
+            putchar(',');
+        print_info(&inputs[i]->meta);
+    }
+    fputs("],\"result\":", stdout);
+    print_info(&fixture.expected->meta);
+    fputs(",\"work_model\":", stdout);
+    print_string(success.usage.work_model);
+    printf(",\"baseline_live_bytes\":%zu,\"comparison\":{\"canonical\":%zu,\"dense_i64\":%zu,"
+           "\"numeric_vector\":%zu,\"unsigned_vector\":%zu,\"identity\":%zu,\"metadata_only\":%zu}",
+           live, comparison.canonical, comparison.dense, comparison.numeric_vector, comparison.unsigned_vector,
+           comparison.identity, comparison.metadata);
+    print_trial("success", &success);
+    print_trial("fixed", &fixed);
+    print_trial("work_admission", &work_admission);
+    print_trial("work_refusal", &work_refusal);
+    print_trial("byte_admission", &byte_admission);
+    print_trial("byte_refusal", &byte_refusal);
+    fputs(",\"elapsed_ns\":[", stdout);
+    for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
+        printf("%s%" PRIu64, i ? "," : "", elapsed[i]);
+    fputs("],\"iterations\":[", stdout);
+    for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
+        printf("%s%zu", i ? "," : "", count);
+    printf("],\"throughput\":[{\"iterations\":1,\"elapsed_ns\":%" PRIu64 "}", throughput_one);
+    if (measure_throughput)
+        printf(",{\"iterations\":4,\"elapsed_ns\":%" PRIu64 "},"
+               "{\"iterations\":16,\"elapsed_ns\":%" PRIu64 "}", throughput_four, throughput_sixteen);
+    puts("]}");
+    if (fesetenv(&environment))
+        fail(&fixture, "cannot restore floating-point environment");
+    errno = saved_errno;
+    return status;
+}

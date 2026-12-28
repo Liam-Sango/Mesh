@@ -115,7 +115,9 @@ jobs:
       - name: Run comparative benchmark oracles
         run: |
           build/make/benchmarks/mesh_benchmark > "$RUNNER_TEMP/mesh-benchmark.txt"
-          make -j1 benchmark-test
+          make -j1 CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror' benchmark-test benchmark-registration-test
+          make -j1 CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror' benchmark-registrations JSON="$RUNNER_TEMP/registrations.json"
+          python3 benchmarks/inventory/catalogue.py --registry-dump build/make/tools/mesh_registry_dump --registration-report "$RUNNER_TEMP/registrations.json"
           python3 benchmarks/run.py --quick --precise --json "$RUNNER_TEMP/quick.json"
           python3 benchmarks/inventory/catalogue.py --registry-dump build/make/tools/mesh_registry_dump --report "$RUNNER_TEMP/quick.json"
           python3 benchmarks/run.py --capacity --work-cap 10000 --byte-cap 8192 --json "$RUNNER_TEMP/capacity.json"
@@ -126,6 +128,7 @@ jobs:
         with:
           name: benchmark-evidence
           path: |
+            ${{ runner.temp }}/registrations.json
             ${{ runner.temp }}/quick.json
             ${{ runner.temp }}/capacity.json
             ${{ runner.temp }}/numerical.json

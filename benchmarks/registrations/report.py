@@ -1,0 +1,301 @@
+"""Run the exact implementation probes and retain their independent oracle receipts."""
+from collections import defaultdict
+from datetime import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+from statistics import median
+import subprocess
+import sys
+import tempfile
+
+from inventory.catalogue import registrations, require, unique_object
+from reporting.evidence import provenance, publish
+from .sources import check_sources
+from .analysis import show, summary as analyze
+
+SCHEMA = "mesh.registration-benchmark.v1"
+GRIDS = {"S08": "counts", "S49": "fields", "S15": "tensor_grid", "S18": "tensor_grid",
+         "core": "linear_grid", "S20": "linear_grid", "S21": "linear_grid",
+         "S23": "spectral_grid", "S24": "spectral_grid",
+         "S32": "discrete_grid", "S33": "discrete_grid"}
+SCALES = ("small", "medium", "large")
+BUDGET = "resource limit exceeded"
+SCALAR_OUTPUTS = {0: "scalar.bool@1", 1: "scalar.natural@1", 2: "scalar.gf2@1",
+                  3: "scalar.bigint@1", 4: "scalar.rational@1", 6: "scalar.minplus@1",
+                  7: "scalar.interval@1"}
+RECEIPT = re.compile(r"registration_oracle (\S+) inputs=(\(none\)|[0-8](?:,[0-8])*) "
+                     r"domain=([0-8]) case=([a-z0-9-]+) checks=([1-9]\d*)")
+
+
+def select(owner=None, operation=None):
+    rows = registrations()
+    if owner:
+        rows = [row for row in rows if row["specialist"] == owner]
+    if operation:
+        rows = [row for row in rows if operation in (row["operation"], row["implementation"])]
+    require(rows, "no matching implementation in the registry")
+    return {row["implementation"]: row for row in rows}
+
+
+def programs(selected):
+    groups = defaultdict(list)
+    for pin, entry in selected.items():
+        owner = entry["specialist"]
+        source = entry["contract_evidence"]["ctest"]
+        groups["corpus" if source == "registry_examples" else source].append(pin)
+        if owner in GRIDS:
+            groups[GRIDS[owner]].append(pin)
+    return groups
+
+
+def oracle(line, source):
+    match = RECEIPT.fullmatch(line)
+    require(match, f"malformed oracle receipt in {source}")
+    pin, domains, result, case, count = match.groups()
+    return pin, dict(ctest="registry_examples" if source == "corpus" else source,
+                     operand_domains=[] if domains == "(none)" else list(map(int, domains.split(","))),
+                     result_domain=int(result), case=case, checks=int(count))
+
+
+def series(item, clock):
+    times, batches = item["elapsed_ns"], item["iterations"]
+    require(len(times) == len(batches) == 7 and
+            all(type(n) is int and 0 <= n < 2**64 for n in times) and
+            all(type(n) is int and 0 < n <= 65536 for n in batches) and
+            len(set(batches)) == 1, "invalid sample vector")
+    samples = [t / n for t, n in zip(times, batches)]
+    center = median(samples)
+    floor = max(clock["resolution_ns"], clock["read_overhead_ns"])
+    return dict(median_ns=center, mad_ns=median(abs(t - center) for t in samples),
+                minimum_ns=min(samples), maximum_ns=max(samples), near_clock_floor=median(times) <= 10 * floor)
+
+
+def decode(stdout, source, pins, clock):
+    evidence = {pin: dict(observations=[], receipts=[], references=[]) for pin in pins}
+    for line in stdout.splitlines():
+        if line.startswith("registration_oracle "):
+            pin, receipt = oracle(line, source)
+            if pin in evidence:
+                evidence[pin]["receipts"].append(receipt)
+        elif line.startswith(("mesh_pin ", "mesh_reference ")):
+            tag, raw = line.split(" ", 1)
+            record = json.loads(raw, object_pairs_hook=unique_object)
+            pin = record["pin"]
+            if tag == "mesh_reference" and pin not in evidence:
+                continue
+            require(pin in evidence, f"unexpected measurement {pin} from {source}")
+            record["statistics"] = series(record, clock)
+            evidence[pin]["references" if tag == "mesh_reference" else "observations"].append(record)
+    return evidence
+
+
+def capture(directory, source, pins, limits, precise, temp):
+    executable = directory / ("mesh_pin_" + source + (".exe" if os.name == "nt" else ""))
+    if not executable.is_file():
+        raise ValueError(f"missing {executable}, build benchmark-pin-build or mesh_pin_benchmarks")
+    sidecar = temp / (source + ".jsonl")
+    env = dict(os.environ, MESH_BENCH_PINS=",".join(pins), MESH_BENCH_SAMPLES=str(sidecar),
+               MESH_BENCH_PRECISE=str(int(precise)),
+               MESH_BENCH_WORK_CAP=str(limits["work"]), MESH_BENCH_BYTE_CAP=str(limits["bytes"]),
+               MESH_BENCH_OUTPUT_CAP=str(limits["output"]))
+    env.pop("MESH_BENCH_VARIANT", None)
+    digest = hashlib.sha256(executable.read_bytes()).hexdigest()
+    process = subprocess.run([str(executable)], env=env, stdout=subprocess.PIPE, text=True)
+    require(process.returncode == 0, f"{source} failed with exit code {process.returncode}")
+    require(sidecar.is_file(), f"no timed implementation calls in {source}")
+    clock = json.loads(sidecar.read_text(encoding="utf-8"))
+    return dict(sha256=digest, clock=clock), decode(process.stdout, source, pins, clock)
+
+
+def library_identity(directory, destination):
+    """Static code is already fingerprinted in each fixture executable."""
+    link = (directory / "mesh_pin_link.txt").read_text(encoding="utf-8").strip()
+    if link == "static":
+        return link
+    library = Path(link)
+    require(library.is_absolute() and library.is_file(), "missing CMake shared library")
+    require(destination.resolve() != library.resolve(), "refusing to replace the shared library")
+    return hashlib.sha256(library.read_bytes()).hexdigest()
+
+
+def run(args, destination):
+    check_sources()
+    selection = dict(owner=args.specialist, operation=args.operation)
+    selected = select(**selection)
+    directory = args.binary.resolve().parent
+    limits = dict(work=args.work_cap or 1000000, bytes=args.byte_cap or 1048576,
+                  output=args.output_cap or 1048576)
+    require(destination.resolve() != args.binary.resolve() and not destination.name.startswith("mesh_pin_"),
+            "refusing to replace a benchmark executable")
+    library = library_identity(directory, destination)
+    binaries, records = {}, {pin: dict(registration=r, sources={}) for pin, r in selected.items()}
+    with tempfile.TemporaryDirectory() as folder:
+        for source, pins in programs(selected).items():
+            info, evidence = capture(directory, source, pins, limits, args.precise, Path(folder))
+            binaries[source] = info
+            for pin, receipt in evidence.items():
+                records[pin]["sources"][source] = receipt
+    identity = provenance(Path(__file__), sys.argv[1:])
+    require(library == library_identity(directory, destination), "shared library changed during capture")
+    identity["library"] = library
+    identity["runner_sha256"] = identity.pop("binary_sha256")
+    report = dict(schema=SCHEMA, selection=selection, work_model="mesh.work.v1",
+                  budget=limits, precise=args.precise, platform=platform.platform(),
+                  provenance=identity, binaries=binaries, registrations=records)
+    summary = validate(report, generating=True)
+    show(report)
+    publish(destination, report)
+    print(f"{len(records)} registrations, {summary['observations']} timed fixtures, "
+          f"{summary['references']} independent reference measurements")
+    print("Fixed budget outcomes across measured fixtures", summary["fixed"])
+    print(f"Saved {destination}")
+
+
+def unsigned(value):
+    return type(value) is int and 0 <= value < 2**64
+
+
+def validate_identity(report):
+    require(isinstance(report.get("platform"), str) and report["platform"], "missing platform identity")
+    identity = report.get("provenance")
+    fields = {"utc", "runner_sha256", "revision", "runner_revision", "dirty", "runner_dirty",
+              "command", "build", "machine", "processor", "cpus", "affinity", "python"}
+    require(isinstance(identity, dict) and fields <= identity.keys(), "incomplete capture provenance")
+    require(isinstance(identity["utc"], str) and datetime.fromisoformat(identity["utc"]).utcoffset() is not None,
+            "capture timestamp needs a timezone")
+    require(isinstance(identity["runner_sha256"], str) and re.fullmatch("[0-9a-f]{64}", identity["runner_sha256"]),
+            "invalid registration runner fingerprint")
+    for field in ("revision", "runner_revision"):
+        revision = identity[field]
+        require(revision is None or isinstance(revision, str) and re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", revision),
+                f"invalid provenance field {field}")
+    for field in ("dirty", "runner_dirty"):
+        require(identity[field] is None or type(identity[field]) is bool, f"invalid provenance field {field}")
+
+
+def validate_clock(source, clock):
+    require(clock.get("type") == "clock" and clock.get("clock") in ("CLOCK_MONOTONIC", "QueryPerformanceCounter", "clock")
+            and clock.get("precise") is True and clock.get("max_batch") == 4096
+            and all(unsigned(clock.get(k)) for k in ("resolution_ns", "read_overhead_ns", "target_batch_ns", "max_batch"))
+            and clock["resolution_ns"] > 0
+            and clock["target_batch_ns"] == max(50000, 100 * max(clock["resolution_ns"], clock["read_overhead_ns"])),
+            f"{source}: invalid clock information")
+
+
+def validate_trial(t, floor, pin):
+    require(t["status_code"] in (0, 4) and t["status"] == ("ok" if t["status_code"] == 0 else BUDGET),
+            f"{pin}: unexpected status")
+    require(all(unsigned(t[k]) for k in ("work_units", "live_bytes", "peak_bytes", "output_bytes",
+                                         "alloc_calls", "work_limit", "live_limit", "output_limit")),
+            f"{pin}: invalid resource counter")
+    require(floor <= t["live_bytes"] <= t["peak_bytes"] <= t["live_limit"] and
+            t["work_units"] <= t["work_limit"] and t["output_bytes"] <= t["output_limit"],
+            f"{pin}: observed resource limit violation")
+    if t["status_code"]:
+        require(t["live_bytes"] == floor and t["output_bytes"] == 0, f"{pin}: non-atomic refusal")
+    else:
+        require(t["work_units"] > 0, f"{pin}: missing work charge")
+
+
+def validate_measurement(row, registration, limits, clock):
+    pin = registration["implementation"]
+    require(row["pin"] == pin and row["operation"] == registration["operation"] and
+            row["work_model"] == "mesh.work.v1", f"{pin}: wrong operation or model")
+    require(row["statistics"] == series(row, clock) and
+            all(n <= clock["max_batch"] and not n & (n - 1) for n in row["iterations"]),
+            f"{pin}: incorrect sample summary or calibration")
+    require(re.fullmatch("[0-9a-f]{16}", row["shape"]) and
+            re.fullmatch("[0-9a-f]{16}", row["attribute_shape"]), f"{pin}: invalid shape identity")
+    for value in [*row["inputs"], row["result"]]:
+        require(value["format"] and unsigned(value["domain"]) and value["domain"] < 9
+                and unsigned(value["guarantee"]) and value["guarantee"] < 3
+                and unsigned(value["stored_bytes"]) and all(map(unsigned, value["layout"])),
+                f"{pin}: invalid descriptor")
+    require([v["format"] for v in row["inputs"]] == registration["inputs"].split(","),
+            f"{pin}: incorrect operand formats")
+    # The registry's nominal scalar can specialize to the fixture's arithmetic domain.
+    output, result = registration["output"], row["result"]
+    actual, domain = result["format"], result["domain"]
+    require(actual == output or
+            (output.startswith("scalar.") and actual == SCALAR_OUTPUTS.get(domain)) or
+            (pin == "S27.extrema.v1" and actual == "tuple@1" and domain in (4, 7)) or
+            (pin == "S30.recurrence.advance.v1" and actual == "vector.u64@1" and domain == 1),
+            f"{pin}: incorrect result format")
+    comparison = row["comparison"]
+    require(set(comparison) == {"canonical", "dense_i64", "identity", "metadata_only", "numeric_vector", "unsigned_vector"} and
+            all(map(unsigned, comparison.values())) and sum(comparison.values()), f"{pin}: missing replay check")
+    throughput = row["throughput"]
+    require([v["iterations"] for v in throughput] == ([1] if throughput[0]["elapsed_ns"] >= 1000000 else [1, 4, 16])
+            and all(unsigned(v["elapsed_ns"]) for v in throughput), f"{pin}: incomplete throughput probes")
+    floor = row["baseline_live_bytes"]
+    require(unsigned(floor), f"{pin}: invalid initial residency")
+    for key in ("success", "fixed", "work_admission", "work_refusal", "byte_admission", "byte_refusal"):
+        validate_trial(row[key], floor, pin)
+    success = row["success"]
+    require(success["status"] == "ok", f"{pin}: failed calibration")
+    fixed = row["fixed"]
+    require(fixed["live_limit"] == min(success["live_limit"], floor + limits["bytes"]) and
+            fixed["work_limit"] == limits["work"] and fixed["output_limit"] == limits["output"],
+            f"{pin}: incorrect fixed limits")
+    for resource, field in (("work", "work_limit"), ("byte", "live_limit")):
+        admit, refuse = row[resource + "_admission"], row[resource + "_refusal"]
+        require(admit["status"] == "ok" and refuse["status"] == BUDGET and
+                admit[field] == refuse[field] + 1 and all(admit[k] == refuse[k] == success[k]
+                for k in ("work_limit", "live_limit", "output_limit") if k != field),
+                f"{pin}: invalid {resource} boundary")
+
+
+def validate(report, generating=False):
+    library = report.get("provenance", {}).get("library")
+    require(library == "static" or isinstance(library, str) and re.fullmatch("[0-9a-f]{64}", library),
+            "missing library identity")
+    require(report["schema"] == SCHEMA and report["work_model"] == "mesh.work.v1" and report["precise"] is True,
+            "incorrect report type or measurement policy")
+    validate_identity(report)
+    require(set(report["selection"]) == {"owner", "operation"} and
+            set(report["budget"]) == {"work", "bytes", "output"} and
+            all(unsigned(v) and v > 0 for v in report["budget"].values()), "invalid selection or limits")
+    selected = select(**report["selection"])
+    groups = programs(selected)
+    records = report["registrations"]
+    require(records.keys() == selected.keys() and report["binaries"].keys() == groups.keys(),
+            "incomplete pin or binary coverage")
+    for source, binary in report["binaries"].items():
+        require(re.fullmatch("[0-9a-f]{64}", binary["sha256"]), f"{source}: invalid binary fingerprint")
+        validate_clock(source, binary["clock"])
+    total = dict(observations=0, references=0, fixed={"ok": 0, BUDGET: 0})
+    for pin, registration in selected.items():
+        record = records[pin]
+        require(record["registration"] == registration, f"{pin}: contract drift")
+        require(record["sources"].keys() == {s for s in groups if pin in groups[s]},
+                f"{pin}: incomplete source coverage")
+        contract = registration["contract_evidence"]
+        for source, data in record["sources"].items():
+            clock = report["binaries"][source]["clock"]
+            measurements, refs = data["observations"], data["references"]
+            require(measurements and len({r["shape"] for r in measurements}) == len(measurements),
+                    f"{pin}: missing or duplicate observation in {source}")
+            for row in measurements:
+                validate_measurement(row, registration, report["budget"], clock)
+                total["observations"] += 1
+                total["fixed"][row["fixed"]["status"]] += 1
+            if source in GRIDS.values():
+                require(sorted(r["scale"] for r in refs) == sorted(SCALES) ==
+                        sorted(r["variant"] for r in measurements), f"{pin}: incomplete scale grid")
+                for ref in refs:
+                    require(ref["pin"] == pin and ref["method"] and ref["axis"] and ref["scope"] and
+                            ref["statistics"] == series(ref, clock), f"{pin}: bad reference record")
+                total["references"] += len(refs)
+            else:
+                require(not refs and all(not r["variant"] for r in measurements) and contract in data["receipts"], f"{pin}: missing independent oracle receipt")
+                require(any([i["domain"] for i in r["inputs"]] == contract["operand_domains"] and
+                            r["result"]["domain"] == contract["result_domain"] for r in measurements),
+                        f"{pin}: no measurement matches the oracle domains")
+    if generating:
+        report["analysis"] = analyze(records, SCALES)
+    require(report["analysis"] == analyze(records, SCALES), "inconsistent pin, budget or grid summary")
+    return total

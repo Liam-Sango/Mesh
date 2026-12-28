@@ -23,8 +23,12 @@ richer object.
 | `contract_only` | The registry and independent tests cover a stored-property access with no separate performance workload. |
 | `outstanding` | The pin is registered and has the cited contract test. A targeted quick or full performance workload is outstanding. |
 
-The coverage column describes the strongest timed evidence for each
-registration. For example, S37 is a direct comparison in its own Markov
+The coverage column describes the strongest quick/full evidence for each
+registration. All 262 rows marked `outstanding` in that column also have
+[isolated call measurements](../registrations/README.md). The same applies
+to the other 132 rows. Pass an unfiltered capture to `--registration-report`
+to verify this separate coverage against the compiled registry and the
+oracle contracts. A pipeline timing cannot stand in for a missing call. For example, S37 is a direct comparison in its own Markov
 job and a composed stage in S62. The separate historical developer sweep
 and validated-scale report have different timing and coverage contracts.
 

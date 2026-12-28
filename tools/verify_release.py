@@ -22,7 +22,7 @@ PATTERNS = (
     'tests/*/*.py', 'tests/*/*.tsv', 'tests/compatibility/*.json', 'tests/*/*/*.inc', 'benchmarks/README.md', 'benchmarks/results-linux-x86_64.txt',
     'benchmarks/*.def', 'benchmarks/*.c', 'benchmarks/*.py', 'benchmarks/*/*.inc',
     'benchmarks/*/*.c', 'benchmarks/*/*.h', 'benchmarks/*/*.py', 'benchmarks/*/*.md',
-    'benchmarks/*/*.json',
+    'benchmarks/*/*.json', 'benchmarks/*/*.cmake', 'benchmarks/*/*.mk', 'benchmarks/*/*.list',
     'tools/*.py', 'tools/*.json', 'tools/*.c', 'tools/manual/*.css', 'tools/manual/*.js',
     'tools/manual/requirements.txt',
 )
@@ -104,6 +104,12 @@ def verify(source, work, full):
         '--json', work / 'benchmark.json')
     run(py, 'benchmarks/inventory/catalogue.py', '--registry', work / 'registry.txt',
         '--matrix', work / 'matrix.json', '--report', work / 'benchmark.json')
+    if full:
+        run('cmake', '--build', build, '--target', 'mesh_pin_checks', '-j1')
+        run(py, 'benchmarks/run.py', '--binary', build / 'mesh_benchmark', '--registrations',
+            '--json', work / 'registrations.json')
+        run(py, 'benchmarks/inventory/catalogue.py', '--registry', work / 'registry.txt',
+            '--matrix', work / 'matrix.json', '--registration-report', work / 'registrations.json')
     run(py, 'tools/build_manual.py', '--output', work / 'html')
 
 

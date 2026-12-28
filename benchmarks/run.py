@@ -108,7 +108,7 @@ def measure(args, mode, selected, pins, sweeps, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    for name in ("quick", "full", "capacity", "scaling", "workflows", "stress"):
+    for name in ("quick", "full", "capacity", "scaling", "workflows", "stress", "registrations"):
         modes.add_argument("--" + name, dest="mode", action="store_const", const=name)
     modes.add_argument("--validated-scale", "--numerical", dest="mode", action="store_const", const="validated-scale")
     modes.add_argument("--reuse", dest="mode", action="store_const", const="workflows")
@@ -120,7 +120,22 @@ def main():
     parser.add_argument("--work-cap", type=int)
     parser.add_argument("--byte-cap", type=int)
     parser.add_argument("--json", type=Path, metavar="FILE")
+    parser.add_argument("--output-cap", type=int, help="per-registration emitted bytes")
     args = parser.parse_args()
+    if args.mode == "registrations":
+        from registrations.report import run
+        if args.specialist == "CORE":
+            args.specialist = "core"
+        if any(x is not None and x <= 0 for x in (args.byte_cap, args.work_cap, args.output_cap)):
+            parser.error("registration budgets must be positive")
+        args.precise = True
+        try:
+            run(args, args.json or args.binary.parent / "registrations.json")
+        except (OSError, ArithmeticError, KeyError, TypeError, ValueError) as error:
+            parser.error(str(error))
+        return
+    if args.output_cap is not None:
+        parser.error("--output-cap requires --registrations")
     for cap in (args.work_cap, args.byte_cap):
         if cap is not None and (cap <= 0 or args.mode != "capacity"):
             parser.error("positive work and byte caps require --capacity")

@@ -101,7 +101,7 @@ BENCH_MODES := quick full capacity scaling workflows reuse stress numerical
 BENCH_TARGETS := $(addprefix benchmark-,$(BENCH_MODES))
 BENCH_FILTERS = $(if $(SPECIALIST),--specialist "$(SPECIALIST)") $(if $(OPERATION),--operation "$(OPERATION)")
 BENCH_FLAGS = $(if $(PRECISE),--precise) $(if $(JSON),--json "$(JSON)")
-BENCH_CAPS = $(if $(WORK_CAP),--work-cap "$(WORK_CAP)") $(if $(BYTE_CAP),--byte-cap "$(BYTE_CAP)")
+BENCH_CAPS = $(if $(OUTPUT_CAP),--output-cap "$(OUTPUT_CAP)") $(if $(WORK_CAP),--work-cap "$(WORK_CAP)") $(if $(BYTE_CAP),--byte-cap "$(BYTE_CAP)")
 .PHONY: $(BENCH_TARGETS) benchmark-specialist benchmark-regression benchmark-test
 $(BENCH_TARGETS): $(BENCHMARK)
 	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$<" --$(@:benchmark-%=%) $(BENCH_FILTERS) $(BENCH_FLAGS) $(BENCH_CAPS)
@@ -183,7 +183,9 @@ $(OBJ_DIR)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) -Iinclude -Iinclude/internal $(CFLAGS) $(FPFLAGS) -MMD -MP -c $< -o $@
 
+include benchmarks/registrations/build.mk
+
 clean:
-	$(RM) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(BENCHMARK_OBJECTS) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
+	$(RM) $(PIN_FILES) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(BENCHMARK_OBJECTS) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
 
 -include $(DEP_FILES)

@@ -4,6 +4,25 @@ Use the development benchmark when deciding whether to factor a workload around 
 
 [See a checked resource snapshot](../benchmark-results.md) before running your own comparison.
 
+## Time one registered implementation
+
+Build the optional registration fixtures in an optimized tree. This example
+selects every implementation of count addition and checks its independent
+oracle. Omit the operation filter for all 394 registrations.
+
+```sh
+cmake -S . -B build/pins -DCMAKE_BUILD_TYPE=Release -DMESH_BUILD_BENCHMARKS=ON
+cmake --build build/pins --target mesh_pin_checks -j1
+python3 benchmarks/run.py --registrations --binary build/pins/mesh_benchmark \
+  --operation count.add --json build/pins/add.json
+```
+
+The binary path locates the fixture directory. For one implementation use
+`--operation S08.add.left.v1`. Set `--work-cap`, `--byte-cap` and
+`--output-cap` to probe the same limits across calls. A successful reference
+run and a refusal at your chosen limits can coexist. See
+`benchmarks/registrations/README.md` for the grid definitions and paired runs.
+
 ## Run a single specialist
 
 ```sh

@@ -100,3 +100,15 @@ role and capability checks in step with the requirements of each new batch.
   The layout check expects one entry per specialist in both manifests.
   Add a boundary check and a fixture for each new result variant. Verify
   the answer against an independent calculation, then [generate the first result tables](documentation.md#first-replay-for-a-new-specialist) and run [the test guide](testing.md).
+
+## Extend the registration benchmarks
+
+Connect each new implementation ID to a successful pinned call with an
+independent oracle and operand and result domain receipts. Update the
+benchmark inventory and run `python3 benchmarks/registrations/sources.py`
+to refresh the shared Make and CMake fixture list. Run
+`make benchmark-registration-test` and capture all registrations. Check the
+capture against the compiled registry with the inventory tool's
+`--registration-report` option. A new physical scale comparison also needs
+a grid with a checked conventional method and documented timing scope.
+See `benchmarks/registrations/README.md` for the checklist.
