@@ -171,21 +171,23 @@ static void probability_compare_caps(const ProbabilityWorkCase *test)
                            probability_mesh_minimum(test, false, fixed, true)));
     const LpFixture *fixture = &test->fixture;
     for (size_t edge = 0; edge < 4; ++edge) {
-        const RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         const size_t emission = test->output - (edge == 3);
-        BenchTimes samples;
+        BenchTimes samples = {0};
         RecurrenceWorkTrial direct;
-        MEASURE(samples.direct, direct, probability_mesh_at_cap(test, true, cap, emission));
         RecurrenceWorkTrial routed;
-        MEASURE(samples.routed, routed, probability_mesh_at_cap(test, false, cap, emission));
         MeshApiStatus a;
-        MEASURE(samples.structured, a, emission < test->output ? MESH_BUDGET : probability_reference_at_cap(test, false, cap));
         MeshApiStatus b;
-        MEASURE(samples.explicit_job, b, emission < test->output ? MESH_BUDGET : probability_reference_at_cap(test, true, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, probability_mesh_at_cap(test, true, cap, emission)),
+            MEASURE_TRIAL(samples.routed, routed, probability_mesh_at_cap(test, false, cap, emission)),
+            MEASURE(samples.structured, a, emission < test->output ? MESH_BUDGET : probability_reference_at_cap(test, false, cap)),
+            MEASURE(samples.explicit_job, b, emission < test->output ? MESH_BUDGET : probability_reference_at_cap(test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (all != (edge == 0) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET)))
-            exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if ((!fixed && all != (edge == 0)) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET))) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_grouped_probability%s implementation=%s model=mesh.work.v1 groups=%zu trials=%" PRIu64
                " probability_bits=%u seed=%" PRIu32 " limit=%s work_cap=%zu byte_cap=%zu output=interval:%zu"
                " expected_first=%a expected_second=%a grouped=%s explicit=%s direct=%s routed=%s"
@@ -199,6 +201,7 @@ static void probability_compare_caps(const ProbabilityWorkCase *test)
                grouped.work, explicit.work, grouped.bytes, explicit.bytes, direct.stage, routed.stage, direct.importing,
                direct.evaluating, direct.exporting, routed.importing, routed.evaluating, routed.exporting,
                direct.peak, routed.peak);
+        if (!edge) bench_timing_next_row();
     }
 }
 

@@ -256,19 +256,22 @@ static void response_observation_work_cap_case(size_t n, size_t k, unsigned widt
         recurrence_cap_max(response_work_mesh_minimum(&test, true, fixed_bytes, false),
                            response_work_mesh_minimum(&test, false, fixed_bytes, false)));
     for (size_t edge = 0; edge < 3; ++edge) {
-        const RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        BenchTimes samples;
+        RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        BenchTimes samples = {0};
         ResponseWorkTrial direct;
-        MEASURE(samples.direct, direct, response_work_mesh_at_cap(&test, true, cap));
         ResponseWorkTrial routed;
-        MEASURE(samples.routed, routed, response_work_mesh_at_cap(&test, false, cap));
         MeshApiStatus a;
-        MEASURE(samples.structured, a, response_work_reference_trial(&test, false, conventional, cap));
         MeshApiStatus b;
-        MEASURE(samples.explicit_job, b, response_work_reference_trial(&test, true, dense, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, response_work_mesh_at_cap(&test, true, cap)),
+            MEASURE_TRIAL(samples.routed, routed, response_work_mesh_at_cap(&test, false, cap)),
+            MEASURE(samples.structured, a, response_work_reference_trial(&test, false, conventional, cap)),
+            MEASURE(samples.explicit_job, b, response_work_reference_trial(&test, true, dense, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (all != (edge == 0)) exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if (!fixed && all != (edge == 0)) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_response_observation%s dimension=%zu parameters=%zu weight_width=%u seed=%" PRIu32
                " update=%" PRId64 " model=mesh.work.v1 limit=%s work_cap=%zu byte_cap=%zu output=i64:8 result=%" PRId64
                " rank_one=%s dense=%s direct=%s routed=%s direct_stage=%s routed_stage=%s"
@@ -283,6 +286,7 @@ static void response_observation_work_cap_case(size_t n, size_t k, unsigned widt
                conventional.bytes, dense.bytes, direct.work, routed.work, direct.peak, routed.peak,
                direct.importing, direct.solving, direct.observing, direct.evaluating, direct.decoding,
                routed.importing, routed.solving, routed.observing, routed.evaluating, routed.decoding);
+        if (!edge) bench_timing_next_row();
     }
     release_matrix_input(input);
 }

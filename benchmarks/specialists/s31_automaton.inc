@@ -134,11 +134,13 @@ static void automaton_cap_adjacent(const char *label, const AutomatonFixture *f,
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const AutomatonWorkTrial direct = automaton_mesh_at_cap(f, model, request, expected, true, cap);
     const AutomatonWorkTrial routed = automaton_mesh_at_cap(f, model, request, expected, false, cap);
     const MeshApiStatus a = automaton_reference_at_cap(f, expected, false, cycle, cap);
     const MeshApiStatus b = automaton_reference_at_cap(f, expected, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_automaton_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " cycle=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, automaton_cap_status(a), automaton_cap_status(b),
@@ -181,23 +183,24 @@ static void automaton_work_cap_case(size_t states, size_t alphabet, size_t lengt
     const size_t routed_min_bytes = automaton_mesh_minimum(&f, &model, &request, expected, false, fixed_work, true);
     const AutomatonWorkLimit cap = {work, automaton_cap_max(automaton_cap_max(direct_min_bytes, routed_min_bytes),
                                                           automaton_cap_max(cycle.bytes, explicit.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     AutomatonWorkTrial direct;
-    MEASURE(samples.direct, direct, automaton_mesh_at_cap(&f, &model, &request, expected, true, cap));
     AutomatonWorkTrial routed;
-    MEASURE(samples.routed, routed, automaton_mesh_at_cap(&f, &model, &request, expected, false, cap));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, automaton_mesh_at_cap(&f, &model, &request, expected, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, automaton_mesh_at_cap(&f, &model, &request, expected, false, cap)),
+        MEASURE(samples.structured, checked2, automaton_reference_at_cap(&f, expected, false, cycle, cap)),
+        MEASURE(samples.explicit_job, checked3, automaton_reference_at_cap(&f, expected, true, explicit, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, automaton_reference_at_cap(&f, expected, false, cycle, cap));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, automaton_reference_at_cap(&f, expected, true, explicit, cap));
     CHECK(checked3);
     char label[160];
     snprintf(label, sizeof label, "states=%zu alphabet=%zu word=%zu repeats=%" PRIu64 " seed=%u logical_symbols=%" PRIu64,
              states, alphabet, length, repeats, (unsigned)seed, repeats * length);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_automaton %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=i64:%zu result=%" PRId64
            " cycle=ok explicit=ok direct=ok routed=ok cycle_steps_upper=%zu cycle_upper_work=%zu explicit_upper_work=%zu"
            " cycle_peak_bytes=%zu explicit_peak_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -208,6 +211,7 @@ static void automaton_work_cap_case(size_t states, size_t alphabet, size_t lengt
            cycle.bytes, explicit.bytes, direct_min_work, routed_min_work, AUTOMATON_CAP_SEARCH_BYTES, direct_min_bytes, routed_min_bytes,
            direct.work, routed.work, direct.importing, direct.applying, direct.decoding, routed.importing, routed.applying,
            routed.decoding, direct.peak, routed.peak);
+    bench_timing_next_row();
     automaton_cap_adjacent(label, &f, &model, &request, expected, cap, cycle, explicit, false);
     automaton_cap_adjacent(label, &f, &model, &request, expected, cap, cycle, explicit, true);
     free(accept);

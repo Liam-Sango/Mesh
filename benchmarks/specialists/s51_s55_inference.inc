@@ -395,11 +395,12 @@ static void inference_probe_limit(const InferenceCase *c, const char *label, Inf
     if (!strcmp(limit, "bytes")) --cap.bytes;
     else if (!strcmp(limit, "work")) --cap.work;
     else --cap.output;
+    const bool fixed = !strcmp(limit, "work") && bench_fixed_limits(&cap.work, &cap.bytes);
     const InferenceTrial direct = inference_trial(c, true, cap), routed = inference_trial(c, false, cap);
     const MeshApiStatus chain = inference_reference(c, false, cap);
     const MeshApiStatus exhaustive = inference_reference(c, true, cap);
-    if (chain == MESH_OK && exhaustive == MESH_OK && direct.status == MESH_OK && routed.status == MESH_OK)
-        exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && chain == MESH_OK && exhaustive == MESH_OK && direct.status == MESH_OK && routed.status == MESH_OK) exit(2);
     if (!strcmp(limit, "output") && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET)) exit(2);
     printf("work_caps_inference_adjacent %s limit=%s work_cap=%zu byte_cap=%zu output_cap=%zu"
            " specialized=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
@@ -424,32 +425,28 @@ static void inference_case(InferenceJob job, size_t n, uint32_t seed)
     const size_t bytes = recurrence_cap_max(inference_minimum(&c, true, cap, true),
                                              inference_minimum(&c, false, cap, true));
     cap.bytes = recurrence_cap_max(bytes, recurrence_cap_max(chain.bytes, exhaustive.bytes));
-    BenchTimes times;
+    BenchTimes times = {0};
     InferenceTrial direct = {0}, routed = {0};
-    MeshApiStatus status;
-    double setup[2][REPS], queries[2][REPS];
-    for (size_t path = 0; path < 2; ++path) {
-        InferenceTrial *trial = path ? &routed : &direct;
-        for (size_t sample = 0; sample < REPS; ++sample) {
-            const double start = now();
-            *trial = inference_trial(&c, !path, cap);
-            (path ? times.routed : times.direct)[sample] = now() - start;
-            CHECK(trial->status);
-            setup[path][sample] = trial->setup_time;
-            queries[path][sample] = trial->query_time;
-        }
-    }
-    MEASURE(times.structured, status, inference_reference(&c, false, cap));
-    CHECK(status);
-    MEASURE(times.explicit_job, status, inference_reference(&c, true, cap));
-    CHECK(status);
+    MeshApiStatus structured, explicit_status;
+    BenchSeries phases[2][2] = {0};
+    MEASURE_SET(true,
+        MEASURE_PHASES(&times.direct, phases[0], job == PREPARE_TREE ? 2 : 0, direct, direct.status,
+                       inference_trial(&c, true, cap), direct.setup_time, direct.query_time),
+        MEASURE_PHASES(&times.routed, phases[1], job == PREPARE_TREE ? 2 : 0, routed, routed.status,
+                       inference_trial(&c, false, cap), routed.setup_time, routed.query_time),
+        MEASURE(times.structured, structured, inference_reference(&c, false, cap)),
+        MEASURE(times.explicit_job, explicit_status, inference_reference(&c, true, cap)));
+    CHECK(direct.status);
+    CHECK(routed.status);
+    CHECK(structured);
+    CHECK(explicit_status);
     char label[192];
     int written = snprintf(label, sizeof label,
                            "implementation=%s axes=%zu bags=%zu topology=%s seed=%u output=%s:%zu",
                            inference_calls[job].pin, n, n - 1, seed == 1 ? "chain" : seed == 2 ? "star" : "binary",
                            (unsigned)seed, job == VALIDATE_TREE || job == TREE_TOPK ? "u64" : "i64", cap.output);
     if (written < 0 || (size_t)written >= sizeof label) exit(2);
-    print_times(&times);
+    print_times(&times, true);
     printf("work_caps_inference %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output_cap=%zu"
            " specialized=ok explicit=ok direct=ok routed=ok specialized_upper_work=%zu explicit_upper_work=%zu"
            " specialized_upper_bytes=%zu explicit_upper_bytes=%zu direct_charged_work=%zu routed_charged_work=%zu"
@@ -460,12 +457,13 @@ static void inference_case(InferenceJob job, size_t n, uint32_t seed)
         printf(" query_count=3 setup_direct_work=%zu setup_routed_work=%zu"
                " queries_direct_work=%zu queries_routed_work=%zu", direct.setup_work, routed.setup_work,
                direct.query_work, routed.query_work);
-        report("setup_direct", setup[0]);
-        report("setup_routed", setup[1]);
-        report("queries_direct", queries[0]);
-        report("queries_routed", queries[1]);
+        report_series("setup_direct", &phases[0][0]);
+        report_series("setup_routed", &phases[1][0]);
+        report_series("queries_direct", &phases[0][1]);
+        report_series("queries_routed", &phases[1][1]);
     }
     puts("");
+    bench_timing_next_row();
     inference_probe_limit(&c, label, cap, "work");
     inference_probe_limit(&c, label, cap, "bytes");
     inference_probe_limit(&c, label, cap, "output");

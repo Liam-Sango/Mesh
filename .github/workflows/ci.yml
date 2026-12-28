@@ -113,7 +113,24 @@ jobs:
             tests/harness/corpus.c build/make/lib/libmesh.a -lm -o "$RUNNER_TEMP/mesh-registry-examples"
           "$RUNNER_TEMP/mesh-registry-examples"
       - name: Run comparative benchmark oracles
-        run: build/make/benchmarks/mesh_benchmark > "$RUNNER_TEMP/mesh-benchmark.txt"
+        run: |
+          build/make/benchmarks/mesh_benchmark > "$RUNNER_TEMP/mesh-benchmark.txt"
+          make -j1 benchmark-test
+          python3 benchmarks/run.py --quick --precise --json "$RUNNER_TEMP/quick.json"
+          python3 benchmarks/inventory/catalogue.py --registry-dump build/make/tools/mesh_registry_dump --report "$RUNNER_TEMP/quick.json"
+          python3 benchmarks/run.py --capacity --work-cap 10000 --byte-cap 8192 --json "$RUNNER_TEMP/capacity.json"
+          python3 benchmarks/run.py --validated-scale --json "$RUNNER_TEMP/numerical.json"
+          python3 benchmarks/run.py --workflows --json "$RUNNER_TEMP/workflows.json"
+          python3 benchmarks/run.py --stress --json "$RUNNER_TEMP/stress.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-evidence
+          path: |
+            ${{ runner.temp }}/quick.json
+            ${{ runner.temp }}/capacity.json
+            ${{ runner.temp }}/numerical.json
+            ${{ runner.temp }}/workflows.json
+            ${{ runner.temp }}/stress.json
       - name: Analyze allocator, planner and polynomial entry points
         run: |
           for source in api/context registry/extension planner/compile planner/execute planner/request specialists/algebra/s25_univariate specialists/fields/s42_piecewise; do

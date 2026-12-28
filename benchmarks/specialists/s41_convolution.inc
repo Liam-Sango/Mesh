@@ -155,11 +155,13 @@ static void convolution_cap_adjacent(const char *label, const MeshModularSignalI
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const ConvolutionWorkTrial direct = convolution_mesh_at_cap(signals, expected, true, cap);
     const ConvolutionWorkTrial routed = convolution_mesh_at_cap(signals, expected, false, cap);
     const MeshApiStatus a = convolution_reference_at_cap(signals, padded, expected, false, ntt, cap);
     const MeshApiStatus b = convolution_reference_at_cap(signals, padded, expected, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_convolution_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " ntt=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, convolution_cap_status(a), convolution_cap_status(b),
@@ -195,25 +197,26 @@ static void convolution_work_cap_case(size_t n, size_t m, unsigned width, uint32
     const size_t routed_min_bytes = convolution_mesh_minimum(signals, expected, false, fixed_work, true);
     const ConvolutionWorkLimit cap = {work, convolution_cap_max(convolution_cap_max(direct_min_bytes, routed_min_bytes),
                                                                convolution_cap_max(ntt.bytes, explicit.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     ConvolutionWorkTrial direct;
-    MEASURE(samples.direct, direct, convolution_mesh_at_cap(signals, expected, true, cap));
     ConvolutionWorkTrial routed;
-    MEASURE(samples.routed, routed, convolution_mesh_at_cap(signals, expected, false, cap));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, convolution_mesh_at_cap(signals, expected, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, convolution_mesh_at_cap(signals, expected, false, cap)),
+        MEASURE(samples.structured, checked2, convolution_reference_at_cap(signals, padded, expected, false, ntt, cap)),
+        MEASURE(samples.explicit_job, checked3, convolution_reference_at_cap(signals, padded, expected, true, explicit, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, convolution_reference_at_cap(signals, padded, expected, false, ntt, cap));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, convolution_reference_at_cap(signals, padded, expected, true, explicit, cap));
     CHECK(checked3);
     uint64_t checksum = 0;
     for (size_t i = 0; i < count; ++i) checksum = checksum * 31 + expected[i];
     char label[160];
     snprintf(label, sizeof label, "left=%zu right=%zu padded=%zu width=%u seed=%u direct_products=%zu",
              n, m, padded, width, (unsigned)seed, n * m);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_convolution %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=%zu_u32:%zu checksum=%" PRIu64
            " ntt=ok explicit=ok direct=ok routed=ok ntt_upper_work=%zu explicit_upper_work=%zu"
            " ntt_peak_bytes=%zu explicit_peak_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -224,6 +227,7 @@ static void convolution_work_cap_case(size_t n, size_t m, unsigned width, uint32
            direct_min_work, routed_min_work, CONVOLUTION_CAP_SEARCH_BYTES, direct_min_bytes, routed_min_bytes, direct.work, routed.work,
            direct.importing, direct.convolving, direct.exporting, routed.importing, routed.convolving, routed.exporting,
            direct.peak, routed.peak);
+    bench_timing_next_row();
     convolution_cap_adjacent(label, signals, padded, expected, cap, ntt, explicit, false);
     convolution_cap_adjacent(label, signals, padded, expected, cap, ntt, explicit, true);
     free(expected);

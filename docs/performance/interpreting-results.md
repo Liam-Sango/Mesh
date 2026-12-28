@@ -53,3 +53,21 @@ must refuse there.
 Compare the best applicable conventional method against the application path you would ship. A workload can be attractive because it fits a larger logical input or a tighter memory envelope even if a small direct loop is faster. Report the largest verified size, the output obtained and the limiting resource. Label extrapolations and distinguish bounds from measured peaks.
 
 [Optimization checklist](optimization.md) · [Limits](../concepts/limitations.md)
+
+## Check comparability before using a ratio
+
+Match the case, encoding, seed, output guarantee, reference scope, clock and
+measurement boundary. In `contracts`, a fixture shortcut may exploit a
+specific input pattern, while a weaker result may omit an enclosure or
+witness. Neither establishes general performance for the full operation.
+
+The `instrumentation.metrics` array links raw observations to a specialist,
+zero-based case index and field name. Divide each elapsed nanosecond total
+by its corresponding iteration count. A value near the clock floor can be
+dominated by timer overhead even when the numerical answer is correct.
+An interrupted sample can also bias the median. Repeat on a quiet host.
+
+For fixed limits, compare the labelled outcomes per method. Mesh context
+snapshots in `context_usage` are in destruction order and omit attempts
+that refused before context creation. They are neither per-process memory
+measurements nor a substitute for the conventional method's stated bound.

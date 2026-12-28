@@ -154,11 +154,13 @@ static void banded_cap_adjacent(const char *label, const BandedWorkCase *test, B
 {
     if (by_bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !by_bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const BandedWorkTrial direct = banded_mesh_at_cap(test, true, cap);
     const BandedWorkTrial routed = banded_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = banded_reference_at_cap(test, false, band, cap);
     const MeshApiStatus b = banded_reference_at_cap(test, true, dense, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_banded_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " banded=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, by_bytes ? "bytes" : "work", cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b),
@@ -203,25 +205,26 @@ static void banded_work_cap_case(size_t n, size_t lower, size_t upper, unsigned 
     const size_t routed_bytes = banded_mesh_minimum(&test, false, fixed_work, true);
     const BandedWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                         recurrence_cap_max(band_bound.bytes, dense.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     BandedWorkTrial direct;
-    MEASURE(samples.direct, direct, banded_mesh_at_cap(&test, true, cap));
     BandedWorkTrial routed;
-    MEASURE(samples.routed, routed, banded_mesh_at_cap(&test, false, cap));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, banded_mesh_at_cap(&test, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, banded_mesh_at_cap(&test, false, cap)),
+        MEASURE(samples.structured, checked2, banded_reference_at_cap(&test, false, band_bound, cap)),
+        MEASURE(samples.explicit_job, checked3, banded_reference_at_cap(&test, true, dense, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, banded_reference_at_cap(&test, false, band_bound, cap));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, banded_reference_at_cap(&test, true, dense, cap));
     CHECK(checked3);
     uint64_t checksum = 0;
     for (size_t i = 0; i < n; ++i) checksum = checksum * 31 + (uint64_t)expected[i];
     char label[140];
     snprintf(label, sizeof label, "n=%zu lower=%zu upper=%zu slots=%zu width=%u seed=%u",
              n, lower, upper, slots, width, (unsigned)seed);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_banded %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=%zu_i64:%zu checksum=%" PRIu64
            " banded=ok explicit=ok direct=ok routed=ok banded_upper_work=%zu explicit_upper_work=%zu"
            " banded_upper_bytes=%zu explicit_upper_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -233,6 +236,7 @@ static void banded_work_cap_case(size_t n, size_t lower, size_t upper, unsigned 
            direct_work, routed_work, BANDED_WORK_SEARCH_BYTES, direct_bytes, routed_bytes, direct.work, routed.work,
            direct.importing, direct.applying, direct.exporting, routed.importing, routed.applying, routed.exporting,
            direct.peak, routed.peak);
+    bench_timing_next_row();
     banded_cap_adjacent(label, &test, cap, band_bound, dense, false);
     banded_cap_adjacent(label, &test, cap, band_bound, dense, true);
     free(expected);

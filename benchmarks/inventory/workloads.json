@@ -1,0 +1,3157 @@
+{
+  "S01": [
+    {
+      "case": "s01_affine_compare",
+      "encoding": "legacy_affine",
+      "primary_pins": [
+        "S01.affine.compare.v1"
+      ],
+      "pipeline": [
+        "S01.affine.compare.v1"
+      ],
+      "roles": {
+        "S01.affine.compare.v1": "measured_directly"
+      },
+      "output": "Agreement and disagreement counts, and a disagreement witness when present.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Reduce the two affine maps modulo the requested width and count the kernel of their difference.",
+          "assumption": "Widths 6 through 16 permit a machine-word residue count.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the two maps at every residue and tally equality.",
+          "assumption": "The smallest witnessed disagreement is recorded.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_legacy_comparison_work_cap_comparisons, selected by S01 in specialists.def."
+    },
+    {
+      "case": "s01_affine_compare",
+      "encoding": "staged_modular",
+      "primary_pins": [
+        "S01.modular.compare.v1"
+      ],
+      "pipeline": [
+        "S01.modular.compare.v1"
+      ],
+      "roles": {
+        "S01.modular.compare.v1": "measured_directly"
+      },
+      "output": "Agreement and disagreement counts, and a disagreement witness when present.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Fold the supplied stages into two modular affine maps and count the kernel of their difference.",
+          "assumption": "The imported maps already bind their shared width.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate both supplied stage lists at every residue and tally equality.",
+          "assumption": "Applies each stage during each point evaluation.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_legacy_comparison_work_cap_comparisons, selected by S01 in specialists.def."
+    }
+  ],
+  "S02": [
+    {
+      "case": "grouped_probability",
+      "primary_pins": [
+        "S02.moments.v1"
+      ],
+      "pipeline": [
+        "S02.moments.v1"
+      ],
+      "roles": {
+        "S02.moments.v1": "measured_directly"
+      },
+      "output": "Enclosures of the weighted Bernoulli mean and variance.",
+      "references": [
+        {
+          "name": "grouped",
+          "method": "Compute the grouped mean and variance by multiplicity.",
+          "assumption": "Independent trials with dyadic fixture parameters.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand every repeated Bernoulli trial and scan the weight and probability arrays.",
+          "assumption": "Checks both statistics on the same independent trials.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_probability_work_cap_comparisons, selected by S02 in specialists.def. Reference endpoints use the fixture oracle. Mesh checks enclosure containment and its fixture width tolerance."
+    }
+  ],
+  "S03": [
+    {
+      "case": "legacy_numeric",
+      "primary_pins": [
+        "S03.rayleigh.v1"
+      ],
+      "pipeline": [
+        "S03.rayleigh.v1"
+      ],
+      "roles": {
+        "S03.rayleigh.v1": "measured_directly"
+      },
+      "output": "Enclosure of the product Rayleigh quotient.",
+      "references": [
+        {
+          "name": "grouped",
+          "method": "Sum two-by-two local Rayleigh quotients weighted by their multiplicities.",
+          "assumption": "Uses the given product/vector and local operator structure.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Build the dense product vector and operator and form the quotient.",
+          "assumption": "Uses the same small exact dyadic inputs.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_legacy_numeric_work_cap_comparisons, selected by S03 in specialists.def. Reference endpoints use the fixture oracle. Mesh checks enclosure containment and its fixture width tolerance."
+    }
+  ],
+  "S04": [
+    {
+      "case": "s04_xor_compare",
+      "encoding": "legacy_four_control",
+      "primary_pins": [
+        "S04.xor.compare.v1"
+      ],
+      "pipeline": [
+        "S04.xor.compare.v1"
+      ],
+      "roles": {
+        "S04.xor.compare.v1": "measured_directly"
+      },
+      "output": "Agreement and disagreement counts, and a disagreement witness when present.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Compare the sixteen mask rows and scale by the equal context fibre size.",
+          "assumption": "Exploits the fixture's four parity controls.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Fold each point to its parity context and compare the explicit images.",
+          "assumption": "The XOR folds cover widths through sixteen bits.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_legacy_comparison_work_cap_comparisons, selected by S04 in specialists.def."
+    }
+  ],
+  "S05": [
+    {
+      "case": "grouped_probability",
+      "primary_pins": [
+        "S05.parity.v1"
+      ],
+      "pipeline": [
+        "S05.parity.v1"
+      ],
+      "roles": {
+        "S05.parity.v1": "measured_directly"
+      },
+      "output": "Enclosure of the probability of odd parity.",
+      "references": [
+        {
+          "name": "grouped",
+          "method": "Power the Bernoulli parity bias by repetition count and combine groups.",
+          "assumption": "All trial probabilities are independent.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand the trial probabilities and scan their parity recurrence.",
+          "assumption": "Uses the same dyadic trial probabilities.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_probability_work_cap_comparisons, selected by S05 in specialists.def. Reference endpoints use the fixture oracle. Mesh checks enclosure containment and its fixture width tolerance."
+    }
+  ],
+  "S06": [
+    {
+      "case": "event_count",
+      "primary_pins": [
+        "S06.event_count.v1"
+      ],
+      "pipeline": [
+        "S06.summarize.v1",
+        "S06.event_count.v1"
+      ],
+      "roles": {
+        "S06.summarize.v1": "measured_composed",
+        "S06.event_count.v1": "measured_composed"
+      },
+      "output": "Number of points hitting an event in steps one through the horizon.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Follow the eight state transitions at context level, then scale by free bits.",
+          "assumption": "A compact first-hit table is intermediate work.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Simulate each explicit input point until it hits or reaches the horizon.",
+          "assumption": "The fixture widths and horizons bound the enumeration.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_event_work_cap_comparisons, selected by S06 in specialists.def."
+    }
+  ],
+  "S07": [
+    {
+      "case": "legacy_numeric",
+      "primary_pins": [
+        "S07.sensitivity.v1"
+      ],
+      "pipeline": [
+        "S07.sensitivity.v1"
+      ],
+      "roles": {
+        "S07.sensitivity.v1": "measured_directly"
+      },
+      "output": "Enclosure of the product's logarithmic derivative at zero.",
+      "references": [
+        {
+          "name": "grouped",
+          "method": "Sum local slope-to-base ratios weighted by repeat count.",
+          "assumption": "All active bases are positive.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand every repeated factor and sum its individual ratio.",
+          "assumption": "The smallest fixture additionally checks the expanded product rule.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_legacy_numeric_work_cap_comparisons, selected by S07 in specialists.def. Reference endpoints use the fixture oracle. Mesh checks enclosure containment and its fixture width tolerance."
+    }
+  ],
+  "S08": [
+    {
+      "case": "dyadic_add",
+      "primary_pins": [
+        "S08.add.sparse.v1"
+      ],
+      "pipeline": [
+        "S08.add.sparse.v1"
+      ],
+      "roles": {
+        "S08.add.sparse.v1": "measured_directly"
+      },
+      "output": "Signed 64-bit value of a sparse dyadic sum after cancellation.",
+      "references": [
+        {
+          "name": "sparse",
+          "method": "Merge sorted exponents, cancel matched terms and decode the surviving small value.",
+          "assumption": "The high exponents cancel and the remainder fits signed 64 bits.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand both operands into word arrays, add with carry and verify sign extension.",
+          "assumption": "Allocates by largest represented exponent.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_dyadic_add_work_cap_comparisons, selected by S08 in specialists.def."
+    }
+  ],
+  "S09": [
+    {
+      "case": "unary_fiber",
+      "primary_pins": [
+        "S09.unary.preimage_count.v1"
+      ],
+      "pipeline": [
+        "S09.unary.preimage_count.v1"
+      ],
+      "roles": {
+        "S09.unary.preimage_count.v1": "measured_directly"
+      },
+      "output": "Cardinality of the preimage of one target, decoded to signed 64 bits.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Multiply local fibre cardinalities.",
+          "assumption": "Coordinate truth tables are independent and include constants.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate Boolean assignments with prefix rejection.",
+          "assumption": "A partial assignment that misses the target is skipped.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_unary_fiber_work_cap_comparisons, selected by S09 in specialists.def."
+    }
+  ],
+  "S10": [
+    {
+      "case": "affine_image",
+      "primary_pins": [
+        "S10.affine.image_count.v1"
+      ],
+      "pipeline": [
+        "S10.affine.image_count.v1"
+      ],
+      "roles": {
+        "S10.affine.image_count.v1": "measured_directly"
+      },
+      "output": "Cardinality of the affine image, decoded to signed 64 bits.",
+      "references": [
+        {
+          "name": "packed",
+          "method": "Use packed GF(2) elimination to count pivot rank.",
+          "assumption": "The affine bias preserves image cardinality.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate every Boolean input and tally distinct images.",
+          "assumption": "Fixture dimensions permit a bitmap of the output space.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_affine_image_work_cap_comparisons, selected by S10 in specialists.def."
+    }
+  ],
+  "S11": [
+    {
+      "case": "gf2_count",
+      "primary_pins": [
+        "S11.constraints.count.v1"
+      ],
+      "pipeline": [
+        "S11.constraints.count.v1"
+      ],
+      "roles": {
+        "S11.constraints.count.v1": "measured_directly"
+      },
+      "output": "Number of solutions, including inconsistency cases as count zero.",
+      "references": [
+        {
+          "name": "packed",
+          "method": "Eliminate the packed augmented GF(2) system and count free bits.",
+          "assumption": "Uses word-sized fixture rows.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Test the supplied constraints on all Boolean assignments.",
+          "assumption": "The entire small assignment space is scanned.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_constraint_work_cap_comparisons, selected by S11 in specialists.def."
+    }
+  ],
+  "S12": [
+    {
+      "case": "control_count",
+      "primary_pins": [
+        "S12.control.count_constraints.v1"
+      ],
+      "pipeline": [
+        "S12.control.count_constraints.v1"
+      ],
+      "roles": {
+        "S12.control.count_constraints.v1": "measured_directly"
+      },
+      "output": "Number of points satisfying both the input and output constraints.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Check mask parity across control contexts and multiply by the known free-fibre size.",
+          "assumption": "Shared input and output rows and distinct fixture pivots fix the rank.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate each point, compute its image and test both systems.",
+          "assumption": "Uses the same small Boolean input width and constraints.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_control_count_work_cap_comparisons, selected by S12 in specialists.def."
+    }
+  ],
+  "S13": [
+    {
+      "case": "product_count",
+      "primary_pins": [
+        "S13.product.count.v1"
+      ],
+      "pipeline": [
+        "S13.product.count.v1"
+      ],
+      "roles": {
+        "S13.product.count.v1": "measured_directly"
+      },
+      "output": "Cardinality of a finite product set, including the empty case.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Multiply per-axis lengths from the offset table.",
+          "assumption": "The input already describes a Cartesian product.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate assignments and test local memberships.",
+          "assumption": "Fixture coordinate alphabets and dimensions bound enumeration.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_product_count_work_cap_comparisons, selected by S13 in specialists.def."
+    }
+  ],
+  "S14": [
+    {
+      "case": "relation",
+      "primary_pins": [
+        "S14.relation.power.v1"
+      ],
+      "pipeline": [
+        "S14.relation.power.v1",
+        "S14.relation.endpoint.v1"
+      ],
+      "roles": {
+        "S14.relation.power.v1": "measured_directly",
+        "S14.relation.endpoint.v1": "supporting"
+      },
+      "output": "Weight from one source state to one destination after a fixed path length.",
+      "references": [
+        {
+          "name": "frontier",
+          "method": "Propagate a weighted frontier from the requested source.",
+          "assumption": "Both references compute one endpoint, while Mesh powers the relation before extracting it.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate binary edge choices and sum weights for terminal paths at the requested state.",
+          "assumption": "The fixture has two outgoing choices per layer.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_relation_work_cap_comparisons, selected by S14 in specialists.def."
+    }
+  ],
+  "S15": [
+    {
+      "case": "cp",
+      "primary_pins": [
+        "S15.cp.sum.v1"
+      ],
+      "pipeline": [
+        "S15.cp.sum.v1"
+      ],
+      "roles": {
+        "S15.cp.sum.v1": "measured_directly"
+      },
+      "output": "Exact sum over all coordinates of an integer separated function.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Sum each local factor and multiply within terms.",
+          "assumption": "Separated input and fixture integer ranges support machine-word arithmetic.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the separated function at every grid point and sum.",
+          "assumption": "The grid is small enough to enumerate.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_cp_work_cap_comparisons, selected by S15 in specialists.def."
+    }
+  ],
+  "S16": [
+    {
+      "case": "grouped_sum",
+      "primary_pins": [
+        "S16.grouped.sum.v1"
+      ],
+      "pipeline": [
+        "S16.grouped.sum.v1"
+      ],
+      "roles": {
+        "S16.grouped.sum.v1": "measured_directly"
+      },
+      "output": "Exact total of a repeated-factor product.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Power each local factor sum by its multiplicity.",
+          "assumption": "Uses the grouping present in the input.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand the repeated coordinates and enumerate assignments.",
+          "assumption": "Bounded repeats keep the explicit domain small.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_grouped_sum_work_cap_comparisons, selected by S16 in specialists.def."
+    }
+  ],
+  "S17": [
+    {
+      "case": "kronecker_trace",
+      "primary_pins": [
+        "S17.kronecker.trace.v1"
+      ],
+      "pipeline": [
+        "S17.kronecker.trace.v1"
+      ],
+      "roles": {
+        "S17.kronecker.trace.v1": "measured_directly"
+      },
+      "output": "Exact trace of the Kronecker sum of products.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Multiply local traces per term and sum terms.",
+          "assumption": "Uses the supplied factorization.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Traverse diagonal entries of the represented operator and sum.",
+          "assumption": "Only the diagonal is needed for this output.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_kronecker_trace_work_cap_comparisons, selected by S17 in specialists.def."
+    }
+  ],
+  "S18": [
+    {
+      "case": "tensor_reduction",
+      "primary_pins": [
+        "S18.tt.sum.v1"
+      ],
+      "pipeline": [
+        "S18.tt.sum.v1"
+      ],
+      "roles": {
+        "S18.tt.sum.v1": "measured_directly"
+      },
+      "output": "Exact sum over all entries of a tensor-train function.",
+      "references": [
+        {
+          "name": "transfer",
+          "method": "Reduce each core over its physical axis and propagate the bond vector.",
+          "assumption": "Uses the supplied tensor-train ranks.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the tensor train at all grid points and sum.",
+          "assumption": "Enumerates all inputs at the fixture's dimensions.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_tensor_reduction_work_cap_comparisons, selected by S18 in specialists.def."
+    }
+  ],
+  "S19": [
+    {
+      "case": "tensor_reduction",
+      "primary_pins": [
+        "S19.mpo.trace.v1"
+      ],
+      "pipeline": [
+        "S19.mpo.trace.v1"
+      ],
+      "roles": {
+        "S19.mpo.trace.v1": "measured_directly"
+      },
+      "output": "Exact trace of the matrix-product operator.",
+      "references": [
+        {
+          "name": "transfer",
+          "method": "Reduce each core along its local diagonal and propagate the bond vector.",
+          "assumption": "Uses the supplied operator ranks.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate every diagonal entry and sum.",
+          "assumption": "Off-diagonal cells are outside the trace workload.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_tensor_reduction_work_cap_comparisons, selected by S19 in specialists.def."
+    }
+  ],
+  "S20": [
+    {
+      "case": "low_rank",
+      "primary_pins": [
+        "S20.low_rank.apply.v1"
+      ],
+      "pipeline": [
+        "S20.low_rank.apply.v1"
+      ],
+      "roles": {
+        "S20.low_rank.apply.v1": "measured_directly"
+      },
+      "output": "Full signed 64-bit result vector of a low-rank matrix product.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Multiply through the stored rank factors.",
+          "assumption": "Uses the supplied decomposition.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "dense",
+          "method": "Materialize the square matrix and multiply by the vector.",
+          "assumption": "The reference includes dense construction and checks every output entry.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_work_cap_comparisons, selected by S20 in specialists.def."
+    }
+  ],
+  "S21": [
+    {
+      "case": "csr",
+      "primary_pins": [
+        "S21.csr.apply.v1"
+      ],
+      "pipeline": [
+        "S21.csr.apply.v1"
+      ],
+      "roles": {
+        "S21.csr.apply.v1": "measured_directly"
+      },
+      "output": "Full signed 64-bit result vector of a CSR matrix product.",
+      "references": [
+        {
+          "name": "sparse",
+          "method": "Validate and scan the compressed rows directly.",
+          "assumption": "Uses the supplied CSR sparsity.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Scatter CSR entries into a zeroed dense matrix and multiply.",
+          "assumption": "Includes materialization and checks every output entry.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_csr_work_cap_comparisons, selected by S21 in specialists.def."
+    }
+  ],
+  "S22": [
+    {
+      "case": "banded",
+      "primary_pins": [
+        "S22.banded.apply.v1"
+      ],
+      "pipeline": [
+        "S22.banded.apply.v1"
+      ],
+      "roles": {
+        "S22.banded.apply.v1": "measured_directly"
+      },
+      "output": "Full signed 64-bit result vector of a banded matrix product.",
+      "references": [
+        {
+          "name": "banded",
+          "method": "Multiply the valid entries in each stored band row.",
+          "assumption": "Uses the supplied bandwidth and padding convention.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Materialize the dense operator and multiply.",
+          "assumption": "Includes expansion of the band and checks every output entry.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_banded_work_cap_comparisons, selected by S22 in specialists.def."
+    }
+  ],
+  "S23": [
+    {
+      "case": "boolean_mean",
+      "primary_pins": [
+        "S23.boolean.expectation.v1"
+      ],
+      "pipeline": [
+        "S23.boolean.expectation.v1"
+      ],
+      "roles": {
+        "S23.boolean.expectation.v1": "measured_directly"
+      },
+      "output": "Exact expectation of a sparse Boolean polynomial.",
+      "references": [
+        {
+          "name": "sparse",
+          "method": "Accumulate monomial contributions using independent axis probabilities.",
+          "assumption": "Fixture probabilities allow exact scaled arithmetic.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate each assignment and weight by its probability.",
+          "assumption": "The fixture dimensions bound full enumeration.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_boolean_mean_work_cap_comparisons, selected by S23 in specialists.def."
+    }
+  ],
+  "S24": [
+    {
+      "case": "walsh_inner",
+      "primary_pins": [
+        "S24.walsh.inner_mean.v1"
+      ],
+      "pipeline": [
+        "S24.walsh.inner_mean.v1"
+      ],
+      "roles": {
+        "S24.walsh.inner_mean.v1": "measured_directly"
+      },
+      "output": "Exact uniform inner mean of two sparse Walsh polynomials.",
+      "references": [
+        {
+          "name": "sparse",
+          "method": "Merge supports and dot equal frequencies.",
+          "assumption": "Uses uniform Walsh orthogonality.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate both functions at every Boolean assignment and average the products.",
+          "assumption": "The full fixed-width domain is small.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_walsh_work_cap_comparisons, selected by S24 in specialists.def."
+    }
+  ],
+  "S25": [
+    {
+      "case": "sparse_polynomial",
+      "primary_pins": [
+        "S25.poly.evaluate.v1"
+      ],
+      "pipeline": [
+        "S25.poly.evaluate.v1"
+      ],
+      "roles": {
+        "S25.poly.evaluate.v1": "measured_directly"
+      },
+      "output": "Exact polynomial value at one integer point.",
+      "references": [
+        {
+          "name": "sparse",
+          "method": "Evaluate by sparse Horner steps over exponent gaps.",
+          "assumption": "Points and degrees bound intermediate signed 64-bit values.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "dense",
+          "method": "Populate dense coefficients and do full Horner evaluation.",
+          "assumption": "Includes the zero coefficients across gaps.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_sparse_polynomial_work_cap_comparisons, selected by S25 in specialists.def."
+    }
+  ],
+  "S26": [
+    {
+      "case": "continuous_integral",
+      "primary_pins": [
+        "S26.cp.integral.v1"
+      ],
+      "pipeline": [
+        "S26.cp.integral.v1"
+      ],
+      "roles": {
+        "S26.cp.integral.v1": "measured_directly"
+      },
+      "output": "Exact integral of a separated polynomial over one product box.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Integrate each one-dimensional factor and multiply within terms.",
+          "assumption": "Uses the separable model and rational box bounds.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand multivariate monomials and integrate the product powers.",
+          "assumption": "Bounded degrees and dimensions make expansion practical.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_continuous_integral_work_cap_comparisons, selected by S26 in specialists.def."
+    }
+  ],
+  "S27": [
+    {
+      "case": "response_observation",
+      "primary_pins": [
+        "S27.observation.evaluate.v1"
+      ],
+      "pipeline": [
+        "S27.solve.v1",
+        "S27.observe.v1",
+        "S27.observation.evaluate.v1"
+      ],
+      "roles": {
+        "S27.solve.v1": "measured_composed",
+        "S27.observe.v1": "measured_composed",
+        "S27.observation.evaluate.v1": "measured_composed"
+      },
+      "output": "One exact linear observation at the selected rank-one update.",
+      "references": [
+        {
+          "name": "rank_one",
+          "method": "Apply the rank-one response formula.",
+          "assumption": "The fixture base factor is the identity.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "dense",
+          "method": "Build the updated dense system and compute the requested observation.",
+          "assumption": "Same selected update, with identity base verified by the fixture.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_response_observation_work_cap_comparisons, selected by S27 in specialists.def."
+    }
+  ],
+  "S28": [
+    {
+      "case": "woodbury_solve",
+      "primary_pins": [
+        "S28.solve.v1"
+      ],
+      "pipeline": [
+        "S28.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S28.solve.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Full Woodbury solution vector, compared as canonical rationals.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Solve the low-rank correction using the structured fixture factors.",
+          "assumption": "Small exact arithmetic covers all rows.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "dense",
+          "method": "Build the updated dense matrix and solve by elimination.",
+          "assumption": "Every solution coordinate is checked.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_woodbury_solve_work_cap_comparisons, selected by S28 in specialists.def."
+    }
+  ],
+  "S29": [
+    {
+      "case": "interaction",
+      "primary_pins": [
+        "S29.layered.expectation.v1"
+      ],
+      "pipeline": [
+        "S29.layered.solve.v1",
+        "S29.layered.expectation.v1"
+      ],
+      "roles": {
+        "S29.layered.solve.v1": "measured_composed",
+        "S29.layered.expectation.v1": "measured_composed"
+      },
+      "output": "Full vector of expected vertex responses.",
+      "references": [
+        {
+          "name": "conditioned",
+          "method": "Condition on the switches needed by each response and propagate weights.",
+          "assumption": "Fixture depth, fanout and Bernoulli counts bound integer intermediates.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate all switch assignments and accumulate weighted responses.",
+          "assumption": "Computes the same vertex vector for the full replayed distribution.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_interaction_work_cap_comparisons, selected by S29 in specialists.def."
+    }
+  ],
+  "S30": [
+    {
+      "case": "recurrence",
+      "primary_pins": [
+        "S30.recurrence.term.v1"
+      ],
+      "pipeline": [
+        "S30.recurrence.term.v1"
+      ],
+      "roles": {
+        "S30.recurrence.term.v1": "measured_directly"
+      },
+      "output": "Exact rational sequence term in canonical form.",
+      "references": [
+        {
+          "name": "polynomial",
+          "method": "Power the recurrence polynomial and contract it with the initial terms.",
+          "assumption": "Uses a small order and bounded integer numerators.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Advance the recurrence one term at a time.",
+          "assumption": "Reference cost scales with the requested index.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_recurrence_work_cap_comparisons, selected by S30 in specialists.def."
+    }
+  ],
+  "S31": [
+    {
+      "case": "automaton",
+      "primary_pins": [
+        "S31.dfa.repeat_word.v1"
+      ],
+      "pipeline": [
+        "S31.dfa.repeat_word.v1"
+      ],
+      "roles": {
+        "S31.dfa.repeat_word.v1": "measured_directly"
+      },
+      "output": "Exact weight for the specified repeated word.",
+      "references": [
+        {
+          "name": "cycle",
+          "method": "Find the cycle induced by one complete copy of the word and combine repeats.",
+          "assumption": "Uses a deterministic transition from each state.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Replay the word letter by letter across all repetitions.",
+          "assumption": "The same word, length and initial state are used.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_automaton_work_cap_comparisons, selected by S31 in specialists.def."
+    }
+  ],
+  "S32": [
+    {
+      "case": "bdd",
+      "primary_pins": [
+        "S32.robdd.count.v1"
+      ],
+      "pipeline": [
+        "S32.robdd.count.v1"
+      ],
+      "roles": {
+        "S32.robdd.count.v1": "measured_directly"
+      },
+      "output": "Exact count of satisfying Boolean assignments.",
+      "references": [
+        {
+          "name": "dp",
+          "method": "Compute counts bottom-up, scaling for skipped levels.",
+          "assumption": "Uses the supplied ordered decision diagram.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Walk the decision diagram for each input assignment.",
+          "assumption": "Full enumeration is bounded by the fixture width.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_bdd_work_cap_comparisons, selected by S32 in specialists.def."
+    }
+  ],
+  "S33": [
+    {
+      "case": "factor",
+      "primary_pins": [
+        "S33.factor_graph.sum.v1"
+      ],
+      "pipeline": [
+        "S33.factor_graph.sum.v1"
+      ],
+      "roles": {
+        "S33.factor_graph.sum.v1": "measured_directly"
+      },
+      "output": "Exact partition sum or Boolean support result, depending on case domain.",
+      "references": [
+        {
+          "name": "transfer",
+          "method": "Use a sliding-window transfer recurrence.",
+          "assumption": "The factor graph is a chain of fixed contiguous windows.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate every assignment and multiply its factor values or test support.",
+          "assumption": "Same window factors and domain.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_factor_work_cap_comparisons, selected by S33 in specialists.def."
+    }
+  ],
+  "S34": [
+    {
+      "case": "tropical_witness",
+      "primary_pins": [
+        "S34.tropical.extrema.v1"
+      ],
+      "pipeline": [
+        "S34.tropical.extrema.v1"
+      ],
+      "roles": {
+        "S34.tropical.extrema.v1": "measured_directly"
+      },
+      "output": "Minimum with row and coordinate witness, or an infeasibility status.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Minimize factors independently per row and choose the winning witness.",
+          "assumption": "Axes separate and infinite entries represent exclusions.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate row-coordinate assignments with deterministic witness tie breaking.",
+          "assumption": "Bounded domains permit enumeration.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_tropical_witness_work_cap_comparisons, selected by S34 in specialists.def."
+    }
+  ],
+  "S35": [
+    {
+      "case": "dag",
+      "primary_pins": [
+        "S35.numeric_dag.path_total.v1"
+      ],
+      "pipeline": [
+        "S35.numeric_dag.path_total.v1"
+      ],
+      "roles": {
+        "S35.numeric_dag.path_total.v1": "measured_directly"
+      },
+      "output": "Exact weighted source-to-sink path total.",
+      "references": [
+        {
+          "name": "propagation",
+          "method": "Propagate weights once through vertices in topological order.",
+          "assumption": "Fixture vertex order already follows the DAG.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate path extensions and accumulate terminal weights.",
+          "assumption": "Small branching depth bounds the search.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_dag_work_cap_comparisons, selected by S35 in specialists.def."
+    }
+  ],
+  "S36": [
+    {
+      "case": "reachability",
+      "primary_pins": [
+        "S36.csr.reachability.v1"
+      ],
+      "pipeline": [
+        "S36.csr.reachability.v1"
+      ],
+      "roles": {
+        "S36.csr.reachability.v1": "measured_directly"
+      },
+      "output": "Complete reachable-vertex bitset from the fixed source.",
+      "references": [
+        {
+          "name": "csr",
+          "method": "Traverse the input CSR adjacency.",
+          "assumption": "Checks all bits including the source.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Construct dense adjacency and traverse it.",
+          "assumption": "Emits the same vertex bitset.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_reachability_work_cap_comparisons, selected by S36 in specialists.def."
+    }
+  ],
+  "S37": [
+    {
+      "case": "markov_reward",
+      "primary_pins": [
+        "S37.markov.expectation.v1"
+      ],
+      "pipeline": [
+        "S37.markov.expectation.v1"
+      ],
+      "roles": {
+        "S37.markov.expectation.v1": "measured_directly"
+      },
+      "output": "Canonical exact rational reward expectation after the selected steps.",
+      "references": [
+        {
+          "name": "row",
+          "method": "Propagate one row distribution and contract with the reward vector.",
+          "assumption": "Fixture transitions use a common dyadic scale.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate weighted state paths and add their terminal rewards.",
+          "assumption": "The fixture uses small step counts and denominators.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_markov_reward_work_cap_comparisons, selected by S37 in specialists.def."
+    }
+  ],
+  "S38": [
+    {
+      "case": "pgf_cdf",
+      "primary_pins": [
+        "S38.pgf.cdf_prefix.v1"
+      ],
+      "pipeline": [
+        "S38.pgf.cdf_prefix.v1"
+      ],
+      "roles": {
+        "S38.pgf.cdf_prefix.v1": "measured_directly"
+      },
+      "output": "Canonical exact rational probability mass up to the cutoff.",
+      "references": [
+        {
+          "name": "grouped",
+          "method": "Use binomial coefficients for each group and convolve the truncated generating functions.",
+          "assumption": "Uses the independent grouped trials.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Apply one factor at a time through the cutoff.",
+          "assumption": "Handles individual repeated trials instead of group powering.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_pgf_work_cap_comparisons, selected by S38 in specialists.def."
+    }
+  ],
+  "S39": [
+    {
+      "case": "statistics",
+      "primary_pins": [
+        "S39.stats.moments12.v1"
+      ],
+      "pipeline": [
+        "S39.stats.moments12.v1"
+      ],
+      "roles": {
+        "S39.stats.moments12.v1": "measured_directly"
+      },
+      "output": "Complete mean vector and covariance matrix, compared as signed 64-bit words.",
+      "references": [
+        {
+          "name": "grouped",
+          "method": "Compute centered moments using the row weights as repeats.",
+          "assumption": "This fixture makes all returned statistics integral.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand the repeated rows and compute centered moments.",
+          "assumption": "Uses the same centering and denominator as the grouped path.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_stats_work_cap_comparisons, selected by S39 in specialists.def."
+    }
+  ],
+  "S40": [
+    {
+      "case": "newton",
+      "primary_pins": [
+        "S40.evaluate.v1"
+      ],
+      "pipeline": [
+        "S40.evaluate.v1"
+      ],
+      "roles": {
+        "S40.evaluate.v1": "measured_directly"
+      },
+      "output": "Canonical exact rational evaluation of an imported Newton polynomial.",
+      "references": [
+        {
+          "name": "nested",
+          "method": "Use nested multiplication in the Newton basis.",
+          "assumption": "Coefficients and knots are already available.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Convert to monomial coefficients and evaluate.",
+          "assumption": "Includes basis expansion but excludes interpolation.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_newton_work_cap_comparisons, selected by S40 in specialists.def."
+    }
+  ],
+  "S41": [
+    {
+      "case": "convolution",
+      "primary_pins": [
+        "S41.convolve.v1"
+      ],
+      "pipeline": [
+        "S41.convolve.v1"
+      ],
+      "roles": {
+        "S41.convolve.v1": "measured_directly"
+      },
+      "output": "Full modular convolution array, compared as unsigned 32-bit coefficients.",
+      "references": [
+        {
+          "name": "ntt",
+          "method": "Pad and perform forward and inverse number-theoretic transforms.",
+          "assumption": "Requires the fixture modulus and a supported padding length.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Multiply every coefficient pair and accumulate modulo the same field.",
+          "assumption": "Checks the entire linear convolution.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_convolution_work_cap_comparisons, selected by S41 in specialists.def."
+    }
+  ],
+  "S42": [
+    {
+      "case": "piecewise_point",
+      "primary_pins": [
+        "S42.piecewise.evaluate.q.v1"
+      ],
+      "pipeline": [
+        "S42.piecewise.evaluate.q.v1"
+      ],
+      "roles": {
+        "S42.piecewise.evaluate.q.v1": "measured_directly"
+      },
+      "output": "One exact rational-domain point observation decoded as a signed integer.",
+      "references": [
+        {
+          "name": "indexed",
+          "method": "Find the cell by binary search and evaluate its local polynomial.",
+          "assumption": "Uses ordered knots and the fixture endpoint convention.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "linear",
+          "method": "Scan the ordered cells linearly and evaluate the selected polynomial.",
+          "assumption": "Computes the same point observation.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_piecewise_point_work_cap_comparisons, selected by S42 in specialists.def."
+    }
+  ],
+  "S43": [
+    {
+      "case": "box_dot",
+      "primary_pins": [
+        "S43.box.dot.v1"
+      ],
+      "pipeline": [
+        "S43.box.dot.v1",
+        "S43.box.endpoint.v1"
+      ],
+      "roles": {
+        "S43.box.dot.v1": "measured_directly",
+        "S43.box.endpoint.v1": "supporting"
+      },
+      "output": "Both endpoints of the scalar dot-product box as canonical rationals.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Sum exact local product intervals.",
+          "assumption": "Uses independent box coordinates.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate joint corners of both boxes and collect extrema.",
+          "assumption": "Bilinearity gives extrema at corners for the fixture family.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_box_dot_work_cap_comparisons, selected by S43 in specialists.def."
+    }
+  ],
+  "S44": [
+    {
+      "case": "affine3_aabb",
+      "primary_pins": [
+        "S44.affine3.aabb.v1"
+      ],
+      "pipeline": [
+        "S44.affine3.aabb.v1",
+        "S43.box.endpoint.v1"
+      ],
+      "roles": {
+        "S44.affine3.aabb.v1": "measured_directly",
+        "S43.box.endpoint.v1": "supporting"
+      },
+      "output": "All six canonical rational endpoints of the transformed axis-aligned box.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Compute homogeneous affine bounds by row and coordinate signs.",
+          "assumption": "Supports the given exact three-dimensional transform and box.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the eight transformed corners and take coordinate extrema.",
+          "assumption": "Uses the same affine map and axis alignment.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_affine3_aabb_work_cap_comparisons, selected by S44 in specialists.def."
+    }
+  ],
+  "S45": [
+    {
+      "case": "expression",
+      "primary_pins": [
+        "S45.expression.forward.v1"
+      ],
+      "pipeline": [
+        "S45.expression.forward.v1"
+      ],
+      "roles": {
+        "S45.expression.forward.v1": "measured_directly"
+      },
+      "output": "Exact expression value and directional derivative.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Use a closed-form derivative on the fixture's shared sum of products.",
+          "assumption": "Weights the reused subexpression by its multiplicity and does not traverse an arbitrary DAG.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand shared summands and accumulate their directional derivatives.",
+          "assumption": "Uses the fixture's known sum-of-products expression.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_ad_work_cap_comparisons, selected by S45 in specialists.def."
+    }
+  ],
+  "S46": [
+    {
+      "case": "expression",
+      "primary_pins": [
+        "S46.expression.gradient.v1"
+      ],
+      "pipeline": [
+        "S46.expression.gradient.v1"
+      ],
+      "roles": {
+        "S46.expression.gradient.v1": "measured_directly"
+      },
+      "output": "Exact expression value and full gradient.",
+      "references": [
+        {
+          "name": "factored",
+          "method": "Use a closed-form gradient for the fixture's shared sum of products.",
+          "assumption": "Aggregates a repeated subexpression by multiplicity.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand the repeated summands and accumulate all partial derivatives.",
+          "assumption": "Uses the fixture's known sum-of-products expression.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_ad_work_cap_comparisons, selected by S46 in specialists.def."
+    }
+  ],
+  "S47": [
+    {
+      "case": "grid_sample",
+      "primary_pins": [
+        "S47.grid.cp.v1"
+      ],
+      "pipeline": [
+        "S47.grid.cp.v1",
+        "S15.cp.evaluate.v1"
+      ],
+      "roles": {
+        "S47.grid.cp.v1": "measured_composed",
+        "S15.cp.evaluate.v1": "measured_composed"
+      },
+      "output": "One enclosed sample after applying the CP grid stencil.",
+      "references": [
+        {
+          "name": "local",
+          "method": "Visit only the factor samples needed at the requested point.",
+          "assumption": "Benefits from the narrower point output, while Mesh constructs a transformed object first.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Build the dense input grid and evaluate the stencil at the requested point.",
+          "assumption": "The comparison covers one observed point.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_grid_sample_work_cap_comparisons, selected by S47 in specialists.def. Reference endpoints use the fixture oracle. Mesh checks enclosure containment and its fixture width tolerance."
+    }
+  ],
+  "S48": [
+    {
+      "case": "grid_sample",
+      "primary_pins": [
+        "S48.filter.cp.v1"
+      ],
+      "pipeline": [
+        "S48.filter.cp.v1",
+        "S48.field.eval.v1"
+      ],
+      "roles": {
+        "S48.filter.cp.v1": "measured_composed",
+        "S48.field.eval.v1": "measured_composed"
+      },
+      "output": "One enclosed sample after filtering the CP field.",
+      "references": [
+        {
+          "name": "local",
+          "method": "Contract only the local factor samples for the separable kernel.",
+          "assumption": "Uses the requested point and separability.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Build the dense input grid and traverse the tap product for the point.",
+          "assumption": "Same boundary and tap convention.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_grid_sample_work_cap_comparisons, selected by S48 in specialists.def. Reference endpoints use the fixture oracle. Mesh checks enclosure containment and its fixture width tolerance."
+    }
+  ],
+  "S49": [
+    {
+      "case": "field_tile",
+      "primary_pins": [
+        "S49.field.cp.tile.v1"
+      ],
+      "pipeline": [
+        "S49.field.cp.tile.v1"
+      ],
+      "route_alternatives": [
+        "B05.cp_to_tt.v1",
+        "S49.field.tt.tile.v1"
+      ],
+      "roles": {
+        "S49.field.cp.tile.v1": "measured_directly",
+        "B05.cp_to_tt.v1": "supporting",
+        "S49.field.tt.tile.v1": "supporting"
+      },
+      "output": "All requested tile entries, exported as signed 64-bit values.",
+      "references": [
+        {
+          "name": "selected",
+          "method": "Evaluate only the selected tile coordinates.",
+          "assumption": "Uses the supplied separated field.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Materialize the full dense grid then extract the tile.",
+          "assumption": "Checks every selected entry.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_field_tile_work_cap_comparisons, selected by S49 in specialists.def. The separate plan explanation records the TT tile and CP-to-TT conversion as a routed alternative. The measured trial separately pins the CP tile."
+    }
+  ],
+  "S50": [
+    {
+      "case": "ridge_solve",
+      "primary_pins": [
+        "S50.ridge.v1"
+      ],
+      "pipeline": [
+        "S50.ridge.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S50.ridge.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Complete ridge-regression solution as canonical rationals.",
+      "references": [
+        {
+          "name": "structured",
+          "method": "Solve the reduced structured system.",
+          "assumption": "Uses the fixture's low-rank design factorization.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "dense",
+          "method": "Build and solve dense normal equations.",
+          "assumption": "Compares every coordinate at the same regularization.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_ridge_solve_work_cap_comparisons, selected by S50 in specialists.def."
+    }
+  ],
+  "S51": [
+    {
+      "case": "inference",
+      "primary_pins": [
+        "S51.inference.validate.v1"
+      ],
+      "pipeline": [
+        "S51.inference.validate.v1",
+        "S51.inference.bag.v1"
+      ],
+      "roles": {
+        "S51.inference.validate.v1": "measured_directly",
+        "S51.inference.bag.v1": "supporting"
+      },
+      "output": "Six words describing the last certified bag.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Validate the parent tree using connectivity and running-intersection checks.",
+          "assumption": "Binary pair factors and tree topology are controlled fixtures.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Validate using ancestor paths and inspect the same bag.",
+          "assumption": "Operates on the tree descriptor, with no assignment-partition calculation.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_inference_validate, selected by S51 in specialists.def."
+    }
+  ],
+  "S52": [
+    {
+      "case": "inference",
+      "primary_pins": [
+        "S52.inference.prepare.v1"
+      ],
+      "pipeline": [
+        "S52.inference.prepare.v1",
+        "S52.inference.total.v1",
+        "S52.inference.marginal.v1",
+        "S52.inference.marginal.v1"
+      ],
+      "roles": {
+        "S52.inference.prepare.v1": "measured_composed",
+        "S52.inference.total.v1": "measured_composed",
+        "S52.inference.marginal.v1": "measured_composed"
+      },
+      "output": "One total and two four-word endpoint marginals from a single preparation.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Compute the total and marginals by two-state transfer.",
+          "assumption": "Uses the chain or shared first-axis structure.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate all assignments and accumulate all three observations.",
+          "assumption": "Covers the same prepared-query outputs but does not build a reusable message object.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_inference_prepare, selected by S52 in specialists.def."
+    }
+  ],
+  "S53": [
+    {
+      "case": "inference",
+      "primary_pins": [
+        "S53.inference.condition.v1"
+      ],
+      "pipeline": [
+        "S53.inference.condition.v1"
+      ],
+      "roles": {
+        "S53.inference.condition.v1": "measured_directly"
+      },
+      "output": "Exact conditioned mass for the selected first-axis condition.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use a two-state transfer with the condition fixed.",
+          "assumption": "Uses the chain or shared first-axis topology.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate assignments consistent with the first-axis condition and sum weights.",
+          "assumption": "Same fixed condition.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_inference_condition, selected by S53 in specialists.def."
+    }
+  ],
+  "S54": [
+    {
+      "case": "inference",
+      "primary_pins": [
+        "S54.inference.statistics.v1"
+      ],
+      "pipeline": [
+        "S54.inference.statistics.v1"
+      ],
+      "roles": {
+        "S54.inference.statistics.v1": "measured_directly"
+      },
+      "output": "Two exact words for mass and the weighted additive statistic.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Propagate mass and weighted statistic in a two-state transfer.",
+          "assumption": "Uses the pair-tree fixture and additive observable.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate all assignments and accumulate mass and weighted statistics.",
+          "assumption": "Same observable and weights.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_inference_statistics, selected by S54 in specialists.def."
+    }
+  ],
+  "S55": [
+    {
+      "case": "inference",
+      "primary_pins": [
+        "S55.inference.topk.v1"
+      ],
+      "pipeline": [
+        "S55.inference.topk.v1"
+      ],
+      "roles": {
+        "S55.inference.topk.v1": "measured_directly"
+      },
+      "output": "Three best assignments with scores and specified ordering.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Carry top-three paths in the two-state transfer.",
+          "assumption": "Uses the small chain or shared-axis pair tree.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate and rank full assignments with the same tie rule.",
+          "assumption": "Covers the three requested outputs.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_inference_topk, selected by S55 in specialists.def."
+    }
+  ],
+  "S56": [
+    {
+      "case": "compiled",
+      "primary_pins": [
+        "S56.circuit.total.v1"
+      ],
+      "pipeline": [
+        "S56.circuit.total.v1"
+      ],
+      "roles": {
+        "S56.circuit.total.v1": "measured_directly"
+      },
+      "output": "Exact weighted mass of an OR-style circuit.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Subtract the all-zero-prefix mass from the unrestricted product.",
+          "assumption": "Relies on the specific OR-prefix circuit shape.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate satisfying assignments and sum their weights.",
+          "assumption": "Uses the same circuit predicate and per-coordinate weights.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s56, selected by S56 in specialists.def."
+    }
+  ],
+  "S57": [
+    {
+      "case": "compiled",
+      "primary_pins": [
+        "S57.frontier.compile.v1"
+      ],
+      "pipeline": [
+        "S57.frontier.compile.v1",
+        "S56.circuit.total.v1"
+      ],
+      "roles": {
+        "S57.frontier.compile.v1": "measured_composed",
+        "S56.circuit.total.v1": "measured_composed"
+      },
+      "output": "Number of paths satisfying a chain of pair constraints after compilation.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Propagate two counts keyed by the previous bit.",
+          "assumption": "Uses the chain shape and does not build a reusable circuit.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate all assignments and check adjacent pairs.",
+          "assumption": "Computes the scalar count, while Mesh also compiles a circuit.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s57, selected by S57 in specialists.def."
+    }
+  ],
+  "S58": [
+    {
+      "case": "compiled",
+      "primary_pins": [
+        "S58.zdd.union.v1"
+      ],
+      "pipeline": [
+        "S58.zdd.union.v1",
+        "S58.zdd.count.v1"
+      ],
+      "roles": {
+        "S58.zdd.union.v1": "measured_composed",
+        "S58.zdd.count.v1": "measured_composed"
+      },
+      "output": "Count of the union of two represented set families.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use inclusion-exclusion on two power sets.",
+          "assumption": "The input families are known prefix and suffix power sets.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate subsets and test union membership.",
+          "assumption": "Computes the count without constructing a ZDD union.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s58, selected by S58 in specialists.def."
+    }
+  ],
+  "S59": [
+    {
+      "case": "compiled",
+      "primary_pins": [
+        "S59.circuit.prepare.v1"
+      ],
+      "pipeline": [
+        "S59.circuit.prepare.v1",
+        "S59.circuit.sample.v1"
+      ],
+      "roles": {
+        "S59.circuit.prepare.v1": "measured_composed",
+        "S59.circuit.sample.v1": "measured_composed"
+      },
+      "output": "One decoded replay sample and its actual and expected bit counts.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Draw from independent coordinate weights.",
+          "assumption": "Uses the true circuit and the supplied deterministic tape.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Compute masses of extensions at each prefix and draw from the same tape.",
+          "assumption": "Replay measures this one draw, not variability across random bit sources.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s59, selected by S59 in specialists.def."
+    }
+  ],
+  "S60": [
+    {
+      "case": "compiled",
+      "primary_pins": [
+        "S60.add.sum.v1"
+      ],
+      "pipeline": [
+        "S60.add.sum.v1"
+      ],
+      "roles": {
+        "S60.add.sum.v1": "measured_directly"
+      },
+      "output": "Sum of the function of the first set bit.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Multiply each leaf weight by the number of free suffixes.",
+          "assumption": "Uses the first-set-bit prefix structure.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate every Boolean assignment and add its leaf value.",
+          "assumption": "Same finite Boolean domain.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s60, selected by S60 in specialists.def."
+    }
+  ],
+  "S61": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S61.histogram.sum.v1"
+      ],
+      "pipeline": [
+        "S61.histogram.sum.v1"
+      ],
+      "roles": {
+        "S61.histogram.sum.v1": "measured_directly"
+      },
+      "output": "Sum of squared-zero-count values over all binary strings.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Group words by zero count using a Pascal row.",
+          "assumption": "The function depends only on the zero-count histogram.",
+          "scope": "same_observation"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate labelled binary words and evaluate the same function.",
+          "assumption": "Small binary-word lengths keep the total in signed 64 bits.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s61, selected by S61 in specialists.def."
+    }
+  ],
+  "S62": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S62.lumping.quotient.v1"
+      ],
+      "pipeline": [
+        "S62.lumping.quotient.v1",
+        "S37.markov.expectation.v1"
+      ],
+      "roles": {
+        "S62.lumping.quotient.v1": "measured_composed",
+        "S37.markov.expectation.v1": "measured_composed"
+      },
+      "output": "One parity reward expectation after quotienting the chain.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Read the reward from parity under the known cycle rotation.",
+          "assumption": "Assumes the parity partition is lumpable.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Propagate the original full distribution and read the terminal reward.",
+          "assumption": "Computes the reward without constructing or validating a quotient.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s62, selected by S62 in specialists.def."
+    }
+  ],
+  "S63": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S63.group.orbits.v1"
+      ],
+      "pipeline": [
+        "S63.group.orbits.v1"
+      ],
+      "roles": {
+        "S63.group.orbits.v1": "measured_directly"
+      },
+      "output": "Exact orbit count of coloured cyclic words.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the gcd cycle formula in Burnside's sum.",
+          "assumption": "The permutation group is the known cyclic rotation group.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate coloured words and choose their least rotation.",
+          "assumption": "Uses the same cycle action and small colour alphabet.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s63, selected by S63 in specialists.def."
+    }
+  ],
+  "S64": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S64.blocks.solve.v1"
+      ],
+      "pipeline": [
+        "S64.blocks.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S64.blocks.solve.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First coordinate of the exact solution.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use triangular substitution with the known shear and singleton blocks.",
+          "assumption": "Does not verify an arbitrary block certificate.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the first coordinate by Cramer's rule.",
+          "assumption": "Determinant expansion is limited to the small fixture systems.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s64, selected by S64 in specialists.def."
+    }
+  ],
+  "S65": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S65.population.factorial.v1"
+      ],
+      "pipeline": [
+        "S65.population.factorial.v1"
+      ],
+      "roles": {
+        "S65.population.factorial.v1": "measured_directly"
+      },
+      "output": "Second falling moment for one category of a finite population.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the closed form for two equal categories.",
+          "assumption": "The sample omits exactly one population member.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate each choice of omitted member.",
+          "assumption": "Uses the same fixed sample size without replacement.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s65, selected by S65 in specialists.def."
+    }
+  ],
+  "S66": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S66.pattern.analyze.v1"
+      ],
+      "pipeline": [
+        "S66.pattern.analyze.v1",
+        "S66.pattern.describe.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S66.pattern.analyze.v1": "measured_directly",
+        "S66.pattern.describe.v1": "supporting",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Sum of squared later-neighbour counts for the specified elimination order.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Count remaining clique neighbours using the star pattern and supplied order.",
+          "assumption": "Does not construct an arbitrary elimination pattern.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Simulate fill in dense adjacency, accumulating the requested count.",
+          "assumption": "Returns one summary and no reusable sparse pattern.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s66, selected by S66 in specialists.def."
+    }
+  ],
+  "S67": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S67.ldlt.solve.v1"
+      ],
+      "pipeline": [
+        "S66.pattern.analyze.v1",
+        "S67.ldlt.factor.v1",
+        "S67.ldlt.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S66.pattern.analyze.v1": "measured_composed",
+        "S67.ldlt.factor.v1": "measured_composed",
+        "S67.ldlt.solve.v1": "measured_composed",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First coordinate of the exact sparse LDLᵀ solution.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Eliminate leaves directly in the known star system.",
+          "assumption": "Does not build or validate arbitrary sparse factors.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the first coordinate by dense Cramer expansion.",
+          "assumption": "Factorial determinant cost limits it to these sizes.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s67, selected by S67 in specialists.def."
+    }
+  ],
+  "S68": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S68.qr.factor.v1"
+      ],
+      "pipeline": [
+        "S68.qr.factor.v1",
+        "S68.qr.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S68.qr.factor.v1": "measured_composed",
+        "S68.qr.solve.v1": "measured_composed",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First coordinate of the least-squares fit within 1e-10 on the numerical references.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the rank-one normal-equation identity.",
+          "assumption": "The design is identity with one appended row of ones.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Use dense binary64 Givens QR.",
+          "assumption": "Compares the selected scalar only.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s68, selected by S68 in specialists.def."
+    }
+  ],
+  "S69": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S69.cg.solve.v1"
+      ],
+      "pipeline": [
+        "S69.cg.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S69.cg.solve.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First CG solution coordinate within 1e-10 on the numerical references.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Run binary64 CG and check a true residual at fixed tolerance.",
+          "assumption": "The fixture has uniform Jacobi scaling and the method does not emit the exact report.",
+          "scope": "weaker_result"
+        },
+        {
+          "name": "explicit",
+          "method": "Use dense binary64 Givens QR.",
+          "assumption": "Compares the selected scalar without CG iterations or a certificate.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s69, selected by S69 in specialists.def."
+    }
+  ],
+  "S70": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S70.gmres.solve.v1"
+      ],
+      "pipeline": [
+        "S70.gmres.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S70.gmres.solve.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First GMRES solution coordinate within 1e-10 on the numerical references.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use upper-triangular substitution.",
+          "assumption": "Assumes the fixture matrix is triangular and does not generate a Krylov certificate.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Use dense binary64 Givens QR.",
+          "assumption": "Compares the selected scalar without a GMRES report.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s70, selected by S70 in specialists.def."
+    }
+  ],
+  "S71": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S71.bareiss.solve.v1"
+      ],
+      "pipeline": [
+        "S71.bareiss.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S71.bareiss.solve.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First coordinate of the exact dense fraction-free solution.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Eliminate leaves directly.",
+          "assumption": "Uses star structure even though the Mesh operand is dense.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Expand two dense determinants by Cramer's rule.",
+          "assumption": "Compares only the selected coordinate in a tiny system.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s71, selected by S71 in specialists.def."
+    }
+  ],
+  "S72": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S72.schur.solve.v1"
+      ],
+      "pipeline": [
+        "S72.schur.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S72.schur.solve.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Single exact interface solution coordinate.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Eliminate the independent leaves analytically.",
+          "assumption": "Uses the known scalar interface and singleton blocks.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Use dense Cramer expansion on the original system.",
+          "assumption": "Compares the interface scalar without constructing a reusable condensation.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s72, selected by S72 in specialists.def."
+    }
+  ],
+  "S73": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S73.sylvester.solve.v1"
+      ],
+      "pipeline": [
+        "S73.sylvester.prepare.v1",
+        "S73.sylvester.prepare.v1",
+        "S73.sylvester.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S73.sylvester.prepare.v1": "measured_composed",
+        "S73.sylvester.solve.v1": "measured_composed",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Last solution coordinate of the Sylvester equation.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use scalar division for the known identity left operator and scalar right operator.",
+          "assumption": "Mesh runs both spectral preparations.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Use explicit elimination of the fixture system.",
+          "assumption": "Checks one entry and avoids spectral certification.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s73, selected by S73 in specialists.def."
+    }
+  ],
+  "S74": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S74.inverse.certify.v1"
+      ],
+      "pipeline": [
+        "S74.inverse.certify.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S74.inverse.certify.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Infinity-norm error bound from the inverse residual report.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Compute the bound from the known half-identity approximate inverse and single coupling.",
+          "assumption": "Uses the fixture iterate and matrix structure.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Calculate dense residual and contraction quantities.",
+          "assumption": "Checks the bound, not the whole certificate carrier.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s74, selected by S74 in specialists.def."
+    }
+  ],
+  "S75": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S75.network.resistance.v1"
+      ],
+      "pipeline": [
+        "S75.network.resistance.v1"
+      ],
+      "roles": {
+        "S75.network.resistance.v1": "measured_directly"
+      },
+      "output": "End-to-end effective resistance for the anchored path.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Sum individual edge resistances in series.",
+          "assumption": "Only valid for the known path topology.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Ground one end and solve the dense system by Givens QR.",
+          "assumption": "Comparison uses one resistance value.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s75, selected by S75 in specialists.def."
+    }
+  ],
+  "S76": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S76.tree.evaluate.v1"
+      ],
+      "pipeline": [
+        "S76.tree.build.v1",
+        "S76.tree.evaluate.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S76.tree.build.v1": "measured_composed",
+        "S76.tree.evaluate.v1": "measured_composed",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First polynomial evaluation from the full multipoint result.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Sum coefficients at the known first point x=1.",
+          "assumption": "Does not build a tree or calculate the other values.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate by repeated Horner at the fixture points.",
+          "assumption": "Comparison observes only the first result and builds the Mesh tree in each trial.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s76, selected by S76 in specialists.def."
+    }
+  ],
+  "S77": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S77.series.reciprocal.v1"
+      ],
+      "pipeline": [
+        "S77.series.reciprocal.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S77.series.reciprocal.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Last coefficient of the truncated formal reciprocal.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Compute one geometric power.",
+          "assumption": "The input is the special series 1 minus seed times z.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Generate coefficients by the full coefficient recurrence.",
+          "assumption": "Compares the last coefficient of this special series.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s77, selected by S77 in specialists.def."
+    }
+  ],
+  "S78": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S78.convolution.integer.v1"
+      ],
+      "pipeline": [
+        "S78.convolution.integer.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S78.convolution.integer.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Central coefficient of the integer convolution.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Compute the central coefficient for two constant arrays.",
+          "assumption": "No transform or signed reconstruction is performed by this reference.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Accumulate the schoolbook product.",
+          "assumption": "Uses fixed-size signed fixture inputs and reads the central coefficient.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s78, selected by S78 in specialists.def."
+    }
+  ],
+  "S79": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S79.jet.derivative.v1"
+      ],
+      "pipeline": [
+        "S79.jet.build.v1",
+        "S79.jet.multiply.v1",
+        "S79.jet.derivative.v1"
+      ],
+      "roles": {
+        "S79.jet.build.v1": "measured_composed",
+        "S79.jet.multiply.v1": "measured_composed",
+        "S79.jet.derivative.v1": "measured_composed"
+      },
+      "output": "Last pure second partial derivative of the specified squared linear form.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Apply the product rule directly to one coordinate.",
+          "assumption": "Known linear form, no jet construction.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Compute the explicit Hessian.",
+          "assumption": "Checks one selected element of a second-order problem.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s79, selected by S79 in specialists.def."
+    }
+  ],
+  "S80": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S80.haar.point.v1"
+      ],
+      "pipeline": [
+        "S80.haar.sparse.v1",
+        "S80.haar.point.v1"
+      ],
+      "roles": {
+        "S80.haar.sparse.v1": "measured_composed",
+        "S80.haar.point.v1": "measured_composed"
+      },
+      "output": "Reconstructed value at sample zero.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the direct ancestor formula on the three supplied nonzero coefficients.",
+          "assumption": "Uses their known labels and the selected point.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Synthesize the full Haar signal and read sample zero.",
+          "assumption": "Same sparse coefficients and basis convention.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s80, selected by S80 in specialists.def."
+    }
+  ],
+  "S81": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S81.rounding.error.v1"
+      ],
+      "pipeline": [
+        "S81.rounding.compress.v1",
+        "S81.rounding.error.v1"
+      ],
+      "roles": {
+        "S81.rounding.compress.v1": "measured_composed",
+        "S81.rounding.error.v1": "measured_composed"
+      },
+      "output": "Exact squared rank-one rounding error.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the discarded diagonal entry to determine the tail error.",
+          "assumption": "The input matrix is diagonal with the two given nonzero entries.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Calculate the dense residual against the fixture's chosen approximation.",
+          "assumption": "Checks the error without performing arbitrary tensor rounding.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s81, selected by S81 in specialists.def."
+    }
+  ],
+  "S82": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S82.hmatrix.matvec.v1"
+      ],
+      "pipeline": [
+        "S82.hmatrix.factor.v1",
+        "S82.hmatrix.hstack.v1",
+        "S82.hmatrix.matvec.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S82.hmatrix.factor.v1": "measured_composed",
+        "S82.hmatrix.hstack.v1": "measured_composed",
+        "S82.hmatrix.matvec.v1": "measured_composed",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Last coordinate of the matrix-vector product.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Contract the two given constant rank-one blocks.",
+          "assumption": "Uses their fixture structure and reads one coordinate.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Build the dense matrix and multiply its selected row against the fixture vector.",
+          "assumption": "Compares the same last coordinate.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s82, selected by S82 in specialists.def."
+    }
+  ],
+  "S83": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S83.projection.residual.v1"
+      ],
+      "pipeline": [
+        "S83.projection.residual.v1"
+      ],
+      "roles": {
+        "S83.projection.residual.v1": "measured_directly"
+      },
+      "output": "Exact squared projection residual of the supplied vector.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the energy formula with the known first coordinate axis.",
+          "assumption": "Full basis validation is included on the Mesh path.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Use the dense projector to compute the residual.",
+          "assumption": "Input direction is already an orthonormal basis.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s83, selected by S83 in specialists.def."
+    }
+  ],
+  "S84": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S84.chebyshev.evaluate.v1"
+      ],
+      "pipeline": [
+        "S84.chebyshev.evaluate.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S84.chebyshev.evaluate.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First endpoint of the Chebyshev value enclosure.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Sum coefficients at the mapped endpoint one.",
+          "assumption": "Coefficient errors vanish in this fixture.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the full basis recurrence at the same endpoint.",
+          "assumption": "Checks the scalar value for exact coefficients.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s84, selected by S84 in specialists.def."
+    }
+  ],
+  "S85": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S85.reduced.error.v1"
+      ],
+      "pipeline": [
+        "S85.reduced.build.v1",
+        "S85.reduced.error.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S85.reduced.build.v1": "measured_composed",
+        "S85.reduced.error.v1": "measured_composed",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "One certified error-bound coordinate after the fixed number of steps.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the closed-form bound of the known two-state reduction.",
+          "assumption": "The bound grows linearly although the actual fixture error saturates.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Advance the dense defect recurrence.",
+          "assumption": "Compares one error-bound coordinate.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s85, selected by S85 in specialists.def."
+    }
+  ],
+  "S86": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S86.expression.hvp.v1"
+      ],
+      "pipeline": [
+        "S86.expression.hvp.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S86.expression.hvp.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Component zero of the Hessian-vector product.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the sum of the direction components.",
+          "assumption": "The Hessian is known from a squared sum.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Build the explicit Hessian and apply it to the direction.",
+          "assumption": "Checks the first product coordinate only.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s86, selected by S86 in specialists.def."
+    }
+  ],
+  "S87": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S87.implicit.directional.v1"
+      ],
+      "pipeline": [
+        "S87.implicit.directional.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S87.implicit.directional.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First implicit directional derivative at the supplied unit root.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the derivative of a monomial at one.",
+          "assumption": "The root is given and the parameter direction is selected to yield an integer.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Differentiate the corresponding repeated product at one.",
+          "assumption": "Does not identify or certify a root.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s87, selected by S87 in specialists.def."
+    }
+  ],
+  "S88": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S88.quadratic.optimality.v1"
+      ],
+      "pipeline": [
+        "S88.quadratic.optimality.v1"
+      ],
+      "roles": {
+        "S88.quadratic.optimality.v1": "measured_directly"
+      },
+      "output": "Objective value from the optimality verification at the supplied point.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Compute the objective from the known minimizing point.",
+          "assumption": "Does not check feasibility or optimality conditions.",
+          "scope": "weaker_result"
+        },
+        {
+          "name": "explicit",
+          "method": "Evaluate the dense objective at the same supplied point.",
+          "assumption": "Does not perform the Mesh optimality checks.",
+          "scope": "weaker_result"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s88, selected by S88 in specialists.def."
+    }
+  ],
+  "S89": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S89.lp.value.v1"
+      ],
+      "pipeline": [
+        "S89.lp.value.v1"
+      ],
+      "roles": {
+        "S89.lp.value.v1": "measured_directly"
+      },
+      "output": "Optimal value of the bounded two-variable linear program.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Take the tightest parallel cut and the square box cap.",
+          "assumption": "Objective and all cuts point in the same direction.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Scan integer lattice points.",
+          "assumption": "Integrality is guaranteed by the chosen parallel cuts and bounds.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s89, selected by S89 in specialists.def."
+    }
+  ],
+  "S90": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S90.proximal.solve.v1"
+      ],
+      "pipeline": [
+        "S90.proximal.solve.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S90.proximal.solve.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First coordinate of the separable proximal solution.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Apply soft thresholding for the absolute-value fixture.",
+          "assumption": "Uses the known penalty and compares only the first coordinate.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate objective candidates on the pieces.",
+          "assumption": "Reference uses the same absolute-value family.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s90, selected by S90 in specialists.def."
+    }
+  ],
+  "S91": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S91.moments.apply.v1"
+      ],
+      "pipeline": [
+        "S91.moments.apply.v1",
+        "S91.moments.get.v1"
+      ],
+      "roles": {
+        "S91.moments.apply.v1": "measured_directly",
+        "S91.moments.get.v1": "supporting"
+      },
+      "output": "Second raw moment after the affine transfer.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use variance plus mean squared for independent uniform 0/2 terms.",
+          "assumption": "Uses the fixture distribution.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate all independent outcomes and apply the affine map.",
+          "assumption": "Accumulates the selected moment.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s91, selected by S91 in specialists.def."
+    }
+  ],
+  "S92": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S92.parse.count.v1"
+      ],
+      "pipeline": [
+        "S92.parse.count.v1"
+      ],
+      "roles": {
+        "S92.parse.count.v1": "measured_directly"
+      },
+      "output": "Exact weighted parse count of the fixed word.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the Catalan recurrence and lexical multiplicities.",
+          "assumption": "The fixture grammar admits all binary bracketings.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate binary parse trees.",
+          "assumption": "Includes both lexical rules for occurrences of the second token.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s92, selected by S92 in specialists.def."
+    }
+  ],
+  "S93": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S93.tree.weight.v1"
+      ],
+      "pipeline": [
+        "S93.tree.weight.v1"
+      ],
+      "roles": {
+        "S93.tree.weight.v1": "measured_directly"
+      },
+      "output": "Exact total weight of the weighted tree automaton.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Exploit root symmetry and unit transitions.",
+          "assumption": "Uses the two-state comb fixture and its terminal weights.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate all node-state assignments.",
+          "assumption": "Uses the same tree topology and terminal weights.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s93, selected by S93 in specialists.def."
+    }
+  ],
+  "S94": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S94.subset.zeta.v1"
+      ],
+      "pipeline": [
+        "S94.subset.zeta.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S94.subset.zeta.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Full-mask entry of the computed zeta transform.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Multiply the constant table entry by the table length.",
+          "assumption": "Uses the constant table and full-mask observation.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Scan every submask of the full mask.",
+          "assumption": "Computes one output while Mesh transforms the full table.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s94, selected by S94 in specialists.def."
+    }
+  ],
+  "S95": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S95.matroid.graphic_independent.v1"
+      ],
+      "pipeline": [
+        "S95.matroid.graphic_independent.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S95.matroid.graphic_independent.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Indicator for the final edge of the maximum-weight independent set.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Drop the lightest edge of the known positive-weight simple cycle.",
+          "assumption": "Does not verify rank on arbitrary graphs.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Enumerate edge subsets and choose the optimal independent set.",
+          "assumption": "Uses the same cycle and reads its final edge indicator.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s95, selected by S95 in specialists.def."
+    }
+  ],
+  "S96": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S96.quadrature.integrate.v1"
+      ],
+      "pipeline": [
+        "S96.quadrature.integrate.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S96.quadrature.integrate.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Lower endpoint of the separated quadrature enclosure.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Multiply exact one-dimensional means of the chosen linear factors.",
+          "assumption": "No coefficient error enters this fixture.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Apply the tensor trapezoid rule.",
+          "assumption": "Exactness depends on the multilinear fixture.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s96, selected by S96 in specialists.def."
+    }
+  ],
+  "S97": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S97.contraction.enclose.v1"
+      ],
+      "pipeline": [
+        "S97.contraction.enclose.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S97.contraction.enclose.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First lower endpoint of the certified root box.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Use the known identity Jacobian and check inclusion of the constant image.",
+          "assumption": "Fits the special diagonal affine system.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Check the dense preconditioned Jacobian and image inclusion.",
+          "assumption": "Only one endpoint is compared.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s97, selected by S97 in specialists.def."
+    }
+  ],
+  "S98": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S98.taylor.advance.v1"
+      ],
+      "pipeline": [
+        "S98.taylor.advance.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S98.taylor.advance.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "First lower endpoint after the fixed number of validated Taylor steps.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Compute the exact endpoint from the constant velocity.",
+          "assumption": "Higher derivatives and truncation error vanish.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Add the constant increments one at a time.",
+          "assumption": "Does not perform whole-step containment checks or propagate error bounds.",
+          "scope": "weaker_result"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s98, selected by S98 in specialists.def."
+    }
+  ],
+  "S99": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S99.support.vertices.v1"
+      ],
+      "pipeline": [
+        "S99.support.vertices.v1",
+        "S99.support.value.v1"
+      ],
+      "roles": {
+        "S99.support.vertices.v1": "measured_directly",
+        "S99.support.value.v1": "supporting"
+      },
+      "output": "Exact support value of the specified convex hull and direction.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Read the final point.",
+          "assumption": "Directional dot products increase in the fixture's point order.",
+          "scope": "fixture_shortcut"
+        },
+        {
+          "name": "explicit",
+          "method": "Scan every vertex's directional dot product.",
+          "assumption": "Compares the extracted support scalar.",
+          "scope": "same_observation"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s99, selected by S99 in specialists.def."
+    }
+  ],
+  "S100": [
+    {
+      "case": "reduction",
+      "primary_pins": [
+        "S100.monte.estimate.v1"
+      ],
+      "pipeline": [
+        "S100.monte.estimate.v1",
+        "mesh.vector.entry.v1"
+      ],
+      "roles": {
+        "S100.monte.estimate.v1": "measured_directly",
+        "mesh.vector.entry.v1": "supporting"
+      },
+      "output": "Sample mean on one deterministic alternating tape.",
+      "references": [
+        {
+          "name": "specialized",
+          "method": "Compute the mean from known balance.",
+          "assumption": "Does not compute confidence bounds or test random sampling.",
+          "scope": "weaker_result"
+        },
+        {
+          "name": "explicit",
+          "method": "Scan the deterministic tape and sum the sampled values.",
+          "assumption": "Does not reproduce the confidence calculation or measure statistical coverage.",
+          "scope": "weaker_result"
+        }
+      ],
+      "evidence": "Pinned calls and checked output in run_s100, selected by S100 in specialists.def."
+    }
+  ]
+}

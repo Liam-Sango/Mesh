@@ -94,4 +94,4 @@ def run_scale(binary, destination):
                   timing="process_cpu_us", work_model="mesh.work.v1", counts=counts, observations=rows)
     path.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(" ".join(f"{key}={value}" for key, value in counts.items()))
-    print(f"Saved {path}")
+    return report

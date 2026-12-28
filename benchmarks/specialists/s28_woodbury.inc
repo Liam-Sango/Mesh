@@ -310,24 +310,14 @@ static void woodbury_solve_cap_comparisons(const char *label, const WoodburySolv
     const size_t routed_min_bytes = woodbury_solve_mesh_minimum(test, false, work_only, true);
     const RecurrenceWorkCap common = {work, recurrence_cap_max(recurrence_cap_max(direct_min_bytes, routed_min_bytes),
                                                               recurrence_cap_max(structured.bytes, dense.bytes))};
-    double structured_times[REPS], dense_times[REPS], direct_times[REPS], routed_times[REPS];
+    BenchSeries structured_times = {0}, dense_times = {0}, direct_times = {0}, routed_times = {0};
     WoodburySolveTrial direct = {0}, routed = {0};
-    for (size_t rep = 0; rep < REPS; ++rep) {
-        double start = now();
-        CHECK(woodbury_solve_reference_at_cap(test, false, structured, common));
-        structured_times[rep] = now() - start;
-        start = now();
-        CHECK(woodbury_solve_reference_at_cap(test, true, dense, common));
-        dense_times[rep] = now() - start;
-        start = now();
-        direct = woodbury_solve_mesh_at_cap(test, true, common, test->output_bytes);
-        direct_times[rep] = now() - start;
-        CHECK(direct.status);
-        start = now();
-        routed = woodbury_solve_mesh_at_cap(test, false, common, test->output_bytes);
-        routed_times[rep] = now() - start;
-        CHECK(routed.status);
-    }
+    MeshApiStatus status;
+    MEASURE_SET(true,
+        MEASURE_CHECKED(structured_times, status, woodbury_solve_reference_at_cap(test, false, structured, common), status),
+        MEASURE_CHECKED(dense_times, status, woodbury_solve_reference_at_cap(test, true, dense, common), status),
+        MEASURE_CHECKED(direct_times, direct, woodbury_solve_mesh_at_cap(test, true, common, test->output_bytes), direct.status),
+        MEASURE_CHECKED(routed_times, routed, woodbury_solve_mesh_at_cap(test, false, common, test->output_bytes), routed.status));
     printf("work_caps_woodbury_solve %s model=mesh.work.v1 implementation=S28.solve.v1"
            " work_cap=%zu byte_cap=%zu output=%zu_canonical_q:%zu result=", label, common.work, common.bytes,
            test->model.dimension, test->output_bytes);
@@ -343,18 +333,21 @@ static void woodbury_solve_cap_comparisons(const char *label, const WoodburySolv
            direct_min_bytes, routed_min_bytes, direct.work, routed.work, direct.peak, routed.peak,
            direct.importing, direct.solve, direct.entries, direct.exporting,
            routed.importing, routed.solve, routed.entries, routed.exporting);
-    report("structured", structured_times);
-    report("dense", dense_times);
-    report("direct_job", direct_times);
-    report("routed_job", routed_times);
+    report_series("structured", &structured_times);
+    report_series("dense", &dense_times);
+    report_series("direct_job", &direct_times);
+    report_series("routed_job", &routed_times);
     putchar('\n');
+    bench_timing_next_row();
     for (size_t edge = 0; edge < 2; ++edge) {
-        const RecurrenceWorkCap cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        RecurrenceWorkCap cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        const bool fixed = edge == 0 && bench_fixed_limits(&cap.work, &cap.bytes);
         direct = woodbury_solve_mesh_at_cap(test, true, cap, test->output_bytes);
         routed = woodbury_solve_mesh_at_cap(test, false, cap, test->output_bytes);
         const MeshApiStatus a = woodbury_solve_reference_at_cap(test, false, structured, cap);
         const MeshApiStatus b = woodbury_solve_reference_at_cap(test, true, dense, cap);
-        if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+        if (fixed) bench_finish_probe();
+        if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
         printf("work_caps_woodbury_solve_adjacent %s limit=%s work_cap=%zu byte_cap=%zu structured=%s dense=%s"
                " direct=%s routed=%s direct_stage=%s routed_stage=%s\n", label, edge ? "bytes" : "work",
                cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b), recurrence_cap_status(direct.status),

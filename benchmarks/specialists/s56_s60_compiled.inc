@@ -320,11 +320,12 @@ static void compiled_probe(const CompiledCase *c, const char *label, CompiledCap
     if (!strcmp(limit, "bytes")) --cap.bytes;
     else if (!strcmp(limit, "work")) --cap.work;
     else --cap.output;
+    const bool fixed = !strcmp(limit, "work") && bench_fixed_limits(&cap.work, &cap.bytes);
     const CompiledTrial direct = compiled_trial(c, true, cap), routed = compiled_trial(c, false, cap);
     const MeshApiStatus specialized = compiled_reference(c, false, cap);
     const MeshApiStatus dense = compiled_reference(c, true, cap);
-    if (specialized == MESH_OK && dense == MESH_OK && direct.status == MESH_OK && routed.status == MESH_OK)
-        exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && specialized == MESH_OK && dense == MESH_OK && direct.status == MESH_OK && routed.status == MESH_OK) exit(2);
     if (!strcmp(limit, "output") && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET)) exit(2);
     printf("work_caps_compiled_adjacent %s limit=%s work_cap=%zu byte_cap=%zu output_cap=%zu"
            " specialized=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
@@ -348,32 +349,28 @@ static void compiled_case(CompiledJob job, size_t n, size_t seed)
     const size_t bytes = recurrence_cap_max(compiled_minimum(&c, true, cap, true),
                                              compiled_minimum(&c, false, cap, true));
     cap.bytes = recurrence_cap_max(bytes, recurrence_cap_max(specialized.bytes, dense.bytes));
-    BenchTimes times;
+    BenchTimes times = {0};
     CompiledTrial direct = {0}, routed = {0};
-    MeshApiStatus status;
-    double setup[2][REPS], draws[2][REPS];
-    for (size_t path = 0; path < 2; ++path) {
-        CompiledTrial *trial = path ? &routed : &direct;
-        for (size_t rep = 0; rep < REPS; ++rep) {
-            const double start = now();
-            *trial = compiled_trial(&c, !path, cap);
-            (path ? times.routed : times.direct)[rep] = now() - start;
-            CHECK(trial->status);
-            setup[path][rep] = trial->setup_time;
-            draws[path][rep] = trial->draw_time;
-        }
-    }
-    MEASURE(times.structured, status, compiled_reference(&c, false, cap));
-    CHECK(status);
-    MEASURE(times.explicit_job, status, compiled_reference(&c, true, cap));
-    CHECK(status);
+    MeshApiStatus structured, explicit_status;
+    BenchSeries phases[2][2] = {0};
+    MEASURE_SET(true,
+        MEASURE_PHASES(&times.direct, phases[0], job == DRAW ? 2 : 0, direct, direct.status,
+                       compiled_trial(&c, true, cap), direct.setup_time, direct.draw_time),
+        MEASURE_PHASES(&times.routed, phases[1], job == DRAW ? 2 : 0, routed, routed.status,
+                       compiled_trial(&c, false, cap), routed.setup_time, routed.draw_time),
+        MEASURE(times.structured, structured, compiled_reference(&c, false, cap)),
+        MEASURE(times.explicit_job, explicit_status, compiled_reference(&c, true, cap)));
+    CHECK(direct.status);
+    CHECK(routed.status);
+    CHECK(structured);
+    CHECK(explicit_status);
     char label[192];
     const size_t depth = job == DRAW ? 0 : job == PATH_COUNT ? n : n - seed;
     int written = snprintf(label, sizeof label,
                            "implementation=%s axes=%zu seed=%zu depth=%zu output=%s:%zu",
                            compiled_routes[job].pin, n, seed, depth, job == DRAW ? "u64" : "i64", cap.output);
     if (written < 0 || (size_t)written >= sizeof label) exit(2);
-    print_times(&times);
+    print_times(&times, true);
     printf("work_caps_compiled %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output_cap=%zu"
            " specialized=ok explicit=ok direct=ok routed=ok specialized_upper_work=%zu explicit_upper_work=%zu"
            " specialized_upper_bytes=%zu explicit_upper_bytes=%zu direct_charged_work=%zu routed_charged_work=%zu"
@@ -384,15 +381,16 @@ static void compiled_case(CompiledJob job, size_t n, size_t seed)
         printf(" query_count=1 setup_direct_work=%zu setup_routed_work=%zu"
                " queries_direct_work=%zu queries_routed_work=%zu", direct.setup_work, routed.setup_work,
                direct.work - direct.setup_work, routed.work - routed.setup_work);
-        report("setup_direct", setup[0]);
-        report("setup_routed", setup[1]);
-        report("queries_direct", draws[0]);
-        report("queries_routed", draws[1]);
+        report_series("setup_direct", &phases[0][0]);
+        report_series("setup_routed", &phases[1][0]);
+        report_series("queries_direct", &phases[0][1]);
+        report_series("queries_routed", &phases[1][1]);
         printf(" draws=1 actual_bits=%" PRIu64 " expected_bits_upper=%" PRIu64
                " expected_bits_numerator=%zu expected_bits_denominator=%zu",
                c.answer[0], c.answer[1], seed == 2 ? n : 8 * n, seed == 2 ? (size_t)1 : (size_t)3);
     }
     puts("");
+    bench_timing_next_row();
     compiled_probe(&c, label, cap, "work");
     compiled_probe(&c, label, cap, "bytes");
     compiled_probe(&c, label, cap, "output");

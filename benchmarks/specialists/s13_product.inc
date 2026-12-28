@@ -47,19 +47,22 @@ static void product_count_work_cap_case(size_t axes, size_t active, size_t suppo
     const RecurrenceWorkCap assignments = {128 + points * (24 + axes * (24 + 24 * support)), output_bytes};
     const RecurrenceWorkCap common = count_common_cap(&test, factored, assignments);
     for (size_t edge = 0; edge < 3; ++edge) {
-        const RecurrenceWorkCap cap = {common.work - (edge == 1), common.bytes - (edge == 2)};
-        BenchTimes samples;
+        RecurrenceWorkCap cap = {common.work - (edge == 1), common.bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        BenchTimes samples = {0};
         CountWorkTrial direct;
-        MEASURE(samples.direct, direct, count_mesh_at_cap(&test, true, cap));
         CountWorkTrial routed;
-        MEASURE(samples.routed, routed, count_mesh_at_cap(&test, false, cap));
         MeshApiStatus a;
-        MEASURE(samples.structured, a, product_count_reference_at_cap(&test, axes, width, false, factored, cap));
         MeshApiStatus b;
-        MEASURE(samples.explicit_job, b, product_count_reference_at_cap(&test, axes, width, true, assignments, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, count_mesh_at_cap(&test, true, cap)),
+            MEASURE_TRIAL(samples.routed, routed, count_mesh_at_cap(&test, false, cap)),
+            MEASURE(samples.structured, a, product_count_reference_at_cap(&test, axes, width, false, factored, cap)),
+            MEASURE(samples.explicit_job, b, product_count_reference_at_cap(&test, axes, width, true, assignments, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (all != (edge == 0)) exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if (!fixed && all != (edge == 0)) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_product_count%s axes=%zu active=%zu support=%zu width=%u seed=%u"
                " arity=%" PRIu64 " assignments=%zu model=mesh.work.v1 limit=%s work_cap=%zu byte_cap=%zu"
                " output=i64:8 result=%" PRId64 " factored=%s explicit=%s direct=%s routed=%s"
@@ -73,6 +76,7 @@ static void product_count_work_cap_case(size_t axes, size_t active, size_t suppo
                recurrence_cap_status(routed.status), direct.stage, routed.stage, factored.work, assignments.work,
                output_bytes, direct.work, routed.work, direct.peak, routed.peak, direct.import_work,
                direct.count_work, direct.decode_work, routed.import_work, routed.count_work, routed.decode_work);
+        if (!edge) bench_timing_next_row();
     }
 }
 

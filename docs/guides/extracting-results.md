@@ -49,6 +49,6 @@ For native binary64 output, pass `array/row-major-f64` to `mesh_value_export` wi
 
 For explicit integer arithmetic, call `count.materialize` with the count as its only operand and no attributes. Start with `mesh_policy_default()`, set `compact_only = false` and `allow_dense = true`, and release the returned `scalar.bigint@1` after use. For a native `int64_t`, `mesh_value_get_i64` can narrow a count or integer when it fits.
 
-In the benchmark, `2^1000000000000` stays compact as one term. Its explicit magnitude needs 1,000,000,000,001 bits. With the default coefficient cap and a 100-byte output allowance, the materialization call returns `MESH_BUDGET` and emits zero bytes. See the symbolic count case in `benchmarks/support/comparisons.inc` and search for `symbolic value=` in `benchmarks/results-linux-x86_64.txt`.
+In the benchmark, `2^1000000000000` stays compact as one term. Its explicit magnitude needs 1,000,000,000,001 bits. With the default coefficient cap and a 100-byte output allowance, the materialization call returns `MESH_BUDGET` and emits zero bytes. See the symbolic count case in `benchmarks/references/factors.inc` and search for `symbolic value=` in `benchmarks/results-linux-x86_64.txt`.
 
 [Export API](../reference/api/mesh.md#mesh_value_export) · [Ownership](memory-management.md)

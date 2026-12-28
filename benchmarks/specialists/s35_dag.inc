@@ -166,11 +166,13 @@ static void dag_cap_adjacent(const char *label, const DagWorkCase *test, DagWork
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const DagWorkTrial direct = dag_mesh_at_cap(test, true, cap);
     const DagWorkTrial routed = dag_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = dag_reference_trial(test, false, propagation, cap);
     const MeshApiStatus b = dag_reference_trial(test, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_dag_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " propagation=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b),
@@ -224,22 +226,23 @@ static void dag_work_cap_case(size_t fanout, size_t length, unsigned width, uint
     const size_t route_bytes = dag_mesh_minimum(&test, false, cap, true);
     cap.bytes = recurrence_cap_max(recurrence_cap_max(pin_bytes, route_bytes),
                                    recurrence_cap_max(propagation.bytes, explicit.bytes));
-    BenchTimes samples;
+    BenchTimes samples = {0};
     MeshApiStatus checked0;
-    MEASURE(samples.structured, checked0, dag_reference_trial(&test, false, propagation, cap));
-    CHECK(checked0);
     MeshApiStatus checked1;
-    MEASURE(samples.explicit_job, checked1, dag_reference_trial(&test, true, explicit, cap));
-    CHECK(checked1);
     DagWorkTrial direct;
-    MEASURE(samples.direct, direct, dag_mesh_at_cap(&test, true, cap));
     DagWorkTrial routed;
-    MEASURE(samples.routed, routed, dag_mesh_at_cap(&test, false, cap));
+    MEASURE_SET(true,
+        MEASURE(samples.structured, checked0, dag_reference_trial(&test, false, propagation, cap)),
+        MEASURE(samples.explicit_job, checked1, dag_reference_trial(&test, true, explicit, cap)),
+        MEASURE_TRIAL(samples.direct, direct, dag_mesh_at_cap(&test, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, dag_mesh_at_cap(&test, false, cap)));
+    CHECK(checked0);
+    CHECK(checked1);
     CHECK(direct.status);
     CHECK(routed.status);
     char label[80];
     snprintf(label, sizeof label, "fanout=%zu length=%zu width=%u seed=%" PRIu32, fanout, length, width, seed);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_dag %s vertices=%zu edges=%zu paths=%zu visits=%zu exact=%" PRId64
            " work_cap=%zu byte_cap=%zu propagation_work_upper=%zu propagation_bytes_upper=%zu"
            " explicit_work_upper=%zu explicit_bytes_upper=%zu direct_work=%zu routed_work=%zu"
@@ -248,6 +251,7 @@ static void dag_work_cap_case(size_t fanout, size_t length, unsigned width, uint
            label, sink + 1, e, test.paths, test.visits, test.expected, cap.work, cap.bytes, propagation.work,
            propagation.bytes, explicit.work, explicit.bytes, direct.work, routed.work, direct.peak, routed.peak,
            direct.importing, routed.importing, direct.totaling, routed.totaling, direct.decoding, routed.decoding);
+    bench_timing_next_row();
     dag_cap_adjacent(label, &test, cap, propagation, explicit, false);
     dag_cap_adjacent(label, &test, cap, propagation, explicit, true);
     free(weights);

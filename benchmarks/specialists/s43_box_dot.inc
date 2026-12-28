@@ -247,24 +247,14 @@ static void box_dot_cap_comparisons(const char *label, const BoxDotWorkCase *tes
     const size_t routed_min_bytes = box_dot_mesh_minimum(test, false, work_only, true);
     const RecurrenceWorkCap common = {work, recurrence_cap_max(recurrence_cap_max(direct_min_bytes, routed_min_bytes),
                                                               recurrence_cap_max(structured.bytes, explicit.bytes))};
-    double structured_times[REPS], explicit_times[REPS], direct_times[REPS], routed_times[REPS];
+    BenchSeries structured_times = {0}, explicit_times = {0}, direct_times = {0}, routed_times = {0};
     BoxDotWorkTrial direct = {0}, routed = {0};
-    for (size_t rep = 0; rep < REPS; ++rep) {
-        double start = now();
-        CHECK(box_dot_reference_at_cap(test, false, structured, common));
-        structured_times[rep] = now() - start;
-        start = now();
-        CHECK(box_dot_reference_at_cap(test, true, explicit, common));
-        explicit_times[rep] = now() - start;
-        start = now();
-        direct = box_dot_mesh_at_cap(test, true, common, output);
-        direct_times[rep] = now() - start;
-        CHECK(direct.status);
-        start = now();
-        routed = box_dot_mesh_at_cap(test, false, common, output);
-        routed_times[rep] = now() - start;
-        CHECK(routed.status);
-    }
+    MeshApiStatus status;
+    MEASURE_SET(true,
+        MEASURE_CHECKED(structured_times, status, box_dot_reference_at_cap(test, false, structured, common), status),
+        MEASURE_CHECKED(explicit_times, status, box_dot_reference_at_cap(test, true, explicit, common), status),
+        MEASURE_CHECKED(direct_times, direct, box_dot_mesh_at_cap(test, true, common, output), direct.status),
+        MEASURE_CHECKED(routed_times, routed, box_dot_mesh_at_cap(test, false, common, output), routed.status));
     printf("work_caps_box_dot %s model=mesh.work.v1 implementation=S43.box.dot.v1"
            " work_cap=%zu byte_cap=%zu output=canonical_q_pair:%zu lower=%s upper=%s structured=ok explicit=ok direct=ok routed=ok"
            " fixture_bytes=%zu construction_us=%.3f structured_upper_work=%zu explicit_upper_work=%zu"
@@ -277,18 +267,21 @@ static void box_dot_cap_comparisons(const char *label, const BoxDotWorkCase *tes
            direct_min_bytes, routed_min_bytes, direct.work, routed.work, direct.peak, routed.peak,
            direct.importing, direct.dot, direct.endpoints, direct.exporting,
            routed.importing, routed.dot, routed.endpoints, routed.exporting);
-    report("structured", structured_times);
-    report("explicit", explicit_times);
-    report("direct_job", direct_times);
-    report("routed_job", routed_times);
+    report_series("structured", &structured_times);
+    report_series("explicit", &explicit_times);
+    report_series("direct_job", &direct_times);
+    report_series("routed_job", &routed_times);
     putchar('\n');
+    bench_timing_next_row();
     for (size_t edge = 0; edge < 2; ++edge) {
-        const RecurrenceWorkCap cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        RecurrenceWorkCap cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        const bool fixed = edge == 0 && bench_fixed_limits(&cap.work, &cap.bytes);
         direct = box_dot_mesh_at_cap(test, true, cap, output);
         routed = box_dot_mesh_at_cap(test, false, cap, output);
         const MeshApiStatus a = box_dot_reference_at_cap(test, false, structured, cap);
         const MeshApiStatus b = box_dot_reference_at_cap(test, true, explicit, cap);
-        if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+        if (fixed) bench_finish_probe();
+        if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
         printf("work_caps_box_dot_adjacent %s limit=%s work_cap=%zu byte_cap=%zu structured=%s explicit=%s"
                " direct=%s routed=%s direct_stage=%s routed_stage=%s\n", label, edge ? "bytes" : "work",
                cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b), recurrence_cap_status(direct.status),

@@ -305,11 +305,13 @@ static void piecewise_point_adjacent(const char *label, const PiecewisePointFixt
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const CpWorkTrial direct = piecewise_point_mesh_at_cap(f, true, cap).trial,
                       routed = piecewise_point_mesh_at_cap(f, false, cap).trial;
     const MeshApiStatus a = piecewise_point_reference_at_cap(f, false, indexed, cap),
                         b = piecewise_point_reference_at_cap(f, true, linear, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_piecewise_point_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " indexed=%s linear=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, cp_cap_status(a), cp_cap_status(b),
@@ -333,16 +335,19 @@ static void piecewise_point_work_case(size_t cells, size_t degree, unsigned widt
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(pin_bytes, auto_bytes), cp_cap_max(indexed.bytes, linear.bytes))};
     piecewise_point_explain(&f, search);
     PiecewisePointTrial paths[2];
-    double baseline[2][REPS], times[2][3][REPS];
-    for (size_t i = 0; i < REPS; ++i)
-        for (size_t method = 0; method < 2; ++method) {
-            const double before = now();
-            CHECK(piecewise_point_reference_at_cap(&f, method == 1, method ? linear : indexed, cap));
-            baseline[method][i] = now() - before;
-            paths[method] = piecewise_point_mesh_at_cap(&f, method == 0, cap);
-            CHECK(paths[method].trial.status);
-            for (size_t stage = 0; stage < 3; ++stage) times[method][stage][i] = paths[method].times[stage];
-        }
+    BenchSeries baseline[2] = {0}, times[2][3] = {0};
+    MeshApiStatus status[2];
+    MEASURE_SET(true,
+        MEASURE(baseline[0], status[0], piecewise_point_reference_at_cap(&f, false, indexed, cap)),
+        MEASURE(baseline[1], status[1], piecewise_point_reference_at_cap(&f, true, linear, cap)),
+        MEASURE_PHASES(NULL, times[0], 3, paths[0], paths[0].trial.status, piecewise_point_mesh_at_cap(&f, true, cap),
+                       paths[0].times[0], paths[0].times[1], paths[0].times[2]),
+        MEASURE_PHASES(NULL, times[1], 3, paths[1], paths[1].trial.status, piecewise_point_mesh_at_cap(&f, false, cap),
+                       paths[1].times[0], paths[1].times[1], paths[1].times[2]));
+    CHECK(status[0]);
+    CHECK(status[1]);
+    CHECK(paths[0].trial.status);
+    CHECK(paths[1].trial.status);
     char label[160];
     snprintf(label, sizeof label, "cells=%zu degree=%zu bits=%zu seed=%" PRIu32 " point=%" PRIu32 "/4 selected=%zu",
              f.cells, f.degree, paths[0].bits, seed, f.point_numerator, f.selected);
@@ -353,8 +358,8 @@ static void piecewise_point_work_case(size_t cells, size_t degree, unsigned widt
            label, cap.work, cap.bytes, sizeof f.expected, f.expected, piecewise_point_resident(&f), paths[0].stored,
            construction * 1e6, indexed.work, linear.work, indexed.bytes, linear.bytes,
            pin_work, auto_work, pin_bytes, auto_bytes);
-    report("indexed", baseline[0]);
-    report("linear", baseline[1]);
+    report_series("indexed", &baseline[0]);
+    report_series("linear", &baseline[1]);
     const char *names[] = {"direct", "routed"}, *stages[] = {"import", "evaluate", "decode"};
     for (size_t path = 0; path < 2; ++path) {
         const CpWorkTrial *trial = &paths[path].trial;
@@ -364,10 +369,11 @@ static void piecewise_point_work_case(size_t cells, size_t degree, unsigned widt
         for (size_t stage = 0; stage < 3; ++stage) {
             char metric[32];
             snprintf(metric, sizeof metric, "%s_%s", names[path], stages[stage]);
-            report(metric, times[path][stage]);
+            report_series(metric, &times[path][stage]);
         }
     }
     putchar('\n');
+    bench_timing_next_row();
     piecewise_point_adjacent(label, &f, cap, indexed, linear, false);
     piecewise_point_adjacent(label, &f, cap, indexed, linear, true);
     free(f.magnitudes);

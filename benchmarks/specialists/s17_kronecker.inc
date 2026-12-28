@@ -207,11 +207,13 @@ static void kronecker_trace_adjacent(const char *label, const KroneckerTraceCase
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const KroneckerTraceTrial direct = kronecker_mesh_at_cap(test, true, cap),
                               routed = kronecker_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = kronecker_reference_at_cap(test, false, factored, cap),
                         b = kronecker_reference_at_cap(test, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_kronecker_trace_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " factored=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, cp_cap_status(a), cp_cap_status(b),
@@ -272,25 +274,17 @@ static void kronecker_trace_work_case(size_t axes, size_t terms, unsigned width,
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(direct_bytes, routed_bytes), cp_cap_max(factored.bytes, explicit.bytes))};
     kronecker_trace_route(&test, search);
     KroneckerTraceTrial direct, routed;
-    double factored_time[REPS], explicit_time[REPS], matrix_time[2][3][REPS];
-    for (size_t i = 0; i < REPS; ++i) {
-        double before = now();
-        CHECK(kronecker_reference_at_cap(&test, false, factored, cap));
-        factored_time[i] = now() - before;
-        before = now();
-        CHECK(kronecker_reference_at_cap(&test, true, explicit, cap));
-        explicit_time[i] = now() - before;
-        direct = kronecker_mesh_at_cap(&test, true, cap);
-        routed = kronecker_mesh_at_cap(&test, false, cap);
-        CHECK(direct.status);
-        CHECK(routed.status);
-        matrix_time[0][0][i] = direct.import_time;
-        matrix_time[0][1][i] = direct.trace_time;
-        matrix_time[0][2][i] = direct.decode_time;
-        matrix_time[1][0][i] = routed.import_time;
-        matrix_time[1][1][i] = routed.trace_time;
-        matrix_time[1][2][i] = routed.decode_time;
-    }
+    BenchSeries factored_time = {0}, explicit_time = {0}, matrix_time[2][3] = {0};
+    MeshApiStatus status;
+    MEASURE_SET(true,
+        MEASURE_CHECKED(factored_time, status, kronecker_reference_at_cap(&test, false, factored, cap), status),
+        MEASURE_CHECKED(explicit_time, status, kronecker_reference_at_cap(&test, true, explicit, cap), status),
+        MEASURE_PHASES(NULL, matrix_time[0], 3, direct, direct.status, kronecker_mesh_at_cap(&test, true, cap),
+                       direct.import_time, direct.trace_time, direct.decode_time),
+        MEASURE_PHASES(NULL, matrix_time[1], 3, routed, routed.status, kronecker_mesh_at_cap(&test, false, cap),
+                       routed.import_time, routed.trace_time, routed.decode_time));
+    CHECK(direct.status);
+    CHECK(routed.status);
     char label[160];
     snprintf(label, sizeof label, "axes=%zu terms=%zu wide_bits=%u seed=%" PRIu32 " logical=%zu^2 diagonal=%zu",
              axes, terms, width, seed, diagonal, diagonal);
@@ -305,15 +299,16 @@ static void kronecker_trace_work_case(size_t axes, size_t terms, unsigned width,
            construction * 1e6, factored.work, explicit.work, factored.bytes, explicit.bytes, direct_work, routed_work,
            direct_bytes, routed_bytes, direct.work, routed.work, direct.peak, routed.peak,
            direct.importing, direct.tracing, direct.decoding, routed.importing, routed.tracing, routed.decoding);
-    report("factored", factored_time);
-    report("explicit", explicit_time);
-    report("direct_import", matrix_time[0][0]);
-    report("direct_trace", matrix_time[0][1]);
-    report("direct_decode", matrix_time[0][2]);
-    report("routed_import", matrix_time[1][0]);
-    report("routed_trace", matrix_time[1][1]);
-    report("routed_decode", matrix_time[1][2]);
+    report_series("factored", &factored_time);
+    report_series("explicit", &explicit_time);
+    report_series("direct_import", &matrix_time[0][0]);
+    report_series("direct_trace", &matrix_time[0][1]);
+    report_series("direct_decode", &matrix_time[0][2]);
+    report_series("routed_import", &matrix_time[1][0]);
+    report_series("routed_trace", &matrix_time[1][1]);
+    report_series("routed_decode", &matrix_time[1][2]);
     putchar('\n');
+    bench_timing_next_row();
     kronecker_trace_adjacent(label, &test, cap, factored, explicit, false);
     kronecker_trace_adjacent(label, &test, cap, factored, explicit, true);
     free(coefficients);

@@ -282,11 +282,13 @@ static void interaction_cap_adjacent(const char *label, const InteractionCapFixt
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const CpWorkTrial direct = interaction_cap_mesh_at_limit(f, true, cap).trial,
                       routed = interaction_cap_mesh_at_limit(f, false, cap).trial;
     const MeshApiStatus a = interaction_cap_reference_at_limit(f, false, conditioned, cap),
                         b = interaction_cap_reference_at_limit(f, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_interaction_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " conditioned=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, cp_cap_status(a), cp_cap_status(b),
@@ -315,16 +317,19 @@ static void interaction_cap_case(size_t layer_size, size_t depth, unsigned bits,
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(pin_bytes, auto_bytes), cp_cap_max(conditioned.bytes, explicit.bytes))};
     interaction_cap_explain(&f, search);
     InteractionCapTrial paths[2];
-    double baseline[2][REPS], times[2][4][REPS];
-    for (size_t i = 0; i < REPS; ++i)
-        for (size_t method = 0; method < 2; ++method) {
-            const double before = now();
-            CHECK(interaction_cap_reference_at_limit(&f, method == 1, method ? explicit : conditioned, cap));
-            baseline[method][i] = now() - before;
-            paths[method] = interaction_cap_mesh_at_limit(&f, method == 0, cap);
-            CHECK(paths[method].trial.status);
-            for (size_t stage = 0; stage < 4; ++stage) times[method][stage][i] = paths[method].times[stage];
-        }
+    BenchSeries baseline[2] = {0}, times[2][4] = {0};
+    MeshApiStatus status[2];
+    MEASURE_SET(true,
+        MEASURE(baseline[0], status[0], interaction_cap_reference_at_limit(&f, false, conditioned, cap)),
+        MEASURE(baseline[1], status[1], interaction_cap_reference_at_limit(&f, true, explicit, cap)),
+        MEASURE_PHASES(NULL, times[0], 4, paths[0], paths[0].trial.status, interaction_cap_mesh_at_limit(&f, true, cap),
+                       paths[0].times[0], paths[0].times[1], paths[0].times[2], paths[0].times[3]),
+        MEASURE_PHASES(NULL, times[1], 4, paths[1], paths[1].trial.status, interaction_cap_mesh_at_limit(&f, false, cap),
+                       paths[1].times[0], paths[1].times[1], paths[1].times[2], paths[1].times[3]));
+    CHECK(status[0]);
+    CHECK(status[1]);
+    CHECK(paths[0].trial.status);
+    CHECK(paths[1].trial.status);
     char label[192];
     snprintf(label, sizeof label, "vertices=%zu depth=%zu variables=%zu edges=%zu width=%u seed=%" PRIu32 " assignments=%zu",
              f.family.dimension, depth, f.family.variable_count, f.family.edge_count, bits, seed,
@@ -336,8 +341,8 @@ static void interaction_cap_case(size_t layer_size, size_t depth, unsigned bits,
            label, cap.work, cap.bytes, f.family.dimension, interaction_cap_output(&f), checksum, interaction_cap_resident(),
            paths[0].stored, paths[0].supports, paths[0].response_bits, construction * 1e6, conditioned.work,
            explicit.work, conditioned.bytes, explicit.bytes, pin_work, auto_work, pin_bytes, auto_bytes);
-    report("conditioned", baseline[0]);
-    report("explicit", baseline[1]);
+    report_series("conditioned", &baseline[0]);
+    report_series("explicit", &baseline[1]);
     const char *names[] = {"direct", "routed"}, *stages[] = {"import", "solve", "expectation", "export"};
     for (size_t path = 0; path < 2; ++path) {
         const CpWorkTrial *trial = &paths[path].trial;
@@ -347,10 +352,11 @@ static void interaction_cap_case(size_t layer_size, size_t depth, unsigned bits,
         for (size_t stage = 0; stage < 4; ++stage) {
             char metric[32];
             snprintf(metric, sizeof metric, "%s_%s", names[path], stages[stage]);
-            report(metric, times[path][stage]);
+            report_series(metric, &times[path][stage]);
         }
     }
     putchar('\n');
+    bench_timing_next_row();
     interaction_cap_adjacent(label, &f, cap, conditioned, explicit, false);
     interaction_cap_adjacent(label, &f, cap, conditioned, explicit, true);
 }

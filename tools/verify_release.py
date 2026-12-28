@@ -21,6 +21,8 @@ PATTERNS = (
     'tests/README.md', 'tests/fuzz/README.md', 'tests/*/*.h', 'tests/*/*.c', 'tests/*/*.cpp', 'tests/*/*.inc', 'tests/*/*.def',
     'tests/*/*.py', 'tests/*/*.tsv', 'tests/compatibility/*.json', 'tests/*/*/*.inc', 'benchmarks/README.md', 'benchmarks/results-linux-x86_64.txt',
     'benchmarks/*.def', 'benchmarks/*.c', 'benchmarks/*.py', 'benchmarks/*/*.inc',
+    'benchmarks/*/*.c', 'benchmarks/*/*.h', 'benchmarks/*/*.py', 'benchmarks/*/*.md',
+    'benchmarks/*/*.json',
     'tools/*.py', 'tools/*.json', 'tools/*.c', 'tools/manual/*.css', 'tools/manual/*.js',
     'tools/manual/requirements.txt',
 )
@@ -100,6 +102,8 @@ def verify(source, work, full):
     run(py, 'tools/mesh_registry_docs.py', build / 'mesh_registry_dump', '--check')
     run(py, 'benchmarks/run.py', '--binary', build / 'mesh_benchmark', '--full' if full else '--quick',
         '--json', work / 'benchmark.json')
+    run(py, 'benchmarks/inventory/catalogue.py', '--registry', work / 'registry.txt',
+        '--matrix', work / 'matrix.json', '--report', work / 'benchmark.json')
     run(py, 'tools/build_manual.py', '--output', work / 'html')
 
 

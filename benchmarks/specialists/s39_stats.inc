@@ -169,19 +169,22 @@ static void stats_work_cap_case(size_t dimension, size_t pairs, unsigned width, 
                            stats_mesh_minimum(&test, false, fixed, true)));
     const size_t work = stats_shared_work(&test, (RecurrenceWorkCap){fixed.work, bytes}, reference_work);
     for (size_t edge = 0; edge < 3; ++edge) {
-        const RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        BenchTimes samples;
+        RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        BenchTimes samples = {0};
         RecurrenceWorkTrial direct;
-        MEASURE(samples.direct, direct, stats_mesh_at_cap(&test, true, cap));
         RecurrenceWorkTrial routed;
-        MEASURE(samples.routed, routed, stats_mesh_at_cap(&test, false, cap));
         MeshApiStatus a;
-        MEASURE(samples.structured, a, stats_reference_at_cap(&test, false, cap));
         MeshApiStatus b;
-        MEASURE(samples.explicit_job, b, stats_reference_at_cap(&test, true, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, stats_mesh_at_cap(&test, true, cap)),
+            MEASURE_TRIAL(samples.routed, routed, stats_mesh_at_cap(&test, false, cap)),
+            MEASURE(samples.structured, a, stats_reference_at_cap(&test, false, cap)),
+            MEASURE(samples.explicit_job, b, stats_reference_at_cap(&test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (all != (edge == 0)) exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if (!fixed && all != (edge == 0)) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_statistics%s dimension=%zu groups=%zu width=%u seed=%u copies=%" PRIu64
                " records=%zu model=mesh.work.v1 limit=%s work_cap=%zu byte_cap=%zu output=%zu_i64:%zu checksum=%" PRId64
                " grouped=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s"
@@ -196,6 +199,7 @@ static void stats_work_cap_case(size_t dimension, size_t pairs, unsigned width, 
                grouped.work, explicit.work, grouped.bytes, explicit.bytes, direct.work, routed.work,
                direct.peak, routed.peak, direct.importing, direct.evaluating, direct.exporting,
                routed.importing, routed.evaluating, routed.exporting);
+        if (!edge) bench_timing_next_row();
     }
 }
 

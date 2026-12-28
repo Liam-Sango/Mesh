@@ -349,10 +349,12 @@ static void tropical_cap_adjacent(const char *label, const TropicalCapFixture *f
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const TropicalCapTrial direct = tropical_cap_mesh_at_limit(f, true, cap), routed = tropical_cap_mesh_at_limit(f, false, cap);
     const MeshApiStatus a = tropical_cap_reference_at_limit(f, false, factored, cap),
                         b = tropical_cap_reference_at_limit(f, true, explicit, cap);
-    if (tropical_cap_completed(f, direct.trial.status) && tropical_cap_completed(f, routed.trial.status) &&
+    if (fixed) bench_finish_probe();
+    if (!fixed && tropical_cap_completed(f, direct.trial.status) && tropical_cap_completed(f, routed.trial.status) &&
         tropical_cap_completed(f, a) && tropical_cap_completed(f, b)) exit(2);
     printf("work_caps_tropical_witness_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " factored=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s direct_emitted=%zu routed_emitted=%zu\n",
@@ -377,17 +379,19 @@ static void tropical_cap_work_case(size_t axes, size_t rank, unsigned width, uin
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(pin_bytes, auto_bytes), cp_cap_max(factored.bytes, explicit.bytes))};
     tropical_cap_explain(&f, search);
     TropicalCapTrial paths[2];
-    double baseline[2][REPS], times[2][3][REPS];
-    for (size_t i = 0; i < REPS; ++i)
-        for (size_t method = 0; method < 2; ++method) {
-            const double before = now();
-            const MeshApiStatus status = tropical_cap_reference_at_limit(&f, method == 1, method ? explicit : factored, cap);
-            baseline[method][i] = now() - before;
-            tropical_cap_check(&f, status, "reference common cap");
-            paths[method] = tropical_cap_mesh_at_limit(&f, method == 0, cap);
-            tropical_cap_check(&f, paths[method].trial.status, paths[method].trial.stage);
-            for (size_t stage = 0; stage < 3; ++stage) times[method][stage][i] = paths[method].times[stage];
-        }
+    BenchSeries baseline[2] = {0}, times[2][3] = {0};
+    MeshApiStatus status[2];
+    MEASURE_SET(true,
+        MEASURE(baseline[0], status[0], tropical_cap_reference_at_limit(&f, false, factored, cap)),
+        MEASURE(baseline[1], status[1], tropical_cap_reference_at_limit(&f, true, explicit, cap)),
+        MEASURE_PHASES(NULL, times[0], (feasible ? 3 : 2), paths[0], paths[0].trial.status, tropical_cap_mesh_at_limit(&f, true, cap),
+                       paths[0].times[0], paths[0].times[1], paths[0].times[2]),
+        MEASURE_PHASES(NULL, times[1], (feasible ? 3 : 2), paths[1], paths[1].trial.status, tropical_cap_mesh_at_limit(&f, false, cap),
+                       paths[1].times[0], paths[1].times[1], paths[1].times[2]));
+    for (size_t path = 0; path < 2; ++path) {
+        tropical_cap_check(&f, status[path], "reference common cap");
+        tropical_cap_check(&f, paths[path].trial.status, paths[path].trial.stage);
+    }
     char label[160];
     snprintf(label, sizeof label, "axes=%zu rank=%zu bits=%zu seed=%" PRIu32 " logical=%zu infinity=%zu feasible=%s",
              f.axes, f.rank, paths[0].bits, seed, f.assignments, f.infinite, feasible ? "yes" : "no");
@@ -404,8 +408,8 @@ static void tropical_cap_work_case(size_t axes, size_t rank, unsigned width, uin
            " direct_min_work=%zu routed_min_work=%zu direct_min_bytes=%zu routed_min_bytes=%zu",
            outcome, outcome, outcome, outcome, tropical_cap_resident(), paths[0].stored, construction * 1e6,
            factored.work, explicit.work, factored.bytes, explicit.bytes, pin_work, auto_work, pin_bytes, auto_bytes);
-    report("factored", baseline[0]);
-    report("explicit", baseline[1]);
+    report_series("factored", &baseline[0]);
+    report_series("explicit", &baseline[1]);
     const char *names[] = {"direct", "routed"}, *stages[] = {"import", "extrema", "decode"};
     for (size_t path = 0; path < 2; ++path) {
         const CpWorkTrial *trial = &paths[path].trial;
@@ -415,10 +419,11 @@ static void tropical_cap_work_case(size_t axes, size_t rank, unsigned width, uin
         for (size_t stage = 0; stage < (feasible ? 3u : 2u); ++stage) {
             char metric[32];
             snprintf(metric, sizeof metric, "%s_%s", names[path], stages[stage]);
-            report(metric, times[path][stage]);
+            report_series(metric, &times[path][stage]);
         }
     }
     putchar('\n');
+    bench_timing_next_row();
     tropical_cap_adjacent(label, &f, cap, factored, explicit, false);
     tropical_cap_adjacent(label, &f, cap, factored, explicit, true);
 }

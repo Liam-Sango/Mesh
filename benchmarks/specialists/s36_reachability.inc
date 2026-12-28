@@ -159,11 +159,13 @@ static void reachability_cap_adjacent(const char *label, const ReachabilityCapCa
 {
     if (by_bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !by_bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const ReachabilityCapTrial direct = reachability_mesh_at_cap(test, true, cap);
     const ReachabilityCapTrial routed = reachability_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = reachability_reference_at_cap(test, false, sparse, cap);
     const MeshApiStatus b = reachability_reference_at_cap(test, true, dense, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_reachability_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " csr=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, by_bytes ? "bytes" : "work", cap.work, cap.bytes, reachability_cap_status(a), reachability_cap_status(b),
@@ -222,25 +224,26 @@ static void reachability_work_cap_case(size_t n, size_t groups, size_t fanout, u
     const size_t routed_bytes = reachability_mesh_minimum(&test, false, fixed_work, true);
     const ReachabilityCap cap = {work, reachability_cap_max(reachability_cap_max(direct_bytes, routed_bytes),
                                                             reachability_cap_max(sparse.bytes, dense.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     ReachabilityCapTrial direct;
-    MEASURE(samples.direct, direct, reachability_mesh_at_cap(&test, true, cap));
     ReachabilityCapTrial routed;
-    MEASURE(samples.routed, routed, reachability_mesh_at_cap(&test, false, cap));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, reachability_mesh_at_cap(&test, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, reachability_mesh_at_cap(&test, false, cap)),
+        MEASURE(samples.structured, checked2, reachability_reference_at_cap(&test, false, sparse, cap)),
+        MEASURE(samples.explicit_job, checked3, reachability_reference_at_cap(&test, true, dense, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, reachability_reference_at_cap(&test, false, sparse, cap));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, reachability_reference_at_cap(&test, true, dense, cap));
     CHECK(checked3);
     uint64_t checksum = 0;
     for (size_t i = 0; i < words; ++i) checksum = checksum * 31 + expected[i];
     char label[160];
     snprintf(label, sizeof label, "vertices=%zu edges=%zu groups=%zu fanout=%zu seed=%u source=%zu reachable=%zu",
              n, e, groups, fanout, (unsigned)seed, source, block);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_reachability %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=%zu_u64:%zu checksum=%" PRIu64
            " csr=ok explicit=ok direct=ok routed=ok csr_upper_work=%zu explicit_upper_work=%zu"
            " csr_upper_bytes=%zu explicit_upper_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -252,6 +255,7 @@ static void reachability_work_cap_case(size_t n, size_t groups, size_t fanout, u
            direct_work, routed_work, REACHABILITY_CAP_SEARCH_BYTES, direct_bytes, routed_bytes, direct.work, routed.work,
            direct.importing, direct.traversing, direct.exporting, routed.importing, routed.traversing, routed.exporting,
            direct.peak, routed.peak);
+    bench_timing_next_row();
     reachability_cap_adjacent(label, &test, cap, sparse, dense, false);
     reachability_cap_adjacent(label, &test, cap, sparse, dense, true);
     free(expected);

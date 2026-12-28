@@ -31,11 +31,12 @@ static void reduction_probe(const ScalarObservation *c, const char *label, Reduc
     if (!strcmp(limit, "bytes")) --cap.bytes;
     else if (!strcmp(limit, "work")) --cap.work;
     else --cap.output;
+    const bool fixed = !strcmp(limit, "work") && bench_fixed_limits(&cap.work, &cap.bytes);
     const ReductionTrial direct = c->trial(c->data, true, cap), routed = c->trial(c->data, false, cap);
     const MeshApiStatus specialized = c->reference(c->data, false, cap);
     const MeshApiStatus dense = c->reference(c->data, true, cap);
-    if (specialized == MESH_OK && dense == MESH_OK && direct.status == MESH_OK && routed.status == MESH_OK)
-        exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && specialized == MESH_OK && dense == MESH_OK && direct.status == MESH_OK && routed.status == MESH_OK) exit(2);
     if (!strcmp(limit, "output") && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET)) exit(2);
     printf("work_caps_reduction_adjacent %s limit=%s work_cap=%zu byte_cap=%zu output_cap=%zu"
            " specialized=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
@@ -55,28 +56,20 @@ static void measure_observation(const ScalarObservation *c)
     const size_t bytes = recurrence_cap_max(reduction_minimum(c, true, cap, true),
                                              reduction_minimum(c, false, cap, true));
     cap.bytes = recurrence_cap_max(bytes, recurrence_cap_max(specialized.bytes, dense.bytes));
-    BenchTimes times;
+    BenchTimes times = {0};
     ReductionTrial direct = {0}, routed = {0};
-    MeshApiStatus status;
-    for (size_t path = 0; path < 2; ++path) {
-        ReductionTrial *trial = path ? &routed : &direct;
-        for (size_t rep = 0; rep < REPS; ++rep) {
-            const double start = now();
-            *trial = c->trial(c->data, !path, cap);
-            (path ? times.routed : times.direct)[rep] = now() - start;
-            CHECK(trial->status);
-        }
-    }
-    MEASURE(times.structured, status, c->reference(c->data, false, cap));
-    CHECK(status);
-    MEASURE(times.explicit_job, status, c->reference(c->data, true, cap));
-    CHECK(status);
+    MeshApiStatus structured, explicit_status;
+    MEASURE_SET(true,
+        MEASURE_CHECKED(times.direct, direct, c->trial(c->data, true, cap), direct.status),
+        MEASURE_CHECKED(times.routed, routed, c->trial(c->data, false, cap), routed.status),
+        MEASURE_CHECKED(times.structured, structured, c->reference(c->data, false, cap), structured),
+        MEASURE_CHECKED(times.explicit_job, explicit_status, c->reference(c->data, true, cap), explicit_status));
     char label[192];
     int written = snprintf(label, sizeof label,
                            "implementation=%s size=%zu seed=%zu answer=%" PRIu64 " output=i64:%zu",
                            c->pin, c->size, c->seed, c->answer, cap.output);
     if (written < 0 || (size_t)written >= sizeof label) exit(2);
-    print_times(&times);
+    print_times(&times, true);
     printf("work_caps_reduction %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output_cap=%zu"
            " specialized=ok explicit=ok direct=ok routed=ok specialized_upper_work=%zu explicit_upper_work=%zu"
            " specialized_upper_bytes=%zu explicit_upper_bytes=%zu direct_charged_work=%zu routed_charged_work=%zu"
@@ -84,6 +77,7 @@ static void measure_observation(const ScalarObservation *c)
            specialized.work, dense.work, specialized.bytes, dense.bytes,
            direct.work, routed.work, direct.peak, routed.peak);
     puts("");
+    bench_timing_next_row();
     reduction_probe(c, label, cap, "work");
     reduction_probe(c, label, cap, "bytes");
     reduction_probe(c, label, cap, "output");

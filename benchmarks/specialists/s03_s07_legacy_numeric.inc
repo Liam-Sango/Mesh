@@ -143,20 +143,23 @@ static void legacy_numeric_work_cap_case(LegacyNumericKind kind, uint64_t dimens
         recurrence_cap_max(legacy_numeric_mesh_minimum(&test, true, fixed, true),
                            legacy_numeric_mesh_minimum(&test, false, fixed, true)));
     for (size_t edge = 0; edge < 4; ++edge) {
-        const RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         const size_t emission = sizeof(MeshInterval) - (edge == 3);
-        BenchTimes samples;
+        BenchTimes samples = {0};
         RecurrenceWorkTrial direct;
-        MEASURE(samples.direct, direct, legacy_numeric_mesh_at_cap(&test, true, cap, emission));
         RecurrenceWorkTrial routed;
-        MEASURE(samples.routed, routed, legacy_numeric_mesh_at_cap(&test, false, cap, emission));
         MeshApiStatus a;
-        MEASURE(samples.structured, a, edge == 3 ? MESH_BUDGET : legacy_numeric_reference_at_cap(&test, false, cap));
         MeshApiStatus b;
-        MEASURE(samples.explicit_job, b, edge == 3 ? MESH_BUDGET : legacy_numeric_reference_at_cap(&test, true, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, legacy_numeric_mesh_at_cap(&test, true, cap, emission)),
+            MEASURE_TRIAL(samples.routed, routed, legacy_numeric_mesh_at_cap(&test, false, cap, emission)),
+            MEASURE(samples.structured, a, edge == 3 ? MESH_BUDGET : legacy_numeric_reference_at_cap(&test, false, cap)),
+            MEASURE(samples.explicit_job, b, edge == 3 ? MESH_BUDGET : legacy_numeric_reference_at_cap(&test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (all != (edge == 0) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET))) exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if ((!fixed && all != (edge == 0)) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET))) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_legacy_numeric%s implementation=%s model=mesh.work.v1 groups=%zu dimension=%" PRIu64
                " bits=%u scale_exponent=%d seed=%" PRIu32 " limit=%s work_cap=%zu byte_cap=%zu output=interval:%zu"
                " expected=%" PRId64 "/%" PRIu64 " tolerance=%a grouped=%s explicit=%s direct=%s routed=%s"
@@ -169,6 +172,7 @@ static void legacy_numeric_work_cap_case(LegacyNumericKind kind, uint64_t dimens
                recurrence_cap_status(b), recurrence_cap_status(direct.status), recurrence_cap_status(routed.status), grouped.work,
                explicit.work, grouped.bytes, explicit.bytes, direct.stage, routed.stage, direct.importing, direct.evaluating,
                direct.exporting, routed.importing, routed.evaluating, routed.exporting, direct.peak, routed.peak);
+        if (!edge) bench_timing_next_row();
     }
     free(test.fixture.linear);
     free(test.fixture.calculus);

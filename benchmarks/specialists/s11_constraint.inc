@@ -143,19 +143,22 @@ static void constraint_work_cap_case(size_t cols, size_t rows, size_t rank, uint
                                            resident + sizeof(int64_t)};
     const RecurrenceWorkCap common = count_common_cap(&test, elimination, assignments);
     for (size_t edge = 0; edge < 3; ++edge) {
-        const RecurrenceWorkCap cap = {common.work - (edge == 1), common.bytes - (edge == 2)};
-        BenchTimes samples;
+        RecurrenceWorkCap cap = {common.work - (edge == 1), common.bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        BenchTimes samples = {0};
         CountWorkTrial direct;
-        MEASURE(samples.direct, direct, count_mesh_at_cap(&test, true, cap));
         CountWorkTrial routed;
-        MEASURE(samples.routed, routed, count_mesh_at_cap(&test, false, cap));
         MeshApiStatus packed;
-        MEASURE(samples.structured, packed, constraint_reference_at_cap(&input, false, expected, elimination, cap));
         MeshApiStatus explicit;
-        MEASURE(samples.explicit_job, explicit, constraint_reference_at_cap(&input, true, expected, assignments, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, count_mesh_at_cap(&test, true, cap)),
+            MEASURE_TRIAL(samples.routed, routed, count_mesh_at_cap(&test, false, cap)),
+            MEASURE(samples.structured, packed, constraint_reference_at_cap(&input, false, expected, elimination, cap)),
+            MEASURE(samples.explicit_job, explicit, constraint_reference_at_cap(&input, true, expected, assignments, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && packed == MESH_OK && explicit == MESH_OK;
-        if (all != (edge == 0)) exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if (!fixed && all != (edge == 0)) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_gf2_count%s cols=%zu rows=%zu rank=%zu seed=%u consistent=%s"
                " model=mesh.work.v1 limit=%s work_cap=%zu byte_cap=%zu output=i64:8 result=%" PRId64
                " packed=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s"
@@ -169,6 +172,7 @@ static void constraint_work_cap_case(size_t cols, size_t rows, size_t rank, uint
                recurrence_cap_status(routed.status), direct.stage, routed.stage, elimination.work, assignments.work,
                elimination.bytes, assignments.bytes, direct.work, routed.work, direct.peak, routed.peak,
                direct.import_work, direct.count_work, direct.decode_work, routed.import_work, routed.count_work, routed.decode_work);
+        if (!edge) bench_timing_next_row();
     }
 }
 

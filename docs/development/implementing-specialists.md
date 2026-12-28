@@ -94,7 +94,7 @@ role and capability checks in step with the requirements of each new batch.
   reference case's `math` file and include the exact ID as a separate word
   in a level-two heading in that file. Check the generated anchor.
 - Include the fixture in `tests/harness/corpus.c` and the benchmark in
-  `benchmarks/suite.c`. Run `python3 tools/mesh_registry_docs.py --contracts-only`
+  `benchmarks/workloads.c`. Run `python3 tools/mesh_registry_docs.py --contracts-only`
   to regenerate the registry IDs, fixture and benchmark manifests and contracts.
   Run `make -j1 route-index` to refresh the compiled route lookup tables.
   The layout check expects one entry per specialist in both manifests.

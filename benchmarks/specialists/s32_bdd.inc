@@ -183,11 +183,13 @@ static void bdd_cap_adjacent(const char *label, const BddWorkCase *test, BddWork
 {
     if (by_bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !by_bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const BddWorkTrial direct = bdd_mesh_at_cap(test, true, cap);
     const BddWorkTrial routed = bdd_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = bdd_reference_at_cap(test, false, dp, cap);
     const MeshApiStatus b = bdd_reference_at_cap(test, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_bdd_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " dp=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, by_bytes ? "bytes" : "work", cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b),
@@ -276,24 +278,25 @@ static void bdd_work_cap_case(size_t n, size_t active, size_t block_cap, BddWork
     const size_t routed_bytes = bdd_mesh_minimum(&test, false, fixed_work, true);
     const BddWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                      recurrence_cap_max(dp.bytes, explicit.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     BddWorkTrial direct;
-    MEASURE(samples.direct, direct, bdd_mesh_at_cap(&test, true, cap));
     BddWorkTrial routed;
-    MEASURE(samples.routed, routed, bdd_mesh_at_cap(&test, false, cap));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, bdd_mesh_at_cap(&test, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, bdd_mesh_at_cap(&test, false, cap)),
+        MEASURE(samples.structured, checked2, bdd_reference_at_cap(&test, false, dp, cap)),
+        MEASURE(samples.explicit_job, checked3, bdd_reference_at_cap(&test, true, explicit, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, bdd_reference_at_cap(&test, false, dp, cap));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, bdd_reference_at_cap(&test, true, explicit, cap));
     CHECK(checked3);
     const char *profiles[] = {"clauses", "parity", "mixed"};
     char label[160];
     snprintf(label, sizeof label, "profile=%s axes=%zu active=%zu nodes=%zu block_cap=%zu width=1 seed=%u assignments=%zu",
              profiles[profile], n, active, test.model.node_count, block_cap, (unsigned)seed, (size_t)1 << n);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_bdd %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=i64:%zu result=%" PRId64
            " dp=ok explicit=ok direct=ok routed=ok dp_upper_work=%zu explicit_upper_work=%zu"
            " dp_upper_bytes=%zu explicit_upper_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -305,6 +308,7 @@ static void bdd_work_cap_case(size_t n, size_t active, size_t block_cap, BddWork
            direct_work, routed_work, BDD_WORK_SEARCH_BYTES, direct_bytes, routed_bytes, direct.work, routed.work,
            direct.importing, direct.counting, direct.decoding, routed.importing, routed.counting, routed.decoding,
            direct.peak, routed.peak);
+    bench_timing_next_row();
     bdd_cap_adjacent(label, &test, cap, dp, explicit, false);
     bdd_cap_adjacent(label, &test, cap, dp, explicit, true);
 }

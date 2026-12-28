@@ -47,3 +47,26 @@ successful first and repeated executions. It includes a compiled graph
 from `contraction.point` to `implicit.directional`. Reported work and peak
 bytes cover both executions up to decoding. See the development benchmark
 README for fixture definitions and timing scope.
+
+## Fit a calculation to a budget
+
+Use a fixed pair of limits across the full grid to see which sizes still produce
+the requested output. For example, after the CMake build above, run
+
+```sh
+python3 benchmarks/run.py --binary build/perf/mesh_benchmark --capacity --specialist S18 \
+  --work-cap 1000000 --byte-cap 1048576 --json build/perf/s18-capacity.json
+python3 benchmarks/run.py --binary build/perf/mesh_benchmark --workflows --json build/perf/workflows.json
+```
+
+Read the fixed attempts under `reach.S18.series`. The common calibration
+record is measured with separate limits. A successful final point leaves
+the largest possible input unknown. To investigate reuse, inspect setup,
+first use and repeated execution in the workflow report and compare the
+amortized totals at your expected call count.
+
+Use `--scaling` to collect calibrated samples over the ordinary full grid or
+`--precise` to calibrate a quick run. For comparisons between builds, retain
+at least two independent pairs. Supply `MESH_BENCH_BUILD` with compiler and
+flags, and optionally set `MESH_BENCH_REVISION` and `MESH_BENCH_DIRTY` (0 or 1)
+for the binary under test. The runner records its own checkout separately.

@@ -189,7 +189,8 @@ if(Python3_Interpreter_FOUND)
 endif()
 
 if(MESH_BUILD_BENCHMARKS)
-    add_executable(mesh_benchmark benchmarks/suite.c)
+    file(GLOB benchmark_modules CONFIGURE_DEPENDS benchmarks/harness/*.c benchmarks/workflows/*.c benchmarks/stress/*.c)
+    add_executable(mesh_benchmark benchmarks/suite.c benchmarks/workloads.c ${benchmark_modules})
     target_link_libraries(mesh_benchmark PRIVATE Mesh::mesh)
     if(BUILD_TESTING AND Python3_Interpreter_FOUND)
         add_test(NAME benchmark_report COMMAND "${Python3_EXECUTABLE}"

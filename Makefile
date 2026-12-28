@@ -22,10 +22,12 @@ TEST_OBJECTS := $(TEST_PROGRAMS:$(BUILD_DIR)/tests/%=$(OBJ_DIR)/tests/%.o)
 EXAMPLE_NAMES := grouped_moments vector_quickstart reusable_graph workflow_fields workflow_simulation workflow_learning workflow_search workflow_software application
 EXAMPLES := $(addprefix $(BUILD_DIR)/examples/,$(EXAMPLE_NAMES))
 EXAMPLE_OBJECTS := $(EXAMPLES:$(BUILD_DIR)/examples/%=$(OBJ_DIR)/examples/%.o) $(OBJ_DIR)/examples/vector_adapter.o
+BENCHMARK_SOURCES := benchmarks/suite.c benchmarks/workloads.c $(wildcard benchmarks/harness/*.c benchmarks/workflows/*.c benchmarks/stress/*.c)
+BENCHMARK_OBJECTS := $(BENCHMARK_SOURCES:%.c=$(OBJ_DIR)/%.o)
 BENCHMARK := $(BUILD_DIR)/benchmarks/mesh_benchmark
 REGISTRY_DUMP := $(BUILD_DIR)/tools/mesh_registry_dump
 ROUTE_DUMP := $(BUILD_DIR)/tools/mesh_route_dump
-DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BUILD_DIR)/benchmarks/suite.d $(REGISTRY_DUMP).d $(ROUTE_DUMP).d
+DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BENCHMARK_OBJECTS:.o=.d) $(REGISTRY_DUMP).d $(ROUTE_DUMP).d
 LIBRARY := $(LIB_DIR)/libmesh.a
 
 .PHONY: all test install benchmark registry-docs clean
@@ -95,9 +97,24 @@ install: all
 
 benchmark: $(BENCHMARK)
 
-.PHONY: benchmark-quick benchmark-full
-benchmark-quick benchmark-full: $(BENCHMARK)
-	python3 benchmarks/run.py --binary "$<" --$(@:benchmark-%=%) $(if $(SPECIALIST),--specialist $(SPECIALIST)) $(if $(JSON),--json "$(JSON)")
+BENCH_MODES := quick full capacity scaling workflows reuse stress numerical
+BENCH_TARGETS := $(addprefix benchmark-,$(BENCH_MODES))
+BENCH_FILTERS = $(if $(SPECIALIST),--specialist "$(SPECIALIST)") $(if $(OPERATION),--operation "$(OPERATION)")
+BENCH_FLAGS = $(if $(PRECISE),--precise) $(if $(JSON),--json "$(JSON)")
+BENCH_CAPS = $(if $(WORK_CAP),--work-cap "$(WORK_CAP)") $(if $(BYTE_CAP),--byte-cap "$(BYTE_CAP)")
+.PHONY: $(BENCH_TARGETS) benchmark-specialist benchmark-regression benchmark-test
+$(BENCH_TARGETS): $(BENCHMARK)
+	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$<" --$(@:benchmark-%=%) $(BENCH_FILTERS) $(BENCH_FLAGS) $(BENCH_CAPS)
+
+benchmark-specialist: $(BENCHMARK)
+	@test -n "$(SPECIALIST)" || { echo 'Set SPECIALIST, for example SPECIALIST=S20'; exit 1; }
+	$(MAKE) benchmark-full
+
+benchmark-regression:
+	python3 benchmarks/compare.py --baseline $(BASELINE) --candidate $(CANDIDATE) $(if $(JSON),--json "$(JSON)")
+
+benchmark-test: $(BENCHMARK)
+	python3 tests/integration/benchmark_report_test.py "$<"
 
 .PHONY: docs docs-check
 docs: docs-check
@@ -113,9 +130,13 @@ docs-check: $(REGISTRY_DUMP) route-index-check
 registry-docs: $(REGISTRY_DUMP)
 	python3 tools/mesh_registry_docs.py $(REGISTRY_DUMP)
 
-$(BENCHMARK): benchmarks/suite.c $(LIBRARY)
+$(BENCHMARK): $(BENCHMARK_OBJECTS) $(LIBRARY)
 	@mkdir -p $(@D)
-	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) $(FPFLAGS) -MMD -MP -MF $(BUILD_DIR)/benchmarks/suite.d $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
+
+$(OBJ_DIR)/benchmarks/%.o: benchmarks/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) $(FPFLAGS) -MMD -MP -c $< -o $@
 
 .PHONY: route-index route-index-check
 route-index: $(ROUTE_DUMP)
@@ -163,6 +184,6 @@ $(OBJ_DIR)/%.o: src/%.c
 	$(CC) $(CPPFLAGS) -Iinclude -Iinclude/internal $(CFLAGS) $(FPFLAGS) -MMD -MP -c $< -o $@
 
 clean:
-	$(RM) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
+	$(RM) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(BENCHMARK_OBJECTS) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
 
 -include $(DEP_FILES)

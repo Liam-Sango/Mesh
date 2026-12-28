@@ -214,24 +214,14 @@ static void markov_reward_cap_comparisons(const char *label, const MarkovRewardC
     const size_t routed_min_bytes = markov_reward_mesh_minimum(test, false, work_only, true);
     const RecurrenceWorkCap common = {work, recurrence_cap_max(recurrence_cap_max(direct_min_bytes, routed_min_bytes),
                                                               recurrence_cap_max(row.bytes, explicit.bytes))};
-    double row_times[REPS], explicit_times[REPS], direct_times[REPS], routed_times[REPS];
+    BenchSeries row_times = {0}, explicit_times = {0}, direct_times = {0}, routed_times = {0};
     MarkovRewardTrial direct = {0}, routed = {0};
-    for (size_t rep = 0; rep < REPS; ++rep) {
-        double start = now();
-        CHECK(markov_reward_reference_at_cap(test, false, row, common));
-        row_times[rep] = now() - start;
-        start = now();
-        CHECK(markov_reward_reference_at_cap(test, true, explicit, common));
-        explicit_times[rep] = now() - start;
-        start = now();
-        direct = markov_reward_mesh_at_cap(test, true, common, test->output_bytes);
-        direct_times[rep] = now() - start;
-        CHECK(direct.status);
-        start = now();
-        routed = markov_reward_mesh_at_cap(test, false, common, test->output_bytes);
-        routed_times[rep] = now() - start;
-        CHECK(routed.status);
-    }
+    MeshApiStatus status;
+    MEASURE_SET(true,
+        MEASURE_CHECKED(row_times, status, markov_reward_reference_at_cap(test, false, row, common), status),
+        MEASURE_CHECKED(explicit_times, status, markov_reward_reference_at_cap(test, true, explicit, common), status),
+        MEASURE_CHECKED(direct_times, direct, markov_reward_mesh_at_cap(test, true, common, test->output_bytes), direct.status),
+        MEASURE_CHECKED(routed_times, routed, markov_reward_mesh_at_cap(test, false, common, test->output_bytes), routed.status));
     printf("work_caps_markov_reward %s model=mesh.work.v1 implementation=S37.markov.expectation.v1"
            " work_cap=%zu byte_cap=%zu output=canonical_q:%zu result=%s row=ok explicit=ok direct=ok routed=ok"
            " fixture_bytes=%zu construction_us=%.3f row_upper_work=%zu explicit_upper_work=%zu"
@@ -243,18 +233,21 @@ static void markov_reward_cap_comparisons(const char *label, const MarkovRewardC
            row.work, explicit.work, row.bytes, explicit.bytes, direct_min_work, routed_min_work,
            MARKOV_REWARD_SEARCH_BYTES, direct_min_bytes, routed_min_bytes, direct.work, routed.work, direct.peak, routed.peak,
            direct.importing, direct.expectation, direct.exporting, routed.importing, routed.expectation, routed.exporting);
-    report("row", row_times);
-    report("explicit", explicit_times);
-    report("direct_job", direct_times);
-    report("routed_job", routed_times);
+    report_series("row", &row_times);
+    report_series("explicit", &explicit_times);
+    report_series("direct_job", &direct_times);
+    report_series("routed_job", &routed_times);
     putchar('\n');
+    bench_timing_next_row();
     for (size_t edge = 0; edge < 2; ++edge) {
-        const RecurrenceWorkCap cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        RecurrenceWorkCap cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        const bool fixed = edge == 0 && bench_fixed_limits(&cap.work, &cap.bytes);
         direct = markov_reward_mesh_at_cap(test, true, cap, test->output_bytes);
         routed = markov_reward_mesh_at_cap(test, false, cap, test->output_bytes);
         const MeshApiStatus a = markov_reward_reference_at_cap(test, false, row, cap);
         const MeshApiStatus b = markov_reward_reference_at_cap(test, true, explicit, cap);
-        if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+        if (fixed) bench_finish_probe();
+        if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
         printf("work_caps_markov_reward_adjacent %s limit=%s work_cap=%zu byte_cap=%zu row=%s explicit=%s"
                " direct=%s routed=%s direct_stage=%s routed_stage=%s\n", label, edge ? "bytes" : "work",
                cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b), recurrence_cap_status(direct.status),

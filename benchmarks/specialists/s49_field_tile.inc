@@ -308,11 +308,13 @@ static void field_tile_cap_adjacent(const char *label, const FieldTileCapFixture
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const FieldTileCapTrial direct = field_tile_cap_mesh_at_limit(f, true, cap),
                             routed = field_tile_cap_mesh_at_limit(f, false, cap);
     const MeshApiStatus a = field_tile_cap_reference_at_limit(f, false, selected, cap),
                         b = field_tile_cap_reference_at_limit(f, true, dense, cap);
-    if (direct.trial.status == MESH_OK && routed.trial.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.trial.status == MESH_OK && routed.trial.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_field_tile_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " selected=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s"
            " direct_materialized=%zu routed_materialized=%zu\n",
@@ -342,16 +344,19 @@ static void field_tile_cap_case(size_t axes, const uint64_t *shape, const uint64
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(pin_bytes, auto_bytes), cp_cap_max(selected.bytes, dense.bytes))};
     field_tile_cap_explain(&f, search);
     FieldTileCapTrial paths[2];
-    double baseline[2][REPS], times[2][3][REPS];
-    for (size_t i = 0; i < REPS; ++i)
-        for (size_t method = 0; method < 2; ++method) {
-            const double before = now();
-            CHECK(field_tile_cap_reference_at_limit(&f, method == 1, method ? dense : selected, cap));
-            baseline[method][i] = now() - before;
-            paths[method] = field_tile_cap_mesh_at_limit(&f, method == 0, cap);
-            CHECK(paths[method].trial.status);
-            for (size_t stage = 0; stage < 3; ++stage) times[method][stage][i] = paths[method].times[stage];
-        }
+    BenchSeries baseline[2] = {0}, times[2][3] = {0};
+    MeshApiStatus status[2];
+    MEASURE_SET(true,
+        MEASURE(baseline[0], status[0], field_tile_cap_reference_at_limit(&f, false, selected, cap)),
+        MEASURE(baseline[1], status[1], field_tile_cap_reference_at_limit(&f, true, dense, cap)),
+        MEASURE_PHASES(NULL, times[0], 3, paths[0], paths[0].trial.status, field_tile_cap_mesh_at_limit(&f, true, cap),
+                       paths[0].times[0], paths[0].times[1], paths[0].times[2]),
+        MEASURE_PHASES(NULL, times[1], 3, paths[1], paths[1].trial.status, field_tile_cap_mesh_at_limit(&f, false, cap),
+                       paths[1].times[0], paths[1].times[1], paths[1].times[2]));
+    CHECK(status[0]);
+    CHECK(status[1]);
+    CHECK(paths[0].trial.status);
+    CHECK(paths[1].trial.status);
     char label[176];
     snprintf(label, sizeof label, "axes=%zu rank=%zu bits=%zu seed=%" PRIu32 " logical=%" PRIu64 " tile=%zu",
              axes, rank, paths[0].bits, seed, f.field.logical_cells, f.entries);
@@ -362,8 +367,8 @@ static void field_tile_cap_case(size_t axes, const uint64_t *shape, const uint64
            label, cap.work, cap.bytes, f.entries, f.entries * sizeof *f.expected, checksum, field_tile_cap_resident(&f),
            paths[0].stored, construction * 1e6, selected.work, dense.work, selected.bytes, dense.bytes,
            pin_work, auto_work, pin_bytes, auto_bytes);
-    report("selected", baseline[0]);
-    report("explicit", baseline[1]);
+    report_series("selected", &baseline[0]);
+    report_series("explicit", &baseline[1]);
     const char *names[] = {"direct", "routed"}, *stages[] = {"import", "tile", "export"};
     for (size_t path = 0; path < 2; ++path) {
         const CpWorkTrial *trial = &paths[path].trial;
@@ -373,10 +378,11 @@ static void field_tile_cap_case(size_t axes, const uint64_t *shape, const uint64
         for (size_t stage = 0; stage < 3; ++stage) {
             char metric[32];
             snprintf(metric, sizeof metric, "%s_%s", names[path], stages[stage]);
-            report(metric, times[path][stage]);
+            report_series(metric, &times[path][stage]);
         }
     }
     putchar('\n');
+    bench_timing_next_row();
     field_tile_cap_adjacent(label, &f, cap, selected, dense, false);
     field_tile_cap_adjacent(label, &f, cap, selected, dense, true);
     release_matrix_input(f.source);

@@ -277,11 +277,13 @@ static void tensor_reduction_adjacent(const char *label, const TensorReductionCa
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const TensorReductionTrial direct = tensor_reduction_mesh_at_cap(test, true, cap),
                                 routed = tensor_reduction_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = tensor_reduction_reference_at_cap(test, false, transfer, cap),
                         b = tensor_reduction_reference_at_cap(test, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_tensor_reduction_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " transfer=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, cp_cap_status(a), cp_cap_status(b),
@@ -305,20 +307,17 @@ static void tensor_reduction_work_case(bool mpo, size_t n, size_t rank, unsigned
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(direct_bytes, routed_bytes), cp_cap_max(transfer.bytes, explicit.bytes))};
     tensor_reduction_route(&test, search);
     TensorReductionTrial api[2];
-    double transfer_time[REPS], explicit_time[REPS], times[2][3][REPS];
-    for (size_t i = 0; i < REPS; ++i) {
-        double before = now();
-        CHECK(tensor_reduction_reference_at_cap(&test, false, transfer, cap));
-        transfer_time[i] = now() - before;
-        before = now();
-        CHECK(tensor_reduction_reference_at_cap(&test, true, explicit, cap));
-        explicit_time[i] = now() - before;
-        for (size_t path = 0; path < 2; ++path) {
-            api[path] = tensor_reduction_mesh_at_cap(&test, path == 0, cap);
-            CHECK(api[path].status);
-            for (size_t stage = 0; stage < 3; ++stage) times[path][stage][i] = api[path].times[stage];
-        }
-    }
+    BenchSeries transfer_time = {0}, explicit_time = {0}, times[2][3] = {0};
+    MeshApiStatus status;
+    MEASURE_SET(true,
+        MEASURE_CHECKED(transfer_time, status, tensor_reduction_reference_at_cap(&test, false, transfer, cap), status),
+        MEASURE_CHECKED(explicit_time, status, tensor_reduction_reference_at_cap(&test, true, explicit, cap), status),
+        MEASURE_PHASES(NULL, times[0], 3, api[0], api[0].status, tensor_reduction_mesh_at_cap(&test, true, cap),
+                       api[0].times[0], api[0].times[1], api[0].times[2]),
+        MEASURE_PHASES(NULL, times[1], 3, api[1], api[1].status, tensor_reduction_mesh_at_cap(&test, false, cap),
+                       api[1].times[0], api[1].times[1], api[1].times[2]));
+    CHECK(api[0].status);
+    CHECK(api[1].status);
     char label[160];
     snprintf(label, sizeof label, "op=%s axes=%zu rank=%zu coefficient_bits=%zu seed=%" PRIu32 " logical=%zu%s points=%zu",
              mpo ? "mpo_trace" : "tt_sum", n, rank, api[0].bits, seed, test.coordinates,
@@ -330,8 +329,8 @@ static void tensor_reduction_work_case(bool mpo, size_t n, size_t rank, unsigned
            label, cap.work, cap.bytes, sizeof test.expected, test.expected, tensor_reduction_resident(&test),
            api[0].stored, construction * 1e6, transfer.work, explicit.work, transfer.bytes, explicit.bytes,
            direct_work, routed_work, direct_bytes, routed_bytes);
-    report("transfer", transfer_time);
-    report("explicit", explicit_time);
+    report_series("transfer", &transfer_time);
+    report_series("explicit", &explicit_time);
     const char *names[] = {"direct", "routed"};
     const char *stages[] = {"import", "kernel", "decode"};
     for (size_t path = 0; path < 2; ++path) {
@@ -342,10 +341,11 @@ static void tensor_reduction_work_case(bool mpo, size_t n, size_t rank, unsigned
         for (size_t stage = 0; stage < 3; ++stage) {
             char metric[32];
             snprintf(metric, sizeof metric, "%s_%s", names[path], stages[stage]);
-            report(metric, times[path][stage]);
+            report_series(metric, &times[path][stage]);
         }
     }
     putchar('\n');
+    bench_timing_next_row();
     tensor_reduction_adjacent(label, &test, cap, transfer, explicit, false);
     tensor_reduction_adjacent(label, &test, cap, transfer, explicit, true);
     free(test.cores);

@@ -197,24 +197,14 @@ static void walsh_cap_comparisons(const char *label, const WalshWorkCase *test, 
     const size_t routed_min_bytes = walsh_mesh_minimum(test, false, work_only, true);
     const WalshWorkLimit common = {work, walsh_cap_max(walsh_cap_max(direct_min_bytes, routed_min_bytes),
                                                      walsh_cap_max(sparse.bytes, explicit.bytes))};
-    double sparse_times[REPS], explicit_times[REPS], direct_times[REPS], routed_times[REPS];
+    BenchSeries sparse_times = {0}, explicit_times = {0}, direct_times = {0}, routed_times = {0};
     WalshWorkTrial direct = {0}, routed = {0};
-    for (size_t rep = 0; rep < REPS; ++rep) {
-        double start = now();
-        CHECK(walsh_reference_at_cap(test, false, sparse, common));
-        sparse_times[rep] = now() - start;
-        start = now();
-        CHECK(walsh_reference_at_cap(test, true, explicit, common));
-        explicit_times[rep] = now() - start;
-        start = now();
-        direct = walsh_mesh_at_cap(test, true, common, sizeof(int64_t));
-        direct_times[rep] = now() - start;
-        CHECK(direct.status);
-        start = now();
-        routed = walsh_mesh_at_cap(test, false, common, sizeof(int64_t));
-        routed_times[rep] = now() - start;
-        CHECK(routed.status);
-    }
+    MeshApiStatus status;
+    MEASURE_SET(true,
+        MEASURE_CHECKED(sparse_times, status, walsh_reference_at_cap(test, false, sparse, common), status),
+        MEASURE_CHECKED(explicit_times, status, walsh_reference_at_cap(test, true, explicit, common), status),
+        MEASURE_CHECKED(direct_times, direct, walsh_mesh_at_cap(test, true, common, sizeof(int64_t)), direct.status),
+        MEASURE_CHECKED(routed_times, routed, walsh_mesh_at_cap(test, false, common, sizeof(int64_t)), routed.status));
     printf("work_caps_walsh_inner %s model=mesh.work.v1 implementation=S24.walsh.inner_mean.v1"
            " work_cap=%zu byte_cap=%zu output=i64:8 result=%" PRId64 " sparse=ok explicit=ok direct=ok routed=ok"
            " fixture_bytes=%zu construction_us=%.3f sparse_upper_work=%zu explicit_upper_work=%zu"
@@ -226,18 +216,21 @@ static void walsh_cap_comparisons(const char *label, const WalshWorkCase *test, 
            sparse.work, explicit.work, sparse.bytes, explicit.bytes, direct_min_work, routed_min_work, WALSH_CAP_SEARCH_BYTES,
            direct_min_bytes, routed_min_bytes, direct.work, routed.work, direct.peak, routed.peak,
            direct.importing, direct.inner_mean, direct.decoding, routed.importing, routed.inner_mean, routed.decoding);
-    report("sparse", sparse_times);
-    report("explicit", explicit_times);
-    report("direct_job", direct_times);
-    report("routed_job", routed_times);
+    report_series("sparse", &sparse_times);
+    report_series("explicit", &explicit_times);
+    report_series("direct_job", &direct_times);
+    report_series("routed_job", &routed_times);
     putchar('\n');
+    bench_timing_next_row();
     for (size_t edge = 0; edge < 2; ++edge) {
-        const WalshWorkLimit cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        WalshWorkLimit cap = {common.work - (edge == 0), common.bytes - (edge == 1)};
+        const bool fixed = edge == 0 && bench_fixed_limits(&cap.work, &cap.bytes);
         direct = walsh_mesh_at_cap(test, true, cap, sizeof(int64_t));
         routed = walsh_mesh_at_cap(test, false, cap, sizeof(int64_t));
         const MeshApiStatus a = walsh_reference_at_cap(test, false, sparse, cap);
         const MeshApiStatus b = walsh_reference_at_cap(test, true, explicit, cap);
-        if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+        if (fixed) bench_finish_probe();
+        if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
         printf("work_caps_walsh_inner_adjacent %s limit=%s work_cap=%zu byte_cap=%zu sparse=%s explicit=%s"
                " direct=%s routed=%s direct_stage=%s routed_stage=%s\n", label, edge ? "bytes" : "work",
                cap.work, cap.bytes, walsh_cap_status(a), walsh_cap_status(b), walsh_cap_status(direct.status),

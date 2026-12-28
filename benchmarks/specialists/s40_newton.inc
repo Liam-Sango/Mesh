@@ -170,11 +170,13 @@ static void newton_cap_adjacent(const char *label, const NewtonWorkCase *test, N
 {
     if (by_bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !by_bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const NewtonWorkTrial direct = newton_mesh_at_cap(test, true, cap);
     const NewtonWorkTrial routed = newton_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = newton_reference_at_cap(test, false, nested, cap);
     const MeshApiStatus b = newton_reference_at_cap(test, true, monomial, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_newton_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " nested=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, by_bytes ? "bytes" : "work", cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b),
@@ -236,22 +238,23 @@ static void newton_work_cap_case(size_t count, size_t degree, unsigned width, ui
     const size_t routed_bytes = newton_mesh_minimum(&test, false, fixed_work, true);
     const NewtonWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                         recurrence_cap_max(nested.bytes, monomial.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     NewtonWorkTrial direct;
-    MEASURE(samples.direct, direct, newton_mesh_at_cap(&test, true, cap));
     NewtonWorkTrial routed;
-    MEASURE(samples.routed, routed, newton_mesh_at_cap(&test, false, cap));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, newton_mesh_at_cap(&test, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, newton_mesh_at_cap(&test, false, cap)),
+        MEASURE(samples.structured, checked2, newton_reference_at_cap(&test, false, nested, cap)),
+        MEASURE(samples.explicit_job, checked3, newton_reference_at_cap(&test, true, monomial, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, newton_reference_at_cap(&test, false, nested, cap));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, newton_reference_at_cap(&test, true, monomial, cap));
     CHECK(checked3);
     char label[140];
     snprintf(label, sizeof label, "nodes=%zu degree=%zu width=%u seed=%u point=3/2", count, degree, width, (unsigned)seed);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_newton %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=canonical:%zu result=%s"
            " nested=ok explicit=ok direct=ok routed=ok nested_upper_work=%zu explicit_upper_work=%zu"
            " nested_upper_bytes=%zu explicit_upper_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -263,6 +266,7 @@ static void newton_work_cap_case(size_t count, size_t degree, unsigned width, ui
            direct_work, routed_work, NEWTON_CAP_SEARCH_BYTES, direct_bytes, routed_bytes, direct.work, routed.work,
            direct.importing, direct.evaluating, direct.exporting, routed.importing, routed.evaluating, routed.exporting,
            direct.peak, routed.peak);
+    bench_timing_next_row();
     newton_cap_adjacent(label, &test, cap, nested, monomial, false);
     newton_cap_adjacent(label, &test, cap, nested, monomial, true);
 }

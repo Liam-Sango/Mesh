@@ -183,22 +183,23 @@ static void low_rank_work_cap_case(size_t n, uint32_t seed)
     if (dense.work > shared_work) shared_work = dense.work;
     if (factored.work > shared_work) shared_work = factored.work;
     const size_t encoding = low_rank_encoding_work(count);
-    BenchTimes samples;
+    BenchTimes samples = {0};
     LowRankCapTrial pinned;
-    MEASURE(samples.direct, pinned, low_rank_mesh_at_cap(&f, expected, true, shared_work, LOW_RANK_CAP_BYTES));
     LowRankCapTrial routed;
-    MEASURE(samples.routed, routed, low_rank_mesh_at_cap(&f, expected, false, shared_work, LOW_RANK_CAP_BYTES));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, pinned, low_rank_mesh_at_cap(&f, expected, true, shared_work, LOW_RANK_CAP_BYTES)),
+        MEASURE_TRIAL(samples.routed, routed, low_rank_mesh_at_cap(&f, expected, false, shared_work, LOW_RANK_CAP_BYTES)),
+        MEASURE(samples.structured, checked2, low_rank_reference_at_cap(&f, false, expected, factored, shared_work, LOW_RANK_CAP_BYTES)),
+        MEASURE(samples.explicit_job, checked3, low_rank_reference_at_cap(&f, true, expected, dense, shared_work, LOW_RANK_CAP_BYTES)));
     CHECK(pinned.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, low_rank_reference_at_cap(&f, false, expected, factored, shared_work, LOW_RANK_CAP_BYTES));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, low_rank_reference_at_cap(&f, true, expected, dense, shared_work, LOW_RANK_CAP_BYTES));
     CHECK(checked3);
     uint64_t checksum = 0;
     for (size_t i = 0; i < n; ++i) checksum = checksum * 31 + (uint64_t)expected[i];
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_low_rank n=%zu rank=%zu width=%zu seed=%u model=mesh.work.v1 work_cap=%zu byte_cap=%d"
            " output=%zu_i64:%zu checksum=%" PRIu64 " factored=ok dense=ok direct=ok routed=ok"
            " factored_upper_work=%zu dense_upper_work=%zu factored_peak_bytes=%zu dense_peak_bytes=%zu"
@@ -209,19 +210,22 @@ static void low_rank_work_cap_case(size_t n, uint32_t seed)
            factored.work, dense.work, factored.bytes, dense.bytes, encoding, pinned_min, routed_min,
            pinned.accounted - encoding, routed.accounted - encoding, pinned.importing, pinned.applying, pinned.exporting,
            routed.importing, routed.applying, routed.exporting, pinned.peak, routed.peak);
+    bench_timing_next_row();
 
-    const size_t adjacent = shared_work - 1;
-    const LowRankCapTrial direct_refusal = low_rank_mesh_at_cap(&f, expected, true, adjacent, LOW_RANK_CAP_BYTES);
-    const LowRankCapTrial routed_refusal = low_rank_mesh_at_cap(&f, expected, false, adjacent, LOW_RANK_CAP_BYTES);
-    const MeshApiStatus factored_status = low_rank_reference_at_cap(&f, false, expected, factored, adjacent, LOW_RANK_CAP_BYTES);
-    const MeshApiStatus dense_status = low_rank_reference_at_cap(&f, true, expected, dense, adjacent, LOW_RANK_CAP_BYTES);
-    if ((direct_refusal.status == MESH_BUDGET) != (pinned_min == shared_work) ||
+    size_t adjacent = shared_work - 1, probe_bytes = LOW_RANK_CAP_BYTES;
+    const bool fixed = bench_fixed_limits(&adjacent, &probe_bytes);
+    const LowRankCapTrial direct_refusal = low_rank_mesh_at_cap(&f, expected, true, adjacent, probe_bytes);
+    const LowRankCapTrial routed_refusal = low_rank_mesh_at_cap(&f, expected, false, adjacent, probe_bytes);
+    const MeshApiStatus factored_status = low_rank_reference_at_cap(&f, false, expected, factored, adjacent, probe_bytes);
+    const MeshApiStatus dense_status = low_rank_reference_at_cap(&f, true, expected, dense, adjacent, probe_bytes);
+    if (fixed) bench_finish_probe();
+    if (!fixed && ((direct_refusal.status == MESH_BUDGET) != (pinned_min == shared_work) ||
         (routed_refusal.status == MESH_BUDGET) != (routed_min == shared_work) ||
         (factored_status == MESH_BUDGET) != (factored.work == shared_work) ||
-        (dense_status == MESH_BUDGET) != (dense.work == shared_work)) exit(2);
-    printf("work_caps_low_rank_adjacent n=%zu rank=%zu width=%zu seed=%u work_cap=%zu byte_cap=%d"
+        (dense_status == MESH_BUDGET) != (dense.work == shared_work))) exit(2);
+    printf("work_caps_low_rank_adjacent n=%zu rank=%zu width=%zu seed=%u work_cap=%zu byte_cap=%zu"
            " factored=%s dense=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
-           n, rank, width, (unsigned)seed, adjacent, LOW_RANK_CAP_BYTES,
+           n, rank, width, (unsigned)seed, adjacent, probe_bytes,
            factored_status == MESH_OK ? "ok" : "budget", dense_status == MESH_OK ? "ok" : "budget",
            direct_refusal.status == MESH_OK ? "ok" : "budget", routed_refusal.status == MESH_OK ? "ok" : "budget",
            direct_refusal.stage, routed_refusal.stage);

@@ -189,11 +189,13 @@ static void factor_cap_adjacent(const char *label, const FactorWorkCase *test, F
 {
     if (by_bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !by_bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const FactorWorkTrial direct = factor_mesh_at_cap(test, true, cap);
     const FactorWorkTrial routed = factor_mesh_at_cap(test, false, cap);
     const MeshApiStatus a = factor_reference_at_cap(test, false, transfer, cap);
     const MeshApiStatus b = factor_reference_at_cap(test, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_factor_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " transfer=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, by_bytes ? "bytes" : "work", cap.work, cap.bytes, recurrence_cap_status(a), recurrence_cap_status(b),
@@ -273,23 +275,24 @@ static void factor_work_cap_case(size_t n, size_t window, unsigned width, MeshDo
     const size_t routed_bytes = factor_mesh_minimum(&test, false, fixed_work, true);
     const FactorWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                         recurrence_cap_max(transfer.bytes, explicit.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     FactorWorkTrial direct;
-    MEASURE(samples.direct, direct, factor_mesh_at_cap(&test, true, cap));
     FactorWorkTrial routed;
-    MEASURE(samples.routed, routed, factor_mesh_at_cap(&test, false, cap));
+    MeshApiStatus checked2;
+    MeshApiStatus checked3;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, factor_mesh_at_cap(&test, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, factor_mesh_at_cap(&test, false, cap)),
+        MEASURE(samples.structured, checked2, factor_reference_at_cap(&test, false, transfer, cap)),
+        MEASURE(samples.explicit_job, checked3, factor_reference_at_cap(&test, true, explicit, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked2;
-    MEASURE(samples.structured, checked2, factor_reference_at_cap(&test, false, transfer, cap));
     CHECK(checked2);
-    MeshApiStatus checked3;
-    MEASURE(samples.explicit_job, checked3, factor_reference_at_cap(&test, true, explicit, cap));
     CHECK(checked3);
     char label[140];
     snprintf(label, sizeof label, "domain=%s axes=%zu window=%zu factors=%zu width=%u seed=%u assignments=%zu",
              domain == MESH_DOMAIN_BOOL ? "bool" : "nat", n, window, f, width, (unsigned)seed, (size_t)1 << n);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_factor %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=i64:%zu result=%" PRId64
            " transfer=ok explicit=ok direct=ok routed=ok transfer_upper_work=%zu explicit_upper_work=%zu"
            " transfer_upper_bytes=%zu explicit_upper_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -300,6 +303,7 @@ static void factor_work_cap_case(size_t n, size_t window, unsigned width, MeshDo
            label, cap.work, cap.bytes, sizeof test.expected, test.expected, transfer.work, explicit.work, transfer.bytes, explicit.bytes,
            direct_work, routed_work, FACTOR_CAP_SEARCH_BYTES, direct_bytes, routed_bytes, direct.work, routed.work,
            direct.importing, direct.summing, direct.decoding, routed.importing, routed.summing, routed.decoding, direct.peak, routed.peak);
+    bench_timing_next_row();
     factor_cap_adjacent(label, &test, cap, transfer, explicit, false);
     factor_cap_adjacent(label, &test, cap, transfer, explicit, true);
     free(typed);

@@ -257,19 +257,22 @@ static void dyadic_add_work_cap_case(size_t highest, size_t terms, unsigned widt
         recurrence_cap_max(dyadic_add_mesh_minimum(&test, true, fixed_bytes, false),
                            dyadic_add_mesh_minimum(&test, false, fixed_bytes, false)));
     for (size_t edge = 0; edge < 3; ++edge) {
-        const RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        BenchTimes samples;
+        RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        BenchTimes samples = {0};
         DyadicAddWorkTrial direct;
-        MEASURE(samples.direct, direct, dyadic_add_mesh_at_cap(&test, true, cap));
         DyadicAddWorkTrial routed;
-        MEASURE(samples.routed, routed, dyadic_add_mesh_at_cap(&test, false, cap));
         MeshApiStatus a;
-        MEASURE(samples.structured, a, dyadic_add_reference_trial(&test, false, sparse, cap));
         MeshApiStatus b;
-        MEASURE(samples.explicit_job, b, dyadic_add_reference_trial(&test, true, explicit, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, dyadic_add_mesh_at_cap(&test, true, cap)),
+            MEASURE_TRIAL(samples.routed, routed, dyadic_add_mesh_at_cap(&test, false, cap)),
+            MEASURE(samples.structured, a, dyadic_add_reference_trial(&test, false, sparse, cap)),
+            MEASURE(samples.explicit_job, b, dyadic_add_reference_trial(&test, true, explicit, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (all != (edge == 0)) exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if (!fixed && all != (edge == 0)) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_dyadic_add%s exponent=%zu terms_per_operand=%zu width=%u seed=%" PRIu32
                " words_per_operand=%zu model=mesh.work.v1 limit=%s work_cap=%zu byte_cap=%zu output=i64:8 result=%" PRId64
                " sparse=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s"
@@ -283,6 +286,7 @@ static void dyadic_add_work_cap_case(size_t highest, size_t terms, unsigned widt
                recurrence_cap_status(routed.status), direct.stage, routed.stage, sparse.work, explicit.work,
                sparse.bytes, explicit.bytes, direct.work, routed.work, direct.peak, routed.peak,
                direct.importing, direct.adding, direct.decoding, routed.importing, routed.adding, routed.decoding);
+        if (!edge) bench_timing_next_row();
     }
 }
 

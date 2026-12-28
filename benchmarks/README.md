@@ -19,6 +19,86 @@ select one ID. The runner prints a table and writes JSON next to the binary
 unless given `--json FILE`. A failed calculation or invalid report exits
 with an error before writing results. Run on an idle host for timing studies.
 
+## Choose the question first
+
+| Question | Make target | JSON evidence |
+| --- | --- | --- |
+| Did the fixture and both controls give the expected answer? | `benchmark-quick`, `benchmark-full` | Cases, routes, resource ceilings and boundary checks |
+| Which fixture exercises an implementation? | `benchmark-specialist SPECIALIST=S16 OPERATION=S16.grouped.sum.v1` | Selected case indices and full family evidence |
+| What still completes under one fixed budget? | `benchmark-capacity WORK_CAP=10000 BYTE_CAP=8192` | Observed sizes, statuses and refusal stages |
+| Where do the measured costs change order? | `benchmark-scaling` | Qualified timing curves and adjacent observed switches |
+| Does compiling and retaining intermediates help? | `benchmark-workflows` or `benchmark-reuse` | Complete multi-specialist jobs and amortization |
+| Are the validated outputs still useful at scale? | `benchmark-numerical`, `benchmark-stress` | Enclosures, exact checks and refusals |
+| Has a change regressed? | `benchmark-regression BASELINE="a1.json a2.json" CANDIDATE="b1.json b2.json"` | Paired comparisons and measurement limits |
+
+Use `JSON=path` or `--json path` for a durable report. Choose a distinct
+filename for each capture. The Python equivalents use `--quick`, `--full`,
+`--operation`, `--capacity --work-cap N --byte-cap N`, `--scaling`,
+`--workflows`, `--numerical` and `--stress`. Use `--precise` (Make
+`PRECISE=1`) on the ordinary grids for calibrated samples. Scaling always
+calibrates. Pass the actual compiler and flags through `MESH_BENCH_BUILD`
+when launching Python directly. Run `make benchmark-test` to exercise the
+reporting and failure paths.
+
+### What counts as covered
+
+All 100 specialist families are present. The [registration audit](inventory/README.md)
+distinguishes measured kernels, parts of a pipeline, supporting operations,
+contract checks and unmeasured work. Exact pin or operation filters identify
+matching pipelines. An operation selection keeps its complete family alongside
+`selection.rows` for verification. A pipeline measurement cannot isolate the
+time spent in an individual call. An operation without a measured pipeline
+is rejected. Use the reference methods and assumptions in `contracts` to
+decide if the conventional calculation answers the question you care about.
+
+### Capacity and scaling
+
+Ordinary cases first establish a common successful comparison. Capacity runs
+a separate work probe with the same requested work **and** byte cap for all
+four paths at every full-grid point. Defaults are 1,000,000 work units and
+1,048,576 bytes. The observation size is unchanged. In this mode the work
+probe replaces the adjacent work decrement. Byte and output boundary probes
+remain relative to the original calibration. Calibration, oracle construction
+and timing use the ordinary ceilings. A fixed cap constrains an individual
+attempt, never the whole process or its setup.
+
+Inspect `reach` by seed, encoding and feasible/infeasible fixture, then follow
+`case_index` to the calibrated case. Each fixed work probe carries raw Mesh
+context snapshots in destruction order, including repeated trials where used.
+A refusal can occur before context creation. Use the labelled statuses and
+stages for attribution. Conventional methods use their declared accounting
+bounds. A conservative refusal shows what that implementation admits under
+the model. It cannot establish a lower bound on the cost of the mathematics.
+Largest verified and first refused sizes describe only the sampled grid and
+may appear out of order. Success at the final point leaves the limit open.
+
+Scaling uses the full ordinary grid and reports observed changes between
+adjacent retained measurements. Curves exclude phase sums, weaker results,
+fixture shortcuts and measurements near the clock floor. Differences within
+three times the sum of median absolute deviations are marked uncertain.
+A switch is descriptive evidence for those two inputs. No extrapolation,
+statistical confidence or guaranteed crossover is implied.
+
+### Reproduction and maintenance
+
+* [Timing and calibration](harness/timing.md) explains the seven raw observations,
+  clock floor and phase timing. [Paired regression](reporting/regression.md)
+  covers repeat runs and the exit codes.
+* [Composed workflows](workflows/README.md) and [numerical stress](stress/README.md)
+  have separate answer contracts and timing scopes.
+* The report writer verifies the complete grid before replacing the requested
+  file. `mesh.benchmark.v1` retains the case fields and adds `contracts`,
+  `instrumentation` and `provenance`. Each raw metric uses the family ID,
+  zero-based case row and normalized timing field name. Capture the library
+  build separately when linking dynamically. A binary hash covers the executable.
+* `baselines/2e81978.json` freezes the original answers, formats, timing field
+  membership and routes. Normal validation excludes machine-dependent resource
+  values from the fingerprint. For the original Linux x86-64 build, run
+  `python3 benchmarks/baselines/check.py quick.json full.json numerical.json`
+  to include native work, memory, refusal and numerical evidence. Investigate
+  any changed fingerprint against the old fixture and an independent oracle.
+  Never regenerate expected evidence from an unreviewed candidate.
+
 ## Reading a report
 
 Each ID in `specialists.def` selects one workload family. Paired IDs share
@@ -222,14 +302,14 @@ They do not establish where reuse or asymptotically faster kernels pay off.
 ## Adding a workload
 
 To add a specialist, place its equal-budget fixture in `specialists/`,
-include it in `suite.c` and add its ID, slug, function and variant in
+include it in `workloads.c` and add its ID, slug, function and variant in
 `tools/specialists.json`. Refresh `specialists.def` from the repository root
 with `python3 tools/mesh_inventory.py`. The inventory's `sweep` declares the
 size field (`scale`), distinct `sizes` and expected `limits` for each case.
 List `encodings` when the runner reports alternate representations. For fixed
 infeasible cases, list one `infeasible_seeds` entry per size in size order.
 The parser requires every seed, size and encoding combination exactly once,
-with matching tighter probes. Share setup via `support/`. Include at least two sizes,
+with matching tighter probes. Maintain the route and reference entries in `inventory/`. Share setup via `support/` and conventional kernels via `references/`. Include at least two sizes,
 independent reference checks and a tighter-limit probe. Verify quick, full
 and isolated runs before interpreting the results.
 

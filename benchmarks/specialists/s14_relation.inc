@@ -196,19 +196,22 @@ static void relation_work_cap_case(size_t states, uint64_t length, unsigned widt
         recurrence_cap_max(relation_mesh_minimum(&test, true, fixed, true),
                            relation_mesh_minimum(&test, false, fixed, true)));
     for (size_t edge = 0; edge < 3; ++edge) {
-        const RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        BenchTimes samples;
+        RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
+        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        BenchTimes samples = {0};
         RelationWorkTrial direct;
-        MEASURE(samples.direct, direct, relation_mesh_at_cap(&test, true, cap));
         RelationWorkTrial routed;
-        MEASURE(samples.routed, routed, relation_mesh_at_cap(&test, false, cap));
         MeshApiStatus frontier;
-        MEASURE(samples.structured, frontier, relation_reference_at_cap(&test, false, cap));
         MeshApiStatus paths;
-        MEASURE(samples.explicit_job, paths, relation_reference_at_cap(&test, true, cap));
+        MEASURE_SET(edge == 0,
+            MEASURE_TRIAL(samples.direct, direct, relation_mesh_at_cap(&test, true, cap)),
+            MEASURE_TRIAL(samples.routed, routed, relation_mesh_at_cap(&test, false, cap)),
+            MEASURE(samples.structured, frontier, relation_reference_at_cap(&test, false, cap)),
+            MEASURE(samples.explicit_job, paths, relation_reference_at_cap(&test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && frontier == MESH_OK && paths == MESH_OK;
-        if (all != (edge == 0)) exit(2);
-        print_times(&samples);
+        if (fixed) bench_finish_probe();
+        if (!fixed && all != (edge == 0)) exit(2);
+        print_times(&samples, edge == 0);
         printf("work_caps_relation%s states=%zu length=%" PRIu64 " width=%u seed=%u model=mesh.work.v1"
                " limit=%s work_cap=%zu byte_cap=%zu output=i64:8 result=%" PRId64
                " frontier=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s"
@@ -223,6 +226,7 @@ static void relation_work_cap_case(size_t states, uint64_t length, unsigned widt
                structured.bytes, explicit.bytes, test.encoding_work, direct.work, routed.work, direct.peak, routed.peak,
                direct.import_work, direct.power_work, direct.endpoint_work, direct.decode_work,
                routed.import_work, routed.power_work, routed.endpoint_work, routed.decode_work);
+        if (!edge) bench_timing_next_row();
     }
 }
 

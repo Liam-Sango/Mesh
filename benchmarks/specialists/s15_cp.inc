@@ -123,10 +123,12 @@ static void cp_work_adjacent(const char *label, const MeshCpI64Input *input, int
 {
     if (bytes) --cap.bytes;
     else --cap.work;
+    const bool fixed = !bytes && bench_fixed_limits(&cap.work, &cap.bytes);
     const CpWorkTrial direct = cp_mesh_at_cap(input, expected, true, cap), routed = cp_mesh_at_cap(input, expected, false, cap);
     const MeshApiStatus a = cp_reference_at_cap(input, expected, false, factored, cap);
     const MeshApiStatus b = cp_reference_at_cap(input, expected, true, explicit, cap);
-    if (direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
+    if (fixed) bench_finish_probe();
+    if (!fixed && direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK) exit(2);
     printf("work_caps_cp_adjacent %s limit=%s work_cap=%zu byte_cap=%zu"
            " factored=%s explicit=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            label, bytes ? "bytes" : "work", cap.work, cap.bytes, cp_cap_status(a), cp_cap_status(b),
@@ -164,22 +166,23 @@ static void cp_work_cap_case(size_t n, uint32_t seed)
     const size_t direct_min_bytes = cp_mesh_minimum(&input, expected, true, fixed_work, true);
     const size_t routed_min_bytes = cp_mesh_minimum(&input, expected, false, fixed_work, true);
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(direct_min_bytes, routed_min_bytes), cp_cap_max(factored.bytes, explicit.bytes))};
-    BenchTimes samples;
+    BenchTimes samples = {0};
     CpWorkTrial direct;
-    MEASURE(samples.direct, direct, cp_mesh_at_cap(&input, expected, true, cap));
     CpWorkTrial routed;
-    MEASURE(samples.routed, routed, cp_mesh_at_cap(&input, expected, false, cap));
+    MeshApiStatus checked1;
+    MeshApiStatus checked2;
+    MEASURE_SET(true,
+        MEASURE_TRIAL(samples.direct, direct, cp_mesh_at_cap(&input, expected, true, cap)),
+        MEASURE_TRIAL(samples.routed, routed, cp_mesh_at_cap(&input, expected, false, cap)),
+        MEASURE(samples.structured, checked1, cp_reference_at_cap(&input, expected, false, factored, cap)),
+        MEASURE(samples.explicit_job, checked2, cp_reference_at_cap(&input, expected, true, explicit, cap)));
     CHECK(direct.status);
     CHECK(routed.status);
-    MeshApiStatus checked1;
-    MEASURE(samples.structured, checked1, cp_reference_at_cap(&input, expected, false, factored, cap));
     CHECK(checked1);
-    MeshApiStatus checked2;
-    MEASURE(samples.explicit_job, checked2, cp_reference_at_cap(&input, expected, true, explicit, cap));
     CHECK(checked2);
     char label[126];
     snprintf(label, sizeof label, "axes=%zu rank=%zu width=5 seed=%u assignments=%zu", n, rank, (unsigned)seed, (size_t)1 << n);
-    print_times(&samples);
+    print_times(&samples, true);
     printf("work_caps_cp %s model=mesh.work.v1 work_cap=%zu byte_cap=%zu output=i64:%zu result=%" PRId64
            " factored=ok explicit=ok direct=ok routed=ok factored_upper_work=%zu explicit_upper_work=%zu"
            " factored_peak_bytes=%zu explicit_peak_bytes=%zu direct_min_work=%zu routed_min_work=%zu work_search_byte_cap=%d"
@@ -189,6 +192,7 @@ static void cp_work_cap_case(size_t n, uint32_t seed)
            label, cap.work, cap.bytes, sizeof expected, expected, factored.work, explicit.work, factored.bytes, explicit.bytes,
            direct_min_work, routed_min_work, CP_WORK_CAP_SEARCH_BYTES, direct_min_bytes, routed_min_bytes, direct.work, routed.work,
            direct.importing, direct.summing, direct.decoding, routed.importing, routed.summing, routed.decoding, direct.peak, routed.peak);
+    bench_timing_next_row();
     cp_work_adjacent(label, &input, expected, cap, factored, explicit, false);
     cp_work_adjacent(label, &input, expected, cap, factored, explicit, true);
     free(factors);

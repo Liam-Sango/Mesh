@@ -1,5 +1,6 @@
 """Exercise real paired workloads and rejection of broken reports."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -161,6 +162,85 @@ class ReportTest(unittest.TestCase):
             cases = report["specialists"]["S02"]["cases"]
             self.assertEqual({case["seed"] for case in cases}, {1, 2, 3})
             self.assertEqual(len(cases), 9)
+
+
+    def test_answer_route_phase_and_model(self):
+        raw = subprocess.check_output([BINARY, "--quick", "S16"], text=True)
+        for mutation in (re.sub(r" result=-?\d+", " result=9876543210", raw, count=1),
+                         re.sub(r"^route=.*$", "", raw, flags=re.M),
+                         re.sub(r" direct_sum_us=\S+", "", raw, count=1),
+                         raw.replace("mesh.work.v1", "mesh.work.v2", 1)):
+            self.assertNotEqual(raw, mutation)
+            with self.assertRaises(ValueError):
+                run.parse(mutation, {"S16": "repeated-product-factors"}, 1)
+
+    def test_fixed_limits(self):
+        from reporting.scaling import reach
+        spec = next(s for s in run.catalogue_entries() if s["id"] == "S20")
+        raw = subprocess.check_output([BINARY, "--capacity", "1", "1", "S20"], text=True)
+        groups = run.parse(raw, {"S20": spec["slug"]}, 3, (1, 1))
+        grid = reach(groups, {"S20": spec["sweep"]})
+        self.assertTrue(all(r["largest_verified"] is None for r in grid["S20"]["series"]))
+        with self.assertRaises(ValueError):
+            run.parse(raw, {"S20": spec["slug"]}, 3, (2, 1))
+
+    def test_complete_inventory(self):
+        from inventory.catalogue import catalogue, registrations, resolve_operation
+        self.assertEqual(len(catalogue()), 100)
+        self.assertEqual(len(registrations()), 394)
+        self.assertEqual(len(resolve_operation("S16.grouped.sum.v1", "S16")), 1)
+
+    def test_raw_samples_and_atomic_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            command = [sys.executable, run.__file__, "--binary", BINARY, "--json", path,
+                       "--precise", "--operation", "S16.grouped.sum.v1"]
+            subprocess.run(command, check=True)
+            original = path.read_bytes()
+            report = json.loads(original)
+            self.assertEqual(report["selection"]["rows"], {"S16": [0, 1, 2]})
+            data = report["instrumentation"]
+            self.assertTrue(data["clock"]["precise"])
+            self.assertTrue(data["metrics"])
+            self.assertTrue(all(len(m["iterations"]) == 7 for m in data["metrics"]))
+            from compare import read_report
+            from inventory.catalogue import catalogue
+            families = catalogue()
+            read_report(path, families)
+            for field in ("contract", "selection", "peak", "mode", "iterations"):
+                altered = json.loads(original)
+                first = altered["specialists"]["S16"]["cases"][0]
+                metric = altered["instrumentation"]["metrics"][0]
+                if field == "contract":
+                    altered["contracts"]["S16"][0]["references"][0]["scope"] = "invalid"
+                elif field == "selection":
+                    altered["selection"]["rows"]["S16"].pop()
+                elif field == "peak":
+                    first["direct_peak_bytes"] = first["byte_cap"] + 1
+                elif field == "mode":
+                    metric["mode"] = "phase" if metric["mode"] == "batched" else "batched"
+                else:
+                    metric["iterations"][0] = 3
+                path.write_text(json.dumps(altered))
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    read_report(path, families)
+            path.write_bytes(original)
+            raw = Path(directory) / "bad.jsonl"
+            for mutation in (data["metrics"][:-1], data["metrics"] + data["metrics"][:1]):
+                raw.write_text("".join(json.dumps(m) + "\n" for m in [data["clock"], *mutation]))
+                with self.assertRaises(ValueError):
+                    run.measurements(raw, report["specialists"], True)
+            self.assertNotEqual(subprocess.run(command[:-1] + ["missing.pin"], stderr=subprocess.PIPE).returncode, 0)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_workflow_and_stress_oracles(self):
+        from workflows.report import validate as workflow
+        from stress.report import validate as stress
+        for flag, validate in (("--workflows", workflow), ("--stress", stress)):
+            raw = subprocess.check_output([BINARY, flag], text=True)
+            self.assertTrue(validate(raw))
+            with self.assertRaises(ValueError):
+                validate("\n".join(raw.splitlines()[:-1]))
 
 
 if __name__ == "__main__":
