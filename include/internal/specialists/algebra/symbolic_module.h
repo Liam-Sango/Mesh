@@ -38,6 +38,9 @@ static inline MeshNum *mesh_symbolic_coeff(Symbolic *p)
 /* Private interface between the module dispatcher and its kernels. */
 MESH_PRIVATE void mesh_symbolic_finalize(MeshValue *v);
 MESH_PRIVATE MeshApiStatus mesh_symbolic_new(MeshContext *ctx, const MeshMetadata *meta, MeshValue **out);
+MESH_PRIVATE MeshApiStatus mesh_symbolic_integral_bound(MeshContext *meter, bool planning,
+                                                        const MeshMetadata *const *in, const MeshRequest *req,
+                                                        MeshMetadata *out, MeshApiBound *bound);
 MESH_PRIVATE MeshApiStatus mesh_symbolic_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                                const MeshRequest *req, MeshMetadata *out, MeshApiBound *b);
 MESH_PRIVATE int mesh_symbolic_mask_compare(const uint64_t *a, const uint64_t *b, size_t words);

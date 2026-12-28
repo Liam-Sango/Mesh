@@ -65,6 +65,9 @@ MESH_PRIVATE MeshApiStatus mesh_separated_probe_tropical(const MeshBuiltinRoute 
 MESH_PRIVATE bool mesh_separated_distribution(const MeshBuiltinRoute *r);
 MESH_PRIVATE bool mesh_separated_reduction_width(const MeshMetadata *left, const MeshMetadata *right,
                                                  bool point, size_t *bits);
+MESH_PRIVATE MeshApiStatus mesh_separated_probe_distribution_metered(
+    MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in, const MeshRequest *req,
+    MeshMetadata *out, MeshApiBound *bound);
 MESH_PRIVATE MeshApiStatus mesh_separated_probe_distribution(const MeshBuiltinRoute *r,
                                                              const MeshMetadata *const *in,
                                                              const MeshRequest *req, MeshMetadata *out,

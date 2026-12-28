@@ -7,6 +7,7 @@
 
 #include "specialists/fields/field_cp.h"
 #include "specialists/algebra/separated.h"
+#include "specialists/algebra/separated_module.h"
 #include <string.h>
 
 static MeshApiStatus visit(MeshContext *c, size_t work)
@@ -56,7 +57,7 @@ static MeshApiStatus validate_axes(MeshContext *c, const MeshAttr *axes, const u
     return MESH_OK;
 }
 
-MeshApiStatus mesh_field_cp_probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+MeshApiStatus mesh_field_cp_probe(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                                   const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     (void)route;
@@ -81,14 +82,26 @@ MeshApiStatus mesh_field_cp_probe(const MeshBuiltinRoute *route, const MeshMetad
         (sum < n || !mesh_api_mul_size(in[0]->info.coefficient_bits_upper, sum, &bits) ||
          !mesh_api_add_size(bits, sum - n, &bits)))
         return MESH_RANGE;
-    if (d == MESH_DOMAIN_Z) {
+    else if (d == MESH_DOMAIN_Z) {
         size_t log = 0, value = sum;
         while (value) {
             ++log;
             value >>= 1;
         }
-        if (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, log + 2, &bits) ||
-            !mesh_api_mul_size(bits, k + 1, &bits))
+        const bool finite = mesh_api_add_size(in[0]->info.coefficient_bits_upper, log + 2, &bits) &&
+                            mesh_api_mul_size(bits, k + 1, &bits);
+        /* Partial projection can have far fewer eliminated axes than
+         * the full product. Keep the smaller valid row bound. */
+        if (mesh_api_v2(ctx)) {
+            MeshMetadata row = *in[0];
+            size_t width;
+            row.layout[MESH_PRODUCT_TERMS] = 1;
+            if (mesh_separated_reduction_width(&row, NULL, false, &width)) {
+                if (!finite || width < bits)
+                    bits = width;
+            } else if (!finite)
+                return MESH_RANGE;
+        } else if (!finite)
             return MESH_RANGE;
     }
     MeshApiStatus s = mesh_separated_cp_metadata(d, n - k, rank, sum, bits, out, &bytes);
@@ -123,7 +136,7 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
     const MeshMetadata *im[] = {&in[0]->meta};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_field_cp_probe(route, im, req, &m, &b);
+    MeshApiStatus s = mesh_field_cp_probe(c, route, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
     const MeshAttr *axes = mesh_native_attr(req, "axes", MESH_ATTR_U64_LIST);
@@ -325,7 +338,7 @@ static MeshApiStatus tile_attrs(MeshContext *c, const MeshRequest *req, bool pro
     }
     return MESH_OK;
 }
-static MeshApiStatus tile_probe(MeshContext *c, const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+MeshApiStatus mesh_field_tile_probe(MeshContext *c, const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                     const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     bool project = !strcmp(r->operation_id, "field.materialize_projected_tile");
@@ -341,9 +354,12 @@ static MeshApiStatus tile_probe(MeshContext *c, const MeshBuiltinRoute *r, const
     if (d != MESH_DOMAIN_Z && d != MESH_DOMAIN_Q && d != MESH_DOMAIN_INTERVAL)
         return MESH_UNSUPPORTED;
     size_t bits = 64, steps, tmp, work, ss, sw;
-    if (d == MESH_DOMAIN_Q && !mesh_separated_cp_reduction_bits(in[0], NULL, &bits))
+    if (mesh_api_v2(c) && d != MESH_DOMAIN_INTERVAL) {
+        if (!mesh_separated_reduction_width(in[0], NULL, !project, &bits))
+            return MESH_RANGE;
+    } else if (d == MESH_DOMAIN_Q && !mesh_separated_cp_reduction_bits(in[0], NULL, &bits))
         return MESH_RANGE;
-    if (d == MESH_DOMAIN_Z) {
+    else if (d == MESH_DOMAIN_Z) {
         size_t log = 0, x = in[0]->layout[MESH_PRODUCT_STRIDE];
         while (x) {
             ++log;
@@ -376,12 +392,6 @@ static MeshApiStatus tile_probe(MeshContext *c, const MeshBuiltinRoute *r, const
         return MESH_RANGE;
     return MESH_OK;
 }
-MeshApiStatus mesh_field_tile_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
-                                    const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
-{
-    return tile_probe(NULL, r, in, req, out, bound);
-}
-
 MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, const MeshValue *const *in,
                                   const MeshRequest *req, MeshValue **out)
 {
@@ -389,7 +399,7 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
     const MeshMetadata *im[] = {&in[0]->meta};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = tile_probe(c, r, im, req, &m, &b);
+    MeshApiStatus s = mesh_field_tile_probe(c, r, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
     const MeshAttr *axes, *starts, *sizes;
@@ -573,7 +583,7 @@ static MeshApiStatus sample_attrs(const MeshRequest *req, size_t n, const MeshAt
     *count = (size_t)number->as.u64;
     return MESH_OK;
 }
-MeshApiStatus mesh_field_sample_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+MeshApiStatus mesh_field_sample_probe(MeshContext *ctx, const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                       const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     (void)r;
@@ -585,9 +595,12 @@ MeshApiStatus mesh_field_sample_probe(const MeshBuiltinRoute *r, const MeshMetad
     MeshDomain d = in[0]->info.domain;
     if (d != MESH_DOMAIN_Z && d != MESH_DOMAIN_Q && d != MESH_DOMAIN_INTERVAL)
         return MESH_UNSUPPORTED;
-    if (d == MESH_DOMAIN_Q && !mesh_separated_cp_reduction_bits(in[0], NULL, &bits))
+    if (mesh_api_v2(ctx) && d != MESH_DOMAIN_INTERVAL) {
+        if (!mesh_separated_reduction_width(in[0], NULL, true, &bits))
+            return MESH_RANGE;
+    } else if (d == MESH_DOMAIN_Q && !mesh_separated_cp_reduction_bits(in[0], NULL, &bits))
         return MESH_RANGE;
-    if (d == MESH_DOMAIN_Z && (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, 64, &bits) ||
+    else if (d == MESH_DOMAIN_Z && (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, 64, &bits) ||
                                !mesh_api_add_size(n, 2, &tmp) || !mesh_api_mul_size(bits, tmp, &bits) ||
                                !mesh_api_add_size(in[0]->layout[MESH_PRODUCT_TERMS], 1, &tmp) ||
                                !mesh_api_mul_size(bits, tmp, &bits)))
@@ -613,7 +626,7 @@ MeshApiStatus mesh_field_sample_run(MeshContext *c, const MeshBuiltinRoute *r, c
     const MeshMetadata *im[] = {&in[0]->meta};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_field_sample_probe(r, im, req, &m, &b);
+    MeshApiStatus s = mesh_field_sample_probe(c, r, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
     size_t n, rank, sum, count;

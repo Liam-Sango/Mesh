@@ -8,6 +8,7 @@
 
 #ifndef MESH_SHARED
 #include "api/context.h"
+#include "core/numeric.h"
 #include "api/blob.h"
 #include "registry/modules.h"
 #include "registry/work_v2.h"
@@ -503,6 +504,33 @@ static void destroy_after_overrun(void)
     TEST_STATUS("retry teardown", mesh_context_destroy(ctx), MESH_OK);
 }
 
+/* Both fractions are reduced. Their cross-sum and denominator are
+ * consecutive Fibonacci numbers, forcing 89 word remainders. */
+static void short_rational_capacity(MeshWorkPolicy policy)
+{
+    const uint32_t an = 264425524, ad = 1835435011, bn = 743723919, bd = 1569146920;
+    const MeshNumberInput x = {.numerator = {1, 1, &an}, .denominator = {1, 1, &ad}};
+    const MeshNumberInput y = {.numerator = {1, 1, &bn}, .denominator = {1, 1, &bd}};
+    MeshContextConfigV2 config = work_config(10000, policy);
+    MeshContext *ctx = NULL;
+    MeshNum a = {0}, b = {0}, sum = {0};
+    size_t work, scratch;
+    TEST_STATUS("create numeric context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    TEST_STATUS("first fraction", mesh_num_import(ctx, MESH_DOMAIN_Q, &x, &a), MESH_OK);
+    TEST_STATUS("second fraction", mesh_num_import(ctx, MESH_DOMAIN_Q, &y, &b), MESH_OK);
+    assert(mesh_num_bound(MESH_DOMAIN_Q, 31, &work, &scratch));
+    const size_t before = mesh_context_usage(ctx).charged_work;
+    TEST_STATUS("reserve scalar bound", mesh_api_begin_kernel(ctx, work), MESH_OK);
+    TEST_STATUS("near-word rational sum", mesh_num_add(ctx, MESH_DOMAIN_Q, &a, &b, &sum), MESH_OK);
+    mesh_api_end_kernel(ctx);
+    const size_t used = mesh_context_usage(ctx).charged_work - before;
+    assert(used > 192 && used <= work);
+    mesh_num_clear(ctx, &a);
+    mesh_num_clear(ctx, &b);
+    mesh_num_clear(ctx, &sum);
+    TEST_STATUS("destroy numeric context", mesh_context_destroy(ctx), MESH_OK);
+}
+
 static void diagnostic_overflow(size_t initial_work)
 {
     MeshContextConfigV2 config = work_config(SIZE_MAX, MESH_WORK_INCREMENTAL);
@@ -551,6 +579,8 @@ int main(void)
     nested_work(initial_work);
     destroy_after_overrun();
     diagnostic_overflow(initial_work);
+    short_rational_capacity(MESH_WORK_GUARANTEED);
+    short_rational_capacity(MESH_WORK_INCREMENTAL);
     blob_boundary(MESH_WORK_GUARANTEED);
     blob_boundary(MESH_WORK_INCREMENTAL);
     publication_boundary(MESH_WORK_GUARANTEED, true);

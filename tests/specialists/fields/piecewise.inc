@@ -100,6 +100,59 @@ static void check_piecewise_result(MeshContext *ctx, MeshValue *value, MeshDomai
     mesh_value_release(value);
 }
 
+#ifndef MESH_BENCH_PROBE
+static void check_integral_endpoint_denominators(MeshWorkPolicy policy)
+{
+    MeshContextConfigV2 config = {
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION, .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2, .work_policy = policy, .work_limit = SIZE_MAX,
+    };
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    const uint32_t one = 1, two = 2, three = 3, five = 5;
+    const MeshNumberInput a = {.numerator = {1, 1, &one}};
+    const MeshNumberInput b = {.numerator = {1, 1, &two}};
+    const MeshNumberInput breaks[] = {{.numerator = {0}}, a, b};
+    const MeshPolynomialTermInput first = {2, a}, second = {1, b};
+    const MeshUnivariateInput cells[] = {{MESH_DOMAIN_Q, 1, &first}, {MESH_DOMAIN_Q, 1, &second}};
+    const MeshPiecewisePolynomialInput input = {MESH_DOMAIN_Q, 2, breaks, cells};
+    MeshValue *field = NULL;
+    assert(mesh_value_import(ctx, "field.piecewise_polynomial@1", &input, sizeof input, &field) == MESH_OK);
+    const MeshNumberInput lower = {.numerator = {1, 1, &one}, .denominator = {1, 1, &three}};
+    const MeshNumberInput upper = {.numerator = {1, 1, &five}, .denominator = {1, 1, &three}};
+    MeshValue *lo = import_piecewise_point(ctx, MESH_DOMAIN_Q, &lower);
+    MeshValue *hi = import_piecewise_point(ctx, MESH_DOMAIN_Q, &upper);
+    const MeshRequest integrate = {"calculus.definite_integral", NULL, 0};
+    const MeshValue *args[] = {field, hi, lo};
+    MeshValue *result = NULL;
+    assert(mesh_call_specialist(ctx, "S42.piecewise.integral.q.v1", &integrate, args, 3, NULL, &result) == MESH_OK);
+    /* -(integral of x^2 on [1/3,1] + integral of 2x on [1,5/3]). */
+    check_piecewise_result(ctx, result, MESH_DOMAIN_Q, "-170/81", 0);
+    mesh_value_release(hi);
+    mesh_value_release(lo);
+    mesh_value_release(field);
+    /* Unit endpoints need no degree-dependent power width. The factorial
+     * envelope may overflow even when the actual integral is small. */
+    const MeshPolynomialTermInput high_term = {UINT64_C(4294967296), a};
+    const MeshUnivariateInput high_cell = {MESH_DOMAIN_Q, 1, &high_term};
+    const MeshPiecewisePolynomialInput high_input = {MESH_DOMAIN_Q, 1, breaks, &high_cell};
+    field = NULL;
+    assert(mesh_value_import(ctx, "field.piecewise_polynomial@1", &high_input, sizeof high_input,
+                             &field) == MESH_OK);
+    lo = import_piecewise_point(ctx, MESH_DOMAIN_Q, &breaks[0]);
+    hi = import_piecewise_point(ctx, MESH_DOMAIN_Q, &breaks[1]);
+    const MeshValue *high_args[] = {field, lo, hi};
+    result = NULL;
+    assert(mesh_call_specialist(ctx, "S42.piecewise.integral.q.v1", &integrate, high_args, 3, NULL,
+                                &result) == MESH_OK);
+    check_piecewise_result(ctx, result, MESH_DOMAIN_Q, "1/4294967297", 0);
+    mesh_value_release(hi);
+    mesh_value_release(lo);
+    mesh_value_release(field);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+#endif
+
 static MeshValue *cubic_join_field(MeshContext *ctx, MeshDomain domain)
 {
     const uint32_t one = 1;

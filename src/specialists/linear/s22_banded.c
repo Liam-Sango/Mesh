@@ -161,7 +161,7 @@ fail:
     return s;
 }
 
-MeshApiStatus mesh_matrix_probe_band(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+MeshApiStatus mesh_matrix_probe_band(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                                      const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     if (!strcmp(route->operation_id, "linear.compose") ||
@@ -171,7 +171,7 @@ MeshApiStatus mesh_matrix_probe_band(const MeshBuiltinRoute *route, const MeshMe
                u = in[0]->layout[MESH_BAND_UPPER], ops, sw, ss, heap;
         const MeshDomain d = in[0]->info.domain;
         const size_t fixed_bits = mesh_matrix_fixed_coefficient_bits(d);
-        size_t bits = fixed_bits;
+        size_t bits = fixed_bits, arithmetic_bits = 0;
         const size_t rhs_dimension_slot = solve ? MESH_VECTOR_LENGTH : MESH_BAND_DIMENSION;
         if (req->attr_count || in[1]->layout[rhs_dimension_slot] != n || in[1]->info.domain != d)
             return MESH_INVALID;
@@ -184,7 +184,22 @@ MeshApiStatus mesh_matrix_probe_band(const MeshBuiltinRoute *route, const MeshMe
         if (solve) {
             if (!mesh_api_add_size(n, 1, &ops))
                 return MESH_RANGE;
-            if (!fixed_bits) {
+            if (mesh_api_v2(ctx) && !fixed_bits) {
+                /* Clear each augmented row by the product of its at most
+                 * l+u+1 matrix denominators and one RHS denominator. Every
+                 * minor has at most 4^n terms. Prefix solves and the full
+                 * backward-substituted solution are ratios of these minors. */
+                size_t row_bits;
+                if (!mesh_api_mul_size(l + u + 1, in[0]->info.coefficient_bits_upper, &row_bits) ||
+                    !mesh_api_add_size(row_bits, in[1]->info.coefficient_bits_upper, &row_bits) ||
+                    !mesh_api_add_size(row_bits, 2, &row_bits) ||
+                    !mesh_api_mul_size(n, row_bits, &bits) ||
+                    !mesh_api_mul_size(2, bits, &arithmetic_bits))
+                    return MESH_RANGE;
+                /* Forward pivots and adjusted RHS have the previous
+                 * leading minor and the current row scale in the
+                 * denominator. Backward products multiply two ratios. */
+            } else if (!fixed_bits) {
                 size_t power = 0;
                 for (size_t dim = n; dim; dim >>= 1)
                     power++;
@@ -207,18 +222,28 @@ MeshApiStatus mesh_matrix_probe_band(const MeshBuiltinRoute *route, const MeshMe
                 up = n - 1;
             if (!mesh_api_add_size(l, u, &w1) || !mesh_api_add_size(w1, 1, &w1) ||
                 !mesh_api_add_size(l2, u2, &w2) || !mesh_api_add_size(w2, 1, &w2) ||
-                !mesh_api_mul_size(n, w1, &ops) || !mesh_api_mul_size(ops, w2, &ops) ||
-                (!fixed_bits && (!mesh_api_add_size(ops, 1, &w1) || !mesh_api_mul_size(bits, w1, &bits))))
+                !mesh_api_mul_size(n, w1, &ops) || !mesh_api_mul_size(ops, w2, &ops))
+                return MESH_RANGE;
+            /* Each output entry is one dot product. The overlap of a
+             * row and a column contains at most min(w1,w2) factors.
+             * A product of their denominators clears every prefix. */
+            size_t terms = ops;
+            if (mesh_api_v2(ctx) && d == MESH_DOMAIN_Q && n)
+                terms = w1 < w2 ? w1 : w2;
+            if (!fixed_bits && (!mesh_api_add_size(terms, 1, &terms) ||
+                                !mesh_api_mul_size(bits, terms, &bits)))
                 return MESH_RANGE;
             MeshApiStatus s = band_metadata(d, n, lo, up, bits, out);
             if (s != MESH_OK)
                 return s;
         }
-        if (!mesh_num_bound(d, bits, &sw, &ss) || !mesh_api_add_size(ops, 1, &ops) ||
+        if (!arithmetic_bits)
+            arithmetic_bits = bits;
+        if (!mesh_num_bound(d, arithmetic_bits, &sw, &ss) || !mesh_api_add_size(ops, 1, &ops) ||
             !mesh_api_mul_size(ops, sw, &bound->work) ||
             !mesh_api_mul_size(bound->work, solve ? 2 : 8, &bound->work) ||
             !mesh_api_add_size(bound->work, 4096, &bound->work) ||
-            !mesh_api_add_size(solve ? n : 0, 8, &heap) || !mesh_num_heap_bound(d, bits, heap, &heap) ||
+            !mesh_api_add_size(solve ? n : 0, 8, &heap) || !mesh_num_heap_bound(d, arithmetic_bits, heap, &heap) ||
             !mesh_api_add_size(out->retained_bytes, ss, &bound->live_bytes) ||
             !mesh_api_add_size(bound->live_bytes, heap, &bound->live_bytes) ||
             !mesh_api_add_size(bound->live_bytes, 4096, &bound->live_bytes))
@@ -226,7 +251,10 @@ MeshApiStatus mesh_matrix_probe_band(const MeshBuiltinRoute *route, const MeshMe
         if (solve) {
             size_t tmp;
             if (!mesh_api_mul_size(n, sizeof(MeshNum), &tmp) ||
-                !mesh_api_add_size(bound->live_bytes, tmp, &bound->live_bytes))
+                !mesh_api_add_size(bound->live_bytes, tmp, &bound->live_bytes) ||
+                (mesh_api_v2(ctx) &&
+                 (!mesh_api_add_size(bound->work, mesh_api_byte_work(tmp), &bound->work) ||
+                  !mesh_matrix_matrix_add_work(n, 4, &bound->work))))
                 return MESH_RANGE;
         }
         return MESH_OK;
@@ -317,9 +345,17 @@ static MeshApiStatus band_solve_tridiagonal(MeshContext *ctx, const MeshValue *c
     s = mesh_vector_view(in[1], &len, &ids, &rhs);
     if (s != MESH_OK)
         return s;
-    for (size_t i = 0; i < len; i++)
+    for (size_t i = 0; i < len; i++) {
+        if (mesh_api_v2(ctx)) {
+            /* Visit, load, compare. This prefix precedes kernel admission. */
+            s = mesh_api_charge(ctx, 3);
+            if (s != MESH_OK)
+                return s;
+            bound.work -= 3;
+        }
         if (ids[i] != i)
             return MESH_INVALID;
+    }
     s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     if (s != MESH_OK)
         return s;
@@ -338,6 +374,14 @@ static MeshApiStatus band_solve_tridiagonal(MeshContext *ctx, const MeshValue *c
             s = MESH_RANGE;
         else
             s = mesh_api_alloc(ctx, bytes, (void **)&c);
+        if (s == MESH_OK && mesh_api_v2(ctx)) {
+            /* Fund initialization and the mandatory cleanup walk together. */
+            s = mesh_api_charge(ctx, mesh_api_byte_work(bytes) + n);
+            if (s != MESH_OK) {
+                mesh_api_free(ctx, c, bytes);
+                c = NULL;
+            }
+        }
         if (s == MESH_OK)
             memset(c, 0, bytes);
     }
@@ -436,7 +480,7 @@ MeshApiStatus mesh_matrix_run_band(MeshContext *ctx, const MeshBuiltinRoute *rou
     const MeshMetadata *im[] = {&in[0]->meta, route->input_count == 2 ? &in[1]->meta : NULL};
     MeshMetadata meta;
     MeshApiBound bound;
-    MeshApiStatus s = mesh_matrix_probe_band(route, im, req, &meta, &bound);
+    MeshApiStatus s = mesh_matrix_probe_band(ctx, route, im, req, &meta, &bound);
     if (s != MESH_OK)
         return s;
     if (!strcmp(route->operation_id, "linear.compose"))

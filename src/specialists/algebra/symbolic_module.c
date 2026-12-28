@@ -742,8 +742,9 @@ static MeshApiStatus probe_walsh(const MeshBuiltinRoute *r, const MeshMetadata *
     return MESH_OK;
 }
 
-static MeshApiStatus probe_integral(const MeshMetadata *const *in, const MeshRequest *req, MeshMetadata *out,
-                                    MeshApiBound *b)
+MeshApiStatus mesh_symbolic_integral_bound(MeshContext *meter, bool planning,
+                                             const MeshMetadata *const *in, const MeshRequest *req,
+                                             MeshMetadata *out, MeshApiBound *b)
 {
     const char *keys[] = {"lower_numerators", "lower_denominators", "upper_numerators", "upper_denominators"};
     size_t n = in[0]->layout[MESH_SYMBOLIC_AXES], t = in[0]->layout[MESH_SYMBOLIC_TERMS], bits, w, scratch,
@@ -761,21 +762,75 @@ static MeshApiStatus probe_integral(const MeshMetadata *const *in, const MeshReq
     for (size_t k = 0; k < 4; k++) {
         const MeshAttr *x = mesh_native_attr(req, keys[k], MESH_ATTR_U64_LIST);
         for (size_t j = 0; j < n; j++) {
-            size_t z = u64_bits(x->as.u64_list.data[j]);
+            size_t z;
+            if (meter) {
+                /* List visit, load, and maximum comparison. Charge each
+                 * bit-length iteration before its increment and shift. */
+                MeshApiStatus status = mesh_api_charge(meter, 3);
+                if (status != MESH_OK)
+                    return status;
+                uint64_t word = x->as.u64_list.data[j];
+                if (!planning && (k == 1 || k == 3) && !word)
+                    return MESH_INVALID;
+                z = 0;
+                do {
+                    status = mesh_api_charge(meter, 3);
+                    if (status != MESH_OK)
+                        return status;
+                    ++z;
+                    word >>= 1;
+                } while (word);
+            } else {
+                z = u64_bits(x->as.u64_list.data[j]);
+            }
             if (z > bits)
                 bits = z;
         }
     }
+    const size_t endpoint = bits;
     if (!mesh_api_mul_size(bits, 8, &bits) ||
         !mesh_api_add_size(bits, in[0]->info.coefficient_bits_upper, &bits) ||
         !mesh_api_add_size(n, 1, &ops) || !mesh_api_mul_size(bits, ops, &bits) ||
         !mesh_api_add_size(t, 1, &ops) || !mesh_api_mul_size(bits, ops, &bits) ||
-        !mesh_num_bound(MESH_DOMAIN_Q, bits, &w, &scratch) || !mesh_api_add_size(n, 2, &ops) ||
+        !mesh_num_bound(MESH_DOMAIN_Q, bits, &w, &scratch))
+        return MESH_RANGE;
+    if (meter) {
+        /* Both possible axis factors have denominator dividing 2*l^2*u^2,
+         * where l and u are endpoint denominators. Lift to that denominator
+         * before bounding a sum. Each lifted numerator uses at most 4b+2
+         * bits. Charge for unreduced cross products at twice that width. */
+        const size_t coeff = in[0]->info.coefficient_bits_upper;
+        size_t common, lifted, raw, transient;
+        if (!mesh_api_mul_size(t, coeff, &common))
+            return MESH_RANGE;
+        if (in[0]->info.domain == MESH_DOMAIN_Z)
+            common = 0;
+        else if (in[0]->factor_table_bits_upper && in[0]->factor_table_bits_upper < common)
+            common = in[0]->factor_table_bits_upper;
+        if (!mesh_api_mul_size(n, 4 * endpoint + 2, &lifted) ||
+            !mesh_api_add_size(lifted, common, &lifted) ||
+            !mesh_api_add_size(lifted, coeff, &lifted) ||
+            !mesh_api_add_size(lifted, mesh_api_ceil_log2(t) + 2, &lifted) ||
+            !mesh_api_mul_size(lifted, 2, &raw) || !mesh_api_add_size(raw, 1, &raw) ||
+            !mesh_num_bound(MESH_DOMAIN_Q, raw, &w, &transient))
+            return MESH_RANGE;
+        if (scratch < transient)
+            scratch = transient;
+    }
+    if (!mesh_api_add_size(n, 2, &ops) ||
         !mesh_api_add_size(t, 1, &t) || !mesh_api_mul_size(ops, t, &ops) ||
         !mesh_api_mul_size(ops, 24, &ops) || !mesh_api_add_size(ops, 4, &ops) ||
         !mesh_api_mul_size(ops, w, &b->work) || !mesh_api_mul_size(scratch, 16, &b->live_bytes) ||
         !mesh_api_add_size(b->live_bytes, 4096, &b->live_bytes))
         return MESH_RANGE;
+    /* One planning reprobe and one execution probe may run within the
+     * plan reservation. Each of four lists costs <= 3 + 3b per entry. */
+    if (meter && planning) {
+        size_t probes;
+        if (!mesh_api_mul_size(n, 8 * (3 + 3 * endpoint), &probes) ||
+            !mesh_api_add_size(b->work, probes, &b->work))
+            return MESH_RANGE;
+    }
     *out = mesh_api_metadata(MESH_KIND_NUM_Q, 0, 0, 0);
     out->info.coefficient_bits_upper = bits;
     return MESH_OK;
@@ -957,7 +1012,7 @@ MeshApiStatus mesh_symbolic_probe(const MeshBuiltinRoute *r, const MeshMetadata 
         strcmp(r->operation_id, "function.multiply"))
         return probe_walsh(r, in, req, out, b, rhs);
     if (!strcmp(r->operation_id, "calculus.box_integral"))
-        return probe_integral(in, req, out, b);
+        return mesh_symbolic_integral_bound(NULL, true, in, req, out, b);
     if (!strcmp(r->operation_id, "distribution.expectation"))
         return probe_expectation(in, req, out, b);
     if (strcmp(r->operation_id, "function.evaluate"))
@@ -1089,6 +1144,15 @@ done:
     return s;
 }
 
+static MeshApiStatus symbolic_probe_v2(MeshContext *ctx, const MeshBuiltinRoute *r,
+                                       const MeshMetadata *const *in, const MeshRequest *req,
+                                       MeshMetadata *out, MeshApiBound *bound)
+{
+    if (!strcmp(r->operation_id, "calculus.box_integral"))
+        return mesh_symbolic_integral_bound(ctx, true, in, req, out, bound);
+    return mesh_symbolic_probe(r, in, req, out, bound);
+}
+
 const MeshNativeModule mesh_symbolic_module = {routes,
                                                sizeof routes / sizeof routes[0],
                                                import_symbolic,
@@ -1096,4 +1160,4 @@ const MeshNativeModule mesh_symbolic_module = {routes,
                                                symbolic_run,
                                                symbolic_axis,
                                                NULL,
-                                               symbolic_destroy, NULL};
+                                               symbolic_destroy, symbolic_probe_v2};

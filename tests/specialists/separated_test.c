@@ -1,5 +1,6 @@
 #include <mesh/mesh.h>
 #include <mesh/formats/separated.h>
+#include <mesh/formats/tensor.h>
 #include <mesh/formats/discrete.h>
 #include <mesh/formats/symbolic.h>
 #ifdef NDEBUG
@@ -1246,8 +1247,67 @@ static void test_interval_cp_binary64_rollback(void)
     puts("CP binary64 export refused a late nonpoint with MESH_GUARANTEE and preserved its prior blob.");
 }
 
+static void test_v2_normalized_distributions(void)
+{
+    const uint64_t axes[] = {8, 2}, arities[] = {2, 2}, ranks[] = {1, 1, 1};
+    const int64_t weights[] = {1, 3, 2, 5};
+    const uint32_t one = 1, denominators[] = {2, 3, 5, 7}, two = 2;
+    const MeshNumberInput observable[] = {
+        {.numerator = {1, 1, &one}, .denominator = {1, 1, &denominators[0]}},
+        {.numerator = {-1, 1, &one}, .denominator = {1, 1, &denominators[1]}},
+        {.numerator = {1, 1, &one}, .denominator = {1, 1, &denominators[2]}},
+        {.numerator = {1, 1, &two}, .denominator = {1, 1, &denominators[3]}},
+    };
+    const MeshCpI64Input cp_weights = {axes, arities, 2, 1, weights, 4};
+    const MeshTtI64Input tt_weights = {axes, arities, ranks, 2, weights, 4};
+    const MeshCpInput cp_observable = {MESH_DOMAIN_Q, axes, arities, 2, 1, observable, 4};
+    const MeshTtInput tt_observable = {MESH_DOMAIN_Q, axes, arities, ranks, 2, observable, 4};
+    const MeshRequest normalize = {"distribution.normalize", NULL, 0};
+    const MeshRequest expectation = {"distribution.expectation_unit_mass", NULL, 0};
+    const MeshWorkPolicy policies[] = {MESH_WORK_GUARANTEED, MESH_WORK_INCREMENTAL};
+    for (size_t i = 0; i < sizeof policies / sizeof *policies; ++i) {
+        for (size_t train = 0; train < 2; ++train) {
+            MeshConfig base = mesh_config_default();
+            base.budget.work_units = 200000;
+            const MeshContextConfigV2 config = {
+                MESH_CONTEXT_CONFIG_V2_VERSION, base, MESH_WORK_MODEL_V2, policies[i], base.budget.work_units,
+            };
+            const char *format = train ? "function.tt@1" : "function.cp@1";
+            const char *normalize_pin = train ? "S18.tt.normalize.v1" : "S15.cp.normalize.v1";
+            const char *expectation_pin = train ? "S18.tt.expectation_unit_mass.v1"
+                                                : "S15.cp.expectation_unit_mass.v1";
+            MeshContext *ctx = NULL;
+            MeshValue *weight = NULL, *obs = NULL, *normalized = NULL, *result = NULL;
+            assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+            if (train) {
+                assert(mesh_value_import(ctx, format, &tt_weights, sizeof tt_weights, &weight) == MESH_OK);
+                assert(mesh_value_import(ctx, format, &tt_observable, sizeof tt_observable, &obs) == MESH_OK);
+            } else {
+                assert(mesh_value_import(ctx, format, &cp_weights, sizeof cp_weights, &weight) == MESH_OK);
+                assert(mesh_value_import(ctx, format, &cp_observable, sizeof cp_observable, &obs) == MESH_OK);
+            }
+            const MeshValue *source[] = {weight};
+            assert(mesh_call_specialist(ctx, normalize_pin, &normalize, source, 1, NULL, &normalized) == MESH_OK);
+            const MeshValue *inputs[] = {normalized, obs};
+            assert(mesh_call_specialist(ctx, expectation_pin, &expectation, inputs, 2, NULL, &result) == MESH_OK);
+            /* The mass is (1+3)(2+5). The weighted observable separates
+             * as (1/2-3/3)(2/5+10/7), giving -8/245 after normalization. */
+            MeshBlob blob = {0};
+            assert(mesh_value_export(ctx, result, "text/canonical", NULL, 0, &blob) == MESH_OK);
+            assert(blob.size == 6 && memcmp(blob.data, "-8/245", 6) == 0);
+            mesh_blob_release(ctx, &blob);
+            mesh_value_release(result);
+            mesh_value_release(normalized);
+            mesh_value_release(obs);
+            mesh_value_release(weight);
+            assert(mesh_context_destroy(ctx) == MESH_OK);
+        }
+    }
+}
+
 int main(void)
 {
+    test_v2_normalized_distributions();
     test_interval_cp_binary64_rollback();
     test_tropical_domains(false);
     test_tropical_domains(true);

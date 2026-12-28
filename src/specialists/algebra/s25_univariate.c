@@ -34,10 +34,13 @@ static MeshApiStatus poly_publish(MeshValue *value, size_t length)
     PolyTerm *terms = value->data.native.payload;
     const MeshDomain domain = value->meta.info.domain;
     size_t bits = 0, bytes;
+    bool integral = domain == MESH_DOMAIN_Q;
     if (!mesh_api_add_size(sizeof *value, value->data.native.bytes, &bytes))
         return MESH_BUDGET;
     for (size_t i = 0; i < length; ++i) {
-        size_t b = mesh_num_bits(domain, &terms[i].coefficient);
+        const MeshNum *coefficient = &terms[i].coefficient;
+        size_t b = mesh_num_bits(domain, coefficient);
+        integral = integral && !coefficient->denominator.sign;
         if (b > bits)
             bits = b;
         if (!mesh_api_add_size(bytes, mesh_num_heap_bytes(&terms[i].coefficient), &bytes))
@@ -48,6 +51,7 @@ static MeshApiStatus poly_publish(MeshValue *value, size_t length)
     value->meta.info.coefficient_bits_upper = bits;
     value->meta.exponent_upper = length ? terms[length - 1].exponent : 0;
     value->meta.retained_bytes = bytes;
+    value->meta.integer_entries = integral;
     return MESH_OK;
 }
 
@@ -120,12 +124,13 @@ static size_t u64_bits(uint64_t value)
 
 MeshApiStatus mesh_polynomial_poly_operation_bound(PolyOperation operation, const MeshMetadata *a,
                                                    const MeshMetadata *b, MeshMetadata *out,
-                                                   MeshApiBound *bound)
+                                                   MeshApiBound *bound, bool v2)
 {
     const MeshDomain domain = a->info.domain;
     const size_t terms_a = a->info.terms_upper;
     size_t terms = terms_a, bits = a->info.coefficient_bits_upper, steps = terms;
     uint64_t highest = a->exponent_upper;
+    size_t insert_work = 0;
     if (operation != POLY_DERIVATIVE && (!b || domain != b->info.domain))
         return MESH_INVALID;
     switch (operation) {
@@ -138,19 +143,35 @@ MeshApiStatus mesh_polynomial_poly_operation_bound(PolyOperation operation, cons
             highest = b->exponent_upper;
         steps = terms;
         break;
-    case POLY_MULTIPLY:
+    case POLY_MULTIPLY: {
         if (!mesh_api_mul_size(terms, b->info.terms_upper, &terms) ||
             !mesh_api_add_size(bits, b->info.coefficient_bits_upper, &bits))
             return MESH_BUDGET;
         if (highest > UINT64_MAX - b->exponent_upper)
             return MESH_RANGE;
         highest += b->exponent_upper;
-        if (domain == MESH_DOMAIN_Q && !mesh_api_mul_size(bits, terms, &bits))
+        /* For a fixed exponent, each term can match at most once. Only
+         * the matching products contribute to that common denominator. */
+        size_t matches = terms;
+        if (v2 && terms)
+            matches = terms_a < b->info.terms_upper ? terms_a : b->info.terms_upper;
+        if (domain == MESH_DOMAIN_Q && !mesh_api_mul_size(bits, matches, &bits))
             return MESH_BUDGET;
-        if (!mesh_api_add_size(bits, mesh_polynomial_ceil_log2(terms), &bits) ||
-            !mesh_api_add_size(terms, 1, &steps) || !mesh_api_mul_size(terms, steps, &steps))
+        if (!mesh_api_add_size(bits, mesh_polynomial_ceil_log2(terms), &bits))
             return MESH_BUDGET;
+        if (v2) {
+            /* Each candidate does one product and at most one addition.
+             * A search and movement may each span the full term buffer. */
+            if (!mesh_api_add_size(terms, 1, &insert_work) ||
+                !mesh_api_mul_size(terms, insert_work, &insert_work) ||
+                !mesh_api_mul_size(insert_work, sizeof(PolyTerm) + 16, &insert_work) ||
+                !mesh_api_mul_size(terms, 2, &steps))
+                return MESH_BUDGET;
+        } else if (!mesh_api_add_size(terms, 1, &steps) || !mesh_api_mul_size(terms, steps, &steps)) {
+            return MESH_BUDGET;
+        }
         break;
+    }
     case POLY_DERIVATIVE:
         if (highest)
             --highest;
@@ -165,7 +186,8 @@ MeshApiStatus mesh_polynomial_poly_operation_bound(PolyOperation operation, cons
         return status;
     size_t work, scratch;
     if (!mesh_num_bound(domain, bits, &work, &scratch) || !mesh_api_add_size(work, sizeof(PolyTerm), &work) ||
-        !mesh_api_mul_size(work, steps, &work) || !mesh_api_add_size(work, out->retained_bytes, &work) ||
+        !mesh_api_mul_size(work, steps, &work) || !mesh_api_add_size(work, insert_work, &work) ||
+        !mesh_api_add_size(work, out->retained_bytes, &work) ||
         !mesh_api_add_size(work, 512, &work) || !mesh_api_mul_size(scratch, 4, &scratch) ||
         !mesh_api_add_size(scratch, out->retained_bytes, &scratch))
         return MESH_BUDGET;
@@ -271,7 +293,7 @@ MeshApiStatus mesh_polynomial_poly_transform(MeshContext *ctx, PolyOperation ope
 MeshApiStatus mesh_polynomial_derivative_bound(const MeshMetadata *input, MeshMetadata *output,
                                                MeshApiBound *bound)
 {
-    return mesh_polynomial_poly_operation_bound(POLY_DERIVATIVE, input, NULL, output, bound);
+    return mesh_polynomial_poly_operation_bound(POLY_DERIVATIVE, input, NULL, output, bound, false);
 }
 
 MeshApiStatus mesh_polynomial_derivative(MeshContext *ctx, const MeshValue *value, MeshValue **out)
@@ -427,7 +449,7 @@ MeshApiStatus mesh_polynomial_probe_univariate(const MeshBuiltinRoute *route, co
         const bool derivative = operation == POLY_DERIVATIVE;
         if (route->input_count != (derivative ? 1u : 2u))
             return MESH_INVALID;
-        return mesh_polynomial_poly_operation_bound(operation, in[0], derivative ? NULL : in[1], out, bound);
+        return mesh_polynomial_poly_operation_bound(operation, in[0], derivative ? NULL : in[1], out, bound, false);
     }
     const bool integral = route->input_count == 3;
     if ((!integral && route->input_count != 2) || !in[1] || (integral && !in[2]))

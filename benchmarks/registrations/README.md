@@ -416,3 +416,46 @@ The observer sees direct debits, root reservations and definitive admission
 checks. Speculative planner checks, nested proof overruns, setup, teardown
 and unvisited branches need separate tests. An omitted debit creates no gate
 for this observer. Independent source-level tariff review remains necessary.
+
+### Recount prepared v2 calls
+
+Keep the ordinary policy captures from the commands above. Build a
+separate static fixture set using the same toolchain, architecture and
+optimization flags. Add the recount definition only to this second build.
+The instrumentation requires the registration probe and is unsuitable
+for installation, shared libraries or timing.
+
+```sh
+make -j1 BUILD_DIR=build/recount \
+    CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -DMESH_BENCH_RECOUNT' \
+    benchmark-pin-build
+python3 benchmarks/registrations/recount.py build/recount/benchmarks \
+    --evidence build/pins --json build/pins/recount.json
+```
+
+For each policy the runner joins each oracle and grid observation to
+its ordinary capture by source, pin, variant and shape. It checks operand
+fingerprints, result metadata, successful trial counters, the first maximum
+gate, ordered debit fingerprints and the multiset of oracle receipts. The
+unrestricted replay compares the value with the original fixture output.
+A v2 probe can tighten a numerical bound. Where supported, the first replay
+establishes that bound and subsequent trials must return the same metadata.
+Native payload comparison uses equivalent metadata on both sides after
+those checks. Operand fingerprints retain the original metadata.
+
+The verification build records accepted debits by C file and line, with
+visit count, total and maximum debit. A separate stack reconstructs
+delegations, debits and unused balances and requires zero outstanding
+capacity on return. Its fixed limits are 128 active scopes and 512 distinct
+sites per call. Exceeding either limit fails verification.
+
+The `repriced` subtotal is the sum of the independently calculated prices
+for observed integer products, shifts, long divisions, linear limb
+operations and limb buffer passes. The separate `enrollment_units`
+subtotal uses the independently constructed registry search tree. Each
+prepared call must pay for the expected number of comparisons and right
+edges at the two corresponding sites. `unrepriced` includes direct and
+composite charges without a second pricing formula. It does not measure
+unbilled work. An omitted operation can escape both the debit trace and
+the pricing hooks. Neither a matching trace nor the maximum observed
+reservation proves a worst-case bound over all legal operands.

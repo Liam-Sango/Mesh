@@ -171,17 +171,25 @@ static MeshApiStatus matrix_import(MeshContext *ctx, const char *id, const void 
     return s == MESH_UNSUPPORTED ? mesh_matrix_import_band(ctx, id, p, sz, out) : s;
 }
 
-const MeshNativeModule mesh_matrix_module = {
-    routes, sizeof routes / sizeof routes[0], matrix_import, matrix_probe, matrix_run, NULL, NULL, matrix_destroy, NULL};
-
-static MeshApiStatus matrix_probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
-                           const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+static MeshApiStatus matrix_probe_metered(MeshContext *ctx, const MeshBuiltinRoute *route,
+                                         const MeshMetadata *const *in, const MeshRequest *req,
+                                         MeshMetadata *out, MeshApiBound *bound)
 {
     if (route->inputs[0] == MESH_KIND_BANDED)
-        return mesh_matrix_probe_band(route, in, req, out, bound);
+        return mesh_matrix_probe_band(ctx, route, in, req, out, bound);
     if (route->inputs[0] == MESH_KIND_CSR)
         return mesh_matrix_probe_csr(route, in, req, out, bound);
     return mesh_matrix_probe_low_rank(route, in, req, out, bound);
+}
+
+const MeshNativeModule mesh_matrix_module = {
+    routes, sizeof routes / sizeof routes[0], matrix_import, matrix_probe, matrix_run, NULL, NULL, matrix_destroy,
+    matrix_probe_metered};
+
+static MeshApiStatus matrix_probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+                                  const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return matrix_probe_metered(NULL, route, in, req, out, bound);
 }
 
 static MeshApiStatus matrix_run(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshValue *const *in,

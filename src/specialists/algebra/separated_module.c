@@ -680,6 +680,15 @@ done:
     return s;
 }
 
+static MeshApiStatus separated_probe_metered(MeshContext *ctx, const MeshBuiltinRoute *route,
+                                              const MeshMetadata *const *in, const MeshRequest *req,
+                                              MeshMetadata *out, MeshApiBound *bound)
+{
+    if (mesh_separated_distribution(route))
+        return mesh_separated_probe_distribution_metered(ctx, route, in, req, out, bound);
+    return separated_probe(route, in, req, out, bound);
+}
+
 const MeshNativeModule mesh_separated_module = {
     routes, sizeof routes / sizeof routes[0], import_cp, separated_probe, separated_run,
-    separated_axis, separated_export_value, separated_destroy, NULL};
+    separated_axis, separated_export_value, separated_destroy, separated_probe_metered};

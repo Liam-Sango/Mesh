@@ -1006,6 +1006,43 @@ static void unit_sweep(void)
            peak);
 }
 
+#ifndef MESH_BENCH_PROBE
+static void rational_cp_collision(MeshWorkPolicy policy)
+{
+    MeshContextConfigV2 config = {
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION, .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2, .work_policy = policy, .work_limit = SIZE_MAX,
+    };
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    const uint32_t one = 1, two = 2, three = 3;
+    const MeshNumberInput a = {.numerator = {1, 1, &one}, .denominator = {1, 1, &two}};
+    const MeshNumberInput b = {.numerator = {-1, 1, &one}, .denominator = {1, 1, &two}};
+    const MeshNumberInput c = {.numerator = {1, 1, &one}, .denominator = {1, 1, &three}};
+    const MeshPolynomialTermInput left_terms[] = {{0, a}, {1, c}};
+    const MeshPolynomialTermInput right_terms[] = {{0, b}, {1, c}};
+    const MeshUnivariateInput left_factor = {MESH_DOMAIN_Q, 2, left_terms};
+    const MeshUnivariateInput right_factor = {MESH_DOMAIN_Q, 2, right_terms};
+    const uint64_t axis = 1;
+    MeshContinuousCpInput model = {MESH_DOMAIN_Q, 1, 1, &axis, &left_factor, 1, NULL, NULL};
+    MeshValue *left = import(ctx, "function.continuous_cp@1", &model, sizeof model);
+    model.factors = &right_factor;
+    MeshValue *right = import(ctx, "function.continuous_cp@1", &model, sizeof model);
+    const MeshRequest multiply = {"function.multiply", NULL, 0};
+    MeshValue *product = call(ctx, "S26.cp.multiply.v1", &multiply, left, right, NULL);
+    const MeshNumberInput x = NUMBER(three);
+    const MeshNumericVectorInput vector = {MESH_DOMAIN_Q, 1, &axis, &x};
+    MeshValue *point = import(ctx, "vector.number@1", &vector, sizeof vector);
+    const MeshRequest evaluate = {"function.evaluate", NULL, 0};
+    check(ctx, call(ctx, "S26.cp.evaluate.v1", &evaluate, product, point, NULL), "3/4");
+    mesh_value_release(point);
+    mesh_value_release(product);
+    mesh_value_release(right);
+    mesh_value_release(left);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+#endif
+
 int main(void)
 {
     MeshConfig config = mesh_config_default();
@@ -1033,4 +1070,8 @@ int main(void)
     adjacent_caps();
     allocation_sweeps();
     operation_budget_boundaries();
+#ifndef MESH_BENCH_PROBE
+    rational_cp_collision(MESH_WORK_GUARANTEED);
+    rational_cp_collision(MESH_WORK_INCREMENTAL);
+#endif
 }

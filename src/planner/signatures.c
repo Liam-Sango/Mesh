@@ -154,7 +154,9 @@ MeshApiStatus mesh_plan_validate_signature(MeshContext *ctx, const MeshValue *va
         compatible.layout[RELATION_DENOMINATOR] = signature->metadata.layout[RELATION_DENOMINATOR];
         if (!mesh_api_same_metadata(&compatible, &signature->metadata))
             return MESH_STALE_PLAN;
-    } else if (value->meta.kind == MESH_KIND_TT && value->meta.info.domain == MESH_DOMAIN_Q) {
+    } else if (value->meta.kind == MESH_KIND_TT &&
+               (value->meta.info.domain == MESH_DOMAIN_Q || value->meta.info.domain == MESH_DOMAIN_Z ||
+                value->meta.info.domain == MESH_DOMAIN_NAT)) {
         if (!mesh_plan_tt_bounds_fit(&value->meta, &signature->metadata))
             return MESH_STALE_PLAN;
         MeshMetadata compatible = value->meta;

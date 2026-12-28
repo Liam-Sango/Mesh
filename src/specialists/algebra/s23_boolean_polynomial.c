@@ -213,7 +213,9 @@ MeshApiStatus mesh_symbolic_run_integral(MeshContext *ctx, const MeshBuiltinRout
     const MeshMetadata *im[2] = {&in[0]->meta, NULL};
     MeshMetadata meta;
     MeshApiBound b;
-    MeshApiStatus s = mesh_symbolic_probe(r, im, req, &meta, &b);
+    MeshApiStatus s = mesh_api_v2(ctx)
+                          ? mesh_symbolic_integral_bound(ctx, false, im, req, &meta, &b)
+                          : mesh_symbolic_probe(r, im, req, &meta, &b);
     if (s != MESH_OK)
         return s;
     Symbolic *p = in[0]->data.native.payload;
@@ -221,9 +223,10 @@ MeshApiStatus mesh_symbolic_run_integral(MeshContext *ctx, const MeshBuiltinRout
     const uint64_t *v[4];
     for (size_t k = 0; k < 4; k++)
         v[k] = mesh_native_attr(req, keys[k], MESH_ATTR_U64_LIST)->as.u64_list.data;
-    for (size_t j = 0; j < p->n; j++)
-        if (!v[1][j] || !v[3][j])
-            return MESH_INVALID;
+    if (!mesh_api_v2(ctx))
+        for (size_t j = 0; j < p->n; j++)
+            if (!v[1][j] || !v[3][j])
+                return MESH_INVALID;
     s = mesh_api_admit(ctx, b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;

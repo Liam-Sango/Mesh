@@ -64,7 +64,7 @@ MESH_PRIVATE MeshApiStatus mesh_matrix_run_csr(MeshContext *ctx, const MeshBuilt
                                                MeshValue **out);
 MESH_PRIVATE MeshApiStatus mesh_matrix_import_band(MeshContext *ctx, const char *id, const void *input,
                                                    size_t sz, MeshValue **out);
-MESH_PRIVATE MeshApiStatus mesh_matrix_probe_band(const MeshBuiltinRoute *route,
+MESH_PRIVATE MeshApiStatus mesh_matrix_probe_band(MeshContext *ctx, const MeshBuiltinRoute *route,
                                                   const MeshMetadata *const *in, const MeshRequest *req,
                                                   MeshMetadata *out, MeshApiBound *bound);
 MESH_PRIVATE MeshApiStatus mesh_matrix_run_band(MeshContext *ctx, const MeshBuiltinRoute *route,

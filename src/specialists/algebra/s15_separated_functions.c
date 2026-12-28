@@ -411,8 +411,29 @@ bool mesh_separated_cp_reduction_bits(const MeshMetadata *left, const MeshMetada
     return mesh_separated_reduction_width(left, right, false, bits);
 }
 
-MeshApiStatus mesh_separated_probe_distribution(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
-                                                const MeshRequest *req, MeshMetadata *out, MeshApiBound *b)
+static bool cp_reduction_work(size_t n, size_t sum, size_t pairs, bool paired, size_t scalar,
+                              size_t *work)
+{
+    size_t per_pair, coordinates, calls, visits;
+    /* The term starts with one and contributes one addition. Each axis
+     * initializes its sum and multiplies that sum into the term. */
+    if (!mesh_api_mul_size(n, 2, &per_pair) ||
+        !mesh_api_mul_size(sum, paired ? 2 : 1, &coordinates) ||
+        !mesh_api_add_size(per_pair, coordinates, &per_pair) ||
+        !mesh_api_add_size(per_pair, 2, &per_pair) ||
+        !mesh_api_mul_size(per_pair, pairs, &calls) ||
+        !mesh_api_add_size(calls, 1, &calls) ||
+        !mesh_api_mul_size(calls, scalar, work))
+        return false;
+    /* One term visit, four per axis and four per coordinate. */
+    return mesh_api_add_size(n, n ? sum : 0, &visits) &&
+           mesh_api_mul_size(visits, 4, &visits) && mesh_api_add_size(visits, 1, &visits) &&
+           mesh_api_mul_size(visits, pairs, &visits) && mesh_api_add_size(*work, visits, work);
+}
+
+MeshApiStatus mesh_separated_probe_distribution_metered(MeshContext *ctx, const MeshBuiltinRoute *r,
+                                                        const MeshMetadata *const *in, const MeshRequest *req,
+                                                        MeshMetadata *out, MeshApiBound *b)
 {
     if (req->attr_count)
         return MESH_INVALID;
@@ -433,15 +454,20 @@ MeshApiStatus mesh_separated_probe_distribution(const MeshBuiltinRoute *r, const
     const MeshMetadata *weights = in[0], *observable = r->input_count == 2 ? in[1] : NULL;
     size_t n = weights->layout[MESH_PRODUCT_AXES], rank = weights->layout[MESH_PRODUCT_TERMS],
            sum = weights->layout[MESH_PRODUCT_STRIDE];
-    size_t bits = 64, ops, rows, work, sw, ss, bytes = 0;
-    if (!mesh_api_add_size(rank, 1, &rows) || !mesh_api_add_size(sum, 1, &ops) ||
-        !mesh_api_mul_size(ops, rows, &ops))
-        return MESH_RANGE;
-    if (observable && (!mesh_api_add_size(observable->layout[MESH_PRODUCT_TERMS], 1, &rows) ||
-                       !mesh_api_mul_size(ops, rows, &ops)))
-        return MESH_RANGE;
+    const bool metered = mesh_api_v2(ctx);
+    size_t bits = 64, total_bits = 64, numerator_bits = 64, work, ss, bytes = 0;
+    size_t ops = 0, rows, sw;
+    if (!metered) {
+        if (!mesh_api_add_size(rank, 1, &rows) || !mesh_api_add_size(sum, 1, &ops) ||
+            !mesh_api_mul_size(ops, rows, &ops))
+            return MESH_RANGE;
+        if (observable && (!mesh_api_add_size(observable->layout[MESH_PRODUCT_TERMS], 1, &rows) ||
+                           !mesh_api_mul_size(ops, rows, &ops)))
+            return MESH_RANGE;
+    }
     if (d != MESH_DOMAIN_INTERVAL) {
-        size_t total_bits = 0, numerator_bits = weights->info.coefficient_bits_upper;
+        total_bits = 0;
+        numerator_bits = weights->info.coefficient_bits_upper;
         if ((!reuse_mass && !mesh_separated_cp_reduction_bits(weights, NULL, &total_bits)) ||
             (observable && !mesh_separated_cp_reduction_bits(weights, observable, &numerator_bits)) ||
             !mesh_api_add_size(total_bits, numerator_bits, &bits))
@@ -451,8 +477,28 @@ MeshApiStatus mesh_separated_probe_distribution(const MeshBuiltinRoute *r, const
     /* A single interval contraction uses at most 4*(sum+1) scalar calls
      * per rank pair. The remaining margin covers shape checks and setup. */
     const size_t reduction_factor = reuse_mass && d == MESH_DOMAIN_INTERVAL ? 6 : 8;
-    if (!mesh_num_bound(result_domain, bits, &sw, &ss) || !mesh_api_mul_size(ops, sw, &work) ||
-        !mesh_api_mul_size(work, reduction_factor, &work) || !mesh_api_add_size(work, 8192, &work))
+    if (!mesh_num_bound(result_domain, bits, &sw, &ss))
+        return MESH_RANGE;
+    if (metered) {
+        size_t count, scan, mass = 0, paired = 0, output_calls = 2, scalar, scratch;
+        if (!mesh_api_mul_size(rank, sum, &count) || !mesh_api_add_size(count, n, &scan) ||
+            !mesh_api_add_size(scan, 1, &scan) ||
+            (!reuse_mass && (!mesh_num_bound(result_domain, total_bits, &scalar, &scratch) ||
+                             !cp_reduction_work(n, sum, rank, false, scalar, &mass))) ||
+            (observable && (!mesh_api_mul_size(rank, observable->layout[MESH_PRODUCT_TERMS], &rows) ||
+                            !mesh_num_bound(result_domain, numerator_bits, &scalar, &scratch) ||
+                            !cp_reduction_work(n, sum, rows, true, scalar, &paired))) ||
+            (!reuse_mass && !mesh_api_add_size(output_calls, 3, &output_calls)) ||
+            (!observable && !mesh_api_add_size(output_calls, count, &output_calls)) ||
+            !mesh_api_mul_size(output_calls, sw, &work) || !mesh_api_add_size(work, mass, &work) ||
+            !mesh_api_add_size(work, paired, &work) || !mesh_api_add_size(work, scan, &work) ||
+            (observable && !mesh_api_add_size(work, rank, &work)) ||
+            (!reuse_mass && !mesh_api_add_size(work, rank, &work)) ||
+            !mesh_api_add_size(work, count, &work) || !mesh_api_add_size(work, count, &work) ||
+            !mesh_api_add_size(work, 8192, &work))
+            return MESH_RANGE;
+    } else if (!mesh_api_mul_size(ops, sw, &work) || !mesh_api_mul_size(work, reduction_factor, &work) ||
+               !mesh_api_add_size(work, 8192, &work))
         return MESH_RANGE;
     if (r->input_count == 1) {
         MeshApiStatus st = mesh_separated_cp_metadata(result_domain, n, rank, sum, bits, out, &bytes);
@@ -460,8 +506,15 @@ MeshApiStatus mesh_separated_probe_distribution(const MeshBuiltinRoute *r, const
             return st;
         out->info.semantic_kind = "distribution";
         out->unit_mass = result_domain == MESH_DOMAIN_Q;
+        /* Integral source terms need only the common positive mass as
+         * denominator after normalization. Lift unscaled partials to it
+         * only when joined to a scaled term. */
+        if (metered && (d == MESH_DOMAIN_Z || d == MESH_DOMAIN_NAT))
+            out->factor_table_bits_upper = total_bits;
         out->normalized_enclosure = result_domain == MESH_DOMAIN_INTERVAL;
         size_t heap = out->retained_bytes - sizeof(MeshValue) - bytes;
+        if (metered && !mesh_api_add_size(work, bytes, &work))
+            return MESH_RANGE;
         if (!mesh_api_add_size(ss, heap, &ss))
             return MESH_RANGE;
     } else {
@@ -475,6 +528,13 @@ MeshApiStatus mesh_separated_probe_distribution(const MeshBuiltinRoute *r, const
     b->work = work;
     b->live_bytes = ss;
     return MESH_OK;
+}
+
+MeshApiStatus mesh_separated_probe_distribution(const MeshBuiltinRoute *route,
+                                                const MeshMetadata *const *in, const MeshRequest *req,
+                                                MeshMetadata *out, MeshApiBound *bound)
+{
+    return mesh_separated_probe_distribution_metered(NULL, route, in, req, out, bound);
 }
 
 MeshApiStatus mesh_separated_probe_pullback(const MeshMetadata *const *in, const MeshRequest *req,
@@ -830,12 +890,23 @@ static MeshApiStatus cp_reduce(MeshContext *ctx, const MeshValue *v, const MeshV
 {
     size_t n = v->meta.layout[MESH_PRODUCT_AXES], rank = v->meta.layout[MESH_PRODUCT_TERMS],
            sum = v->meta.layout[MESH_PRODUCT_STRIDE];
+    const bool metered = mesh_api_v2(ctx);
     MeshNum total = {0}, prod = {0}, local = {0}, tmp = {0};
     MeshApiStatus s = mesh_separated_identity(ctx, d, false, &total);
     if (s != MESH_OK)
         goto done;
-    for (size_t r = 0; r < rank; r++)
+    for (size_t r = 0; r < rank; r++) {
+        if (metered) {
+            s = mesh_api_charge(ctx, 1);
+            if (s != MESH_OK)
+                goto done;
+        }
         for (size_t z = 0; z < (w ? w->meta.layout[MESH_PRODUCT_TERMS] : 1); z++) {
+            if (metered) {
+                s = mesh_api_charge(ctx, 1);
+                if (s != MESH_OK)
+                    goto done;
+            }
             s = mesh_separated_identity(ctx, d, true, &prod);
             if (s != MESH_OK)
                 goto done;
@@ -851,10 +922,20 @@ static MeshApiStatus cp_reduce(MeshContext *ctx, const MeshValue *v, const MeshV
             }
             size_t off = 0;
             for (size_t k = 0; k < n; k++) {
+                if (metered) {
+                    s = mesh_api_charge(ctx, 4);
+                    if (s != MESH_OK)
+                        goto done;
+                }
                 s = mesh_separated_identity(ctx, d, false, &local);
                 if (s != MESH_OK)
                     goto done;
                 for (size_t j = 0; j < (size_t)mesh_separated_arities(v)[k]; j++) {
+                    if (metered) {
+                        s = mesh_api_charge(ctx, 4);
+                        if (s != MESH_OK)
+                            goto done;
+                    }
                     const MeshNum *f = &mesh_separated_factors(v)[r * sum + off + j];
                     if (w) {
                         s = mesh_num_mul(ctx, d, f, &mesh_separated_factors(w)[z * sum + off + j], &tmp);
@@ -878,6 +959,7 @@ static MeshApiStatus cp_reduce(MeshContext *ctx, const MeshValue *v, const MeshV
             if (s != MESH_OK)
                 goto done;
         }
+    }
     *out = total;
     total = (MeshNum){0};
 done:
@@ -895,7 +977,8 @@ MeshApiStatus mesh_separated_run_distribution(MeshContext *ctx, const MeshBuilti
     const MeshMetadata *im[] = {&in[0]->meta, r->input_count == 2 ? &in[1]->meta : NULL};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_separated_probe_distribution(r, im, req, &m, &b);
+    const bool metered = mesh_api_v2(ctx);
+    MeshApiStatus s = mesh_separated_probe_distribution_metered(ctx, r, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
     const MeshValue *v = in[0], *w = r->input_count == 2 ? in[1] : NULL;
@@ -905,12 +988,14 @@ MeshApiStatus mesh_separated_run_distribution(MeshContext *ctx, const MeshBuilti
     const bool reuse_mass = !strcmp(r->operation_id, MESH_UNIT_MASS_EXPECTATION);
     MeshValue *result = NULL;
     MeshNum z = {0}, t = {0}, q = {0};
-    s = mesh_api_admit(ctx, b.work, b.live_bytes);
+    s = mesh_api_admit(ctx, metered ? 0 : b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_begin_kernel(ctx, b.work);
+    s = metered ? MESH_OK : mesh_api_begin_kernel(ctx, b.work);
     if (s != MESH_OK)
         return s;
+    if (metered)
+        mesh_api_work_stage(ctx, "CP distribution validation");
     s = mesh_api_charge(ctx, count + n + 1);
     if (s != MESH_OK)
         goto done;
@@ -929,6 +1014,8 @@ MeshApiStatus mesh_separated_run_distribution(MeshContext *ctx, const MeshBuilti
                 s = MESH_INVALID;
                 goto done;
             }
+    if (metered)
+        mesh_api_work_stage(ctx, "CP distribution contraction");
     if (reuse_mass) {
         s = cp_reduce(ctx, v, w, rd, &q);
         if (s == MESH_OK)
@@ -958,6 +1045,14 @@ MeshApiStatus mesh_separated_run_distribution(MeshContext *ctx, const MeshBuilti
             s = mesh_native_number(ctx, rd, &z, out);
         goto done;
     }
+    if (metered)
+        mesh_api_work_stage(ctx, "CP distribution result");
+    if (metered) {
+        /* Reserve cleanup visits before exposing initialized slots. */
+        s = mesh_api_charge(ctx, count + mesh_api_byte_work(n * (2 * sizeof(uint64_t))));
+        if (s != MESH_OK)
+            goto done;
+    }
     s = mesh_native_new(ctx, &m, m.info.stored_bytes, &result);
     if (s != MESH_OK)
         goto done;
@@ -967,6 +1062,11 @@ MeshApiStatus mesh_separated_run_distribution(MeshContext *ctx, const MeshBuilti
     }
     size_t first = n ? (size_t)mesh_separated_arities(v)[0] : 1;
     for (size_t i = 0; i < count; i++) {
+        if (metered) {
+            s = mesh_api_charge(ctx, 1);
+            if (s != MESH_OK)
+                goto done;
+        }
         if (i % sum < first)
             s = mesh_num_div(ctx, rd, &mesh_separated_factors(v)[i], &t, &mesh_separated_factors(result)[i]);
         else
@@ -982,6 +1082,7 @@ done:
     mesh_num_clear(ctx, &z);
     mesh_num_clear(ctx, &t);
     mesh_num_clear(ctx, &q);
-    mesh_api_end_kernel(ctx);
+    if (!metered)
+        mesh_api_end_kernel(ctx);
     return s;
 }

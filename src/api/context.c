@@ -470,7 +470,11 @@ static void observe_work_gate(MeshContext *ctx, const char *gate, size_t work)
     }
 }
 
+#ifdef MESH_BENCH_RECOUNT
+MeshApiStatus mesh_recount_charge(MeshContext *ctx, size_t work, const char *file, unsigned line)
+#else
 MeshApiStatus mesh_api_charge(MeshContext *ctx, size_t work)
+#endif
 {
     MeshExecution *execution = ctx->execution;
     if (!mesh_api_v2(ctx)) {
@@ -503,6 +507,9 @@ MeshApiStatus mesh_api_charge(MeshContext *ctx, size_t work)
         ledger->reserved -= work;
         ledger->scoped += work;
     }
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_debit(work, file, line);
+#endif
     execution->usage.work += work;
     if (step.active)
         mesh_api_release_work(ctx, &step);
@@ -558,6 +565,9 @@ MeshApiStatus mesh_api_reserve_work(MeshContext *ctx, MeshWorkScope *scope, size
     }
     *scope = (MeshWorkScope){ .parent = ledger->scope, .balance = work, .active = true };
     ledger->scope = scope;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_scope(scope, work, true);
+#endif
     return MESH_OK;
 }
 
@@ -565,6 +575,9 @@ void mesh_api_release_work(MeshContext *ctx, MeshWorkScope *scope)
 {
     assert(mesh_api_v2(ctx) && scope != NULL && ctx->execution->facade_ledger->scope == scope);
     MeshWorkLedger *ledger = ctx->execution->facade_ledger;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_scope(scope, scope->balance, false);
+#endif
     ledger->scope = scope->parent;
     if (scope->parent != NULL) {
         scope->parent->balance += scope->balance;

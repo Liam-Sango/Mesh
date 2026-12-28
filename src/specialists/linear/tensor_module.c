@@ -151,6 +151,8 @@ static MeshApiStatus tensor_import(MeshContext *ctx, const char *id, const void 
     }
     memcpy(mesh_tensor_ranks(v), r, (n + 1) * sizeof *r);
     const size_t cores = n ? n : 1;
+    const bool v2 = mesh_api_v2(ctx);
+    const bool integral = domain == MESH_DOMAIN_Z || domain == MESH_DOMAIN_NAT;
     size_t offset = 0, lifted = 1;
     for (size_t k = 0; k < cores; ++k) {
         const size_t local_count = n ? (size_t)r[k] * (size_t)d[k] * (size_t)r[k + 1] : 1;
@@ -170,6 +172,13 @@ static MeshApiStatus tensor_import(MeshContext *ctx, const char *id, const void 
                 s = MESH_RANGE;
                 goto fail;
             }
+            if (v2 && integral) {
+                s = mesh_api_charge(ctx, 2);
+                if (s != MESH_OK)
+                    goto fail;
+                if (bits > magnitude)
+                    magnitude = bits;
+            }
             if (domain == MESH_DOMAIN_Q) {
                 /* Charge the word-sized GCD and width scans before inspecting the reduced fraction. */
                 s = mesh_api_charge(ctx, 1024);
@@ -182,16 +191,29 @@ static MeshApiStatus tensor_import(MeshContext *ctx, const char *id, const void 
             }
         }
         offset += local_count;
-        if (domain == MESH_DOMAIN_Q &&
-            (!mesh_api_add_size(lifted, mesh_num_denominator_log2(denominator), &lifted) ||
-             !mesh_api_add_size(lifted, magnitude, &lifted) ||
-             !mesh_api_add_size(lifted, mesh_api_ceil_log2(local_count), &lifted)))
-            lifted = SIZE_MAX;
+        if (domain == MESH_DOMAIN_Q || (v2 && integral)) {
+            size_t paths;
+            if (v2 && n) {
+                s = mesh_api_charge(ctx, 2 * sizeof(size_t) * CHAR_BIT + 8);
+                if (s != MESH_OK)
+                    goto fail;
+                /* A prefix already fixes its entering bond. A path chooses
+                 * a physical coordinate and the outgoing bond at each core. */
+                paths = mesh_api_ceil_log2((size_t)d[k]) + mesh_api_ceil_log2((size_t)r[k + 1]);
+            } else {
+                paths = mesh_api_ceil_log2(local_count);
+            }
+            if (!mesh_api_add_size(lifted, mesh_num_denominator_log2(denominator), &lifted) ||
+                !mesh_api_add_size(lifted, magnitude, &lifted) ||
+                !mesh_api_add_size(lifted, paths, &lifted))
+                lifted = SIZE_MAX;
+        }
     }
     /* One path uses one coefficient per core. The product of the local
      * common denominators also serves all partial transfer sums, and the
-     * product of the core sizes bounds the number of paths. */
-    if (domain == MESH_DOMAIN_Q && lifted != SIZE_MAX)
+     * route through the coordinates and outgoing bonds bounds the number
+     * of paths. */
+    if ((domain == MESH_DOMAIN_Q || (v2 && integral)) && lifted != SIZE_MAX)
         v->meta.layout[MESH_TT_LIFTED_WIDTH] = lifted;
     *out = v;
     return MESH_OK;
@@ -383,7 +405,7 @@ static MeshApiStatus tensor_probe_for(MeshContext *ctx, const MeshBuiltinRoute *
                            const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     if (mesh_tensor_is_tt_distribution(route))
-        return mesh_tensor_probe_tt_distribution(route, in, req, out, bound);
+        return mesh_tensor_probe_tt_distribution(ctx, route, in, req, out, bound);
     if (route->input_count == 3 && route->inputs[0] == MESH_KIND_TT)
         return mesh_tensor_probe_mpo_transfer(ctx, in, req, out, bound);
     if (route->input_count == 3)

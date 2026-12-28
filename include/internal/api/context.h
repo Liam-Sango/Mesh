@@ -73,7 +73,17 @@ static inline size_t mesh_api_ceil_log2(size_t count)
 MeshApiStatus mesh_api_from_core(MeshStatus status);
 MeshApiStatus mesh_api_alloc(MeshContext *ctx, size_t size, void **out);
 void mesh_api_free(MeshContext *ctx, void *data, size_t bytes);
+#ifdef MESH_BENCH_RECOUNT
+/* Static development build only. The independent observer lives in the
+ * registration harness and never contributes to the enforcement ledger. */
+MeshApiStatus mesh_recount_charge(MeshContext *ctx, size_t work, const char *file, unsigned line);
+#define mesh_api_charge(ctx, work) mesh_recount_charge((ctx), (work), __FILE__, __LINE__)
+void mesh_recount_debit(size_t work, const char *file, unsigned line);
+void mesh_recount_scope(const MeshWorkScope *scope, size_t amount, bool opening);
+void mesh_recount_price(char primitive, size_t left, size_t right, size_t charged);
+#else
 MeshApiStatus mesh_api_charge(MeshContext *ctx, size_t work);
+#endif
 MeshApiStatus mesh_api_charge_opaque(MeshContext *ctx, size_t work);
 static inline bool mesh_api_v2(const MeshContext *ctx)
 {

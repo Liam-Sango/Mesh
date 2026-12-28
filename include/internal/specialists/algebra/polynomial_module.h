@@ -38,7 +38,7 @@ MESH_PRIVATE void mesh_polynomial_clear_poly(MeshValue *value);
 MESH_PRIVATE size_t mesh_polynomial_ceil_log2(size_t n);
 MESH_PRIVATE MeshApiStatus mesh_polynomial_poly_operation_bound(PolyOperation operation,
                                                                 const MeshMetadata *a, const MeshMetadata *b,
-                                                                MeshMetadata *out, MeshApiBound *bound);
+                                                                MeshMetadata *out, MeshApiBound *bound, bool v2);
 MESH_PRIVATE MeshApiStatus mesh_polynomial_poly_transform(MeshContext *ctx, PolyOperation operation,
                                                           const MeshValue *a, const MeshValue *b,
                                                           const MeshMetadata *meta, MeshValue **out);
@@ -62,7 +62,7 @@ MESH_PRIVATE MeshApiStatus mesh_polynomial_import_continuous(MeshContext *ctx,
 MESH_PRIVATE MeshApiStatus mesh_polynomial_probe_continuous(const MeshBuiltinRoute *route,
                                                             const MeshMetadata *const *in,
                                                             const MeshRequest *req, MeshMetadata *out,
-                                                            MeshApiBound *bound);
+                                                            MeshApiBound *bound, bool v2);
 MESH_PRIVATE MeshApiStatus mesh_polynomial_run_continuous(MeshContext *ctx, const MeshBuiltinRoute *route,
                                                           const MeshValue *const *in,
                                                           const MeshRequest *request, MeshValue **out);

@@ -7,6 +7,9 @@
 #include <string.h>
 
 #define Q MESH_DOMAIN_Q
+/* The smaller Euclidean argument halves every two remainders. Allow
+ * two native words' worth of iterations and the binomial update. */
+#define BASIS_COUNT_STEP_WORK (6 * sizeof(size_t) * CHAR_BIT + 12)
 
 static const MeshBuiltinRoute routes[] = {
     {"S89", "S89.lp.maximize.v1", "lp.maximize", 2, {MESH_KIND_NUM_VECTOR, MESH_KIND_NUM_VECTOR},
@@ -15,7 +18,8 @@ static const MeshBuiltinRoute routes[] = {
      MESH_KIND_NUM_Q, MESH_PRECISION_EXACT, &mesh_lp_module, false}
 };
 
-MeshApiStatus mesh_lp_plan(const MeshMetadata *problem, const MeshMetadata *direction, MeshLpPlan *plan)
+static MeshApiStatus lp_plan(MeshContext *ctx, const MeshMetadata *problem,
+                             const MeshMetadata *direction, MeshLpPlan *plan)
 {
     const size_t d = direction->layout[MESH_VECTOR_LENGTH], n = problem->layout[MESH_VECTOR_LENGTH];
     if (problem->info.domain != Q || direction->info.domain != Q)
@@ -40,6 +44,9 @@ MeshApiStatus mesh_lp_plan(const MeshMetadata *problem, const MeshMetadata *dire
         return MESH_RANGE;
     const size_t m = (n - 2 * d) / (d + 1), rows = m + 2 * d;
     size_t bases = 1;
+    MeshApiStatus status = dense_visit(ctx, d * BASIS_COUNT_STEP_WORK);
+    if (status != MESH_OK)
+        return status;
     for (size_t i = 1; i <= d; ++i) {
         const size_t numerator = rows - d + i;
         const size_t common = (size_t)mesh_num_gcd_u64(numerator, i);
@@ -55,12 +62,37 @@ MeshApiStatus mesh_lp_plan(const MeshMetadata *problem, const MeshMetadata *dire
     size_t bits = problem->info.coefficient_bits_upper, row_bits, steps, per;
     if (bits < direction->info.coefficient_bits_upper)
         bits = direction->info.coefficient_bits_upper;
-    if (!mesh_api_add_size(bits, 1, &bits) ||
-        !mesh_api_mul_size(bits, d + 1, &row_bits) ||
-        !mesh_api_add_size(row_bits, mesh_api_ceil_log2(d), &bits) ||
-        !mesh_api_mul_size(bits, 2 * d, &bits) ||
-        !mesh_api_add_size(bits, 2, &bits) ||
-        !mesh_api_mul_size(rows, 2 * d + 2, &per) ||
+    if (mesh_api_v2(ctx)) {
+        /* Clear each box row with its single endpoint denominator and each
+         * general row with at most d+1 denominators. At most min(m,d) general
+         * rows participate in any minor. Hadamard is unnecessary: at most d!
+         * terms give the d*ceil(log2(d)) allowance in minor_bits. */
+        const size_t general = m < d ? m : d;
+        size_t minor_bits, reduction_bits, dot_bits;
+        if (!mesh_api_mul_size(d + general * d, bits, &minor_bits) ||
+            !mesh_api_add_size(minor_bits, d * mesh_api_ceil_log2(d), &minor_bits) ||
+            !mesh_api_mul_size(d + 1, bits, &row_bits) ||
+            !mesh_api_mul_size(2, minor_bits, &reduction_bits) ||
+            !mesh_api_add_size(reduction_bits, row_bits, &reduction_bits) ||
+            !mesh_api_add_size(reduction_bits, 1, &reduction_bits) ||
+            !mesh_api_mul_size(d, bits, &dot_bits) ||
+            !mesh_api_add_size(dot_bits, minor_bits, &dot_bits) ||
+            !mesh_api_add_size(dot_bits, mesh_api_ceil_log2(d), &dot_bits))
+            return MESH_RANGE;
+        /* Pivoted entries of the trailing block use a common pivot minor
+         * as denominator. Unpivoted entries additionally divide by their
+         * own original row scale. A reduction product uses at most two
+         * minors and one such scale. Dot products share the full basis
+         * determinant and introduce at most d input denominators. */
+        bits = reduction_bits > dot_bits ? reduction_bits : dot_bits;
+    } else if (!mesh_api_add_size(bits, 1, &bits) ||
+               !mesh_api_mul_size(bits, d + 1, &row_bits) ||
+               !mesh_api_add_size(row_bits, mesh_api_ceil_log2(d), &bits) ||
+               !mesh_api_mul_size(bits, 2 * d, &bits) ||
+               !mesh_api_add_size(bits, 2, &bits)) {
+        return MESH_RANGE;
+    }
+    if (!mesh_api_mul_size(rows, 2 * d + 2, &per) ||
         !mesh_api_add_size(per, 2 * d * d * d + 4 * d * d + 6 * d + 4, &per) ||
         !mesh_api_mul_size(per, bases, &steps) ||
         !mesh_api_add_size(steps, n, &steps))
@@ -68,6 +100,11 @@ MeshApiStatus mesh_lp_plan(const MeshMetadata *problem, const MeshMetadata *dire
     /* The index array fits into d extra cells in the live bound. */
     *plan = (MeshLpPlan){d, rows, d * (d + 3), bits, steps};
     return MESH_OK;
+}
+
+MeshApiStatus mesh_lp_plan(const MeshMetadata *problem, const MeshMetadata *direction, MeshLpPlan *plan)
+{
+    return lp_plan(NULL, problem, direction, plan);
 }
 
 static bool advance(size_t *basis, size_t d, size_t rows)
@@ -252,20 +289,39 @@ MeshApiStatus mesh_lp_solve(MeshContext *ctx, const MeshLpPlan *plan, const Mesh
     return s == MESH_OK && !found ? MESH_GUARANTEE : s;
 }
 
-static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *const *inputs,
-                           const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+static MeshApiStatus lp_probe(MeshContext *ctx, const MeshBuiltinRoute *route,
+                              const MeshMetadata *const *inputs, const MeshRequest *req,
+                              MeshMetadata *out, MeshApiBound *bound, MeshLpPlan *plan)
 {
     if (req->attr_count)
         return MESH_INVALID;
-    MeshLpPlan plan;
-    MeshApiStatus s = mesh_lp_plan(inputs[0], inputs[1], &plan);
+    MeshApiStatus s = lp_plan(ctx, inputs[0], inputs[1], plan);
     if (s != MESH_OK)
         return s;
     if (route->output == MESH_KIND_NUM_Q)
-        *out = mesh_native_scalar_metadata(Q, plan.bits);
+        *out = mesh_native_scalar_metadata(Q, plan->bits);
     else
-        s = mesh_vector_metadata(Q, plan.dimension, plan.bits, out);
-    return s == MESH_OK ? dense_bound(out, plan.bits, plan.steps, plan.cells, bound) : s;
+        s = mesh_vector_metadata(Q, plan->dimension, plan->bits, out);
+    return s == MESH_OK ? dense_bound(out, plan->bits, plan->steps, plan->cells, bound) : s;
+}
+
+static MeshApiStatus probe_metered(MeshContext *ctx, const MeshBuiltinRoute *route,
+                                   const MeshMetadata *const *inputs, const MeshRequest *req,
+                                   MeshMetadata *out, MeshApiBound *bound)
+{
+    MeshLpPlan plan;
+    MeshApiStatus s = lp_probe(ctx, route, inputs, req, out, bound, &plan);
+    /* The executable plan reprobes, then run builds its own plan. */
+    if (s == MESH_OK && mesh_api_v2(ctx) && plan.rows > 2 * plan.dimension &&
+        !mesh_api_add_size(bound->work, 2 * plan.dimension * BASIS_COUNT_STEP_WORK, &bound->work))
+        return MESH_RANGE;
+    return s;
+}
+
+static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *const *inputs,
+                           const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return probe_metered(NULL, route, inputs, req, out, bound);
 }
 
 static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshValue *const *inputs,
@@ -275,11 +331,9 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshMetadata meta;
     MeshApiBound bound;
     const MeshMetadata *in[] = {&inputs[0]->meta, &inputs[1]->meta};
-    MeshApiStatus s = probe(route, in, req, &meta, &bound);
+    MeshApiStatus s = lp_probe(ctx, route, in, req, &meta, &bound, &plan);
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
-    if (s == MESH_OK)
-        s = mesh_lp_plan(in[0], in[1], &plan);
     const MeshNum *direction;
     if (s == MESH_OK)
         s = dense_entries(inputs[1], &direction);
@@ -304,4 +358,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     return s;
 }
 
-const MeshNativeModule mesh_lp_module = {routes, 2, NULL, probe, run, NULL, NULL, NULL, NULL};
+const MeshNativeModule mesh_lp_module = {routes, 2, NULL, probe, run, NULL, NULL, NULL, probe_metered};

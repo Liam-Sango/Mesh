@@ -64,6 +64,40 @@ static void scalar(MeshContext *ctx, int a, int b, int exponent, int l, int h, i
     mesh_value_release(f);
 }
 
+#ifndef MESH_BENCH_PROBE
+static void rational_box(MeshWorkPolicy policy)
+{
+    MeshContextConfigV2 config = {
+        .version = MESH_CONTEXT_CONFIG_V2_VERSION, .config = mesh_config_default(),
+        .work_model = MESH_WORK_MODEL_V2, .work_policy = policy, .work_limit = SIZE_MAX,
+    };
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    const uint32_t one = 1, three = 3, four = 4, five = 5, seven = 7;
+    const MeshNumberInput terms[] = {
+        {.numerator = {0}}, {.numerator = {1, 1, &one}, .denominator = {1, 1, &five}}, {.numerator = {1, 1, &one}},
+        {.numerator = {0}}, {.numerator = {-1, 1, &one}, .denominator = {1, 1, &seven}}, {.numerator = {0}},
+    };
+    const MeshNumberInput box_cells[] = {
+        {.numerator = {1, 1, &one}, .denominator = {1, 1, &three}},
+        {.numerator = {1, 1, &four}, .denominator = {1, 1, &five}},
+        {.numerator = {1, 1, &five}},
+    };
+    const MeshNumericVectorInput term_vector = {MESH_DOMAIN_Q, 6, NULL, terms};
+    const MeshNumericVectorInput box_vector = {MESH_DOMAIN_Q, 3, NULL, box_cells};
+    MeshValue *f = NULL, *box = NULL;
+    assert(mesh_value_import(ctx, "vector.number@1", &term_vector, sizeof term_vector, &f) == MESH_OK);
+    assert(mesh_value_import(ctx, "vector.number@1", &box_vector, sizeof box_vector, &box) == MESH_OK);
+    MeshValue *result = invoke(ctx, ENCLOSE, "contraction.enclose", f, box, &degree, MESH_OK);
+    expect_scalar(ctx, entry(ctx, result, 0), "5/7");
+    expect_scalar(ctx, entry(ctx, result, 1), "5/7");
+    mesh_value_release(result);
+    mesh_value_release(box);
+    mesh_value_release(f);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+#endif
+
 int main(void)
 {
     MeshConfig cfg = mesh_config_default();
@@ -81,6 +115,10 @@ int main(void)
     scalar(ctx, 1, -1, -1, 0, 2, 1, MESH_INVALID);
     assert(mesh_context_usage(ctx).live_bytes == before);
     assert(mesh_context_destroy(ctx) == MESH_OK);
+#ifndef MESH_BENCH_PROBE
+    rational_box(MESH_WORK_GUARANTEED);
+    rational_box(MESH_WORK_INCREMENTAL);
+#endif
     puts("registration_oracle S97.contraction.enclose.v1 inputs=4,4 domain=4 case=sqrt-two checks=2");
     puts("registration_oracle S97.contraction.point.v1 inputs=4,4 domain=4 case=coupled-linear checks=2");
     return 0;

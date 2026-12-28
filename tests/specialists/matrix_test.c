@@ -727,7 +727,7 @@ static void check_matrix_routes(MeshDomain domain)
     }
 }
 
-static void check_tridiagonal_oracle(MeshDomain domain)
+static void check_tridiagonal_oracle(MeshDomain domain, const MeshWorkPolicy *work_policy)
 {
     MeshConfig config = mesh_config_default();
     config.budget.work_units = SIZE_MAX;
@@ -737,7 +737,13 @@ static void check_tridiagonal_oracle(MeshDomain domain)
         policy.precision = MESH_PRECISION_ENCLOSED;
         config.budget.max_coefficient_bits = 64;
     }
-    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    if (work_policy) {
+        const MeshContextConfigV2 v2 = {MESH_CONTEXT_CONFIG_V2_VERSION, config, MESH_WORK_MODEL_V2,
+                                         *work_policy, config.budget.work_units};
+        assert(mesh_context_create_v2(&v2, &ctx) == MESH_OK);
+    } else {
+        assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    }
     const DenseOracle dense = {3, 3, 2, {5, -1, 0, 2, 6, -2, 0, 1, 4}};
     const int expected[] = {1, -2, 3}; /* Exact solution [1/2, -1, 3/2]. */
     int rhs[3] = {0};
@@ -757,7 +763,7 @@ static void check_tridiagonal_oracle(MeshDomain domain)
         MeshValue *solution = matrix_call(ctx, routed ? NULL : pin, "linear.solve_tridiagonal",
                                           matrix, rhs_value, &policy);
         verify_vector(ctx, solution, &policy, domain, expected, 3, 2);
-        if (!routed)
+        if (!routed && !work_policy)
             matrix_oracle_receipt(pin, matrix, rhs_value, solution, domain, "tridiagonal-known-solution", 3);
         mesh_value_release(solution);
     }
@@ -1099,8 +1105,10 @@ int main(void)
     check_matrix_routes(MESH_DOMAIN_INTERVAL);
     check_matrix_routes(MESH_DOMAIN_GF2);
     check_banded_transpose_work();
-    check_tridiagonal_oracle(MESH_DOMAIN_Q);
-    check_tridiagonal_oracle(MESH_DOMAIN_INTERVAL);
+    check_tridiagonal_oracle(MESH_DOMAIN_Q, NULL);
+    check_tridiagonal_oracle(MESH_DOMAIN_INTERVAL, NULL);
+    check_tridiagonal_oracle(MESH_DOMAIN_Q, &(MeshWorkPolicy){MESH_WORK_GUARANTEED});
+    check_tridiagonal_oracle(MESH_DOMAIN_Q, &(MeshWorkPolicy){MESH_WORK_INCREMENTAL});
     check_nonpoint_tridiagonal_plan();
     check_interval_sparse_endpoints();
     check_matrix_admission();

@@ -9,14 +9,23 @@
 #include <math.h>
 #include <string.h>
 
+#ifdef MESH_BENCH_RECOUNT
+/* Keep each call site's identity in the audit build. */
+#define v2_charge(ctx, work) (mesh_api_v2(ctx) ? mesh_api_charge(ctx, work) : MESH_OK)
+#else
 static inline MeshApiStatus v2_charge(MeshContext *ctx, size_t work)
 {
     return mesh_api_v2(ctx) ? mesh_api_charge(ctx, work) : MESH_OK;
 }
 
+#endif
+
 static size_t comparison_work(const MeshInteger *a, const MeshInteger *b)
 {
     const size_t max = a->size > b->size ? a->size : b->size;
+#ifdef MESH_BENCH_RECOUNT
+    mesh_recount_price('c', a->size, b->size, 1 + (max ? max : 1));
+#endif
     return 1 + (max ? max : 1);
 }
 
@@ -129,6 +138,9 @@ static MeshApiStatus reserve(MeshContext *ctx, size_t size, MeshInteger *out)
         if (status != MESH_OK)
             return status;
         if (v2) {
+#ifdef MESH_BENCH_RECOUNT
+            mesh_recount_price('b', bytes, 0, size);
+#endif
             status = mesh_api_charge(ctx, size);
             if (status != MESH_OK) {
                 mesh_api_free(ctx, allocation, bytes);
@@ -169,6 +181,10 @@ static bool is_one(const MeshInteger *n)
 static MeshApiStatus copy_integer(MeshContext *ctx, const MeshInteger *n, MeshInteger *out)
 {
     MeshApiStatus status = reserve(ctx, n->size, out);
+#ifdef MESH_BENCH_RECOUNT
+    if (status == MESH_OK && n->size)
+        mesh_recount_price('b', n->size * sizeof(uint32_t), 0, n->size);
+#endif
     if (status == MESH_OK)
         status = v2_charge(ctx, n->size);
     if (status == MESH_OK) {
@@ -195,6 +211,10 @@ static MeshApiStatus import_integer(MeshContext *ctx, const MeshIntegerInput *in
     if (input->limb_count && input->limbs[input->limb_count - 1] == 0)
         return MESH_INVALID;
     MeshApiStatus status = reserve(ctx, input->limb_count, out);
+#ifdef MESH_BENCH_RECOUNT
+    if (status == MESH_OK && input->limb_count)
+        mesh_recount_price('b', input->limb_count * sizeof(uint32_t), 0, input->limb_count);
+#endif
     if (status == MESH_OK)
         status = v2_charge(ctx, input->limb_count);
     if (status != MESH_OK)
@@ -310,6 +330,10 @@ static MeshApiStatus integer_mul(MeshContext *ctx, const MeshInteger *a, const M
         status = mesh_api_charge(ctx, work);
     if (status == MESH_OK)
         status = reserve(ctx, size, out);
+#ifdef MESH_BENCH_RECOUNT
+    if (status == MESH_OK && v2)
+        mesh_recount_price('*', a->size, b->size, work);
+#endif
     if (status == MESH_OK && v2)
         status = mesh_api_charge(ctx, work);
     if (status != MESH_OK)
@@ -351,6 +375,9 @@ static MeshApiStatus integer_shift(MeshContext *ctx, const MeshInteger *a, uint6
     if (status == MESH_OK && v2) {
         const size_t shifted_bits = bits + (size_t)shift;
         const size_t limbs = shifted_bits / 32 + (shifted_bits % 32 != 0);
+#ifdef MESH_BENCH_RECOUNT
+        mesh_recount_price('<', bits, (size_t)shift, 1 + a->size + limbs);
+#endif
         status = mesh_api_charge(ctx, 1 + a->size + limbs);
     }
     if (status != MESH_OK)
@@ -416,6 +443,10 @@ static MeshApiStatus divide_magnitude(MeshContext *ctx, const MeshInteger *num, 
             quotient->sign = 1;
         }
     }
+#ifdef MESH_BENCH_RECOUNT
+    if (status == MESH_OK && v2)
+        mesh_recount_price('/', a, b, work);
+#endif
     if (status == MESH_OK && v2)
         status = mesh_api_charge(ctx, work);
     if (status == MESH_OK) {
@@ -462,8 +493,8 @@ static MeshApiStatus reduce_fraction(MeshContext *ctx, MeshNum *n)
         integer_clear(ctx, &n->denominator);
     if (!n->denominator.sign)
         return MESH_OK;
-    /* Each pair of Euclidean steps at least halves the smaller magnitude.
-     * Prepay 128 remainders and two exact divisions. A normalized two-limb
+    /* V1 prepays 128 remainders and two exact divisions. V2 charges
+     * a visit and a remainder on every iteration. A normalized two-limb
      * value may still own a larger heap allocation after cancellation. */
     if (n->numerator.size <= 2 && n->denominator.size <= 2) {
         const bool v2 = mesh_api_v2(ctx);
@@ -1327,10 +1358,13 @@ bool mesh_num_bound(MeshDomain domain, size_t bits, size_t *work, size_t *scratc
     size_t result, cost;
     if (!mesh_api_mul_size(words, words, &cost) || !mesh_api_mul_size(cost, 48, &result))
         return false;
-    /* For operands up to 31 bits even an unreduced cross-sum fits
-     * 2*31+1 bits. Three single-limb products (6 each), an addition
-     * (at most 11) and short reduction (130) fit the 192-unit floor.
-     * Keep the original scratch envelope for temporaries. */
+    /* For B <= 31 a rational cross-sum fits 2B+1 bits. Consecutive
+     * Fibonacci numbers maximize Euclidean steps. F76 > 2^51 and
+     * F93 > 2^63, so even including an initial swap, allow 76 or 93
+     * visits at two units each, plus 38 for products, sum and division.
+     * The old 192-unit floor is insufficient for near-word operands. */
+    if (rational_domain(domain) && bits > 25 && bits <= 31)
+        result = 224;
     if (rational_domain(domain) && bits > 31) {
         if (!mesh_api_mul_size(words, bits, &cost) || !mesh_api_mul_size(cost, 128, &cost) ||
             !mesh_api_add_size(result, cost, &result))

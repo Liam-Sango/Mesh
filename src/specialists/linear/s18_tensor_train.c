@@ -200,9 +200,9 @@ bool mesh_tensor_lifted_tt_bits(const MeshMetadata *input, size_t *bits)
 
 bool mesh_tensor_tt_effective_bits(const MeshMetadata *input, size_t *bits)
 {
-    const size_t lifted = input->kind == MESH_KIND_TT && input->info.domain == MESH_DOMAIN_Q
-                              ? input->layout[MESH_TT_LIFTED_WIDTH]
-                              : 0;
+    const bool exact = input->info.domain == MESH_DOMAIN_Q || input->info.domain == MESH_DOMAIN_Z ||
+                       input->info.domain == MESH_DOMAIN_NAT;
+    const size_t lifted = input->kind == MESH_KIND_TT && exact ? input->layout[MESH_TT_LIFTED_WIDTH] : 0;
     if (mesh_tensor_lifted_tt_bits(input, bits)) {
         if (lifted && lifted < *bits)
             *bits = lifted;
@@ -1031,12 +1031,30 @@ static bool distribution_exact_domain(MeshDomain d)
     return d == MESH_DOMAIN_Z || d == MESH_DOMAIN_NAT || d == MESH_DOMAIN_Q;
 }
 
-MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+static bool tt_distribution_transfer_work(MeshDomain domain, size_t bits, size_t axes, size_t visits,
+                                          size_t pairs, bool paired, size_t *work)
+{
+    size_t calls, scalar, scratch;
+    /* Every destination has one initializer and at least one visit.
+     * Each visit multiplies and adds, with one extra multiply when paired.
+     * The added call covers the initial boundary or the empty train. */
+    /* Boundary initialization costs one unit in exact domains. In the
+     * interval domain, use the full scalar tariff for that operation. */
+    const size_t grant = domain == MESH_DOMAIN_INTERVAL ? 256 : 1;
+    return mesh_api_mul_size(visits, paired ? 3 : 2, &calls) &&
+           mesh_api_add_size(calls, 1, &calls) &&
+           mesh_num_bound(domain, bits, &scalar, &scratch) && mesh_api_mul_size(calls, scalar, work) &&
+           tensor_transfer_work(visits, 19 + grant, axes, 4, work) && tensor_scratch_work(pairs, work) &&
+           mesh_api_add_size(*work, 16, work);
+}
+
+MeshApiStatus mesh_tensor_probe_tt_distribution(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                                                 const MeshRequest *req, MeshMetadata *out,
                                                 MeshApiBound *bound)
 {
     if (req->attr_count)
         return MESH_INVALID;
+    const bool metered = mesh_api_v2(ctx);
     bool expectation = route->input_count == 2;
     MeshDomain d = in[0]->info.domain, od = expectation ? in[1]->info.domain : d;
     const bool reuse_mass = !strcmp(route->operation_id, MESH_UNIT_MASS_EXPECTATION);
@@ -1052,9 +1070,9 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
     size_t n = in[0]->layout[MESH_TRAIN_AXES], c = in[0]->layout[MESH_TRAIN_CELLS],
            rank = in[0]->layout[MESH_TRAIN_MAX_RANK],
            orank = expectation ? in[1]->layout[MESH_TRAIN_MAX_RANK] : 1, bits = 64, transfer_bits = 64,
-           mass_bits = 0, ops, sw, scratch, heap, tmp;
+           mass_bits = 0, numerator_bits = 64, ops, sw, scratch, heap, tmp;
     if (result == MESH_DOMAIN_Q) {
-        size_t numerator_bits = in[0]->info.coefficient_bits_upper;
+        numerator_bits = in[0]->info.coefficient_bits_upper;
         if ((!reuse_mass && !mesh_tensor_tt_effective_bits(in[0], &mass_bits)) ||
             (expectation && !tt_product_bits(in[0], in[1], &numerator_bits)) ||
             !mesh_api_add_size(mass_bits, numerator_bits, &bits))
@@ -1072,15 +1090,37 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
      * dominates the single-train mass pass, for which only one rank pair
      * per left-train cell is needed. */
     const size_t visits = expectation ? paired_cell_visits(in[0], in[1]) : c;
-    if (!mesh_api_mul_size(visits, expectation ? 4 : 3, &ops) ||
-        (!reuse_mass && expectation && !mesh_api_mul_size(c, 3, &tmp)) ||
-        (!reuse_mass && expectation && !mesh_api_add_size(ops, tmp, &ops)) ||
-        (!expectation && !mesh_api_add_size(ops, c, &ops)) ||
-        !mesh_api_add_size(ops, 8, &ops) ||
-        !mesh_num_bound(result, transfer_bits, &sw, &scratch) || !mesh_api_mul_size(ops, sw, &bound->work) ||
-        !mesh_api_add_size(bound->work, scan, &bound->work) ||
-        !mesh_api_add_size(bound->work, 4096, &bound->work) || !mesh_api_mul_size(rank, orank, &tmp) ||
-        !mesh_api_mul_size(tmp, 2, &tmp) || !mesh_api_add_size(tmp, 12, &tmp) ||
+    if (!mesh_num_bound(result, transfer_bits, &sw, &scratch) ||
+        !mesh_api_mul_size(rank, orank, &tmp))
+        return MESH_RANGE;
+    if (metered) {
+        size_t mass = 0, paired = 0, extra, scalar, result_scratch, structural;
+        if (!mesh_num_bound(result, bits, &scalar, &result_scratch) ||
+            (!reuse_mass && !tt_distribution_transfer_work(result, mass_bits, n, c, rank, false, &mass)) ||
+            (expectation && !tt_distribution_transfer_work(result, numerator_bits, n, visits, tmp, true, &paired)) ||
+            !mesh_api_add_size(expectation ? 0 : c, 6, &extra) ||
+            !mesh_api_mul_size(extra, scalar, &extra) ||
+            !mesh_api_add_size(mass, paired, &bound->work) ||
+            !mesh_api_add_size(bound->work, extra, &bound->work) ||
+            !mesh_api_mul_size(n, 4, &structural) ||
+            !mesh_api_add_size(structural, expectation ? 0 : in[0]->info.stored_bytes, &structural) ||
+            !mesh_api_add_size(structural, scan, &structural) ||
+            !mesh_api_add_size(structural, expectation ? 0 : c, &structural) ||
+            !mesh_api_add_size(structural, expectation ? 0 : c, &structural) ||
+            !mesh_api_add_size(bound->work, structural, &bound->work) ||
+            !mesh_api_add_size(bound->work, 4096, &bound->work) ||
+            !mesh_api_add_size(scratch, result_scratch, &scratch))
+            return MESH_RANGE;
+    } else if (!mesh_api_mul_size(visits, expectation ? 4 : 3, &ops) ||
+               (!reuse_mass && expectation && !mesh_api_mul_size(c, 3, &heap)) ||
+               (!reuse_mass && expectation && !mesh_api_add_size(ops, heap, &ops)) ||
+               (!expectation && !mesh_api_add_size(ops, c, &ops)) ||
+               !mesh_api_add_size(ops, 8, &ops) ||
+               !mesh_api_mul_size(ops, sw, &bound->work) ||
+               !mesh_api_add_size(bound->work, scan, &bound->work) ||
+               !mesh_api_add_size(bound->work, 4096, &bound->work))
+        return MESH_RANGE;
+    if (!mesh_api_mul_size(tmp, 2, &tmp) || !mesh_api_add_size(tmp, 12, &tmp) ||
         !mesh_api_mul_size(tmp, sizeof(MeshNum), &heap) || !mesh_api_add_size(scratch, heap, &scratch) ||
         !mesh_num_heap_bound(result, transfer_bits, tmp, &heap) ||
         !mesh_api_add_size(scratch, heap, &scratch))
@@ -1094,8 +1134,12 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
         /* Dividing the first core scales every nonempty path by one
          * common factor. Its numerator and denominator each add at
          * most the mass width to the lifted transfer bound. */
-        if (result == MESH_DOMAIN_Q)
-            (void)mesh_api_add_size(mass_bits, mass_bits, &out->layout[MESH_TT_LIFTED_WIDTH]);
+        if (result == MESH_DOMAIN_Q) {
+            if (metered && (d == MESH_DOMAIN_Z || d == MESH_DOMAIN_NAT))
+                out->layout[MESH_TT_LIFTED_WIDTH] = mass_bits;
+            else
+                (void)mesh_api_add_size(mass_bits, mass_bits, &out->layout[MESH_TT_LIFTED_WIDTH]);
+        }
         out->info.domain = result;
         out->info.guarantee = result == MESH_DOMAIN_INTERVAL ? MESH_PRECISION_ENCLOSED : MESH_PRECISION_EXACT;
         out->info.rank_upper = rank;
@@ -1121,29 +1165,38 @@ static MeshApiStatus tt_distribution_reduce(MeshContext *ctx, MeshDomain d, cons
     if (!mesh_api_mul_size(v->meta.layout[MESH_TRAIN_MAX_RANK], other, &rank) ||
         !mesh_api_mul_size(rank, sizeof(MeshNum), &bytes))
         return MESH_RANGE;
+    const bool metered = mesh_api_v2(ctx);
     MeshNum *a = NULL, *b = NULL, p = {0}, q = {0}, t = {0};
     MeshApiStatus s;
     if (!n)
         return w ? mesh_num_mul(ctx, d, &mesh_tensor_cells(v)[0], &mesh_tensor_cells(w)[0], out)
                  : mesh_num_copy(ctx, &mesh_tensor_cells(v)[0], out);
-    s = mesh_api_alloc(ctx, bytes, (void **)&a);
+    s = tensor_zero_scratch(ctx, rank, bytes, &a);
     if (s != MESH_OK)
         goto done;
-    memset(a, 0, bytes);
-    s = mesh_api_alloc(ctx, bytes, (void **)&b);
+    s = tensor_zero_scratch(ctx, rank, bytes, &b);
     if (s != MESH_OK)
         goto done;
-    memset(b, 0, bytes);
     s = mesh_num_i64(ctx, d, 1, &a[0]);
     if (s != MESH_OK)
         goto done;
     size_t vo = 0, wo = 0;
     for (size_t k = 0; k < n; k++) {
+        if (metered) {
+            s = mesh_api_charge(ctx, 4);
+            if (s != MESH_OK)
+                goto done;
+        }
         size_t lv = (size_t)mesh_tensor_ranks(v)[k], rv = (size_t)mesh_tensor_ranks(v)[k + 1],
                lw = w ? (size_t)mesh_tensor_ranks(w)[k] : 1, rw = w ? (size_t)mesh_tensor_ranks(w)[k + 1] : 1,
                dim = (size_t)mesh_tensor_dims(v)[k];
         for (size_t j = 0; j < rv; j++)
             for (size_t h = 0; h < rw; h++) {
+                if (metered) {
+                    s = mesh_api_charge(ctx, 6);
+                    if (s != MESH_OK)
+                        goto done;
+                }
                 MeshNum *dest = &b[j * rw + h];
                 s = mesh_num_i64(ctx, d, 0, dest);
                 if (s != MESH_OK)
@@ -1151,6 +1204,11 @@ static MeshApiStatus tt_distribution_reduce(MeshContext *ctx, MeshDomain d, cons
                 for (size_t i = 0; i < lv; i++)
                     for (size_t g = 0; g < lw; g++)
                         for (size_t x = 0; x < dim; x++) {
+                            if (metered) {
+                                s = mesh_api_charge(ctx, 12);
+                                if (s != MESH_OK)
+                                    goto done;
+                            }
                             const MeshNum *factor = &mesh_tensor_cells(v)[vo + (i * dim + x) * rv + j];
                             if (w) {
                                 s = mesh_num_mul(ctx, d, factor,
@@ -1172,8 +1230,14 @@ static MeshApiStatus tt_distribution_reduce(MeshContext *ctx, MeshDomain d, cons
                             t = (MeshNum){0};
                         }
             }
-        for (size_t i = 0; i < lv * lw; i++)
+        for (size_t i = 0; i < lv * lw; i++) {
+            if (metered) {
+                s = mesh_api_charge(ctx, 1);
+                if (s != MESH_OK)
+                    goto done;
+            }
             mesh_num_clear(ctx, &a[i]);
+        }
         MeshNum *swap = a;
         a = b;
         b = swap;
@@ -1210,39 +1274,56 @@ MeshApiStatus mesh_tensor_run_tt_distribution(MeshContext *ctx, const MeshBuilti
     const MeshMetadata *im[] = {&v->meta, w ? &w->meta : NULL};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_tensor_probe_tt_distribution(route, im, req, &m, &b);
+    const bool metered = mesh_api_v2(ctx);
+    MeshApiStatus s = mesh_tensor_probe_tt_distribution(ctx, route, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
     size_t n = v->meta.layout[MESH_TRAIN_AXES], count = v->meta.layout[MESH_TRAIN_CELLS];
     MeshDomain input = v->meta.info.domain, d = m.info.domain;
+    if (metered)
+        mesh_api_work_stage(ctx, "TT distribution validation");
     if (w)
-        for (size_t k = 0; k < n; k++)
+        for (size_t k = 0; k < n; k++) {
+            s = tensor_step(ctx, 4);
+            if (s != MESH_OK)
+                return s;
             if (mesh_tensor_ids(v)[k] != mesh_tensor_ids(w)[k] ||
                 mesh_tensor_dims(v)[k] != mesh_tensor_dims(w)[k])
                 return MESH_INVALID;
+        }
     s = mesh_api_check_metadata(ctx, &m);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_admit(ctx, b.work, b.live_bytes);
+    s = mesh_api_admit(ctx, metered ? 0 : b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_begin_kernel(ctx, b.work);
+    s = metered ? MESH_OK : mesh_api_begin_kernel(ctx, b.work);
     if (s != MESH_OK)
         return s;
     MeshValue *z = NULL;
     MeshNum total = {0}, zero = {0}, numerator = {0}, quotient = {0};
     if (!strcmp(route->operation_id, MESH_UNIT_MASS_EXPECTATION)) {
+        if (metered)
+            mesh_api_work_stage(ctx, "TT distribution paired transfer");
         s = tt_distribution_reduce(ctx, d, v, w, &numerator);
         if (s == MESH_OK)
             s = mesh_native_number(ctx, d, &numerator, out);
         goto done;
     }
-    for (size_t i = 0; i < count; i++)
+    for (size_t i = 0; i < count; i++) {
+        if (metered) {
+            s = mesh_api_charge(ctx, 1);
+            if (s != MESH_OK)
+                goto done;
+        }
         if (input == MESH_DOMAIN_INTERVAL ? mesh_tensor_cells(v)[i].interval.lower < 0
                                           : mesh_tensor_cells(v)[i].numerator.sign < 0) {
             s = MESH_GUARANTEE;
             goto done;
         }
+    }
+    if (metered)
+        mesh_api_work_stage(ctx, "TT distribution mass transfer");
     s = tt_distribution_reduce(ctx, d, v, NULL, &total);
     if (s != MESH_OK)
         goto done;
@@ -1265,6 +1346,8 @@ MeshApiStatus mesh_tensor_run_tt_distribution(MeshContext *ctx, const MeshBuilti
         }
     }
     if (expectation) {
+        if (metered)
+            mesh_api_work_stage(ctx, "TT distribution paired transfer");
         s = tt_distribution_reduce(ctx, d, v, w, &numerator);
         if (s != MESH_OK)
             goto done;
@@ -1273,6 +1356,11 @@ MeshApiStatus mesh_tensor_run_tt_distribution(MeshContext *ctx, const MeshBuilti
             s = mesh_native_number(ctx, d, &quotient, out);
         goto done;
     }
+    if (metered)
+        mesh_api_work_stage(ctx, "TT distribution result");
+    s = tensor_step(ctx, count + mesh_api_byte_work((n * 3 + 1) * sizeof(uint64_t)));
+    if (s != MESH_OK)
+        goto done;
     s = mesh_native_new(ctx, &m, m.info.stored_bytes, &z);
     if (s != MESH_OK)
         goto done;
@@ -1283,6 +1371,11 @@ MeshApiStatus mesh_tensor_run_tt_distribution(MeshContext *ctx, const MeshBuilti
     memcpy(mesh_tensor_ranks(z), mesh_tensor_ranks(v), (n + 1) * sizeof(uint64_t));
     size_t first = n ? (size_t)mesh_tensor_dims(v)[0] * (size_t)mesh_tensor_ranks(v)[1] : 1;
     for (size_t i = 0; i < count; i++) {
+        if (metered) {
+            s = mesh_api_charge(ctx, 1);
+            if (s != MESH_OK)
+                goto done;
+        }
         s = i < first ? mesh_num_div(ctx, d, &mesh_tensor_cells(v)[i], &total, &mesh_tensor_cells(z)[i])
                       : mesh_num_copy(ctx, &mesh_tensor_cells(v)[i], &mesh_tensor_cells(z)[i]);
         if (s != MESH_OK)
@@ -1297,7 +1390,8 @@ done:
     mesh_num_clear(ctx, &quotient);
     if (z)
         mesh_value_release(z);
-    mesh_api_end_kernel(ctx);
+    if (!metered)
+        mesh_api_end_kernel(ctx);
     return s;
 }
 

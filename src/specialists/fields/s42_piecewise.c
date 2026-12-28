@@ -112,6 +112,7 @@ MeshApiStatus mesh_piecewise_import(MeshContext *c, const void *data, size_t siz
     header(v)->count = x->cell_count;
     size_t bits = 0, terms = 0, total_terms = 0, retained = v->meta.retained_bytes;
     uint64_t degree = 0;
+    bool integral = x->domain == MESH_DOMAIN_Q;
     for (size_t i = 0; s == MESH_OK && i <= x->cell_count; ++i) {
         s = mesh_num_import(c, x->domain, &x->breakpoints[i], &breaks(v)[i]);
         if (s != MESH_OK)
@@ -125,6 +126,7 @@ MeshApiStatus mesh_piecewise_import(MeshContext *c, const void *data, size_t siz
             s = compare(c, x->domain, &breaks(v)[i - 1], &breaks(v)[i], &cmp);
         if (s == MESH_OK && i && cmp >= 0)
             s = MESH_INVALID;
+        integral = integral && !breaks(v)[i].denominator.sign;
         size_t b = mesh_num_bits(x->domain, &breaks(v)[i]);
         if (b > bits)
             bits = b;
@@ -140,6 +142,7 @@ MeshApiStatus mesh_piecewise_import(MeshContext *c, const void *data, size_t siz
         if (s != MESH_OK)
             break;
         MeshMetadata *p = &cells(v)[i]->meta;
+        integral = integral && p->integer_entries;
         if (p->info.coefficient_bits_upper > bits)
             bits = p->info.coefficient_bits_upper;
         if (p->info.terms_upper > terms)
@@ -156,6 +159,7 @@ MeshApiStatus mesh_piecewise_import(MeshContext *c, const void *data, size_t siz
     v->meta.layout[PW_TERMS] = terms;
     v->meta.exponent_upper = degree;
     v->meta.retained_bytes = retained;
+    v->meta.integer_entries = integral;
     if (s == MESH_OK)
         s = mesh_api_check_metadata(c, &v->meta);
     if (s == MESH_OK)
@@ -165,7 +169,7 @@ MeshApiStatus mesh_piecewise_import(MeshContext *c, const void *data, size_t siz
     return s;
 }
 MeshApiStatus mesh_piecewise_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
-                                   const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+                                   const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound, bool v2)
 {
     if (req->attr_count)
         return MESH_INVALID;
@@ -190,6 +194,7 @@ MeshApiStatus mesh_piecewise_probe(const MeshBuiltinRoute *r, const MeshMetadata
         s = pw_meta(d, n, bits, terms, derived_cell.exponent_upper, out);
         if (s != MESH_OK)
             return s;
+        out->integer_entries = field->integer_entries;
         const size_t order = field->layout[PW_ORDER];
         out->layout[PW_ORIGIN_BYTES] = order ? field->layout[PW_ORIGIN_BYTES] : field->retained_bytes;
         size_t cells_bytes;
@@ -223,8 +228,30 @@ MeshApiStatus mesh_piecewise_probe(const MeshBuiltinRoute *r, const MeshMetadata
                 !mesh_api_mul_size(ops, cells_plus, &ops))
                 return MESH_RANGE;
             if (d == MESH_DOMAIN_Q) {
-                size_t np;
-                if (!mesh_api_add_size(n, 1, &np) || !mesh_api_mul_size(bits, np, &bits))
+                size_t np, generic_bits, integral_bits;
+                const bool generic = mesh_api_add_size(n, 1, &np) &&
+                                     mesh_api_mul_size(bits, np, &generic_bits);
+                bool integral_bound = false;
+                if (v2 && field->integer_entries && degree < SIZE_MAX) {
+                    /* The clipping endpoints supply the only rational bases.
+                     * The antiderivative divisors 1..k all divide k!. */
+                    const size_t k = (size_t)degree + 1;
+                    size_t power_bits, divisor_bits, count;
+                    integral_bound = mesh_api_mul_size(k, pointbits, &power_bits) &&
+                                     mesh_api_mul_size(k, mesh_api_ceil_log2(k), &divisor_bits) &&
+                                     mesh_api_mul_size(n, terms, &count) &&
+                                     mesh_api_mul_size(power_bits, 3, &integral_bits) &&
+                                     mesh_api_add_size(integral_bits, divisor_bits, &integral_bits) &&
+                                     mesh_api_add_size(integral_bits, field->info.coefficient_bits_upper,
+                                                       &integral_bits) &&
+                                     mesh_api_add_size(integral_bits, mesh_api_ceil_log2(count) + 4,
+                                                       &integral_bits);
+                }
+                if (integral_bound && (!generic || integral_bits < generic_bits))
+                    bits = integral_bits;
+                else if (generic)
+                    bits = generic_bits;
+                else
                     return MESH_RANGE;
             }
         } else {
@@ -336,7 +363,7 @@ MeshApiStatus mesh_piecewise_run(MeshContext *c, const MeshBuiltinRoute *r, cons
                                 integral ? &in[2]->meta : NULL};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_piecewise_probe(r, im, req, &m, &b);
+    MeshApiStatus s = mesh_piecewise_probe(r, im, req, &m, &b, mesh_api_v2(c));
     if (s != MESH_OK)
         return s;
     s = mesh_api_admit(c, b.work, b.live_bytes);

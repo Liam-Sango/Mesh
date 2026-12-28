@@ -7,7 +7,7 @@
 #include "api/native.h"
 MeshApiStatus mesh_piecewise_import(MeshContext *, const void *, size_t, MeshValue **);
 MeshApiStatus mesh_piecewise_probe(const MeshBuiltinRoute *, const MeshMetadata *const *,
-                                   const MeshRequest *, MeshMetadata *, MeshApiBound *);
+                                   const MeshRequest *, MeshMetadata *, MeshApiBound *, bool v2);
 MeshApiStatus mesh_piecewise_run(MeshContext *, const MeshBuiltinRoute *, const MeshValue *const *,
                                  const MeshRequest *, MeshValue **);
 void mesh_piecewise_destroy(MeshValue *);

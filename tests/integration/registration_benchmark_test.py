@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "benchmarks"
 sys.path.insert(0, str(BENCH))
 from registrations.analysis import time_comparison
+from registrations.recount import verify as verify_recount, verify_enrollment
 from registrations.resources import audit, projection, work_attribution
 from registrations.contracts import catalogue
 from registrations.lifecycle import measure, summarize_case
@@ -23,6 +24,35 @@ from registrations.compare_pins import compare, read_report, require_alternating
 
 DIRECTORY = Path(sys.argv.pop(1)).resolve()
 RUN = [sys.executable, str(BENCH / "run.py"), "--registrations", "--binary", str(DIRECTORY / "mesh_benchmark")]
+
+
+class RecountTests(unittest.TestCase):
+    def test_enrollment_repricing(self):
+        source = "src/registry/modules.c"
+        row = dict(pin="example", shape="small", variant="", charged=25, repriced=3,
+                   sites=[[source, 10, 3, 18, 6], [source, 13, 1, 1, 1]])
+        expected = dict(visits=3, right_edges=1, units=19)
+        verify_enrollment(row, expected, [10, 13])
+        self.assertEqual(row["unrepriced"], 3)
+        for sites in (row["sites"][:1], [[source, 10, 3, 19, 7], row["sites"][1]]):
+            with self.assertRaises(ValueError):
+                verify_enrollment(dict(row, sites=sites), expected, [10, 13])
+
+    def test_reject_corrupt_recount(self):
+        trial = dict(work_units=12, inner_units=9, peak_reserved=10,
+                     reserved_units=10, released_units=1, debit_fingerprint="abc")
+        ref = dict(pin="example", variant="", shape="small", operand_exports=["operand"],
+                   operand_fingerprint_scheme="fixture", result={}, capacity_witness={"gate_count": 2}, success=trial)
+        site = ["example.c", 2, 3, 12, 4]
+        row = dict(ref, charged=12, scoped=9, peak=10, issued=10, released=1,
+                   debits="abc", opened=1, multiplies=3, divisions=0, shifts=0,
+                   linear_limb_ops=0, limb_passes=0, repriced=12, sites=[site])
+        verify_recount(row, ref)
+        for change in (dict(sites=[]), dict(sites=[site, site]), dict(debits="changed"),
+                       dict(issued=11), dict(opened=0), dict(repriced=13), dict(repriced=0),
+                       dict(operand_exports=[]), dict(capacity_witness={}), dict(success={})):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify_recount(dict(row, **change), ref)
 
 
 class LifecycleTests(unittest.TestCase):

@@ -68,10 +68,12 @@ static MeshApiStatus publish_continuous(MeshValue *value)
     const ContinuousView view = mesh_polynomial_continuous_view(value);
     size_t retained, max_terms = 0, bits = 0, total_terms = 0;
     uint64_t degree = 0;
+    bool integrality = value->meta.info.domain == MESH_DOMAIN_Q;
     if (!mesh_api_add_size(sizeof *value, value->data.native.bytes, &retained))
         return MESH_BUDGET;
     for (size_t i = 0; i < value->meta.layout[MESH_CONTINUOUS_FACTORS]; ++i) {
         const MeshMetadata *child = &view.factors[i]->meta;
+        integrality = integrality && child->integer_entries;
         if (child->exponent_upper > degree)
             degree = child->exponent_upper;
         if (child->info.terms_upper > max_terms)
@@ -97,6 +99,7 @@ static MeshApiStatus publish_continuous(MeshValue *value)
     value->meta.exponent_upper = degree;
     value->meta.info.coefficient_bits_upper = bits;
     value->meta.retained_bytes = retained;
+    value->meta.integer_entries = integrality;
     return MESH_OK;
 }
 
@@ -240,7 +243,7 @@ static bool continuous_domain(MeshDomain model, MeshDomain vector)
 }
 
 static MeshApiStatus continuous_sample_bound(const MeshMetadata *model, size_t point_bits, bool integral,
-                                             MeshMetadata *out, MeshApiBound *bound)
+                                             bool integer_values, MeshMetadata *out, MeshApiBound *bound)
 {
     const MeshDomain domain = model->info.domain;
     const size_t coefficient_bits = model->info.coefficient_bits_upper;
@@ -248,13 +251,16 @@ static MeshApiStatus continuous_sample_bound(const MeshMetadata *model, size_t p
                  factors = model->layout[MESH_CONTINUOUS_FACTORS];
     size_t factor_bits, sample_ops;
     MeshApiStatus status =
-        mesh_polynomial_sample_bound(domain, model->layout[MESH_CONTINUOUS_TERMS], coefficient_bits,
+        mesh_polynomial_sample_bound(integer_values ? MESH_DOMAIN_Z : domain, model->layout[MESH_CONTINUOUS_TERMS], coefficient_bits,
                                      model->exponent_upper, point_bits, integral, &factor_bits, &sample_ops);
     if (status != MESH_OK)
         return status;
+    /* Integer sums need only the width of one rank product plus the
+     * logarithm of the rank. Rational rank sums can combine denominators. */
+    const size_t width_factors = integer_values ? (axes ? axes : 1) : factors;
     size_t bits = 64;
     if (domain != MESH_DOMAIN_INTERVAL &&
-        (!mesh_api_mul_size(factor_bits, factors, &bits) ||
+        (!mesh_api_mul_size(factor_bits, width_factors, &bits) ||
          !mesh_api_add_size(bits, mesh_polynomial_ceil_log2(rank) + 4, &bits)))
         return MESH_BUDGET;
     if (bits < coefficient_bits)
@@ -290,7 +296,7 @@ static MeshApiStatus continuous_sample_bound(const MeshMetadata *model, size_t p
 }
 
 MeshApiStatus mesh_polynomial_probe_continuous(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
-                                               const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+                                               const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound, bool v2)
 {
     const MeshMetadata *a = in[0], *b = route->input_count > 1 ? in[1] : NULL;
     const size_t n = a->layout[MESH_CONTINUOUS_AXES], r = a->layout[MESH_CONTINUOUS_RANK],
@@ -307,7 +313,9 @@ MeshApiStatus mesh_polynomial_probe_continuous(const MeshBuiltinRoute *route, co
         size_t point_bits = b->info.coefficient_bits_upper;
         if (integral && in[2]->info.coefficient_bits_upper > point_bits)
             point_bits = in[2]->info.coefficient_bits_upper;
-        return continuous_sample_bound(a, point_bits, integral, out, bound);
+        const bool integer_values = v2 && !integral && domain == MESH_DOMAIN_Q &&
+                                    a->integer_entries && b->integer_entries;
+        return continuous_sample_bound(a, point_bits, integral, integer_values, out, bound);
     }
     const bool derivative = mesh_polynomial_is_op(req, "calculus.partial");
     const bool product = !derivative && mesh_polynomial_is_op(req, "function.multiply");
@@ -329,7 +337,7 @@ MeshApiStatus mesh_polynomial_probe_continuous(const MeshBuiltinRoute *route, co
                                                b->info.coefficient_bits_upper, b->exponent_upper, &right);
         if (status == MESH_OK)
             status = mesh_polynomial_poly_operation_bound(product ? POLY_MULTIPLY : POLY_DERIVATIVE, &left,
-                                                          product ? &right : NULL, &transformed, &local);
+                                                          product ? &right : NULL, &transformed, &local, v2);
         if (status != MESH_OK)
             return status;
         if (product && !mesh_api_mul_size(rank, b->layout[MESH_CONTINUOUS_RANK], &rank))
@@ -348,9 +356,16 @@ MeshApiStatus mesh_polynomial_probe_continuous(const MeshBuiltinRoute *route, co
         if (degree < b->exponent_upper)
             degree = b->exponent_upper;
     }
+    if (v2) {
+        if (bits < a->info.coefficient_bits_upper)
+            bits = a->info.coefficient_bits_upper;
+        if (b && bits < b->info.coefficient_bits_upper)
+            bits = b->info.coefficient_bits_upper;
+    }
     MeshApiStatus status = continuous_meta(domain, n, rank, local_terms, bits, degree, out);
     if (status != MESH_OK)
         return status;
+    out->integer_entries = a->integer_entries && (!b || b->integer_entries);
     size_t work, scratch, axis_work, axis_ops;
     if (!mesh_num_bound(domain, bits, &axis_work, &scratch) || !mesh_api_mul_size(n, 4, &axis_ops) ||
         !mesh_api_mul_size(axis_work, axis_ops, &axis_work) ||
@@ -378,7 +393,7 @@ static MeshApiStatus transform_factor(MeshContext *ctx, PolyOperation operation,
     MeshMetadata meta;
     MeshApiBound bound;
     MeshApiStatus status =
-        mesh_polynomial_poly_operation_bound(operation, &a->meta, b ? &b->meta : NULL, &meta, &bound);
+        mesh_polynomial_poly_operation_bound(operation, &a->meta, b ? &b->meta : NULL, &meta, &bound, mesh_api_v2(ctx));
     if (status != MESH_OK)
         return status;
     return mesh_polynomial_poly_transform(ctx, operation, a, b, &meta, out);
@@ -506,7 +521,7 @@ MeshApiStatus mesh_polynomial_run_continuous(MeshContext *ctx, const MeshBuiltin
         inputs[i] = &in[i]->meta;
     MeshMetadata meta;
     MeshApiBound bound;
-    MeshApiStatus status = mesh_polynomial_probe_continuous(route, inputs, request, &meta, &bound);
+    MeshApiStatus status = mesh_polynomial_probe_continuous(route, inputs, request, &meta, &bound, mesh_api_v2(ctx));
     if (status == MESH_OK)
         status = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     if (status == MESH_OK)

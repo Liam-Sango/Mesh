@@ -21,7 +21,7 @@ typedef struct {
 } Plan;
 
 static MeshApiStatus plan_box(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
-                              const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound, Plan *p)
+                              const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound, Plan *p, bool v2)
 {
     const MeshAttr *attr = mesh_native_attr(req, "degree", MESH_ATTR_U64);
     if (req->attr_count != 1 || !attr || !attr->as.u64 ||
@@ -50,12 +50,43 @@ static MeshApiStatus plan_box(const MeshBuiltinRoute *route, const MeshMetadata 
     size_t w = in[0]->info.coefficient_bits_upper, bits, terms, steps, matrix, cells;
     if (w < in[1]->info.coefficient_bits_upper)
         w = in[1]->info.coefficient_bits_upper;
-    if (!mesh_api_mul_size(d, n + 1, &terms) ||
-        !mesh_api_add_size(terms, rows + 2 * n + 4, &terms) ||
-        !mesh_api_mul_size(terms, 2, &terms) ||
-        !mesh_api_add_size(w, 2, &w) || !mesh_api_mul_size(terms, w, &bits) ||
-        !mesh_api_add_size(bits, log_d + mesh_api_ceil_log2(len) + 4, &bits) ||
-        !mesh_api_mul_size(n, 6 * log_d + 16, &steps) ||
+    if (v2) {
+        const size_t coefficient_bits = in[0]->info.coefficient_bits_upper;
+        const size_t box_bits = in[1]->info.coefficient_bits_upper;
+        size_t axis_denominator, box_power, coefficient_denominators, matrix_denominators;
+        /* A single denominator for each intermediate divides the product of
+         * the input coefficient denominators, a matrix row's denominators,
+         * and (2 q_lo q_hi)^d for each axis. The radius multiplication
+         * restores at most one power removed by differentiation. */
+        if (!mesh_api_mul_size(2, box_bits, &axis_denominator) ||
+            !mesh_api_add_size(axis_denominator, 1, &axis_denominator) ||
+            !mesh_api_mul_size(d, axis_denominator, &box_power) ||
+            !mesh_api_mul_size(n, box_power, &bits) ||
+            !mesh_api_mul_size(rows, coefficient_bits, &coefficient_denominators) ||
+            !mesh_api_mul_size(n, box_bits, &matrix_denominators) ||
+            !mesh_api_add_size(bits, coefficient_denominators, &bits) ||
+            !mesh_api_add_size(bits, matrix_denominators, &bits))
+            return MESH_RANGE;
+        /* Center, radius and outer magnitude each fit the endpoint
+         * magnitude. Bound the partial sums by absolute term magnitudes.
+         * A row has at most n*rows monomial contributions after a matrix
+         * product and a sum over columns, and at most n identity terms. */
+        size_t magnitude;
+        if (!mesh_api_mul_size(d, box_bits, &magnitude) ||
+            !mesh_api_add_size(magnitude, box_bits, &magnitude) ||
+            !mesh_api_add_size(magnitude, coefficient_bits, &magnitude) ||
+            !mesh_api_add_size(magnitude, log_d + mesh_api_ceil_log2(rows) +
+                               2 * mesh_api_ceil_log2(n) + 8, &magnitude) ||
+            !mesh_api_add_size(bits, magnitude, &bits))
+            return MESH_RANGE;
+    } else if (!mesh_api_mul_size(d, n + 1, &terms) ||
+               !mesh_api_add_size(terms, rows + 2 * n + 4, &terms) ||
+               !mesh_api_mul_size(terms, 2, &terms) ||
+               !mesh_api_add_size(w, 2, &w) || !mesh_api_mul_size(terms, w, &bits) ||
+               !mesh_api_add_size(bits, log_d + mesh_api_ceil_log2(len) + 4, &bits)) {
+        return MESH_RANGE;
+    }
+    if (!mesh_api_mul_size(n, 6 * log_d + 16, &steps) ||
         !mesh_api_add_size(steps, 24, &steps) ||
         !mesh_api_mul_size(steps, n + 1, &steps) ||
         !mesh_api_mul_size(steps, rows, &steps) ||
@@ -73,7 +104,16 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
                            const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     Plan p;
-    return plan_box(route, in, req, out, bound, &p);
+    return plan_box(route, in, req, out, bound, &p, false);
+}
+
+static MeshApiStatus probe_v2(MeshContext *ctx, const MeshBuiltinRoute *route,
+                              const MeshMetadata *const *in, const MeshRequest *req,
+                              MeshMetadata *out, MeshApiBound *bound)
+{
+    (void)ctx;
+    Plan p;
+    return plan_box(route, in, req, out, bound, &p, true);
 }
 
 /* Read-only magnitude view. Its limbs still belong to the original. */
@@ -279,7 +319,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshMetadata meta;
     MeshApiBound bound;
     Plan p;
-    MeshApiStatus s = plan_box(route, in, req, &meta, &bound, &p);
+    MeshApiStatus s = plan_box(route, in, req, &meta, &bound, &p, mesh_api_v2(ctx));
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     if (s != MESH_OK)
@@ -323,4 +363,10 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     return s;
 }
 
-const MeshNativeModule mesh_contraction_module = {routes, 2, NULL, probe, run, NULL, NULL, NULL, NULL};
+const MeshNativeModule mesh_contraction_module = {
+    .routes = routes,
+    .route_count = sizeof routes / sizeof routes[0],
+    .probe = probe,
+    .run = run,
+    .probe_metered = probe_v2,
+};

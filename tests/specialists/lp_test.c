@@ -45,6 +45,45 @@ static void simplex(MeshContext *ctx)
     mesh_value_release(p);
 }
 
+static void fractional_basis(MeshWorkPolicy policy)
+{
+    const MeshConfig config = mesh_config_default();
+    const MeshContextConfigV2 v2 = {MESH_CONTEXT_CONFIG_V2_VERSION, config, MESH_WORK_MODEL_V2,
+                                     policy, SIZE_MAX};
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create_v2(&v2, &ctx) == MESH_OK);
+    const uint32_t numerator[] = {1, 2, 3, 4};
+    const uint32_t denominator[] = {2, 3, 5, 7};
+    MeshNumberInput rows[13] = {0}, direction[4] = {0};
+    for (size_t i = 0; i < 4; ++i) {
+        rows[4 + i].numerator = (MeshIntegerInput){1, 1, numerator + 1};
+        rows[8 + i].numerator = (MeshIntegerInput){1, 1, numerator};
+        rows[8 + i].denominator = (MeshIntegerInput){1, 1, denominator + i};
+        direction[i] = rows[8 + i];
+        direction[i].numerator.limbs = numerator + i;
+    }
+    rows[12].numerator = (MeshIntegerInput){1, 1, numerator};
+    rows[12].denominator = (MeshIntegerInput){1, 1, numerator + 3};
+    const MeshNumericVectorInput problem = {MESH_DOMAIN_Q, 13, NULL, rows};
+    const MeshNumericVectorInput objective = {MESH_DOMAIN_Q, 4, NULL, direction};
+    MeshValue *p = NULL, *c = NULL;
+    assert(mesh_value_import(ctx, "vector.number@1", &problem, sizeof problem, &p) == MESH_OK);
+    assert(mesh_value_import(ctx, "vector.number@1", &objective, sizeof objective, &c) == MESH_OK);
+    /* Only the last variable has score four per unit of the general
+     * inequality, and it can use the whole allowance within its box. */
+    MeshValue *x = optimize(ctx, p, c, true, MESH_OK);
+    for (size_t i = 0; i < 3; ++i)
+        expect_scalar(ctx, entry(ctx, x, i), "0");
+    expect_scalar(ctx, entry(ctx, x, 3), "7/4");
+    expect_scalar(ctx, optimize(ctx, p, c, false, MESH_OK), "1");
+    mesh_value_release(x);
+    mesh_value_release(c);
+    mesh_value_release(p);
+    const MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
+    assert(!diagnostic.broken_proof && !diagnostic.reserved_work);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 int main(void)
 {
     MeshContext *ctx = NULL;
@@ -86,6 +125,8 @@ int main(void)
     mesh_value_release(c);
     mesh_value_release(p);
     assert(mesh_context_destroy(ctx) == MESH_OK);
+    fractional_basis(MESH_WORK_GUARANTEED);
+    fractional_basis(MESH_WORK_INCREMENTAL);
     puts("registration_oracle " MAXIMIZE " inputs=4,4 domain=4 case=attaining-vertex checks=28");
     puts("registration_oracle " VALUE " inputs=4,4 domain=4 case=integral-simplex-and-segment checks=27");
     return 0;

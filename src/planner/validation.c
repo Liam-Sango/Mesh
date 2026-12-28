@@ -156,6 +156,7 @@ bool mesh_plan_metadata_within(const MeshMetadata *actual, const MeshMetadata *l
              actual->layout[MESH_HAAR_ERROR_BITS] <= limit->layout[MESH_HAAR_ERROR_BITS])) &&
            (actual->kind != MESH_KIND_RELATION || a->domain != MESH_DOMAIN_Q ||
             mesh_plan_relation_bounds_fit(actual, limit)) &&
-           (actual->kind != MESH_KIND_TT || a->domain != MESH_DOMAIN_Q ||
+           (actual->kind != MESH_KIND_TT ||
+            (a->domain != MESH_DOMAIN_Q && a->domain != MESH_DOMAIN_Z && a->domain != MESH_DOMAIN_NAT) ||
             mesh_plan_tt_bounds_fit(actual, limit));
 }

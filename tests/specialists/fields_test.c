@@ -159,6 +159,10 @@ int main(void)
     mesh_value_release(av);
     assert(mesh_context_destroy(c) == MESH_OK);
     piecewise_tests();
+#ifndef MESH_BENCH_PROBE
+    check_integral_endpoint_denominators(MESH_WORK_GUARANTEED);
+    check_integral_endpoint_denominators(MESH_WORK_INCREMENTAL);
+#endif
     check_piecewise_lookup_scale();
     check_piecewise_domains(MESH_DOMAIN_Q);
     check_piecewise_domains(MESH_DOMAIN_INTERVAL);

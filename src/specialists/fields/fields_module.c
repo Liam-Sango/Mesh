@@ -272,14 +272,14 @@ static MeshApiStatus fields_probe_metered(MeshContext *c, const MeshBuiltinRoute
         return sr->module->probe(sr, in, req, out, bound);
     }
     if (!strcmp(r->operation_id, "field.sample_points"))
-        return mesh_field_sample_probe(r, in, req, out, bound);
+        return mesh_field_sample_probe(c, r, in, req, out, bound);
     if (in[0]->kind == MESH_KIND_CP) {
         if (strcmp(r->operation_id, "field.project"))
-            return mesh_field_tile_probe(r, in, req, out, bound);
-        return mesh_field_cp_probe(r, in, req, out, bound);
+            return mesh_field_tile_probe(c, r, in, req, out, bound);
+        return mesh_field_cp_probe(c, r, in, req, out, bound);
     }
     if (in[0]->kind == MESH_KIND_PIECEWISE)
-        return mesh_piecewise_probe(r, in, req, out, bound);
+        return mesh_piecewise_probe(r, in, req, out, bound, mesh_api_v2(c));
     return mesh_geometry_probe(r, in, req, out, bound);
 }
 static MeshApiStatus fields_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,

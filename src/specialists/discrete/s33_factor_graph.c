@@ -489,7 +489,7 @@ static bool reduction_bits(size_t term_bits, size_t eliminated, size_t max_cells
            szadd(term_bits, assignments, bits);
 }
 
-static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+static MeshApiStatus graph_bound(bool v2, const MeshBuiltinRoute *r, const MeshMetadata *const *in,
                                         const MeshRequest *req, MeshMetadata *out, MeshApiBound *b)
 {
     const bool reuse_mass = !strcmp(r->operation_id, MESH_UNIT_MASS_EXPECTATION);
@@ -529,6 +529,7 @@ static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMet
     if (witness && d != MESH_DOMAIN_BOOL && d != MESH_DOMAIN_MINPLUS)
         return MESH_UNSUPPORTED;
     size_t factor, coeff, work, live, t, heap, scratch, nwork, bytes;
+    size_t elimination_bits = 0;
     if (expectation && !szadd(f, 1, &f))
         return MESH_RANGE;
     if (!szadd(f, n, &factor) || !szadd(factor, 2, &factor) || !szmul(factor, max, &coeff) ||
@@ -543,6 +544,10 @@ static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMet
                             !szadd(term_bits, observable->factor_table_bits_upper, &term_bits))) ||
             !reduction_bits(term_bits, eval ? 0 : k, max, &bits) || !szadd(bits, mass_bits, &bits))
             return MESH_RANGE;
+        /* The denominator and joined numerator are separate eliminations.
+         * Only their final quotient needs the sum of both width bounds. */
+        if (v2 && mass_bits && d == MESH_DOMAIN_Q)
+            elimination_bits = bits - mass_bits > mass_bits ? bits - mass_bits : mass_bits;
         if (!bits)
             bits = 1; /* Semiring identity. */
     } else if (d == MESH_DOMAIN_MINPLUS) {
@@ -557,6 +562,9 @@ static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMet
         !szmul(coeff, sizeof(MeshNum) + sizeof(size_t), &live) || !szadd(live, heap, &live) ||
         !szadd(live, scratch, &live) || !szadd(live, 65536, &live))
         return MESH_RANGE;
+    const size_t quotient_work = nwork;
+    if (elimination_bits && !mesh_num_bound(d, elimination_bits, &nwork, &scratch))
+        return MESH_RANGE;
     /* A bucket visits at most max assignments. Each assignment scans the
      * factor slots and can multiply at most f + k nonidentity values.
      * Charge scalar initialization, the sum and witness comparison too. */
@@ -569,6 +577,13 @@ static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMet
         return MESH_RANGE;
     if (normal || expectation) {
         if (!szmul(work, reuse_mass ? 2 : 4, &work) || !szmul(live, 3, &live))
+            return MESH_RANGE;
+    }
+    if (elimination_bits) {
+        /* Keep full-width storage and allow four full-width numeric operations
+         * for reading the reduced values, dividing and publishing the scalar. */
+        size_t final;
+        if (!szmul(quotient_work, 4, &final) || !szadd(work, final, &work))
             return MESH_RANGE;
     }
     if (normal) {
@@ -619,6 +634,21 @@ static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMet
     b->live_bytes = live;
     return MESH_OK;
 }
+
+static MeshApiStatus factor_graph_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+                                         const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return graph_bound(false, r, in, req, out, bound);
+}
+
+static MeshApiStatus graph_probe_v2(MeshContext *ctx, const MeshBuiltinRoute *r,
+                                    const MeshMetadata *const *in, const MeshRequest *req,
+                                    MeshMetadata *out, MeshApiBound *bound)
+{
+    (void)ctx;
+    return graph_bound(true, r, in, req, out, bound);
+}
+
 static MeshApiStatus create_number(MeshContext *c, MeshDomain d, bool identity, MeshNum *out)
 {
     if (d == MESH_DOMAIN_MINPLUS && !identity) {
@@ -908,7 +938,7 @@ static MeshApiStatus factor_graph_run(MeshContext *c, const MeshBuiltinRoute *r,
         mesh_api_work_stage(c, "factor_graph_setup");
     MeshApiStatus s = GRAPH_STEP(v2, c, 1);
     if (s == MESH_OK)
-        s = factor_graph_probe(r, mi, req, &mo, &bound);
+        s = graph_bound(v2, r, mi, req, &mo, &bound);
     if (s != MESH_OK)
         return s;
     if (mo.info.coefficient_bits_upper > c->config.budget.max_coefficient_bits)
@@ -1078,6 +1108,7 @@ const MeshNativeModule mesh_factor_graph_module = {.routes = routes,
                                                    .route_count = sizeof routes / sizeof routes[0],
                                                    .import = import_graph,
                                                    .probe = factor_graph_probe,
+                                                   .probe_metered = graph_probe_v2,
                                                    .run = factor_graph_run,
                                                    .destroy = factor_graph_destroy,
                                                    .axis = factor_graph_axis};

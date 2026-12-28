@@ -4,6 +4,84 @@
 
 ## Implementation status
 
+### Work bound review after `7f4e5e5`
+
+The [planner composition argument](planner-work-bounds.md) applies to all
+394 registrations subject to the listed local contract obligations.
+The [shared scalar derivation](scalar-work-bounds.md) includes a 31-bit
+rational addition requiring 205 units under v2. The common helper now
+allows 224 units for rational operands of 26 through 31 bits. The change
+also affects v1 estimates that use this helper. It leaves the debit
+tariffs unchanged.
+
+The following notes derive the narrower bounds used during 32-bit admission.
+
+- [CP and tensor-train distributions and field extraction](tensor-work-bounds.md)
+- [Banded systems, bounded linear programs and discrete reductions](linear-discrete-work-bounds.md)
+- [Polynomial products, integration and contraction](polynomial-work-bounds.md)
+
+The instrumented replay procedure in the source tree at
+`benchmarks/registrations/README.md`
+separates independently repriced arithmetic from the remaining accepted
+charges. Each registration has its own observed maxima. These are sample
+statistics. The proof status stays open for event coverage, phase capacity
+and the outstanding assumptions identified in the planner argument.
+
+#### Verification on the development checkout
+
+On GCC x86-64 each policy completed 2,737 unrestricted calls covering all
+394 registrations. All 1,555 oracle and 1,182 grid observations fit the
+memory-only trial. With the original budgets, the outcomes were as follows.
+
+| Policy | Constrained successes | Work refusals | Within charge limit but refused | Default refusals | High-capacity refusals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guaranteed | 2,044 | 693 | 690 | 114 | 23 |
+| Incremental | 2,252 | 485 | 482 | 78 | 16 |
+
+The public lifecycle ran all 1,182 grid cases under both policies on both
+x86-64 and i386. Every grid program finished its aggregate run, including
+the result checks and context teardown. The 14 dispatch and five follow-up
+refusals reported in the earlier i386 capture no longer occurred. The
+inputs and limits stayed fixed. This covers the published scales only.
+
+The unrestricted recount matched 31,578,338 charged units per policy.
+Integer arithmetic and limb passes accounted for 15,800,049 independently
+repriced units and enrollment accounted for another 135,389. This leaves
+15,642,900 units per policy attributed to debit sites without a separate
+pricing calculation. The remainder excludes any missing events, which
+would be absent from the trace altogether.
+
+The incremental sweep passed 273,472 refusal injections on 1,990 small
+cases and 24,465 supplemental injections. Every registration had at least
+one fully swept case. The remaining cases retain their adjacent work
+limit checks. Selection and limits are described in the
+source tree under `benchmarks/registrations/README.md`.
+
+#### Paired v1 performance on this checkout
+
+The v1 comparison used four alternating pairs against `7f4e5e5`. The strict
+comparator rejected 73 changed shape hashes. The new integrality flag
+participates in hashing univariate, continuous CP and piecewise metadata.
+A separate replay of the candidate fixtures calculated both hashes while
+varying only this flag in the hash input. All 73 differences were reproduced.
+A supplemental comparison joined those pairs by the reproduced hashes.
+It required equality of the other fixture fields and oracle receipts.
+This is a diagnostic comparison. The original strict comparison remains
+unresolved.
+
+Of 2,737 Mesh measurements, 648 stayed within the 15% threshold and 2,089
+were inconclusive. Among the 73 remapped cases these counts were six and
+67. No Mesh measurement met the repeatable slowdown criterion. The medium
+S13 product count reference initially slowed by 82.8%. Four new alternating
+pairs gave a 6.9% decrease, within threshold. Load and CPU throttling
+varied during the captures. These results cannot establish performance
+parity. The fixed v1 profile retained 2,028 successes and 709 refusals.
+The common scalar floor changed the unrestricted v1 work and reservation
+counts on 54 fixtures per pair, with no status changes.
+
+### Earlier development captures
+
+
 The versioned context API, nested work ledger, two execution policies, extension contracts and prepared-call replay are available for development. Registration enrollment is explicit. A new implementation ID is ineligible until enrolled. The benchmark inventory resolves each enrolled ID to its operation, source, guard, oracle and three named scales.
 
 Enrollment alone cannot demonstrate tariff coverage. Some native probes still inspect data without an event meter. Multiple kernel families retain aggregate charges and existing capacity estimates. A bound that admits the supplied fixtures can still fail for another valid input. The implementation cannot yet claim a proven work guarantee across the registry. Keep v1 as the supported default and avoid relying on experimental charges as a security or isolation boundary.

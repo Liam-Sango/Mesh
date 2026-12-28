@@ -148,10 +148,9 @@ MESH_PRIVATE MeshApiStatus mesh_tensor_probe_tt_condition(const MeshMetadata *in
                                                           MeshMetadata *out, MeshApiBound *bound);
 MESH_PRIVATE MeshApiStatus mesh_tensor_run_tt_condition(MeshContext *ctx, const MeshValue *v,
                                                         const MeshRequest *req, MeshValue **out);
-MESH_PRIVATE MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route,
-                                                             const MeshMetadata *const *in,
-                                                             const MeshRequest *req, MeshMetadata *out,
-                                                             MeshApiBound *bound);
+MESH_PRIVATE MeshApiStatus mesh_tensor_probe_tt_distribution(
+    MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in, const MeshRequest *req,
+    MeshMetadata *out, MeshApiBound *bound);
 MESH_PRIVATE MeshApiStatus mesh_tensor_run_tt_distribution(MeshContext *ctx, const MeshBuiltinRoute *route,
                                                            const MeshValue *const *in, const MeshRequest *req,
                                                            MeshValue **out);
