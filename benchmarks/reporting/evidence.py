@@ -10,6 +10,14 @@ import subprocess
 import tempfile
 
 
+REGISTRATION_TIMING_PROFILES = {
+    "quick": (50_000, 4096),
+    "standard": (1_000_000, 131_072),
+    "precise": (5_000_000, 524_288),
+    "release": (10_000_000, 1_048_576),
+}
+
+
 def native_environment(**controls):
     """Only the current invocation may select fixtures, budgets or instrumentation."""
     env = {key: value for key, value in os.environ.items() if not key.startswith("MESH_BENCH_")}

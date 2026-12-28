@@ -31,10 +31,10 @@ benchmark-pin-build: $(PIN_PROGRAMS)
 	@echo static > "$(PIN_DIR)/mesh_pin_link.txt"
 PIN_FILES += $(PIN_DIR)/mesh_pin_link.txt
 benchmark-registrations: benchmark-pin-build
-	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --registrations $(BENCH_FILTERS) $(BENCH_FLAGS) $(BENCH_CAPS) $(if $(TIME_CAP_NS),--time-cap-ns "$(TIME_CAP_NS)")
+	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --registrations $(if $(TIMING_PROFILE),--timing-profile "$(TIMING_PROFILE)") $(BENCH_FILTERS) $(BENCH_FLAGS) $(BENCH_CAPS) $(if $(TIME_CAP_NS),--time-cap-ns "$(TIME_CAP_NS)")
 
 .PHONY: benchmark-registration-test benchmark-registration-regression
-benchmark-registration-test: benchmark-pin-build
+benchmark-registration-test: benchmark-pin-build benchmark-reliability-test
 	python3 tests/integration/registration_benchmark_test.py "$(PIN_DIR)"
 
 benchmark-registration-regression:
@@ -58,3 +58,25 @@ benchmark-audit: benchmark-pin-build $(BENCHMARK) $(REGISTRY_DUMP)
 	done
 	python3 benchmarks/registrations/work_contracts.py --evidence "$(AUDIT_DIR)" > "$(AUDIT_DIR)/contracts.tmp"
 	mv "$(AUDIT_DIR)/contracts.tmp" "$(AUDIT_DIR)/contracts.json"
+
+# Timing controls have no Mesh dependency and never enter the installed library.
+BR_CONTROL := $(PIN_DIR)/mesh_benchmark_controls
+BR_CONTROL_OBJ := $(OBJ_DIR)/benchmarks/registrations/control_workload.o
+PIN_FILES += $(BR_CONTROL) $(BR_CONTROL_OBJ) $(BR_CONTROL_OBJ:.o=.d)
+-include $(BR_CONTROL_OBJ:.o=.d)
+$(BR_CONTROL): $(BR_CONTROL_OBJ) $(OBJ_DIR)/benchmarks/harness/timing.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
+
+.PHONY: benchmark-controls benchmark-reliability-test benchmark-qualify
+benchmark-controls: $(BR_CONTROL)
+	python3 benchmarks/registrations/controls.py --binary "$<" --json "$(if $(JSON),$(JSON),$(BUILD_DIR)/controls.json)"
+
+benchmark-reliability-test: $(BR_CONTROL)
+	python3 tests/integration/benchmark_inference_test.py
+	python3 tests/integration/benchmark_isolation_test.py
+	python3 tests/integration/benchmark_qualification_test.py "$(BR_CONTROL)"
+
+benchmark-qualify: benchmark-pin-build $(BENCHMARK) $(BR_CONTROL)
+	@test -n "$(BASELINE)" && test -n "$(EVIDENCE)" || { echo "Set BASELINE to a mesh_benchmark path and EVIDENCE to a new directory"; exit 2; }
+	python3 benchmarks/registrations/qualification.py --baseline "$(BASELINE)" --candidate "$(BENCHMARK)" --build "$(CC) $(CFLAGS) $(FPFLAGS)" --output "$(EVIDENCE)" $(if $(PLAN),--plan "$(PLAN)") $(if $(OPERATION),--operation "$(OPERATION)")

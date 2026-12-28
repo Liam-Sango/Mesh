@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 from inventory.catalogue import registrations, require, unique_object
-from reporting.evidence import fingerprint, native_environment, provenance, publish
+from reporting.evidence import REGISTRATION_TIMING_PROFILES, fingerprint, native_environment, provenance, publish
 from .sources import check_sources
 from .contracts import catalogue, check_reference
 from .analysis import show, summary as analyze
@@ -144,13 +144,14 @@ def decode(stdout, source, pins, clock):
     return evidence
 
 
-def capture(directory, source, pins, limits, precise, temp, work_policy=None):
+def capture(directory, source, pins, limits, precise, temp, work_policy=None, timing_profile="quick"):
     executable = directory / ("mesh_pin_" + source + (".exe" if os.name == "nt" else ""))
     if not executable.is_file():
         raise ValueError(f"missing {executable}, build benchmark-pin-build or mesh_pin_benchmarks")
     sidecar = temp / (source + ".jsonl")
     env = native_environment(MESH_BENCH_PINS=",".join(pins), MESH_BENCH_SAMPLES=str(sidecar),
                              MESH_BENCH_PRECISE=str(int(precise)),
+                             MESH_BENCH_TIMING_PROFILE=timing_profile,
                              MESH_BENCH_WORK_CAP=str(limits["work"]), MESH_BENCH_BYTE_CAP=str(limits["bytes"]),
                              MESH_BENCH_OUTPUT_CAP=str(limits["output"]))
     env["MESH_BENCH_WORK_POLICY"] = work_policy or ""
@@ -160,6 +161,7 @@ def capture(directory, source, pins, limits, precise, temp, work_policy=None):
     require(fingerprint(executable) == digest, f"{source}: executable changed during capture")
     require(sidecar.is_file(), f"no timed implementation calls in {source}")
     clock = json.loads(sidecar.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    validate_clock(source, clock, timing_profile)
     info = dict(sha256=digest, clock=clock)
     if source in GRID_OWNERS:
         phases = [line.split(" ", 1)[1] for line in process.stdout.splitlines() if line.startswith("mesh_phases ")]
@@ -183,6 +185,7 @@ def run(args, destination):
     check_sources()
     selection = dict(owner=args.specialist, operation=args.operation)
     work_policy = getattr(args, "work_policy", None)
+    timing_profile = getattr(args, "timing_profile", None) or "quick"
     selected = select(**selection)
     directory = args.binary.resolve().parent
     limits = dict(work=args.work_cap or 1000000, bytes=args.byte_cap or 1048576,
@@ -193,7 +196,8 @@ def run(args, destination):
     binaries, records = {}, {pin: dict(registration=r, sources={}) for pin, r in selected.items()}
     with tempfile.TemporaryDirectory() as folder:
         for source, pins in programs(selected).items():
-            info, evidence = capture(directory, source, pins, limits, args.precise, Path(folder), work_policy)
+            info, evidence = capture(directory, source, pins, limits, args.precise, Path(folder),
+                                     work_policy=work_policy, timing_profile=timing_profile)
             binaries[source] = info
             for pin, receipt in evidence.items():
                 records[pin]["sources"][source] = receipt
@@ -202,7 +206,7 @@ def run(args, destination):
     identity["library"] = library
     identity["runner_sha256"] = identity.pop("binary_sha256")
     report = dict(schema=SCHEMA, selection=selection, work_model="mesh.work.v2" if work_policy else "mesh.work.v1",
-                  budget=limits, precise=args.precise, platform=platform.platform(),
+                  budget=limits, precise=args.precise, timing_profile=timing_profile, platform=platform.platform(),
                   provenance=identity, binaries=binaries, registrations=records)
     if work_policy:
         report["work_policy"] = work_policy
@@ -237,12 +241,16 @@ def validate_identity(report):
         require(identity[field] is None or type(identity[field]) is bool, f"invalid provenance field {field}")
 
 
-def validate_clock(source, clock):
+def validate_clock(source, clock, timing_profile=None):
+    require(isinstance(clock, dict) and
+            (clock.get("timing_profile") == timing_profile if timing_profile is not None
+             else "timing_profile" not in clock), f"{source}: incorrect clock timing profile")
+    target, batch_limit = REGISTRATION_TIMING_PROFILES[timing_profile or "quick"]
     require(clock.get("type") == "clock" and clock.get("clock") in ("CLOCK_MONOTONIC", "QueryPerformanceCounter", "clock")
-            and clock.get("precise") is True and clock.get("max_batch") == 4096
+            and clock.get("precise") is True and clock.get("max_batch") == batch_limit
             and all(unsigned(clock.get(k)) for k in ("resolution_ns", "read_overhead_ns", "target_batch_ns", "max_batch"))
             and clock["resolution_ns"] > 0
-            and clock["target_batch_ns"] == max(50000, 100 * max(clock["resolution_ns"], clock["read_overhead_ns"])),
+            and clock["target_batch_ns"] == max(target, 100 * max(clock["resolution_ns"], clock["read_overhead_ns"])),
             f"{source}: invalid clock information")
 
 
@@ -323,6 +331,15 @@ def validate_measurement(row, registration, limits, clock):
             f"{pin}: incorrect sample summary or calibration")
     require(re.fullmatch("[0-9a-f]{16}", row["shape"]) and
             re.fullmatch("[0-9a-f]{16}", row["attribute_shape"]), f"{pin}: invalid shape identity")
+    if "timing_profile" in clock or "payload" in row:
+        payload = row.get("payload")
+        require(isinstance(payload, dict) and payload.get("scheme") == "mesh.bench.payload.v1"
+                and isinstance(payload.get("inputs"), list)
+                and len(payload["inputs"]) == len(row["inputs"])
+                and all(isinstance(h, str) and re.fullmatch("[0-9a-f]{16}", h)
+                        for h in [payload.get("result"), *payload["inputs"]])
+                and (row["work_model"] != "mesh.work.v2" or
+                     payload["inputs"] == row.get("operand_exports")), f"{pin}: invalid payload fingerprints")
     for value in [*row["inputs"], row["result"]]:
         require(value["format"] and unsigned(value["domain"]) and value["domain"] < 9
                 and unsigned(value["guarantee"]) and value["guarantee"] < 3
@@ -331,8 +348,8 @@ def validate_measurement(row, registration, limits, clock):
     if row["work_model"] == "mesh.work.v2":
         # Older captures contain canonical exports only. Never compare those
         # digests with the typed traversal as if the encodings were identical.
-        require(("operand_fingerprint_scheme" not in row or
-                 row["operand_fingerprint_scheme"] == "mesh.bench.operand.v1") and
+        require((("payload" not in row and "operand_fingerprint_scheme" not in row) or
+                 row.get("operand_fingerprint_scheme") == "mesh.bench.operand.v1") and
                 isinstance(row["operand_exports"], list) and
                 len(row["operand_exports"]) == len(row["inputs"]) and
                 all(h is None or isinstance(h, str) and re.fullmatch("[0-9a-f]{16}", h)
@@ -359,8 +376,10 @@ def validate_measurement(row, registration, limits, clock):
     comparison = row["comparison"]
     counters = {"canonical", "dense_i64", "identity", "metadata_only", "numeric_vector", "unsigned_vector"}
     if "operand_fingerprint_scheme" in row:
-        require(row["work_model"] == "mesh.work.v2" and None not in row["operand_exports"]
-                and comparison.get("metadata_only") == 0, f"{pin}: incomplete typed replay")
+        require(row["work_model"] == "mesh.work.v2" and None not in row["operand_exports"],
+                f"{pin}: incomplete typed operands")
+    if "payload" in row or "operand_fingerprint_scheme" in row:
+        require(comparison.get("metadata_only") == 0, f"{pin}: incomplete typed replay")
         counters.add("native_payload")
     require(set(comparison) == counters and
             all(map(unsigned, comparison.values())) and sum(comparison.values()), f"{pin}: missing replay check")
@@ -398,7 +417,8 @@ def validate_measurement(row, registration, limits, clock):
         profiles["output_only"] = (maximum, maximum, limits["output"])
     else:
         require("output_only" not in row, f"{pin}: unexpected output trial")
-    if any("reserved_units" in row[k] for k in BASE_TRIALS) or any(k in row for k in profiles):
+    if ("payload" in row or any("reserved_units" in row[k] for k in BASE_TRIALS)
+            or any(k in row for k in profiles)):
         for key in BASE_TRIALS:
             require("reserved_units" in row[key], f"{pin}: incomplete accounting diagnostics")
         for key, caps in profiles.items():
@@ -522,6 +542,9 @@ def validate(report, generating=False):
             "missing library identity")
     require(report["schema"] == SCHEMA and report["work_model"] in ("mesh.work.v1", "mesh.work.v2") and report["precise"] is True,
             "incorrect report type or measurement policy")
+    timing_profile = report.get("timing_profile")
+    require("timing_profile" not in report or isinstance(timing_profile, str)
+            and timing_profile in REGISTRATION_TIMING_PROFILES, "invalid timing profile")
     v2 = report["work_model"] == "mesh.work.v2"
     require(report.get("work_policy") in (("guaranteed", "incremental") if v2 else (None,)),
             "incorrect work policy")
@@ -542,7 +565,7 @@ def validate(report, generating=False):
             "incomplete pin or binary coverage")
     for source, binary in report["binaries"].items():
         require(re.fullmatch("[0-9a-f]{64}", binary["sha256"]), f"{source}: invalid binary fingerprint")
-        validate_clock(source, binary["clock"])
+        validate_clock(source, binary["clock"], timing_profile)
         if source in GRID_OWNERS:
             phases = binary["phases"]
             require(set(phases) == {"imports", "reads", "routed"} and

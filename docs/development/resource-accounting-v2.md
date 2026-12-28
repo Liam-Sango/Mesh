@@ -431,3 +431,12 @@ Approval requires complete case reconciliation, no unresolved correctness, accou
 5. Run the complete gates, publish measured limitations for review and require a separate decision before any default change.
 
 Changing the default remains a separate decision.
+
+## Performance evidence for future changes
+
+The alternating comparisons above describe historical builds. For current
+changes use the guarded qualification procedure in the checkout’s
+`benchmarks/registrations/regression.md`. Keep v1, guaranteed and incremental
+results separate. Confirm identity of the typed inputs and results before
+interpreting timing, and review deterministic resource transitions individually.
+Historical timings cannot supply the missing host controls retrospectively.

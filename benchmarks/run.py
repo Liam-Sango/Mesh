@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 from reporting.grid import REDUCTION_JOBS, catalogue_entries, parse, samples
-from reporting.evidence import measurements, native_environment, provenance, publish
+from reporting.evidence import REGISTRATION_TIMING_PROFILES, measurements, native_environment, provenance, publish
 
 
 def summary(results, selection=None):
@@ -116,6 +116,8 @@ def main():
     parser.add_argument("--specialist", type=str.upper, metavar="ID")
     parser.add_argument("--operation", help="exact pin or operation in a measured pipeline")
     parser.add_argument("--precise", action="store_true", help="calibrate batches before measuring")
+    parser.add_argument("--timing-profile", choices=REGISTRATION_TIMING_PROFILES,
+                        help="registration batch target (default: quick)")
     parser.add_argument("--work-cap", type=int)
     parser.add_argument("--byte-cap", type=int)
     parser.add_argument("--json", type=Path, metavar="FILE")
@@ -126,6 +128,8 @@ def main():
     args = parser.parse_args()
     if args.work_policy and args.mode != "registrations":
         parser.error("--work-policy requires --registrations")
+    if args.timing_profile and args.mode != "registrations":
+        parser.error("--timing-profile requires --registrations")
     if args.mode == "registrations":
         from registrations.report import run
         if args.specialist == "CORE":

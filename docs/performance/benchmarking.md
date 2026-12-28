@@ -99,3 +99,12 @@ Use `--scaling` to collect calibrated samples over the ordinary full grid or
 at least two independent pairs. Supply `MESH_BENCH_BUILD` with compiler and
 flags, and optionally set `MESH_BENCH_REVISION` and `MESH_BENCH_DIRTY` (0 or 1)
 for the binary under test. The runner records its own checkout separately.
+
+## Qualify prepared calls across builds
+
+Use the source checkout’s `benchmarks/registrations/regression.md` for
+the Linux qualification plan. The `benchmark-qualify` target pairs builds,
+checks host conditions and reports simultaneous intervals for the median
+slowdown across selected fixtures. Its diagnostic plan cannot establish
+preservation. Keep the raw reports, rejection logs, native controls and
+resource reviews with the final decision.

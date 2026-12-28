@@ -14,13 +14,15 @@ if __package__ in (None, ""):
 from compare import CLOCK_FIELDS, ENVIRONMENT_FIELDS, FLOOR_MULTIPLE, MAD_MULTIPLE
 from compare import finite_number, observation_ratio, summarize
 from inventory.catalogue import read_json, require
+from registrations.decisions import accounting_gaps, accounting_review, read_reviews
 from registrations.report import BASE_TRIALS, TOTAL_PROFILES, unsigned, validate
 from reporting.contracts import digest
 from reporting.evidence import publish
 
 
 SHAPE_FIELDS = ("pin", "operation", "variant", "shape", "attribute_shape", "attribute_count", "work_model")
-TRACKED_FIELDS = ("baseline_live_bytes", "comparison", *BASE_TRIALS, "work_only", "output_only", *TOTAL_PROFILES)
+TRACKED_FIELDS = ("baseline_live_bytes", "comparison", "capacity_witness", *BASE_TRIALS,
+                  "work_only", "output_only", *TOTAL_PROFILES)
 
 
 def value_shape(value):
@@ -64,6 +66,8 @@ def read_report(path, *, compare_widths=False):
             for row in data["observations"]:
                 key = (pin, source, row["shape"])
                 fixture = {field: row[field] for field in SHAPE_FIELDS}
+                if "payload" in row and not compare_widths:
+                    fixture["payload"] = row["payload"]
                 if "operand_exports" in row:
                     fixture["operand_exports"] = row["operand_exports"]
                     fixture["operand_fingerprint_scheme"] = row.get("operand_fingerprint_scheme")
@@ -123,8 +127,8 @@ def build_identity(capture):
     return binary_identity(capture), {field: provenance[field] for field in fields}
 
 
-def check_pairs(baseline, candidate):
-    require(len(baseline) == len(candidate) and len(baseline) >= 2,
+def check_pairs(baseline, candidate, *, minimum=2):
+    require(len(baseline) == len(candidate) and len(baseline) >= minimum,
             "provide equal baseline and candidate lists, with at least two independent captures per list")
     first = baseline[0]
     native = first["report"]
@@ -152,6 +156,8 @@ def check_pairs(baseline, candidate):
                               for key, timing in sorted(capture["samples"].items()) if key[-1] == method])
                 require(raw not in vectors, f"{path}: repeated sample vectors for {method}")
                 vectors.add(raw)
+            require(report.get("timing_profile", "quick") == native.get("timing_profile", "quick"),
+                    "differing timing profiles")
             require(report.get("work_policy") == native.get("work_policy"), "differing work policies")
             for field in ("schema", "selection", "budget", "work_model", "platform", "precise"):
                 require(report[field] == native[field], f"{path}: differing registration benchmark {field}")
@@ -242,7 +248,7 @@ def compare(baseline, candidate, slowdown_percent=15):
                 mad_multiple=MAD_MULTIPLE, pairs=[dict(baseline=identity(old), candidate=identity(new))
                                                  for old, new in pairs],
                 metrics=metrics, mesh_metric_counts=dict(mesh), reference_metric_counts=dict(refs),
-                resource_changes=resource_changes(pairs))
+                accounting_gaps=accounting_gaps(baseline, candidate), resource_changes=resource_changes(pairs))
 
 
 def main():
@@ -251,12 +257,15 @@ def main():
     parser.add_argument("--candidate", nargs="+", type=Path, required=True)
     parser.add_argument("--accounting-review", action="store_true",
                         help="require four or more alternating pairs and the 15 percent threshold")
+    parser.add_argument("--reviews", type=Path, help="reviewed deterministic transitions for accounting review")
     parser.add_argument("--compare-widths", action="store_true",
                         help="track changes to input and result coefficient widths as resource differences")
     parser.add_argument("--min-slowdown-percent", type=float, default=15)
     parser.add_argument("--json", type=Path, default=Path("registration-comparison.json"), metavar="FILE")
     args = parser.parse_args()
     try:
+        require(not args.reviews or args.accounting_review, "--reviews requires --accounting-review")
+        require(not args.reviews or args.reviews.resolve() != args.json.resolve(), "cannot overwrite reviews")
         paths = [path.resolve() for path in args.baseline + args.candidate]
         require(len(paths) == len(set(paths)), "each baseline and candidate path must identify a different capture")
         require(args.json.resolve() not in paths, "the JSON output path overlaps a source report")
@@ -272,16 +281,14 @@ def main():
             require_alternating(captures[:split], captures[split:])
         report = compare(captures[:split], captures[split:], args.min_slowdown_percent)
         if args.accounting_review:
-            report["accounting_review"] = True
-            if report["status"] == "passed" and any(
-                    metric["status"] != "within_threshold" for metric in report["metrics"] if not metric["reference"]):
-                report["status"] = "inconclusive"
+            accounting_review(report, read_reviews(args.reviews))
+            print("Paired confidence decisions", report["inference_counts"])
         publish(args.json, report)
     except (ArithmeticError, AttributeError, IndexError, KeyError, OSError, TypeError, ValueError) as error:
         parser.error(str(error))
     summarize(report)
     print(f"Saved {args.json}")
-    return {"passed": 0, "regression": 1, "inconclusive": 2}[report["status"]]
+    return {"passed": 0, "regression": 1, "inconclusive": 2, "review_required": 2}[report["status"]]
 
 
 if __name__ == "__main__":

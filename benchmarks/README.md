@@ -60,6 +60,7 @@ An audit on a busy machine checks correctness and coverage only.
 | Where do the measured costs change order? | `benchmark-scaling` | Qualified timing curves and adjacent observed switches |
 | Does compiling and retaining intermediates help? | `benchmark-workflows` or `benchmark-reuse` | Complete multi-specialist jobs and amortization |
 | Are the validated outputs still useful at scale? | `benchmark-numerical`, `benchmark-stress` | Enclosures, exact checks and refusals |
+| Did prepared calls stay within the slowdown margin? | [`benchmark-qualify`](registrations/regression.md) | Guarded paired measurements across all three accounting modes |
 | Has a change regressed? | `benchmark-regression BASELINE="a1.json a2.json" CANDIDATE="b1.json b2.json"` | Paired comparisons and measurement limits |
 
 Use `JSON=path` or `--json path` for a durable report. Choose a distinct

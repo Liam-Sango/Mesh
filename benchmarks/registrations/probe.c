@@ -481,26 +481,22 @@ static void compare_value(const Fixture *fixture, const MeshValue *expected, con
             ++comparison->dense;
         return;
     }
-    if (fixture->ledger) {
-        uint64_t a, b;
-        /* Compare the same payload with the already checked v2 bounds.
-         * Operand fingerprints continue to include their original metadata. */
-        MeshValue reference = *expected;
-        if (expected == fixture->expected)
-            reference.meta = *fixture->replay_meta;
-        if (!fingerprint_value(&reference, &a) || !fingerprint_value(actual, &b)) {
-            fprintf(stderr, "missing result payload traversal for %s\n", expected->meta.info.format_id);
-            fail(fixture, "verification result payload");
-        }
-        if (a != b)
-            fail(fixture, "verification native payload");
-        ++comparison->native_payload;
-    } else {
-        ++comparison->metadata;
+    uint64_t a, b;
+    /* Compare the same payload with the already checked v2 bounds.
+     * Operand fingerprints continue to include their original metadata. */
+    MeshValue reference = *expected;
+    if (fixture->ledger && expected == fixture->expected)
+        reference.meta = *fixture->replay_meta;
+    if (!fingerprint_value(&reference, &a) || !fingerprint_value(actual, &b)) {
+        fprintf(stderr, "missing result payload traversal for %s\n", expected->meta.info.format_id);
+        fail(fixture, "verification result payload");
     }
+    if (a != b)
+        fail(fixture, "verification native payload");
+    ++comparison->native_payload;
 }
 
-static Comparison verify_repetition(const Fixture *fixture)
+static Comparison verify_repetition(const Fixture *fixture, uint64_t *output_digest)
 {
     Allocations allocations;
     reset(fixture, unlimited, &allocations);
@@ -510,6 +506,12 @@ static Comparison verify_repetition(const Fixture *fixture)
 
     Comparison comparison = {0};
     compare_value(fixture, fixture->expected, result, &comparison);
+    /* Fingerprint the actual replay output outside timed batches. A matching
+     * shape alone cannot distinguish two different numerical results. */
+    if (!fingerprint_value(result, output_digest)) {
+        fprintf(stderr, "missing replay payload traversal for %s\n", result->meta.info.format_id);
+        fail(fixture, "verification output fingerprint");
+    }
     mesh_value_release(result);
     check_cleanup(fixture, &allocations);
     return comparison;
@@ -1039,9 +1041,8 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
         fixture.policy_work = !strcmp(work_policy, "guaranteed") ? MESH_WORK_GUARANTEED : MESH_WORK_INCREMENTAL;
         fixture.ledger = &ledger;
     }
-    if (fixture.ledger)
-        for (size_t i = 0; i < fixture.arity; ++i)
-            fixture.operand_fingerprints[i] = operand_fingerprint(&fixture, fixture.inputs[i]);
+    for (size_t i = 0; i < fixture.arity; ++i)
+        fixture.operand_fingerprints[i] = operand_fingerprint(&fixture, fixture.inputs[i]);
 #ifdef MESH_BENCH_RECOUNT
     if (fixture.ledger) {
         recount_fixture(&fixture, variant, shape);
@@ -1077,7 +1078,8 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
                 success.work.requested, success.work.remaining, success.usage.charged_work);
         fail(&fixture, "unlimited replay");
     }
-    const Comparison comparison = verify_repetition(&fixture);
+    uint64_t output_digest;
+    const Comparison comparison = verify_repetition(&fixture, &output_digest);
 
     const size_t live = fixture.execution.usage.live_bytes;
     const size_t extra = cap_setting(&fixture, "MESH_BENCH_BYTE_CAP", 64 * 1024);
@@ -1147,12 +1149,16 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     const uint64_t throughput_four = measure_throughput ? batch(&fixture, 4) : 0;
     const uint64_t throughput_sixteen = measure_throughput ? batch(&fixture, 16) : 0;
 
-    if (fixture.ledger)
-        check_operands(&fixture);
+    check_operands(&fixture);
     fputs("mesh_pin {\"pin\":", stdout);
     print_string(pin);
     if (fixture.ledger)
         print_operands(&fixture);
+    printf(",\"payload\":{\"scheme\":\"mesh.bench.payload.v1\",\"result\":\"%016" PRIx64
+           "\",\"inputs\":[", output_digest);
+    for (size_t i = 0; i < fixture.arity; ++i)
+        printf("%s\"%016" PRIx64 "\"", i ? "," : "", fixture.operand_fingerprints[i]);
+    fputs("]}", stdout);
     *ctx->execution = fixture.execution;
     *ctx = fixture.original;
     fputs(",\"operation\":", stdout);
@@ -1192,8 +1198,7 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
            "\"numeric_vector\":%zu,\"unsigned_vector\":%zu,\"identity\":%zu,\"metadata_only\":%zu",
            live, comparison.canonical, comparison.dense, comparison.numeric_vector, comparison.unsigned_vector,
            comparison.identity, comparison.metadata);
-    if (fixture.ledger)
-        printf(",\"native_payload\":%zu", comparison.native_payload);
+    printf(",\"native_payload\":%zu", comparison.native_payload);
     putchar('}');
     printf(",\"memory_trial\":{\"executed\":%s,\"duration_ns\":%" PRIu64 ",\"limit\":%zu}",
            admitted == MESH_OK ? "true" : "false", duration, extra);

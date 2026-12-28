@@ -26,12 +26,24 @@ DIRECTORY = Path(sys.argv.pop(1)).resolve()
 RUN = [sys.executable, str(BENCH / "run.py"), "--registrations", "--binary", str(DIRECTORY / "mesh_benchmark")]
 
 
+def legacy_capture(report):
+    report.pop("timing_profile")
+    for binary in report["binaries"].values():
+        binary["clock"].pop("timing_profile")
+    for record in report["registrations"].values():
+        for source in record["sources"].values():
+            for row in source["observations"]:
+                row.pop("payload")
+                if row["work_model"] == "mesh.work.v1":
+                    row["comparison"]["metadata_only"] += row["comparison"].pop("native_payload")
+
+
 class RecountTests(unittest.TestCase):
     def test_native_run_does_not_inherit_fixture_controls(self):
         from reporting.evidence import native_environment
         leaked = dict(MESH_BENCH_CASE_PIN="stale", MESH_BENCH_SWEEP_WORK="1",
                       MESH_BENCH_WORK_POLICY="incremental", MESH_BENCH_BYTE_CAP="4",
-                      MESH_BENCH_SAMPLES="old.jsonl", PATH="toolchain")
+                      MESH_BENCH_SAMPLES="old.jsonl", MESH_BENCH_TIMING_PROFILE="release", PATH="toolchain")
         with patch.dict("os.environ", leaked, clear=True):
             self.assertEqual(native_environment(MESH_BENCH_WORK_POLICY="guaranteed"),
                              dict(PATH="toolchain", MESH_BENCH_WORK_POLICY="guaranteed"))
@@ -338,8 +350,15 @@ class RegistrationTests(unittest.TestCase):
                 if reason == "operand_scheme_changed":
                     self.assertEqual(row.pop("operand_fingerprint_scheme"), "mesh.bench.operand.v1")
                     row["comparison"]["metadata_only"] += row["comparison"].pop("native_payload")
+                    row.pop("capacity_witness")
+                    with self.assertRaisesRegex(ValueError, "invalid operand export evidence"):
+                        validate(changed)
+                    legacy_capture(changed)
                 elif reason == "operand_exports_changed":
                     row["operand_exports"][0] = "0123456789abcdef"
+                    with self.assertRaisesRegex(ValueError, "invalid payload fingerprints"):
+                        validate(changed)
+                    row["payload"]["inputs"][0] = row["operand_exports"][0]
                 else:
                     for trial in row.values():
                         if isinstance(trial, dict) and "debit_fingerprint" in trial:
@@ -443,6 +462,9 @@ class RegistrationTests(unittest.TestCase):
                         del row[key]
                     for key in ("success", "fixed", "work_admission", "work_refusal", "byte_admission", "byte_refusal"):
                         del row[key]["reserved_units"], row[key]["inner_units"]
+        with self.assertRaisesRegex(ValueError, "incomplete accounting"):
+            validate(legacy)
+        legacy_capture(legacy)
         old = audit(legacy)
         self.assertEqual(old["overview"]["work_attribution"]["missing"], old["fixtures"])
         self.assertEqual(old["overview"]["measured_work_only"], {"unobserved": old["fixtures"]})
@@ -476,7 +498,16 @@ class RegistrationTests(unittest.TestCase):
                 path = Path(self.folder.name) / f"{owner}.json"
                 subprocess.run([*RUN, "--specialist", owner, "--byte-cap", str(1 << 20),
                                 "--json", path], check=True)
-                result = audit(json.loads(path.read_bytes()))
+                report = json.loads(path.read_bytes())
+                result = audit(report)
+                comparisons = [row["comparison"] for record in report["registrations"].values()
+                               for source in record["sources"].values() for row in source["observations"]]
+                self.assertTrue(all(c["metadata_only"] == 0 for c in comparisons))
+                if owner == "S18":
+                    self.assertTrue(any(c["native_payload"] for c in comparisons))
+                    comparisons[0]["metadata_only"] = 1
+                    with self.assertRaisesRegex(ValueError, "incomplete typed replay"):
+                        validate(report)
                 for pin in pins:
                     cases = [r for r in result["rows"] if r["pin"] == pin]
                     self.assertEqual(sum(r["kind"] == "grid" for r in cases), 3)
@@ -706,6 +737,39 @@ class RegistrationTests(unittest.TestCase):
             ref["iterations"] = iterations
             with self.subTest(iterations=iterations), self.assertRaisesRegex(ValueError, "invalid sample vector"):
                 validate(report)
+
+    def test_registration_timing_profiles(self):
+        pin = "S08.add.sparse.v1"
+        path = Path(self.folder.name) / "timing-profile.json"
+        for profile, target, limit in (("quick", 50_000, 4096), ("standard", 1_000_000, 131_072),
+                                       ("precise", 5_000_000, 524_288), ("release", 10_000_000, 1_048_576)):
+            with self.subTest(profile=profile):
+                if profile == "quick":
+                    report = copy.deepcopy(self.report)
+                else:
+                    subprocess.run([*RUN, "--operation", pin, "--timing-profile", profile, "--json", path],
+                                   check=True)
+                    report = json.loads(path.read_bytes())
+                self.assertEqual(report["timing_profile"], profile)
+                for data in report["binaries"].values():
+                    clock = data["clock"]
+                    self.assertEqual(clock["timing_profile"], profile)
+                    self.assertEqual(clock["target_batch_ns"],
+                                     max(target, 100 * max(clock["resolution_ns"], clock["read_overhead_ns"])))
+                    self.assertEqual(clock["max_batch"], limit)
+                validate(report)
+                report["binaries"]["counts"]["clock"]["timing_profile"] = "mismatch"
+                with self.assertRaisesRegex(ValueError, "incorrect clock timing profile"):
+                    validate(report)
+
+        legacy = copy.deepcopy(self.report)
+        legacy_capture(legacy)
+        validate(legacy)
+
+        result = subprocess.run([sys.executable, str(BENCH / "run.py"), "--timing-profile", "standard"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--timing-profile requires --registrations", result.stderr)
 
     def test_paired_decisions(self):
         # Inject deterministic samples after decoding to avoid testing host jitter.

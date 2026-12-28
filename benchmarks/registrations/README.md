@@ -55,8 +55,9 @@ describes the fixture's correctness checks. Its check count is unrelated
 to the number of timed samples. The original result goes to the independent
 oracle. An additional untimed replay checks the output as far as its
 representation permits. Read `comparison` for the actual verification scope.
-The v1 probe permits metadata-only replay for opaque results. The typed
-v2 probe rejects that fallback. Verification takes place outside timed batches.
+Current v1 and v2 probes verify typed outputs and record operand and result
+fingerprints outside timed batches. Older v1 files may record metadata-only
+replay. See the [qualification procedure](regression.md) for evidence rules.
 
 A `mesh.registration-benchmark.v2` report includes the following fields.
 

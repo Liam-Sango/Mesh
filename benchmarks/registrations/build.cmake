@@ -37,10 +37,20 @@ foreach(source IN LISTS pin_sources)
     add_dependencies(mesh_pin_benchmarks ${target})
 endforeach()
 
+add_executable(mesh_benchmark_controls EXCLUDE_FROM_ALL
+    "${pin_dir}/control_workload.c" benchmarks/harness/timing.c)
+target_compile_features(mesh_benchmark_controls PRIVATE c_std_11)
+add_custom_target(mesh_reliability_checks
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_inference_test.py"
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_isolation_test.py"
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/benchmark_qualification_test.py"
+            "$<TARGET_FILE:mesh_benchmark_controls>"
+    DEPENDS mesh_benchmark_controls VERBATIM)
+
 add_custom_target(mesh_pin_checks
     COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/registration_benchmark_test.py"
             "$<TARGET_FILE_DIR:mesh_pin_corpus>"
-    DEPENDS mesh_pin_benchmarks VERBATIM)
+    DEPENDS mesh_pin_benchmarks mesh_reliability_checks VERBATIM)
 
 # A shared build can change without relinking any fixture executable.
 file(GENERATE OUTPUT "$<TARGET_FILE_DIR:mesh_pin_corpus>/mesh_pin_link.txt"

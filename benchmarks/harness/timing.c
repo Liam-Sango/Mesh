@@ -14,9 +14,20 @@ enum { CLOCK_PROBES = 256, MAX_BATCH = 4096, TARGET_BATCH_NS = 50000 };
 
 static FILE *sample_file;
 static const char *specialist;
-static size_t row;
+static size_t row, max_batch;
 static bool initialized, precise;
 static uint64_t origin, target_batch_ns;
+
+static const struct {
+    const char *name;
+    uint64_t target_ns;
+    size_t max_batch;
+} timing_profiles[] = {
+    {"quick", TARGET_BATCH_NS, MAX_BATCH},
+    {"standard", 1000000, 131072},
+    {"precise", 5000000, 524288},
+    {"release", 10000000, 1048576},
+};
 
 static void fail(const char *message)
 {
@@ -83,8 +94,19 @@ static void initialize(void)
     initialized = true;
     origin = bench_time_ns();
     target_batch_ns = TARGET_BATCH_NS;
+    max_batch = MAX_BATCH;
     const char *mode = getenv("MESH_BENCH_PRECISE");
     precise = mode && strcmp(mode, "1") == 0;
+    const char *profile = getenv("MESH_BENCH_TIMING_PROFILE");
+    if (profile) {
+        size_t index = 0;
+        const size_t count = sizeof timing_profiles / sizeof *timing_profiles;
+        while (index < count && strcmp(profile, timing_profiles[index].name) != 0)
+            ++index;
+        if (index == count) fail("invalid MESH_BENCH_TIMING_PROFILE");
+        target_batch_ns = timing_profiles[index].target_ns;
+        max_batch = timing_profiles[index].max_batch;
+    }
     const char *path = getenv("MESH_BENCH_SAMPLES");
     if (!precise && (!path || !*path)) return;
 
@@ -107,8 +129,10 @@ static void initialize(void)
         if (!sample_file) fail("could not open MESH_BENCH_SAMPLES");
         fprintf(sample_file, "{\"type\":\"clock\",\"clock\":\"%s\",\"resolution_ns\":%" PRIu64
                 ",\"read_overhead_ns\":%" PRIu64 ",\"target_batch_ns\":%" PRIu64
-                ",\"max_batch\":%d,\"precise\":%s}\n", clock_name, resolution,
-                overhead, target_batch_ns, MAX_BATCH, precise ? "true" : "false");
+                ",\"max_batch\":%zu,\"precise\":%s", clock_name, resolution,
+                overhead, target_batch_ns, max_batch, precise ? "true" : "false");
+        if (profile) fprintf(sample_file, ",\"timing_profile\":\"%s\"", profile);
+        fputs("}\n", sample_file);
     }
 }
 
@@ -127,7 +151,8 @@ bool bench_timing_precise(void)
 size_t bench_timing_batch(size_t iterations, uint64_t elapsed_ns)
 {
     initialize();
-    return elapsed_ns < target_batch_ns && iterations < MAX_BATCH ? iterations * 2 : iterations;
+    if (elapsed_ns >= target_batch_ns || iterations >= max_batch) return iterations;
+    return iterations <= max_batch / 2 ? iterations * 2 : max_batch;
 }
 
 size_t bench_timing_phase_batch(size_t iterations, uint64_t elapsed_ns, uint64_t phase_ns)
