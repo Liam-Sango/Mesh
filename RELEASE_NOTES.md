@@ -1,7 +1,7 @@
 # Mesh 1.0.0 (private prerelease)
 
 Mesh is an embeddable C11 library for computation with structured mathematical
-inputs. The default context exposes 50 specialists, including the seven
+inputs. The default context exposes 100 specialists, including the seven
 original families. Applications call these through the C API.
 
 The default build produces a static library. CMake also supports a shared
@@ -22,13 +22,79 @@ that width. If the format has no width validator, the planner returns
 apply the width constraint to a supported final sample or aggregate.
 Enclosed extension operations reject either enabled tolerance, even inside a graph.
 
+## Factor inference
+
+S51–S55 add [checked trees, reusable messages and bounded traceback](docs/guides/combining-specialists.md#reuse-a-checked-factor-model).
+Supply a decomposition with the descriptors in `mesh/formats/inference.h`.
+The new descriptors use axis position lists. Existing S33 descriptors retain
+their 63-axis mask limit, including when imported through the new bridge.
+The caller chooses the decomposition and any cutset.
+
+## Compiled constraints and decision diagrams
+
+[S56–S60](docs/mathematics/compiled.md) support weighted circuits, frontier
+compilation, set families, exact sampling and numeric decision diagrams.
+Use `mesh/formats/circuit.h` and `mesh/formats/diagrams.h` for inputs.
+The new `mesh_sampler_draw` callback interface draws from a prepared sampler.
+On exhaustion, replay the consumed prefix and extend it with fresh fair bits.
+Discarding incomplete draws can bias the distribution.
+
+## Symmetry and moments
+
+[S61, S62, S63, S65 and S91](docs/mathematics/symmetry.md) add histogram
+aggregation, checked Markov quotients, permutation-group orbit counts,
+finite-population observations and affine moment transfer. A quotient can
+feed S37. The population constructor can supply the entire raw basis for
+S91, including correlations. These use the existing import and call APIs.
+Specialist IDs follow the paper and can have gaps. Enumerate the registry
+with `mesh_registry_specialist_id` instead of deriving IDs from the count.
+
+## Exact linear systems
+
+[S64, S66, S67, S71 and S72](docs/mathematics/exact-systems.md) add verified
+block operators, symbolic fill, reusable sparse and dense factors and Schur
+condensation. The new input descriptors use the existing C API. A compiled
+plan retains its Schur matrix by identity. Supply compatible loads to reuse it.
+
+## Verified solves and network observations
+
+[S68–S70, S74 and S75](docs/mathematics/verified-systems.md) add sparse
+scaled QR, bounded CG and restarted GMRES, independent proposal verification
+and grounded-network queries. For iterative solves, inspect the last report
+entry to decide whether the certified error meets your tolerance.
+
+## Polynomial transforms and dyadic fields
+
+[S76–S80](docs/mathematics/transforms.md) use existing numeric vectors for
+multipoint evaluation and interpolation, truncated series, signed integer
+convolution, multivariate jets and Haar analysis. S41 retains its existing
+single-prime contract. The signed convolution route refuses inputs beyond
+its certified reconstruction range. Haar loss is a squared norm.
+
+## Spectral solves and reduced models
+
+[S73, S81–S83 and S85](docs/mathematics/reduction.md) add reusable
+rational eigensystems for Sylvester solves, tensor-train rounding with an
+exact squared loss check, hierarchical matrix arithmetic, projection
+certificates and reduced trajectories with defect bounds. The new handles
+are constructed through registered operations on existing inputs. Tensor
+rounding is opt-in and leaves S18's exact operations unchanged.
+
+## Optimization and convex support
+
+[S86, S88–S90 and S99](docs/mathematics/optimization.md) add exact rational
+Hessian-vector products, convex quadratic optimality checks, bounded linear
+programming, separable proximal solutions with subgradients and composable
+support observations. The support operations check direction compatibility
+and reuse the bounded solver for half-space inputs with finite bounds.
+
 ## Changes for embedding
 
 - The library is the only installed runtime target. The former demo executable
   has been removed. Runnable C examples live under `examples/`.
 - Make places its archive at `build/make/lib/libmesh.a` by default. Consumers
   using the installed package can continue linking `Mesh::mesh`.
-- All 50 specialists have named C implementations under `src/specialists/`.
+- Each specialist has a named C implementation under `src/specialists/`.
   Public includes remain under `mesh/`. Private declarations live under `include/internal/` and are excluded from installation.
 
 ## Reading the revised contracts
@@ -50,6 +116,9 @@ or host-dependent layouts. Shared libraries use ABI major version 1.
 
 ## Boundary and resource changes
 
+- The planner uses indexes for built-in routes. Short conversion paths fit
+  inside a plan node. Longer paths allocate shared storage as needed.
+  Recheck tight work and live-byte ceilings when changing library versions.
 - S15 can export the last representable flat coordinate of a factored array.
   S16 accepts a consecutive group ending at the largest 64-bit axis ID.
   A range that extends past that ID remains invalid.

@@ -50,6 +50,11 @@ affect compatibility. Keep values in the same context. If a changed input or
 registration returns `MESH_STALE_PLAN`, compile again with representative
 values. Retain the graph if recompilation is likely.
 
+For `inference.input@1`, `inference.tree@1`, `inference.messages@1` and `linear.schur@1`,
+keep the original input handle for each run. The plan retains a reference
+to that exact value. A fresh import with identical dimensions or even
+identical data is a different handle and requires recompilation.
+
 ## Inspect a plan
 
 After compilation, the following fragment writes the explanation to a

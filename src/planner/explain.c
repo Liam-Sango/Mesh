@@ -23,7 +23,7 @@ static MeshApiStatus mesh_plan_explain_impl(MeshContext *c, const MeshPlan *p, M
             dense |= node->route->dense;
             for (size_t j = 0; j < node->ninputs; ++j)
                 for (size_t k = 0; k < node->conversions[j].count; ++k)
-                    dense |= node->conversions[j].steps[k]->dense;
+                    dense |= mesh_plan_step(&node->conversions[j], k)->dense;
             const size_t count = mesh_plan_conversion_steps(node);
             routed |= count != 0;
             if (!mesh_api_add_size(steps, count, &steps))
@@ -110,7 +110,7 @@ static MeshApiStatus mesh_plan_explain_impl(MeshContext *c, const MeshPlan *p, M
             const Conversion *conversion = &node->conversions[j];
             for (size_t k = 0; k < conversion->count; ++k) {
                 n = snprintf(buf + pos, size - pos, "node=%zu operand=%zu step=%zu conversion=%s\n", i, j, k,
-                             conversion->steps[k]->implementation_id);
+                             mesh_plan_step(conversion, k)->implementation_id);
                 if (n < 0 || (size_t)n >= size - pos) {
                     mesh_api_free(c, buf, size);
                     return MESH_INTERNAL;

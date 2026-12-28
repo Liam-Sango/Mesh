@@ -123,6 +123,16 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME inventory_boundary COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/inventory_test.py")
         add_test(NAME release_snapshot COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/release_snapshot_test.py")
         set_tests_properties(source_layout inventory_boundary release_snapshot PROPERTIES LABELS reference)
+        # The developer dump reads private module declarations independently
+        # of the generated indexes. They are hidden in shared builds.
+        if(NOT BUILD_SHARED_LIBS)
+            add_executable(mesh_route_dump tools/mesh_route_dump.c)
+            target_include_directories(mesh_route_dump PRIVATE "${PROJECT_SOURCE_DIR}/include/internal")
+            target_link_libraries(mesh_route_dump PRIVATE Mesh::mesh)
+            add_test(NAME route_index COMMAND "${Python3_EXECUTABLE}"
+                "${PROJECT_SOURCE_DIR}/tools/mesh_route_index.py" "$<TARGET_FILE:mesh_route_dump>" --check)
+            set_tests_properties(route_index PROPERTIES LABELS "reference;integration")
+        endif()
         # Check the declarations against the actual file delivered to consumers.
         set(abi_check "${PROJECT_SOURCE_DIR}/tools/check_abi.py")
         set(abi_options)

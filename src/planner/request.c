@@ -1,6 +1,7 @@
 /* Deep-copy request identifiers and variable-length attributes. On failure release only
  * initialized members, using the context that allocated them. */
 #include "planner/plan.h"
+#include "core/execution.h"
 #include <string.h>
 
 /* Public identifier strings are limited so validation itself stays bounded. */
@@ -9,16 +10,23 @@ MeshApiStatus mesh_plan_text_length(MeshContext *c, const char *s, size_t *lengt
 {
     if (!s)
         return MESH_INVALID;
-    for (size_t i = 0; i <= MESH_API_MAX_TEXT; ++i) {
-        MeshApiStatus status = mesh_api_charge(c, 1);
-        if (status != MESH_OK)
-            return status;
-        if (!s[i]) {
-            *length = i;
-            return MESH_OK;
-        }
-    }
-    return MESH_INVALID;
+    /* Admit a prefix before reading it, then debit exactly the bytes
+     * inspected, including the terminator. No callbacks or other charges
+     * intervene. A short budget still stops before the next byte. */
+    const MeshExecution *exec = c->execution;
+    const size_t available = exec->work_reserved ? exec->reserved_work
+                                                 : exec->limits.work - exec->usage.work;
+    const size_t limit = available > MESH_API_MAX_TEXT ? MESH_API_MAX_TEXT + 1u : available;
+    size_t n = 0;
+    while (n < limit && s[n])
+        ++n;
+    MeshApiStatus status = mesh_api_charge(c, n < limit ? n + 1 : n);
+    if (status != MESH_OK)
+        return status;
+    if (n == limit)
+        return limit > MESH_API_MAX_TEXT ? MESH_INVALID : MESH_BUDGET;
+    *length = n;
+    return MESH_OK;
 }
 
 char *mesh_plan_copy_string(MeshContext *c, const char *s, MeshApiStatus *status)
@@ -156,7 +164,9 @@ void mesh_plan_free_nodes(MeshContext *c, Node *n, size_t count)
 {
     if (!n)
         return;
-    for (size_t i = 0; i < count; i++)
+    for (size_t i = 0; i < count; i++) {
+        mesh_plan_release_paths(c, &n[i]);
         mesh_plan_free_request(c, &n[i].req);
+    }
     mesh_api_free(c, n, count * sizeof *n);
 }

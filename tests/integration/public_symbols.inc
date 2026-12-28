@@ -20,21 +20,32 @@
 #include <mesh/families/non_linear.h>
 #include <mesh/families/probabilistics.h>
 #include <mesh/formats/arithmetic.h>
+#include <mesh/formats/blocks.h>
 #include <mesh/formats/bounds.h>
+#include <mesh/formats/circuit.h>
 #include <mesh/formats/dag.h>
+#include <mesh/formats/diagrams.h>
 #include <mesh/formats/discrete.h>
 #include <mesh/formats/expression.h>
 #include <mesh/formats/grid.h>
+#include <mesh/formats/inference.h>
+#include <mesh/formats/inverse.h>
+#include <mesh/formats/laplacian.h>
 #include <mesh/formats/legacy.h>
+#include <mesh/formats/lumping.h>
 #include <mesh/formats/matrix.h>
+#include <mesh/formats/moments.h>
 #include <mesh/formats/polynomial.h>
 #include <mesh/formats/process.h>
+#include <mesh/formats/qr.h>
+#include <mesh/formats/schur.h>
 #include <mesh/formats/separated.h>
 #include <mesh/formats/simulation.h>
 #include <mesh/formats/structured_discrete.h>
 #include <mesh/formats/structured_fields.h>
 #include <mesh/formats/structured_numeric.h>
 #include <mesh/formats/symbolic.h>
+#include <mesh/formats/symmetry.h>
 #include <mesh/formats/tensor.h>
 #include <mesh/formats/vector.h>
 #include <mesh/mesh.h>
@@ -176,6 +187,7 @@ static bool check_public_symbols()
     if (!linked(&mesh_registry_describe)) return false;
     if (!linked(&mesh_registry_specialist_count)) return false;
     if (!linked(&mesh_registry_specialist_id)) return false;
+    if (!linked(&mesh_sampler_draw)) return false;
     if (!linked(&mesh_scope_alloc)) return false;
     if (!linked(&mesh_scope_charge)) return false;
     if (!linked(&mesh_scope_free)) return false;

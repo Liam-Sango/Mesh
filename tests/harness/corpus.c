@@ -202,6 +202,35 @@ static int64_t enumerate_dag(const unsigned weights[][4], const bool *sinks, siz
 
 #include "../fixtures/structured_field_routes.inc"
 
+#include "../fixtures/inference.inc"
+#include "../fixtures/compiled.inc"
+#include "../fixtures/symmetry.inc"
+#include "../fixtures/exact.inc"
+#include "../fixtures/verified.inc"
+#include "../fixtures/transforms.inc"
+#include "../fixtures/jet.inc"
+#include "../fixtures/haar.inc"
+#include "../fixtures/sylvester.inc"
+#include "../fixtures/rounding.inc"
+#include "../fixtures/hmatrix.inc"
+#include "../fixtures/projection.inc"
+#include "../fixtures/reduced.inc"
+#include "../fixtures/hvp.inc"
+#include "../fixtures/quadratic.inc"
+#include "../fixtures/lp.inc"
+#include "../fixtures/proximal.inc"
+#include "../fixtures/support.inc"
+#include "../fixtures/parse.inc"
+#include "../fixtures/tree.inc"
+#include "../fixtures/subset.inc"
+#include "../fixtures/matroid.inc"
+#include "../fixtures/monte.inc"
+#include "../fixtures/chebyshev.inc"
+#include "../fixtures/implicit.inc"
+#include "../fixtures/quadrature.inc"
+#include "../fixtures/contraction.inc"
+#include "../fixtures/taylor.inc"
+
 typedef void (*Fixture)(MeshContext *);
 typedef struct {
     const char *id, *pin;

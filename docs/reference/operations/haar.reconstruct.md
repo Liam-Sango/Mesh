@@ -1,0 +1,21 @@
+# haar.reconstruct
+
+[Operations](index.md) · [Attribute types](../../guides/calling-operations.md) · [Precision](../../guides/precision.md)
+
+Pass operands in the order shown. Availability and nominal outputs come from the build registry. Tables show [tested examples](../../guides/extracting-results.md#read-an-operation-table), not every supported input. Inspect the actual result with `mesh_value_describe`.
+
+## S80.haar.reconstruct.v1
+
+[S80](../../specialists/S80.md) · registry default exact · available
+
+Reconstruct all samples from the current coefficients.
+
+**Inputs in order**  `field.haar@1`
+
+**Nominal output**  `vector.number@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| Q | `vector.number@1` | Q | exact |

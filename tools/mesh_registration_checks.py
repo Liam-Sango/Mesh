@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 import re
 
-from mesh_registry_docs import BRIDGE_CONTRACTS, REFERENCE_CASES, ROUTE_CONTRACTS, catalogue_entries
+from mesh_inventory import CAPABILITIES, PRIMARY_INPUTS, catalogue_entries
+from mesh_registry_docs import BRIDGE_CONTRACTS, REFERENCE_CASES, ROUTE_CONTRACTS
 from mesh_request_schemas import registry_schemas
 
 
@@ -75,6 +76,9 @@ MULTIDOMAIN_REPLAYS = {
 # Same-result modes must exercise their actual inputs. The Walsh bridge also
 # requires its control operand after the spectrum, in a different domain.
 OPERAND_DOMAIN_REPLAYS = {
+    "S57.frontier.compile.v1": {((domain,), RATIONAL) for domain in (BOOLEAN, RATIONAL)},
+    **{f"S60.add.{name}.v1": {((domain,) * arity, domain) for domain in (INTEGER, RATIONAL)}
+       for name, arity in (("add", 2), ("multiply", 2), ("evaluate", 1), ("sum", 1), ("weighted_sum", 2))},
     "S18.tt.expectation.v1": {((domain, domain), RATIONAL) for domain in (NATURAL, INTEGER, RATIONAL)},
     "S24.walsh.pullback.v1": {((domain, GF2), domain) for domain in (INTEGER, RATIONAL, INTERVAL)},
     "S30.recurrence.advance.v1": {((MODULAR,), NATURAL), ((GF2,), GF2)},
@@ -82,6 +86,12 @@ OPERAND_DOMAIN_REPLAYS = {
     "S35.numeric_dag.reachability.v1": {((domain,), BOOLEAN) for domain in (BOOLEAN, NATURAL, RATIONAL, MINPLUS)},
     "S38.pgf.moments12.v1": {((domain,), INTEGER) for domain in (RATIONAL, INTERVAL)},
     "S39.stats.moments12.v1": {((domain,), INTEGER) for domain in (INTEGER, RATIONAL, INTERVAL)},
+    **{pin: {((domain,), domain) for domain in (BOOLEAN, NATURAL, RATIONAL, MINPLUS)}
+       for pin in ("S51.inference.validate.v1", "S52.inference.prepare.v1",
+                   "S52.inference.total.v1", "S52.inference.marginal.v1", "S53.inference.condition.v1")},
+    "S51.inference.bag.v1": {((domain,), NATURAL) for domain in (BOOLEAN, NATURAL, RATIONAL, MINPLUS)},
+    "S53.inference.witness.v1": {((domain,), NATURAL) for domain in (BOOLEAN, MINPLUS)},
+    "S55.inference.topk.v1": {((MINPLUS,), NATURAL)},
     "S43.box.empty.v1": {((domain,), BOOLEAN) for domain in (RATIONAL, INTERVAL)},
 }
 # Public constructors and typed selector alternatives outside the specialist examples.
@@ -98,6 +108,7 @@ function.dense_constant_certified@1
 function.dense_product_certified@1
 geometry.affine3_instances@1
 graph.dag@1
+inference.input@1/from-factor-graph
 linear.csc@1
 linear.dense_diagonal_certified@1
 map.modular_affine@1
@@ -113,7 +124,120 @@ sequence.linear_recurrence@1/modular-input
 stats.weighted_summary@1/numeric-input
 system.woodbury@1/enclosed-input
 vector.u64@1
-""".split())
+""".split()) | frozenset(selector for case in REFERENCE_CASES.values()
+                         for _, selector in case.get("related_inputs", ()))
+
+
+def check_binding(entry, route, parser):
+    """Check compiled pins and guarantees independently of generated examples."""
+    ident, pin = entry["id"], route["pin"]
+    if not pin.endswith(".v1") or (pin.startswith("S") and not pin.startswith(ident + ".")):
+        parser.error(f"incorrect pin ownership or version for {ident}: {pin}")
+    if ident in CAPABILITIES:
+        if not pin.startswith(ident + ".") or route["guarantee"] != entry["guarantee"]:
+            parser.error(f"incorrect specialist pin or guarantee for {ident}: {pin}")
+        if route["operation"] not in {op["request"] for op in entry["operations"]}:
+            parser.error(f"undeclared specialist observation {route['operation']} for {ident}")
+        # Observations on a prepared handle consume the preparation result,
+        # not the input accepted by that family's constructor.
+        expected_input = {
+            "chebyshev.evaluate": "vector.number@1,vector.number@1",
+            "implicit.directional": "vector.number@1,vector.number@1,vector.number@1",
+            "quadrature.integrate": "vector.number@1,vector.number@1",
+            "contraction.enclose": "vector.number@1,vector.number@1",
+            "contraction.point": "vector.number@1,vector.number@1",
+            "taylor.advance": "vector.number@1,vector.number@1",
+            "parse.count": "vector.number@1,vector.number@1",
+            "parse.inside": "vector.number@1,vector.number@1",
+            "parse.feasible": "vector.number@1,vector.number@1",
+            "parse.minimum": "vector.number@1,vector.number@1",
+            "parse.traceback": "vector.number@1,vector.number@1",
+            "parse.gradient": "vector.number@1,vector.number@1",
+            "tree.weight": "vector.number@1,vector.number@1",
+            "tree.best": "vector.number@1,vector.number@1",
+            "tree.witness": "vector.number@1,vector.number@1",
+            "subset.zeta": "vector.number@1",
+            "subset.mobius": "vector.number@1",
+            "matroid.graphic_independent": "vector.number@1,vector.number@1",
+            "matroid.graphic_basis": "vector.number@1,vector.number@1",
+            "matroid.linear_independent": "vector.number@1,vector.number@1",
+            "matroid.linear_basis": "vector.number@1,vector.number@1",
+            "monte.estimate": "vector.number@1,vector.number@1",
+            "calculus.hvp": "expression.dag@1,vector.number@1,vector.number@1",
+            "quadratic.optimality": "vector.number@1,vector.number@1",
+            "lp.maximize": "vector.number@1,vector.number@1",
+            "lp.value": "vector.number@1,vector.number@1",
+            "proximal.solve": "vector.number@1,vector.number@1",
+            "support.vertices": "vector.number@1,vector.number@1",
+            "support.bounded": "vector.number@1,vector.number@1",
+            "support.sum": "convex.support@1,convex.support@1",
+            "support.hull": "convex.support@1,convex.support@1",
+            "support.pullback": "vector.number@1,vector.number@1",
+            "support.affine": "convex.support@1,vector.number@1,vector.number@1",
+            "support.value": "convex.support@1",
+            "sylvester.prepare": "vector.number@1",
+            "sylvester.solve": "linear.spectrum@1,linear.spectrum@1,vector.number@1",
+            "rounding.compress": "function.tt@1,scalar.rational@1",
+            "rounding.train": "tensor.rounding@1",
+            "rounding.error": "tensor.rounding@1",
+            "hmatrix.dense": "vector.number@1",
+            "hmatrix.factor": "vector.number@1,vector.number@1",
+            "hmatrix.hstack": "linear.hmatrix@1,linear.hmatrix@1",
+            "hmatrix.vstack": "linear.hmatrix@1,linear.hmatrix@1",
+            "hmatrix.add": "linear.hmatrix@1,linear.hmatrix@1",
+            "hmatrix.multiply": "linear.hmatrix@1,linear.hmatrix@1",
+            "hmatrix.matvec": "linear.hmatrix@1,vector.number@1",
+            "projection.residual": "vector.number@1,vector.number@1",
+            "projection.apply": "vector.number@1,vector.number@1",
+            "reduced.build": "linear.csr@1,linear.csr@1,linear.csr@1",
+            "reduced.state": "linear.reduced@1,vector.number@1,vector.number@1",
+            "reduced.lift": "linear.reduced@1,vector.number@1,vector.number@1",
+            "reduced.error": "linear.reduced@1,vector.number@1,vector.number@1",
+            "polynomial.tree_evaluate": "polynomial.tree@1,vector.number@1",
+            "polynomial.tree_interpolate": "polynomial.tree@1,vector.number@1",
+            "series.add": "vector.number@1,vector.number@1",
+            "series.multiply": "vector.number@1,vector.number@1",
+            "signal.convolve_integer": "vector.number@1,vector.number@1",
+            "signal.convolve_p2013265921": "vector.number@1,vector.number@1",
+            "signal.convolve_p1811939329": "vector.number@1,vector.number@1",
+            "jet.add": "algebra.jet@1,algebra.jet@1",
+            "jet.multiply": "algebra.jet@1,algebra.jet@1",
+            "jet.reciprocal": "algebra.jet@1",
+            "jet.compose": "algebra.jet@1,algebra.jet@1",
+            "jet.derivative": "algebra.jet@1",
+            "haar.reconstruct": "field.haar@1",
+            "haar.point": "field.haar@1",
+            "haar.threshold": "field.haar@1",
+            "haar.error": "field.haar@1",
+            "linear.qr_factor": "linear.csr@1,linear.qr_schedule@1",
+            "linear.qr_apply": "linear.qr@1,vector.number@1",
+            "linear.qr_transpose": "linear.qr@1,vector.number@1",
+            "linear.qr_solve": "linear.qr@1,vector.number@1",
+            "linear.qr_norms": "linear.qr@1",
+            "linear.cg": "linear.csr@1,vector.number@1",
+            "linear.gmres": "linear.inverse@1,vector.number@1",
+            "linear.certify_inverse": "linear.inverse@1,vector.number@1,vector.number@1",
+            "network.potential": "linear.laplacian@1,vector.number@1",
+            "network.energy": "linear.laplacian@1,vector.number@1",
+            "moments.apply": "moments.raw@1,moments.transfer@1",
+            "inference.bag": "inference.tree@1",
+            "inference.total": "inference.messages@1",
+            "inference.marginal": "inference.messages@1",
+        }.get(route["operation"], PRIMARY_INPUTS[ident])
+        if route["operation"] == "linear.describe_pattern":
+            expected_input = "linear.pattern@1"
+        elif route["operation"] == "linear.ldlt":
+            expected_input = "linear.csr@1,linear.pattern@1"
+        elif route["operation"] in {"linear.solve", "linear.block_apply", "linear.condense", "linear.schur_solve"}:
+            factor = "linear.ldlt@1" if ident == "S67" else expected_input
+            expected_input = f"{factor},vector.number@1"
+        elif route["operation"] == "circuit.sample":
+            expected_input = "circuit.sampler@1"
+        elif ident in {"S58", "S60"} and route["operation"] in {
+                "set.union", "set.intersection", "function.add", "function.multiply", "function.weighted_sum"}:
+            expected_input = f"{expected_input},{expected_input}"
+        if route["inputs"] != expected_input:
+            parser.error(f"{pin} requires {expected_input}, got {route['inputs']}")
 
 
 def read_registry(path, parser):
@@ -123,7 +247,7 @@ def read_registry(path, parser):
     required = {(specialist, op["request"]): op["contract"]
                 for specialist, entry in catalogue.items() for op in entry["operations"]}
     contracts = {**BRIDGE_CONTRACTS, **required}
-    groups = set()
+    groups = []
     registered_operations = set()
     registry = {}
     group = None
@@ -134,7 +258,7 @@ def read_registry(path, parser):
             group = line[3:]
             if group in groups:
                 parser.error(f"duplicate registry group {group}")
-            groups.add(group)
+            groups.append(group)
             continue
         row = REGISTRY_ROW.fullmatch(line)
         if not row or row["specialist"] != group:
@@ -142,6 +266,8 @@ def read_registry(path, parser):
         pin = row["pin"]
         if pin in registry:
             parser.error(f"duplicate implementation {pin}")
+        if group in catalogue:
+            check_binding(catalogue[group], row, parser)
         if row["status"] == "unavailable":
             if row["guarantee"] != "enclosed" or row["reason"] != "fp-environment":
                 parser.error(f"invalid environment-unavailability declaration for {pin}")
@@ -157,10 +283,19 @@ def read_registry(path, parser):
             parser.error(f"missing or mismatched catalogue contract for {pin}")
         registered_operations.add(operation)
         registry[pin] = row
-    expected_groups = set(catalogue) | {"core"}
+    expected_groups = [*catalogue, "core"]
     if groups != expected_groups:
-        parser.error(f"missing registry groups {sorted(expected_groups - groups)}; "
-                     f"unexpected groups {sorted(groups - expected_groups)}")
+        parser.error(f"expected registry groups in order {expected_groups}, got {groups}")
+    for ident, case in REFERENCE_CASES.items():
+        route = registry.get(case["pin"])
+        if (not route or route["specialist"] != ident or route["operation"] != case["operation"]):
+            parser.error(f"missing or mismatched reference pin for {ident}")
+        if ident in CAPABILITIES:
+            selectors = [selector for _, _, selector in case["operands"]]
+            operands = selectors + (["linear.pattern@1"] if case.get("prepare_pattern") else [])
+            if (set(selectors) != set(catalogue[ident]["inputs"])
+                    or ordered_inputs(route["inputs"]) != tuple(operands)):
+                parser.error(f"incorrect reference inputs for {ident}")
     missing = set(required) - registered_operations
     if missing:
         parser.error(f"missing catalogue operations {sorted(missing)}")
@@ -268,6 +403,8 @@ def check_route_replays(rows, registry, parser):
         route = registry[pin]
         if row["operation"] != route["operation"]:
             parser.error(f"{pin} replayed {row['operation']}, expected {route['operation']}")
+        if route["specialist"] in CAPABILITIES and row["guarantee"] != "0":
+            parser.error(f"{pin} replayed without the declared exact guarantee")
         arity = len(ordered_inputs(route["inputs"]))
         inputs = ordered_inputs(row["inputs"])
         if len(inputs) != arity:

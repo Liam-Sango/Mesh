@@ -34,8 +34,28 @@ typedef enum {
     MESH_KIND_DESIGN_LOW_RANK, MESH_KIND_RIDGE_MODEL,
     MESH_KIND_PIECEWISE, MESH_KIND_AFFINE3, MESH_KIND_AFFINE3_INSTANCES, MESH_KIND_FIELD_CP_TT,
     MESH_KIND_EXPRESSION, MESH_KIND_GRID_STENCIL, MESH_KIND_SEPARABLE_FIELD, MESH_KIND_FILTER_KERNEL,
+    MESH_KIND_INFERENCE_INPUT, MESH_KIND_DECOMPOSITION, MESH_KIND_MESSAGES,
+    MESH_KIND_CIRCUIT, MESH_KIND_FRONTIER, MESH_KIND_ZDD, MESH_KIND_SAMPLER, MESH_KIND_ADD,
+    MESH_KIND_HISTOGRAM, MESH_KIND_LUMPING, MESH_KIND_ACTION,
+    MESH_KIND_POPULATION, MESH_KIND_MOMENTS, MESH_KIND_TRANSFER,
+    MESH_KIND_BLOCKS, MESH_KIND_PATTERN, MESH_KIND_LDLT, MESH_KIND_BAREISS, MESH_KIND_SCHUR,
+    MESH_KIND_QR_SCHEDULE, MESH_KIND_QR, MESH_KIND_INVERSE, MESH_KIND_LAPLACIAN,
+    MESH_KIND_PRODUCT_TREE, MESH_KIND_JET, MESH_KIND_HAAR,
+    MESH_KIND_SYLVESTER, MESH_KIND_ROUNDING, MESH_KIND_HMATRIX, MESH_KIND_REDUCED,
+    MESH_KIND_SUPPORT,
     MESH_KIND_LIMIT,
 } MeshKind;
+
+static inline bool mesh_inference_kind(MeshKind kind)
+{
+    return kind == MESH_KIND_INFERENCE_INPUT || kind == MESH_KIND_DECOMPOSITION ||
+           kind == MESH_KIND_MESSAGES;
+}
+
+static inline bool mesh_source_bound_kind(MeshKind kind)
+{
+    return mesh_inference_kind(kind) || kind == MESH_KIND_SCHUR;
+}
 
 /* Interpret layout slots only after checking the kind. For the formats sharing
  * slot zero in signature_spaces(), it counts stored axis groups. Usually each
@@ -68,7 +88,16 @@ typedef struct {
     bool unit_mass; /* Certified exact nonnegative weights of total mass one. */
     bool normalized_enclosure; /* Contains a family of verified normalizations, not an independent coefficient box of unit mass. */
     bool integer_entries; /* Exact entries with unit denominators. */
-    size_t layout[4];
+    union {
+        size_t layout[4];
+        /* The plan retains the owner of the variable-length partition. */
+        struct {
+            size_t boundary, blocks, dimension;
+            const size_t *sizes;
+        } schur;
+        /* Borrowed from an immutable inference input retained by the value or plan. */
+        const struct MeshInferenceModel *inference;
+    };
     MeshValueInfo info;
     MeshAxisGroup axis;
     uint64_t axis_count_high;
@@ -77,7 +106,8 @@ typedef struct {
     size_t retained_bytes;
     /* Sum of rational entry widths for factor graphs, the lifted width of a
      * CP with a certified single non-unit coefficient per term, or the
-     * common-denominator width bound for rational symbolic coefficients. */
+     * common-denominator width bound for rational symbolic coefficients.
+     * Expression DAGs use this for the S86 directional adjoint width multiplier. */
     size_t factor_table_bits_upper;
 } MeshMetadata;
 

@@ -33,6 +33,9 @@ typedef struct {
 typedef enum { EVALUATE, FORWARD, GRADIENT, VJP } ExprMode;
 
 /* Private interface between the module dispatcher and its kernels. */
+MESH_PRIVATE MeshApiStatus mesh_expression_primal(MeshContext *, MeshDomain, const ExprNode *,
+                                                  const MeshNum *, const MeshNum *, MeshNum *);
+MESH_PRIVATE MeshApiStatus mesh_expression_labelled(const MeshValue *, const Expression *, const MeshNum **);
 MESH_PRIVATE bool mesh_expression_is_binary(MeshExpressionOp op);
 MESH_PRIVATE bool mesh_expression_has_child(MeshExpressionOp op);
 MESH_PRIVATE MeshApiStatus mesh_expression_slopes(MeshContext *ctx, MeshDomain d, const ExprNode *node,

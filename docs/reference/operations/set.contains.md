@@ -19,3 +19,19 @@ coordinate membership
 | Operand domains in order | Observed format | Result domain | Guarantee |
 | --- | --- | --- | --- |
 | BOOL | `scalar.bool@1` | BOOL | exact |
+
+## S58.zdd.contains.v1
+
+[S58](../../specialists/S58.md) · registry default exact · available
+
+Test membership of one subset given by its characteristic vector.
+
+**Inputs in order**  `set.zdd@1`
+
+**Nominal output**  `scalar.bool@1`
+
+**Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact |

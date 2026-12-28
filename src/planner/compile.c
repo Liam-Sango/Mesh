@@ -39,7 +39,10 @@ static void free_plan(MeshPlan *plan)
     mesh_api_free(ctx, plan->outputs, plan->noutputs * sizeof *plan->outputs);
     if (plan->signatures) {
         for (size_t i = 0; i < plan->slots; ++i) {
-            mesh_api_free(ctx, plan->signatures[i].axes, plan->signatures[i].bytes);
+            if (mesh_source_bound_kind(plan->signatures[i].metadata.kind))
+                mesh_value_release(plan->signatures[i].source);
+            else
+                mesh_api_free(ctx, plan->signatures[i].axes, plan->signatures[i].bytes);
         }
         mesh_api_free(ctx, plan->signatures, plan->slots * sizeof *plan->signatures);
     }
@@ -52,14 +55,17 @@ static MeshApiStatus compile_single_state(MeshPlan *plan, const MeshValue *const
 {
     MeshContext *ctx = plan->ctx;
     size_t live = 0;
+    /* An output can alias an input declared after the operation. Account
+     * for its tolerance checks before reserving a complete direct route. */
     for (size_t i = 0; i < plan->count; ++i) {
         Node *node = &plan->nodes[i];
-        if (!node->used)
-            continue;
-        if (node->input) {
+        if (node->used && node->input)
             node->meta = inputs[node->slot]->meta;
+    }
+    for (size_t i = 0; i < plan->count; ++i) {
+        Node *node = &plan->nodes[i];
+        if (!node->used || node->input)
             continue;
-        }
         Node *consumer = fuse ? mesh_plan_single_consumer(plan, (MeshNodeId)i) : NULL;
         if (consumer) {
             const MeshApiStatus status =
@@ -74,7 +80,7 @@ static MeshApiStatus compile_single_state(MeshPlan *plan, const MeshValue *const
             policy.result_format = NULL;
         const char *why;
         const MeshApiStatus status =
-            mesh_plan_select_route(ctx, node, plan->nodes, &policy, pin, &plan->candidates, &why, NULL, NULL);
+            mesh_plan_select_route(plan, node, plan->nodes, &policy, pin, &why, NULL, NULL);
         if (status != MESH_OK)
             return mesh_api_fail(ctx, status, (MeshNodeId)i, node->req.operation_id, NULL, why);
         size_t peak;
@@ -174,8 +180,19 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     const bool use_fusion =
         allow_fusion && !pin && !pol.disable_fusion && pol.precision != MESH_PRECISION_IEEE64;
     size_t operations = 0;
-    for (size_t i = 0; i < p->count; ++i)
-        operations += p->nodes[i].used && !p->nodes[i].input;
+    for (size_t i = 0; i < p->count; ++i) {
+        const Node *node = &p->nodes[i];
+        if (!node->used || node->input)
+            continue;
+        ++operations;
+        /* Keep first-order expression plans reusable across different Hessian bounds. */
+        if (node->ninputs == 3 && !strcmp(node->req.operation_id, "calculus.hvp")) {
+            const Node *source = &p->nodes[node->inputs[0]];
+            if (source->input && source->slot < p->slots)
+                p->signatures[source->slot].metadata.factor_table_bits_upper =
+                    inputs[source->slot]->meta.factor_table_bits_upper;
+        }
+    }
     size_t width = c->config.budget.max_plan_states;
     if (width > c->config.budget.max_plan_candidates)
         width = c->config.budget.max_plan_candidates;

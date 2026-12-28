@@ -24,7 +24,7 @@ static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValu
         const Conversion *conversion = &node->conversions[j];
         MeshApiBound path = {0};
         for (size_t k = 0; k < conversion->count; ++k) {
-            const MeshBuiltinRoute *step = conversion->steps[k];
+            const MeshBuiltinRoute *step = mesh_plan_step(conversion, k);
             const MeshRequest request = {.operation_id = step->operation_id};
             const MeshValue *input[] = {args[j]};
             const MeshMetadata *input_meta[] = {&args[j]->meta};

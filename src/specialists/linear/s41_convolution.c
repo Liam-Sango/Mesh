@@ -5,6 +5,7 @@
 /* Length L uses O(L log L) operations and O(L) storage. Convolution uses direct products for nm ≤
  * 64 and otherwise pads for three transforms. */
 
+#include "core/ntt.h"
 #include "specialists/linear/structured_numeric_module.h"
 
 enum { MESH_CONVOLUTION_LENGTH = 0 };
@@ -25,79 +26,9 @@ static MeshApiStatus field_meta(size_t n, MeshMetadata *meta)
     return MESH_OK;
 }
 
-static uint32_t power(uint32_t x, uint32_t n)
-{
-    uint64_t a = x, z = 1;
-    while (n) {
-        if (n & 1)
-            z = z * a % PRIME;
-        a = a * a % PRIME;
-        n >>= 1;
-    }
-    return (uint32_t)z;
-}
-
 static void transform(uint32_t *a, size_t n, bool inverse)
 {
-    for (size_t i = 1, j = 0; i < n; ++i) {
-        size_t bit = n >> 1;
-        while (j & bit) {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j ^= bit;
-        if (i < j) {
-            uint32_t t = a[i];
-            a[i] = a[j];
-            a[j] = t;
-        }
-    }
-    for (size_t len = 2; len <= n; len <<= 1) {
-        const size_t half = len / 2;
-        uint32_t root = power(3, (PRIME - 1) / (uint32_t)len);
-        if (inverse)
-            root = power(root, PRIME - 2);
-        for (size_t i = 0; i < n; i += len) {
-            uint32_t *lower = a + i, *upper = lower + half;
-            uint64_t w = 1;
-            for (size_t j = 0; j < half; ++j) {
-                uint32_t u = lower[j], v = (uint32_t)(w * upper[j] % PRIME);
-                uint32_t sum = u + v;
-                lower[j] = sum >= PRIME ? sum - PRIME : sum;
-                upper[j] = u >= v ? u - v : u + PRIME - v;
-                w = w * root % PRIME;
-            }
-        }
-    }
-    if (inverse) {
-        uint32_t inv = power((uint32_t)n, PRIME - 2);
-        for (size_t i = 0; i < n; ++i)
-            a[i] = (uint32_t)((uint64_t)a[i] * inv % PRIME);
-    }
-}
-
-static bool field_add_work(size_t count, size_t step, size_t *total)
-{
-    size_t work;
-    return mesh_api_mul_size(count, step, &work) && mesh_api_add_size(*total, work, total);
-}
-
-static bool transform_work(size_t n, size_t stages, bool inverse, size_t *work)
-{
-    size_t butterflies;
-    const size_t powers = inverse ? 2 * stages + 1 : stages;
-    /* There are n/2 butterflies per stage. Allow 24 units per butterfly
-     * for four indexed operands, two multiply/remainder pairs, both
-     * reductions and loop control. There are fewer than n block starts
-     * (16 units each) and fewer than n bit-reversal carries (8 each):
-     * their count is bounded by the sum of floor((n-1)/2^k), k >= 1.
-     * The n-1 outer permutation visits allow 24 units each, with swaps.
-     * A power uses at most 32 exponent steps of 16 units plus 16 for
-     * its setup and terminal visit. Inverse roots and scaling are extra. */
-    *work = 64;
-    return mesh_api_mul_size(n / 2, stages, &butterflies) && field_add_work(butterflies, 24, work) &&
-           field_add_work(n, inverse ? 60 : 48, work) && field_add_work(stages, 32, work) &&
-           field_add_work(powers, 32 * 16 + 16, work);
+    mesh_ntt_transform(a, n, inverse, PRIME, 3);
 }
 
 static bool field_direct_convolution(size_t n, size_t m)
@@ -120,7 +51,7 @@ MeshApiStatus mesh_structured_numeric_field_import(MeshContext *ctx, const char 
     if (s != MESH_OK)
         return s;
     size_t work = 2; /* The final loop test also visits the stop branch. */
-    if (!field_add_work(in->length, 6, &work) || !mesh_api_add_size(work, meta.info.stored_bytes, &work))
+    if (!mesh_ntt_add_work(in->length, 6, &work) || !mesh_api_add_size(work, meta.info.stored_bytes, &work))
         return MESH_BUDGET;
     s = mesh_api_charge(ctx, work);
     if (s != MESH_OK)
@@ -182,20 +113,20 @@ MeshApiStatus mesh_structured_numeric_field_probe(const MeshBuiltinRoute *route,
         return MESH_BUDGET;
     if (!convolution) {
         size_t transform_units;
-        if (!transform_work(length, stages, inverse && inverse->as.boolean, &transform_units) ||
+        if (!mesh_ntt_work(length, stages, inverse && inverse->as.boolean, &transform_units) ||
             !mesh_api_add_size(work, transform_units, &work) || !mesh_api_add_size(work, bytes, &work))
             return MESH_BUDGET;
     } else if (result && field_direct_convolution(n, m)) {
         /* Three indexed reads, one write, a modular multiply/add and loop
          * control per pair, with separate outer visits and stop tests. */
-        if (!field_add_work(n * m, 24, &work) || !field_add_work(n + 1, 16, &work))
+        if (!mesh_ntt_add_work(n * m, 24, &work) || !mesh_ntt_add_work(n + 1, 16, &work))
             return MESH_BUDGET;
     } else if (result) {
         size_t forward, reverse;
-        if (!transform_work(length, stages, false, &forward) ||
-            !transform_work(length, stages, true, &reverse) || !field_add_work(forward, 2, &work) ||
+        if (!mesh_ntt_work(length, stages, false, &forward) ||
+            !mesh_ntt_work(length, stages, true, &reverse) || !mesh_ntt_add_work(forward, 2, &work) ||
             !mesh_api_add_size(work, reverse, &work) ||
-            !field_add_work(length, 12, &work) || /* Pointwise modular products. */
+            !mesh_ntt_add_work(length, 12, &work) || /* Pointwise modular products. */
             !mesh_api_mul_size(length, 2 * sizeof(uint32_t), &scratch) ||
             !mesh_api_add_size(work, scratch, &work) || /* Padding zeroes. */
             !mesh_api_add_size(work, in[0]->info.stored_bytes, &work) ||

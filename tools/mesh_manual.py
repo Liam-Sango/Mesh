@@ -113,13 +113,22 @@ def registry_pages(entries, registry, schemas, cases, reference_sections):
                if s.startswith(('### ', '[Mathematical')) else s for s in ref]
         ref[0] = '## Inputs for the example'
         ref.insert(1, '\nSee [all typed import selectors](../reference/formats/imports.md) for alternative descriptors and stored formats.')
-        page = [f'# {item["title"]} · {ident}', '', '[Specialists](index.md) · [Representation guide](../guides/choosing-representations.md) · [Status codes](../reference/errors.md)', '',
-                '## When to use it', '', item['task'] + '. ' + item['tradeoff'], '',
-                entry['semantics'], '', '**Domains**  ' + entry['coefficient_domains'], '',
-                '## Costs and limits', '', entry['resource_bound'], '', entry['guard'], '',
-                'These bounds describe the mathematical representation or kernel. Measure import, planning and decoding separately. [Interpreting costs](../concepts/computational-complexity.md)', '',
-                '## Operations', '', 'Open a request for its attributes and precise contract. Inputs are ordered. Each result pairs a format with its guarantee. Tested examples cover selected encodings and attributes. Check `mesh_value_describe` before decoding. [How to read results](../guides/extracting-results.md#read-an-operation-table)', '',
-                *table(['Request', 'Inputs', 'Registry default', 'Tested results', 'Implementation'])]
+        page = [f'# {item["title"]} · {ident}', '', '[Specialists](index.md) · [Representation guide](../guides/choosing-representations.md) · [Status codes](../reference/errors.md)', '']
+        if 'role' in entry:
+            roles = {'V': 'Verification', 'K': 'Kernel', 'C': 'Composition'}
+            role = ' and '.join(roles[key] for key in entry['role'].split(','))
+            provided = ', '.join(f'`{name}`' for name in entry['capabilities'])
+            required = ', '.join(f'`{name}`' for name in entry['dependencies']) or 'none'
+            page += [f'**{role}** · {entry["guarantee"]} guarantee', '',
+                     f'**Catalogue capabilities**  {provided}. **Required expansion capabilities**  {required}.',
+                     '', 'These dependencies describe the library build. See the C example for import selectors and the operation table for '
+                     'the input handles the caller supplies.', '']
+        page += ['## When to use it', '', item['task'] + '. ' + item['tradeoff'], '',
+                 entry['semantics'], '', '**Domains**  ' + entry['coefficient_domains'], '',
+                 '## Costs and limits', '', entry['resource_bound'], '', entry['guard'], '',
+                 'These bounds describe the mathematical representation or kernel. Measure import, planning and decoding separately. [Interpreting costs](../concepts/computational-complexity.md)', '',
+                 '## Operations', '', 'Open a request for its attributes and precise contract. Inputs are ordered. Each result pairs a format with its guarantee. Tested examples cover selected encodings and attributes. Check `mesh_value_describe` before decoding. [How to read results](../guides/extracting-results.md#read-an-operation-table)', '',
+                 *table(['Request', 'Inputs', 'Registry default', 'Tested results', 'Implementation'])]
         following = set()
         for line in registry[ident]:
             _, pin, op, inputs, _, out, precision, *_ = line.split()
@@ -240,6 +249,10 @@ def import_index(cases):
              f'The registration suite exercises {len(typed)} selectors. Use the literal selector in the first column with `mesh_value_import`. Pass a pointer to one descriptor and its exact `sizeof`. Follow the type link for the declaration. Different selectors can produce the same stored format.', '',
              'The certified dense imports check the supplied structure against explicit entries. Include that scan when measuring setup. The enclosed Markov and Woodbury selectors take exact rational descriptions even though the resulting computation uses enclosures.', '',
              'For integer CP use the explicit `function.cp@1/i64-input` selector. Tropical `MeshCpInput` requires `MESH_DOMAIN_MINPLUS`. The plain field selector recognizes the vector descriptor by size only when the two C layouts have distinct sizes. For portable code use `field.cp_or_tt@1/vector-input` for a vector field.', '',
+             'For [factor inference](../../mathematics/inference.md), the same `MeshInferenceInput` '
+             'descriptor can produce three different handles. Tree import includes validation. '
+             'Messages import includes validation and preparation. Import the model once and retain '
+             'a checked tree or prepared messages for repeated calls.', '',
              '[Import walkthrough](../../guides/importing-data.md) · [Format compatibility](index.md)', '',
              *table(['Selector', 'C input', 'Stored format'])]
     for selector, name in sorted(typed.items()):

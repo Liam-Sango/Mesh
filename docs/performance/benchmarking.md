@@ -12,7 +12,7 @@ cmake --build build/perf --target mesh_benchmark -j1
 python3 benchmarks/run.py --binary build/perf/mesh_benchmark --quick --specialist S20 --json build/perf/s20.json
 ```
 
-On a multi-configuration generator select Release at build time and supply the actual executable path. Omit `--specialist S20` to cover all 50. Use `--full` for three deterministic seeds at each ordinary scale. Quick uses one. Additional fixed infeasibility cases are intentional.
+On a multi-configuration generator select Release at build time and supply the actual executable path. Omit `--specialist S20` to cover all registered specialists. Use `--full` for three deterministic seeds at each ordinary scale. Quick uses one. Additional fixed infeasibility cases are intentional.
 
 ## Run the suite with Make
 
@@ -37,3 +37,13 @@ A later run with the same output path replaces that report.
 Check the process exit status before reading a file from an earlier run. Archive the JSON with source revision, compiler and flags, host, power settings and workload notes. Repeat timing runs on a quiet machine.
 
 [Interpret a report](interpreting-results.md) · [Design an application measurement](methodology.md)
+
+## Measure admission and plan reuse
+
+Use `--validated-scale` in place of `--quick` to run the continuous
+calculation grid. It varies both input size and mathematical structure at
+two work allowances. The separate JSON schema records refusals as well as
+successful first and repeated executions. It includes a compiled graph
+from `contraction.point` to `implicit.directional`. Reported work and peak
+bytes cover both executions up to decoding. See the development benchmark
+README for fixture definitions and timing scope.

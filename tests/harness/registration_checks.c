@@ -1,6 +1,7 @@
 #define MESH_TEST_REPLAY_IMPLEMENTATION
 #include <replay.h>
 #include "api/native.h"
+#include "specialists/discrete/inference.h"
 #include "core/execution.h"
 
 #include <stdio.h>
@@ -211,12 +212,35 @@ static size_t boundary(const Fixture *fixture, CapTrial trial, bool work, size_t
     return high;
 }
 
+/* Reimport creates a fresh identity. Compare the model dimensions and
+ * bounds that the inference probes actually consume. */
+static bool same_layout(const MeshMetadata *a, const MeshMetadata *b)
+{
+    /* Repeated imports own distinct copies of the partition. */
+    if (a->kind == MESH_KIND_SCHUR)
+        return a->schur.boundary == b->schur.boundary && a->schur.blocks == b->schur.blocks &&
+               a->schur.dimension == b->schur.dimension && a->schur.sizes && b->schur.sizes &&
+               !memcmp(a->schur.sizes, b->schur.sizes, a->schur.blocks * sizeof(size_t));
+    if (!mesh_inference_kind(a->kind))
+        return !memcmp(a->layout, b->layout, sizeof a->layout);
+    const Inference *x = a->inference, *y = b->inference;
+    if (x->n != y->n || x->bags != y->bags || x->factors != y->factors || x->cuts != y->cuts ||
+        x->stride != y->stride || x->cells != y->cells || x->edges != y->edges ||
+        x->bits != y->bits || x->cases != y->cases || x->visits != y->visits ||
+        x->max_degree != y->max_degree || x->validation != y->validation)
+        return false;
+    for (size_t i = 0; i < x->bags; ++i)
+        if (x->bag[i].cells != y->bag[i].cells || x->bag[i].shared != y->bag[i].shared)
+            return false;
+    return true;
+}
+
 static bool same_import_metadata(const MeshMetadata *a, const MeshMetadata *b)
 {
     return !strcmp(a->info.format_id, b->info.format_id) &&
            !strcmp(a->info.semantic_kind, b->info.semantic_kind) && a->kind == b->kind && a->unit_mass == b->unit_mass &&
            a->normalized_enclosure == b->normalized_enclosure && a->integer_entries == b->integer_entries &&
-           memcmp(a->layout, b->layout, sizeof a->layout) == 0 && a->exponent_upper == b->exponent_upper && a->group_count == b->group_count && a->axis_count_high == b->axis_count_high &&
+           same_layout(a, b) && a->exponent_upper == b->exponent_upper && a->group_count == b->group_count && a->axis_count_high == b->axis_count_high &&
            a->axis.id_base == b->axis.id_base && a->axis.count == b->axis.count && a->axis.arity == b->axis.arity &&
            a->info.domain == b->info.domain && a->info.guarantee == b->info.guarantee &&
            a->info.logical_axis_count == b->info.logical_axis_count && a->info.stored_bytes == b->info.stored_bytes &&

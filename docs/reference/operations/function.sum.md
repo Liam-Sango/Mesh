@@ -118,6 +118,23 @@ Sum over all axes and return a scalar.
 | INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
 | Q | `scalar.rational@1` | Q | exact |
 
+## S60.add.sum.v1
+
+[S60](../../specialists/S60.md) · registry default exact · available
+
+Sum over all Boolean assignments, counting skipped variables.
+
+**Inputs in order**  `function.add@1`
+
+**Nominal output**  `scalar.rational@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact |
+| Z | `scalar.bigint@1` | Z | exact |
+
 ## mesh.vector.sum.v1
 
 Core vectors · registry default exact · available

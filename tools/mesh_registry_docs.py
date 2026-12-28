@@ -72,6 +72,29 @@ ROUTE_CONTRACTS = {
 }
 
 INPUT_SCHEMAS = {
+    'MeshHistogramInput': (
+        'symmetry', 'size_t n, d, count; const MeshNumberInput *values',
+        'List the rational table in ascending lexicographic order of the d counts. '
+        'Each tuple sums to n. For n = d = 2 use (0,2), (1,1), (2,0).'),
+    'MeshActionInput': (
+        'symmetry', 'MeshActionKind kind; size_t degree, order; const size_t *permutations; size_t colors',
+        'Supply one zero-based permutation per group element, row-major. Set colors to zero '
+        'for MESH_ACTION_POINTS or to the alphabet size for MESH_ACTION_COLORINGS.'),
+    'MeshLumpingInput': (
+        'lumping', 'MeshMarkovRationalInput chain; size_t blocks; const size_t *block',
+        'Supply an exact S37 initial distribution and row-major transition probabilities. '
+        'Map each original state to a block. Use every block index starting at zero.'),
+    'MeshPopulationInput': (
+        'moments', 'size_t dimensions; uint64_t sample; const uint64_t *sizes',
+        'Supply one population count per category. Draw sample objects uniformly without replacement.'),
+    'MeshMomentsInput': (
+        'moments', 'size_t dimensions, order, count; const MeshNumberInput *values; bool independent',
+        'Supply all raw moments in increasing total degree, then descending lexicographic order. '
+        'For independent coordinates give one row per coordinate, degrees zero through order. '
+        'Each zeroth moment must be one. The caller is responsible for realizability.'),
+    'MeshMomentTransferInput': (
+        'moments', 'size_t dimensions, order; const MeshNumberInput *matrix, *offset',
+        'Supply a square rational matrix in row-major order and one offset per output coordinate.'),
     'MeshIntegerAffine': (
         'families/integer_logic.h', 'int64_t scale; int64_t offset',
         'The two coefficients define scale × x + offset. The comparison request supplies the modular width.'),
@@ -146,6 +169,31 @@ INPUT_SCHEMAS = {
         'matrix', 'MeshDomain domain; size_t rows, columns, rank; const MeshNumberInput *u, *v; size_t u_count, v_count',
         'U has rows × rank entries and V has columns × rank entries, both row-major with rank varying fastest. '
         'Set the two counts to the corresponding products.'),
+    'MeshBareissInput': (
+        'blocks', 'size_t dimension; const MeshNumberInput *a; size_t matrix_count',
+        'Use a positive dimension and its square as the count. Store the rational matrix in row order.'),
+    'MeshBlocksInput': (
+        'blocks', 'size_t dimension; const MeshNumberInput *a, *u, *v; size_t matrix_count; '
+                  'const size_t *offsets; size_t offset_count',
+        'Each rational matrix has dimension squared entries in row order. Count both endpoints '
+        'of the strictly increasing block offsets, from zero to the dimension.'),
+    'MeshSchurInput': (
+        'schur', 'size_t boundary, block_count; const size_t *sizes; const MeshNumberInput *entries; size_t entry_count',
+        'Supply a positive boundary width b and one positive size k per interior. Store the boundary square '
+        'first, followed by k×k, k×b and b×k matrices per interior, all row-major. Count all entries.'),
+    'MeshQrScheduleInput': (
+        'qr', 'size_t rows, columns; const size_t *order, *row_offsets, *row_indices, *prior_offsets, '
+              '*prior_indices; size_t row_count, prior_count',
+        'Supply a column permutation. Each offsets array starts at zero, has columns + 1 entries and ends '
+        'at the corresponding index count. List strictly increasing physical rows and earlier step IDs per front.'),
+    'MeshInverseInput': (
+        'inverse', 'MeshCsrInput a, m',
+        'Supply matching nonempty square rational CSR matrices for A and the approximate left inverse M. '
+        'Each CSR row lists strictly increasing column indices with nonzero coefficients.'),
+    'MeshLaplacianInput': (
+        'laplacian', 'size_t vertices, edges, anchor; const size_t *from, *to; const MeshNumberInput *conductance',
+        'Use at least two vertices and zero-based endpoints. Supply one pair and one positive rational conductance '
+        'per undirected edge. Parallel edges add. Exclude self-loops.'),
     'MeshCsrInput': (
         'matrix', 'MeshDomain domain; size_t rows, columns, nnz; const size_t *row_offsets, *column_indices; '
                   'size_t row_offset_count, column_index_count; const MeshNumberInput *values; size_t value_count',
@@ -309,9 +357,368 @@ INPUT_SCHEMAS = {
                               'const MeshNumberInput *u, *v, *y; MeshNumberInput lambda',
         'Store U as rows × rank and V as columns × rank, both row-major. Supply rows targets in y '
         'and a strictly positive lambda in Q, or an interval with positive lower endpoint.'),
+    'MeshInferenceInput': (
+        'inference', 'MeshDomain domain; size_t axis_count; const uint64_t *axis_ids; const size_t *arities; '
+                     'size_t bag_count; const MeshInferenceBag *bags; size_t factor_count; '
+                     'const MeshInferenceFactor *factors; size_t cutset_count; const size_t *cutset; '
+                     'size_t statistic_count',
+        'Supply at least one axis and one bag. Use unique labels and positive arities. Bag, factor and '
+        'cutset lists use strictly increasing zero-based axis positions, not labels. Bag zero is its own '
+        'parent. Other parents precede their children. Omit cutset positions from bags. Each factor names '
+        'one owner bag and stores its table with the last scope position varying fastest. Use natural, '
+        'nonnegative rational, Boolean or integral min-plus weights. Additive statistics require rationals.'),
+    'MeshInferenceGraphInput': (
+        'inference', 'const MeshFactorGraphInput *graph; size_t bag_count; const MeshInferenceBag *bags; '
+                     'const size_t *owners',
+        'Supply the S33 graph descriptor, a bag tree and one owner bag index per factor. The supplied '
+        'tree replaces the elimination order. The S33 scope masks still limit this import to 63 axes.'),
+    'MeshCircuitInput': (
+        'circuit', 'size_t axis_count; const uint64_t *axis_ids; const size_t *arities; '
+                   'const MeshNumberInput *weights; size_t node_count; const MeshCircuitNode *nodes',
+        'Order the nodes with children before parents and the root last. A decision has one branch '
+        'per axis value. AND children use disjoint axes. Flatten nonnegative Q weights by axis, '
+        'then by value. NULL weights mean one per value.'),
+    'MeshFrontierInput': (
+        'circuit', 'size_t axis_count; const uint64_t *axis_ids; const size_t *arities; '
+                   'const MeshNumberInput *weights; const size_t *forget_after; '
+                   'size_t constraint_count; const MeshFrontierConstraint *constraints',
+        'Supply a last-use step for each axis. Every scope lists increasing axis positions. '
+        'A table contains one byte per assignment, last position fastest.'),
+    'MeshZddInput': (
+        'diagrams', 'size_t axis_count, node_count, root; const uint64_t *axis_ids; const MeshBddNode *nodes',
+        'IDs 0 and 1 denote the empty family and the singleton family containing the empty set. '
+        'Child IDs precede the parent. Omitted axes are absent and the inclusion edge cannot go to 0.'),
+    'MeshAddInput': (
+        'diagrams', 'MeshDomain domain; size_t axis_count, leaf_count, node_count, root; '
+                    'const uint64_t *axis_ids; const MeshNumberInput *leaves; const MeshBddNode *nodes',
+        'Number exact integer or rational leaves from zero. Decision IDs follow the leaves. '
+        'Children precede their parent and decisions follow the supplied axis order.'),
 }
 
 REFERENCE_CASES = {
+    'S84': {
+        'pin': 'S84.chebyshev.evaluate.v1',
+        'function': 'chebyshev_evaluate',
+        'operation': 'chebyshev.evaluate',
+        'operands': (('model', 'MeshNumericVectorInput', 'vector.number@1'), ('point', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply canonical rational vectors model = [a,b,A,r,c0,e0,...,cm,em] and point = [x]. Use the affine map from [a,b] to [−1,1]. With A=r=0 the coefficients ck define an exact polynomial and all ek must vanish. Otherwise the true coefficients are A r^k.',
+        'math': 'validated.md',
+    },
+    'S87': {
+        'pin': 'S87.implicit.directional.v1',
+        'function': 'implicit_directional',
+        'operation': 'implicit.directional',
+        'operands': (('system', 'MeshNumericVectorInput', 'vector.number@1'), ('root', 'MeshNumericVectorInput', 'vector.number@1'), ('parameters', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Use canonical rational vectors for the flattened polynomial rows [output, coefficient, state exponents…, parameter exponents…], exact state z and concatenation [parameters, direction]. Set degree to a positive upper bound on total degree.',
+        'math': 'validated.md',
+        'u64_attributes': ('degree',),
+    },
+    'S96': {
+        'pin': 'S96.quadrature.integrate.v1',
+        'function': 'quadrature_integrate',
+        'operation': 'quadrature.integrate',
+        'operands': (('factors', 'MeshNumericVectorInput', 'vector.number@1'), ('coefficients', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply canonical rational vectors factors and coefficients. For each term list one [a,b,A,r] block per axis and a matching block [c0,e0,...,cm,em] of common length. Use S84 polynomial or geometric series semantics and product Lebesgue measure.',
+        'math': 'validated.md',
+        'u64_attributes': ('dimensions',),
+    },
+    'S97': {
+        'pin': 'S97.contraction.enclose.v1',
+        'function': 'contraction_enclose',
+        'operation': 'contraction.enclose',
+        'operands': (('system', 'MeshNumericVectorInput', 'vector.number@1'), ('box', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply canonical rational vectors of monomials [output index, coefficient, exponents...] and [lo0, hi0, ..., lo(n−1), hi(n−1), M...] with a row-major n by n preconditioner M. The degree attribute bounds every total degree.',
+        'math': 'validated.md',
+        'u64_attributes': ('degree',),
+    },
+    'S98': {
+        'pin': 'S98.taylor.advance.v1',
+        'function': 'taylor_advance',
+        'operation': 'taylor.advance',
+        'operands': (('state', 'MeshNumericVectorInput', 'vector.number@1'), ('field', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply canonical rational vectors state = [h, r, c1, ..., cn, R] and field = concatenated [target, coefficient, factors..., 0] terms. Each factor and target is a one-based state index. Repeat a factor for powers. Start in the closed infinity ball of radius r about c. Return [lo1, hi1, ..., lon, hin] at time steps × h.',
+        'math': 'validated.md',
+        'u64_attributes': ('steps',),
+    },
+    'S92': {
+        'pin': 'S92.parse.count.v1',
+        'function': 'parse_count',
+        'operation': 'parse.count',
+        'operands': (('grammar', 'MeshNumericVectorInput', 'vector.number@1'), ('word', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Pass a grammar and nonempty word as canonical rational vectors. Each grammar row [A,1,t,0,w] emits terminal t and [A,2,B,C,w] expands to B C. The nonterminals attribute gives the symbol count and symbol zero starts the parse.',
+        'math': 'combinatorics.md',
+        'u64_attributes': ('nonterminals',),
+    },
+    'S93': {
+        'pin': 'S93.tree.weight.v1',
+        'function': 'tree_weight',
+        'operation': 'tree.weight',
+        'operands': (('automaton', 'MeshNumericVectorInput', 'vector.number@1'), ('tree', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'For s states, pack s final weights followed by one record per symbol with rank r then s^(r+1) row-major weights indexed by ordered child states and parent state last. The tree lists zero-based symbols in postorder.',
+        'math': 'combinatorics.md',
+        'u64_attributes': ('states',),
+    },
+    'S94': {
+        'pin': 'S94.subset.zeta.v1',
+        'function': 'subset_zeta',
+        'operation': 'subset.zeta',
+        'operands': (('table', 'MeshNumericVectorInput', 'vector.number@1'),),
+        'note': 'Index a canonical rational vector by subset bit mask, starting with the empty subset at index zero.',
+        'math': 'combinatorics.md',
+    },
+    'S95': {
+        'pin': 'S95.matroid.graphic_independent.v1',
+        'function': 'matroid_graphic_independent',
+        'operation': 'matroid.graphic_independent',
+        'operands': (('representation', 'MeshNumericVectorInput', 'vector.number@1'), ('weights', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply canonical Q vectors for the representation and weights. For m weights pack a vertex count and m undirected endpoint pairs, or concatenate m rational columns of equal positive length. Return an indicator vector in input order, breaking weight ties by earlier position.',
+        'math': 'combinatorics.md',
+        'u64_attributes': ('rank',),
+    },
+    'S100': {
+        'pin': 'S100.monte.estimate.v1',
+        'function': 'monte_estimate',
+        'operation': 'monte.estimate',
+        'operands': (('model', 'MeshNumericVectorInput', 'vector.number@1'), ('tape', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply [epsilon, delta, y0, ..., yN−1] and a bit tape as canonical rational vectors. N is a power of two. Set iid=1 to attest fresh independent fair bits with the model and draw count fixed in advance. Each big-endian block then selects a uniform index (one bit for N=1). Return [sample mean, absolute error bound, conditional confidence, draws].',
+        'math': 'combinatorics.md',
+        'u64_attributes': ('iid',),
+    },
+    'S86': {
+        'pin': 'S86.expression.hvp.v1',
+        'function': 'hvp',
+        'operation': 'calculus.hvp',
+        'operands': (('expression', 'MeshExpressionInput', 'expression.dag@1'), ('point', 'MeshNumericVectorInput', 'vector.number@1'), ('direction', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply an exact scalar expression DAG, point and direction over Q. The returned vector holds the Hessian times the direction in input slot order.',
+        'math': 'optimization.md',
+    },
+    'S88': {
+        'pin': 'S88.quadratic.optimality.v1',
+        'function': 'quadratic_optimality',
+        'operation': 'quadratic.optimality',
+        'operands': (('problem', 'MeshNumericVectorInput', 'vector.number@1'), ('witness', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Minimize xᵀHx/2 + cᵀx under Ax ≤ b. Pack row-major H, c and rows [Aᵢ,bᵢ] in the first vector. The second holds x followed by the nonnegative multipliers.',
+        'math': 'optimization.md',
+        'u64_attributes': ('variables',),
+    },
+    'S89': {
+        'pin': 'S89.lp.maximize.v1',
+        'function': 'lp_maximize',
+        'operation': 'lp.maximize',
+        'operands': (('problem', 'MeshNumericVectorInput', 'vector.number@1'), ('objective', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'The objective length gives dimension d. The first vector holds d lower bounds, d upper bounds and zero or more inequality rows [a,b] meaning aᵀx ≤ b. The second holds the objective.',
+        'math': 'optimization.md',
+    },
+    'S90': {
+        'pin': 'S90.proximal.solve.v1',
+        'function': 'proximal_solve',
+        'operation': 'proximal.solve',
+        'operands': (('centers', 'MeshNumericVectorInput', 'vector.number@1'), ('pieces', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply pairs (center, positive penalty) and rows (first, left_ray, lo, right_ray, hi, a, b, c) for az²/2 + bz + c. Each output pair contains the minimizing coordinate and a subgradient.',
+        'math': 'optimization.md',
+    },
+    'S99': {
+        'pin': 'S99.support.vertices.v1',
+        'function': 'support_vertices',
+        'operation': 'support.vertices',
+        'operands': (('points', 'MeshNumericVectorInput', 'vector.number@1'), ('direction', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Pass row-major rational points and a direction vector. The direction length gives the dimension. Each observation stores the direction and maximum dot product. Read it with support.value.',
+        'math': 'optimization.md',
+    },
+    'S73': {
+        'pin': 'S73.sylvester.prepare.v1',
+        'function': 'sylvester_prepare',
+        'operation': 'sylvester.prepare',
+        'operands': (('data', 'MeshNumericVectorInput', 'vector.number@1'),),
+        'note': 'Store A, U, the inverse of U and the eigenvalues in that order, with row-major matrices. Pass two prepared spectra and the row-major vector C to sylvester.solve.',
+        'math': 'reduction.md',
+        'u64_attributes': ('size',),
+    },
+    'S81': {
+        'pin': 'S81.rounding.compress.v1',
+        'function': 'rounding_compress',
+        'operation': 'rounding.compress',
+        'operands': (('train', 'MeshTtInput', 'function.tt@1'), ('tolerance', 'MeshNumberInput', 'scalar.rational@1')),
+        'note': 'Supply a rational tensor train and a nonnegative squared Frobenius error limit. Read the proposed train and its exact squared error from the accepted result.',
+        'math': 'reduction.md',
+        'u64_attributes': ('rank',),
+    },
+    'S82': {
+        'pin': 'S82.hmatrix.dense.v1',
+        'function': 'hmatrix_dense',
+        'operation': 'hmatrix.dense',
+        'operands': (('entries', 'MeshNumericVectorInput', 'vector.number@1'),),
+        'note': 'Build row-major leaves from canonical rational vectors. Stack compatible blocks or compose them with addition and multiplication. Apply the result to a column vector.',
+        'math': 'reduction.md',
+        'u64_attributes': ('cols',),
+    },
+    'S83': {
+        'pin': 'S83.projection.residual.v1',
+        'function': 'projection_residual',
+        'operation': 'projection.residual',
+        'operands': (('basis', 'MeshNumericVectorInput', 'vector.number@1'), ('matrix', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Pass the basis Q and matrix A as row-major rational vectors with the same row count. The residual is the squared Frobenius norm of A minus Q times its transpose times A.',
+        'math': 'reduction.md',
+        'u64_attributes': ('rows',),
+    },
+    'S85': {
+        'pin': 'S85.reduced.build.v1',
+        'function': 'reduced_build',
+        'operation': 'reduced.build',
+        'operands': (('matrix', 'MeshCsrInput', 'linear.csr@1'), ('trial', 'MeshCsrInput', 'linear.csr@1'), ('test', 'MeshCsrInput', 'linear.csr@1')),
+        'note': 'Supply A, V and W as rational CSR matrices with WᵀV = I. Pass the resulting model, full initial vector and reduced initial vector to each observation.',
+        'math': 'reduction.md',
+    },
+    'S76': {
+        'pin': 'S76.tree.build.v1',
+        'function': 'tree_build',
+        'operation': 'polynomial.tree_build',
+        'operands': (('points', 'MeshNumericVectorInput', 'vector.number@1'),),
+        'note': 'Retain the returned tree and pass it with a coefficient vector to polynomial.tree_evaluate.',
+        'math': 'transforms.md',
+    },
+    'S77': {
+        'pin': 'S77.series.reciprocal.v1',
+        'function': 'series_reciprocal',
+        'operation': 'series.reciprocal',
+        'operands': (('coefficients', 'MeshNumericVectorInput', 'vector.number@1'),),
+        'note': 'The length fixes the truncation order. Index zero is the constant term.',
+        'math': 'transforms.md',
+    },
+    'S78': {
+        'pin': 'S78.convolution.integer.v1',
+        'function': 'convolve_integer',
+        'operation': 'signal.convolve_integer',
+        'operands': (('left', 'MeshNumericVectorInput', 'vector.number@1'), ('right', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Canonical integer vectors give a signed coefficient vector of length n + m − 1.',
+        'math': 'transforms.md',
+    },
+    'S79': {
+        'pin': 'S79.jet.build.v1',
+        'function': 'jet_build',
+        'operation': 'jet.build',
+        'operands': (('coefficients', 'MeshNumericVectorInput', 'vector.number@1'),),
+        'note': 'Use jet.derivative with the graded coefficient index for the desired mixed derivative.',
+        'math': 'transforms.md',
+        'u64_attributes': ('dimensions', 'order'),
+    },
+    'S80': {
+        'pin': 'S80.haar.analyze.v1',
+        'function': 'haar_analyze',
+        'operation': 'haar.analyze',
+        'operands': (('samples', 'MeshNumericVectorInput', 'vector.number@1'),),
+        'note': 'Use haar.point for selected samples. After thresholding inspect haar.error for the squared loss.',
+        'math': 'transforms.md',
+    },
+    'S68': {
+        'pin': 'S68.qr.factor.v1', 'function': 'qr_factor', 'operation': 'linear.qr_factor',
+        'operands': (('matrix', 'MeshCsrInput', 'linear.csr@1'),
+                     ('schedule', 'MeshQrScheduleInput', 'linear.qr_schedule@1')),
+        'note': 'Pass the reusable factor and a canonical Q load to linear.qr_solve. Coordinates return in original order.',
+        'math': 'verified-systems.md',
+    },
+    'S69': {
+        'pin': 'S69.cg.solve.v1', 'function': 'cg', 'operation': 'linear.cg',
+        'operands': (('matrix', 'MeshCsrInput', 'linear.csr@1'),
+                     ('rhs', 'MeshNumericVectorInput', 'vector.number@1')),
+        'u64_attributes': ('iterations', 'jacobi'),
+        'note': 'Read the last three entries as residual infinity norm, dominance margin and infinity error bound.',
+        'math': 'verified-systems.md',
+    },
+    'S70': {
+        'pin': 'S70.gmres.solve.v1', 'function': 'gmres', 'operation': 'linear.gmres',
+        'operands': (('pair', 'MeshInverseInput', 'linear.inverse@1'),
+                     ('rhs', 'MeshNumericVectorInput', 'vector.number@1')),
+        'u64_attributes': ('restart', 'cycles', 'reorthogonalize'),
+        'note': 'The proposed iterate is followed by the residual infinity norm, contraction factor and infinity error bound.',
+        'math': 'verified-systems.md',
+    },
+    'S74': {
+        'pin': 'S74.inverse.certify.v1', 'function': 'certify_inverse', 'operation': 'linear.certify_inverse',
+        'operands': (('pair', 'MeshInverseInput', 'linear.inverse@1'),
+                     ('rhs', 'MeshNumericVectorInput', 'vector.number@1'),
+                     ('proposal', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Supply canonical Q vectors. The report repeats the proposal before the residual, contraction and error bound.',
+        'math': 'verified-systems.md',
+    },
+    'S75': {
+        'pin': 'S75.network.energy.v1', 'function': 'network_energy', 'operation': 'network.energy',
+        'operands': (('network', 'MeshLaplacianInput', 'linear.laplacian@1'),
+                     ('injection', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'List all vertices in order with a zero-sum Q load. Retain the network handle to reuse its factor.',
+        'math': 'verified-systems.md',
+    },
+    'S64': {
+        'pin': 'S64.blocks.solve.v1', 'function': 'block_solve', 'operation': 'linear.solve',
+        'operands': (('matrix', 'MeshBlocksInput', 'linear.blocks@1'),
+                     ('rhs', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Use canonical Q vectors. Retain the verified matrix handle across repeated solves.',
+        'math': 'exact-systems.md',
+    },
+    'S66': {
+        'pin': 'S66.pattern.analyze.v1', 'function': 'analyze_pattern', 'operation': 'linear.elimination_pattern',
+        'operands': (('matrix', 'MeshCsrInput', 'linear.csr@1'),),
+        'u64_list_attribute': 'order',
+        'note': 'Read the result with linear.describe_pattern or pass it directly to S67.',
+        'math': 'exact-systems.md',
+    },
+    'S67': {
+        'pin': 'S67.ldlt.factor.v1', 'function': 'prepare_ldlt', 'operation': 'linear.ldlt',
+        'operands': (('matrix', 'MeshCsrInput', 'linear.csr@1'),),
+        'prepare_pattern': True,
+        'note': 'The helper constructs the pattern with S66. Use linear.solve on the factor and a canonical Q vector.',
+        'math': 'exact-systems.md',
+    },
+    'S71': {
+        'pin': 'S71.bareiss.solve.v1', 'function': 'bareiss_solve', 'operation': 'linear.solve',
+        'operands': (('matrix', 'MeshBareissInput', 'linear.bareiss@1'),
+                     ('rhs', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'Use canonical Q vectors. Retain the imported handle to avoid repeating elimination.',
+        'math': 'exact-systems.md',
+    },
+    'S72': {
+        'pin': 'S72.schur.solve.v1', 'function': 'boundary_solve', 'operation': 'linear.schur_solve',
+        'operands': (('system', 'MeshSchurInput', 'linear.schur@1'),
+                     ('rhs', 'MeshNumericVectorInput', 'vector.number@1')),
+        'note': 'List boundary loads before interior loads in a canonical Q vector. The helper returns the boundary.',
+        'math': 'exact-systems.md',
+    },
+    'S61': {
+        'pin': 'S61.histogram.sum.v1',
+        'function': 'histogram_sum', 'operation': 'histogram.sum',
+        'operands': (('model', 'MeshHistogramInput', 'histogram@1'),),
+        'note': 'The sum counts labelled words. Extrema compare the unweighted table entries.',
+        'math': 'symmetry.md',
+    },
+    'S62': {
+        'pin': 'S62.lumping.quotient.v1',
+        'function': 'markov_quotient', 'operation': 'distribution.quotient',
+        'operands': (('model', 'MeshLumpingInput', 'markov.partition@1'),),
+        'note': 'Use distribution.evolve on the returned S37 chain, with one component per block.',
+        'math': 'symmetry.md',
+    },
+    'S63': {
+        'pin': 'S63.group.orbits.v1',
+        'function': 'group_orbits', 'operation': 'group.orbits',
+        'operands': (('model', 'MeshActionInput', 'group.action@1'),),
+        'note': 'Pass the entire group. A list of generators alone is insufficient.',
+        'math': 'symmetry.md',
+    },
+    'S65': {
+        'pin': 'S65.population.factorial.v1',
+        'function': 'population_factorial', 'operation': 'population.factorial', 'u64_list_attribute': 'orders',
+        'operands': (('model', 'MeshPopulationInput', 'population@1'),),
+        'note': 'Use population.moments to convert a complete basis to raw moments for S91.',
+        'math': 'symmetry.md',
+    },
+    'S91': {
+        'pin': 'S91.moments.apply.v1',
+        'function': 'moments_apply', 'operation': 'moments.apply',
+        'operands': (('model', 'MeshMomentsInput', 'moments.raw@1'),
+                     ('transfer', 'MeshMomentTransferInput', 'moments.transfer@1')),
+        'note': 'Read a coefficient using moments.get or apply another transfer to the correlated result.',
+        'math': 'symmetry.md',
+    },
     'S01': {
         'pin': 'S01.affine.compare.v1',
         'function': 'legacy_affine_compare', 'operation': 'map.compare', 'u64_attribute': 'bits',
@@ -825,6 +1232,94 @@ REFERENCE_CASES = {
                 'that length with consecutive labels starting at zero.',
         'math': 'structured_numeric.md',
     },
+    'S51': {
+        'pin': 'S51.inference.validate.v1',
+        'function': 'inference_validate', 'operation': 'inference.validate',
+        'operands': (('model', 'MeshInferenceInput', 'inference.input@1'),),
+        'related_inputs': (('MeshInferenceGraphInput', 'inference.input@1/from-factor-graph'),),
+        'note': 'Validation checks factor ownership, coverage of unconditioned axes and connected occurrences '
+                'of each such axis. Keep the checked tree for subsequent calls. Use `inference.bag` on it '
+                'to obtain width, maximum bag product, selected bag product, separator product, separator '
+                'size and the separator axis positions, in that order.',
+        'math': 'inference.md',
+    },
+    'S52': {
+        'pin': 'S52.inference.prepare.v1',
+        'function': 'inference_prepare', 'operation': 'inference.prepare',
+        'operands': (('model', 'MeshInferenceInput', 'inference.tree@1'),),
+        'note': 'Importing the tree performs validation. If S51 already produced the tree, pass that '
+                'handle directly to `inference.prepare` instead. Use an empty cutset. Retain the result '
+                'for `inference.total` and repeated `inference.marginal` calls. Each marginal entry '
+                'aggregates all assignments agreeing on the selected bag, without normalization.',
+        'math': 'inference.md',
+    },
+    'S53': {
+        'pin': 'S53.inference.condition.v1',
+        'function': 'inference_condition', 'operation': 'inference.condition',
+        'operands': (('model', 'MeshInferenceInput', 'inference.tree@1'),),
+        'note': 'Keep conditioned axes in the factor scopes. Only the residual scopes must fit their '
+                'owner bags. The scalar combines all cutset assignments in the selected arithmetic. '
+                'For Boolean and min-plus models, `inference.witness` returns a U64 vector beginning '
+                'with the witness count. Each record gives a cost followed by one coordinate per input '
+                'axis. Boolean cost is zero. Signed costs are encoded modulo 2^64.',
+        'math': 'inference.md',
+    },
+    'S54': {
+        'pin': 'S54.inference.statistics.v1',
+        'function': 'inference_statistics', 'operation': 'inference.statistics',
+        'operands': (('model', 'MeshInferenceInput', 'inference.messages@1'),),
+        'note': 'Supply rational weights, an empty cutset and one vector of signed additive statistics '
+                'per factor entry. Direct message import includes preparation. To reuse S52 preparation, '
+                'pass the messages handle directly. The output starts with total mass Z, then the '
+                'unnormalized weighted sums H. For positive Z, `inference.normalize` on the messages '
+                'returns only the expectations H/Z.',
+        'math': 'inference.md',
+    },
+    'S55': {
+        'pin': 'S55.inference.topk.v1',
+        'function': 'inference_topk', 'operation': 'inference.topk', 'u64_attribute': 'k',
+        'operands': (('model', 'MeshInferenceInput', 'inference.tree@1'),),
+        'note': 'Use min-plus costs and an empty cutset. The U64 vector starts with the number of '
+                'returned assignments, at most `k`. Each assignment occupies one cost word followed by '
+                'one coordinate per input axis. Costs encode signed 64-bit integers modulo 2^64. '
+                'Use the returned count, rather than the requested limit, when decoding the vector.',
+        'math': 'inference.md',
+    },
+    'S56': {
+        'pin': 'S56.circuit.total.v1',
+        'function': 'circuit_total', 'operation': 'circuit.total',
+        'operands': (('model', 'MeshCircuitInput', 'circuit@1'),),
+        'note': 'The result includes omitted axes. Use circuit.witness to recover one positive-mass assignment.',
+        'math': 'compiled.md',
+    },
+    'S57': {
+        'pin': 'S57.frontier.compile.v1',
+        'function': 'frontier_compile', 'operation': 'frontier.compile',
+        'operands': (('model', 'MeshFrontierInput', 'frontier@1'),),
+        'note': 'Pass the compiled circuit to circuit.total or circuit.prepare. Use frontier.bdd for unweighted binary inputs.',
+        'math': 'compiled.md',
+    },
+    'S58': {
+        'pin': 'S58.zdd.count.v1',
+        'function': 'zdd_count', 'operation': 'set.count',
+        'operands': (('model', 'MeshZddInput', 'set.zdd@1'),),
+        'note': 'Count distinct subsets. A skipped axis is absent. Equal low and high children make inclusion optional.',
+        'math': 'compiled.md',
+    },
+    'S59': {
+        'pin': 'S59.circuit.prepare.v1',
+        'function': 'circuit_prepare', 'operation': 'circuit.prepare',
+        'operands': (('model', 'MeshCircuitInput', 'circuit@1'),),
+        'note': 'Retain the sampler for repeated calls to mesh_sampler_draw with fresh fair bits. For reproducible tests use circuit.sample with an explicit bits list.',
+        'math': 'compiled.md',
+    },
+    'S60': {
+        'pin': 'S60.add.sum.v1',
+        'function': 'add_sum', 'operation': 'function.sum',
+        'operands': (('model', 'MeshAddInput', 'function.add@1'),),
+        'note': 'A skipped axis contributes both Boolean choices. For a weighted sum pass a second diagram in the same order to function.weighted_sum.',
+        'math': 'compiled.md',
+    },
 }
 
 
@@ -840,13 +1335,17 @@ def sample_call(ident, case, capture_reference=False):
     code = [f'#include <{header}>' for header in headers]
     parameters = [f'const {schema} *{arg}' for arg, schema, _ in operands]
     probabilities = case.get('probabilities', False)
+    attributes = case.get('u64_attributes', ())
     attribute = case.get('u64_attribute')
     list_attribute = case.get('u64_list_attribute')
     string_attribute = case.get('string_attribute')
     if probabilities:
         parameters.extend(['const uint64_t *numerators', 'const uint64_t *denominators'])
+    parameters.extend(f'uint64_t {key}' for key in attributes)
     if attribute:
         parameters.append(f'uint64_t {attribute}')
+    if case.get('prepare_pattern'):
+        parameters.extend(['const uint64_t *order', 'size_t order_count'])
     if list_attribute:
         parameters.extend([f'const uint64_t *{list_attribute}', f'size_t {list_attribute}_count'])
     parameters.extend(['const MeshPolicy *policy', 'MeshValue **result'])
@@ -863,6 +1362,16 @@ def sample_call(ident, case, capture_reference=False):
         else:
             code.extend([f'    MeshApiStatus status = mesh_value_import(ctx, "{format_id}",',
                          f'                                             {arg}, sizeof *{arg}, &{arg}_value);'])
+    if case.get('prepare_pattern'):
+        code.extend([
+            '    MeshValue *pattern = NULL;',
+            '    if (status == MESH_OK) {',
+            '        const MeshAttr permutation = {"order", MESH_ATTR_U64_LIST, {.u64_list = {order, order_count}}};',
+            '        const MeshRequest analyze = {"linear.elimination_pattern", &permutation, 1};',
+            '        const MeshValue *source[] = {matrix_value};',
+            '        status = mesh_call_specialist(ctx, "S66", &analyze, source, 1, NULL, &pattern);',
+            '    }',
+        ])
     code.append('    if (status == MESH_OK) {')
     policy_argument = 'policy'
     if case.get('enclosed_default'):
@@ -881,6 +1390,11 @@ def sample_call(ident, case, capture_reference=False):
             '        };',
             f'        const MeshRequest request = {{"{case["operation"]}", probabilities, 2}};',
         ])
+    elif attributes:
+        code.append('        const MeshAttr query[] = {')
+        for key in attributes:
+            code.append(f'            {{"{key}", MESH_ATTR_U64, {{.u64 = {key}}}}},')
+        code.extend(['        };', f'        const MeshRequest request = {{"{case["operation"]}", query, {len(attributes)}}};'])
     elif attribute:
         code.extend([
             f'        const MeshAttr query = {{.key = "{attribute}", .kind = MESH_ATTR_U64, .as.u64 = {attribute}}};',
@@ -901,11 +1415,15 @@ def sample_call(ident, case, capture_reference=False):
     else:
         code.append(f'        const MeshRequest request = {{.operation_id = "{case["operation"]}"}};')
     arguments = ', '.join(arg + '_value' for arg, _, _ in operands)
+    if case.get('prepare_pattern'):
+        arguments += ', pattern'
     call = (f'MESH_REGISTRY_REFERENCE_CALL(ctx, "{ident}", "{case["pin"]}",' if capture_reference
             else f'mesh_call_specialist(ctx, "{ident}",')
     code.extend([f'        const MeshValue *inputs[] = {{{arguments}}};',
                  f'        status = {call} &request, inputs,',
                  f'                                      sizeof inputs / sizeof inputs[0], {policy_argument}, result);', '    }'])
+    if case.get('prepare_pattern'):
+        code.append('    mesh_value_release(pattern);')
     code.extend(f'    mesh_value_release({arg}_value);' for arg, _, _ in reversed(operands))
     code.extend(['    return status;', '}'])
     return code
@@ -971,6 +1489,7 @@ def example_attributes(example):
         return {('numerators', 'U64_LIST'), ('denominators', 'U64_LIST')}
     attributes = {(example[field], kind) for field, kind in
                   [('u64_attribute', 'U64'), ('u64_list_attribute', 'U64_LIST')] if field in example}
+    attributes.update((key, 'U64') for key in example.get('u64_attributes', ()))
     if 'string_attribute' in example:
         attributes.add((example['string_attribute'][0], 'STRING'))
     return attributes
@@ -1051,6 +1570,8 @@ def main():
             raise ValueError(f'{ident} is missing registered requests {sorted(required - operations)}')
         example = REFERENCE_CASES[ident]
         operands = ','.join(format_id.split('/', 1)[0] for _, _, format_id in example['operands'])
+        if example.get('prepare_pattern'):
+            operands += ',linear.pattern@1'
         attrs = example_attributes(example)
         if not any(parts[2:4] == [example['operation'], operands] and schemas[parts[1]].accepts_keys(attrs)
                    for parts in (route.split() for route in routes)):

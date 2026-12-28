@@ -111,6 +111,37 @@ static const ValueFormat formats[] = {
     [MESH_KIND_GRID_STENCIL] = {"linear.grid_stencil@1", "operator", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
     [MESH_KIND_SEPARABLE_FIELD] = {"field.separable_discrete@1", "field", MESH_DOMAIN_Q, MESH_PRECISION_EXACT,
                                    0},
+    [MESH_KIND_INFERENCE_INPUT] = {"inference.input@1", "model", MESH_DOMAIN_NAT, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_DECOMPOSITION] = {"inference.tree@1", "certificate", MESH_DOMAIN_NAT, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_MESSAGES] = {"inference.messages@1", "messages", MESH_DOMAIN_NAT, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_CIRCUIT] = {"circuit@1", "circuit", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_FRONTIER] = {"frontier@1", "constraints", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_ZDD] = {"set.zdd@1", "set", MESH_DOMAIN_BOOL, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_SAMPLER] = {"circuit.sampler@1", "sampler", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_ADD] = {"function.add@1", "function", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_HISTOGRAM] = {"histogram@1", "function", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_LUMPING] = {"markov.partition@1", "distribution", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_ACTION] = {"group.action@1", "action", MESH_DOMAIN_NAT, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_POPULATION] = {"population@1", "population", MESH_DOMAIN_NAT, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_MOMENTS] = {"moments.raw@1", "moments", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_TRANSFER] = {"moments.transfer@1", "map", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_BLOCKS] = {"linear.blocks@1", "operator", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_PATTERN] = {"linear.pattern@1", "pattern", MESH_DOMAIN_Z, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_LDLT] = {"linear.ldlt@1", "factor", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_BAREISS] = {"linear.bareiss@1", "factor", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_SCHUR] = {"linear.schur@1", "operator", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_QR_SCHEDULE] = {"linear.qr_schedule@1", "schedule", MESH_DOMAIN_NAT, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_QR] = {"linear.qr@1", "factor", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_INVERSE] = {"linear.inverse@1", "operator", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_LAPLACIAN] = {"linear.laplacian@1", "network", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_PRODUCT_TREE] = {"polynomial.tree@1", "multipoint", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_JET] = {"algebra.jet@1", "jet", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_HAAR] = {"field.haar@1", "haar", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_SYLVESTER] = {"linear.spectrum@1", "sylvester", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_ROUNDING] = {"tensor.rounding@1", "rounding", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_HMATRIX] = {"linear.hmatrix@1", "hmatrix", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_REDUCED] = {"linear.reduced@1", "reduced", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
+    [MESH_KIND_SUPPORT] = {"convex.support@1", "support", MESH_DOMAIN_Q, MESH_PRECISION_EXACT, 0},
     [MESH_KIND_FILTER_KERNEL] = {"signal.separable_kernel@1", "operator", MESH_DOMAIN_Q, MESH_PRECISION_EXACT,
                                  0},
 };
@@ -168,7 +199,9 @@ bool mesh_api_same_metadata(const MeshMetadata *a, const MeshMetadata *b)
 {
     return a->kind == b->kind && a->unit_mass == b->unit_mass &&
            a->normalized_enclosure == b->normalized_enclosure && a->integer_entries == b->integer_entries &&
-           memcmp(a->layout, b->layout, sizeof a->layout) == 0 && a->exponent_upper == b->exponent_upper && a->group_count == b->group_count && a->axis_count_high == b->axis_count_high &&
+           (mesh_inference_kind(a->kind) ? a->inference == b->inference
+                                        : memcmp(a->layout, b->layout, sizeof a->layout) == 0) &&
+           a->exponent_upper == b->exponent_upper && a->group_count == b->group_count && a->axis_count_high == b->axis_count_high &&
            a->axis.id_base == b->axis.id_base && a->axis.count == b->axis.count && a->axis.arity == b->axis.arity &&
            a->info.domain == b->info.domain && a->info.guarantee == b->info.guarantee &&
            a->info.logical_axis_count == b->info.logical_axis_count && a->info.stored_bytes == b->info.stored_bytes &&

@@ -26,6 +26,16 @@ with dense computation, see [computational costs](../concepts/computational-comp
 | S43 | [Box bounds](bounds.md) | Which correlations are lost when boxing an affine image? |
 | S45, S46 | [Differentiation](expression.md) | How are contributions from shared nodes combined? |
 | S47, S48 | [Stencils and convolution](grid.md) | Which direction does a positive tap read? |
+| S51–S55 | [Factor inference](inference.md) | Which separator tables can answer several queries about the same model? |
+| S56–S60 | [Circuits and decision diagrams](compiled.md) | How can one constraint system support weighted counts, witnesses and sampling? |
+| S61–S63, S65, S91 | [Symmetry and moments](symmetry.md) | Which counts and expectations survive a reduction or affine update? |
+| S64, S66, S67, S71, S72 | [Exact linear systems](exact-systems.md) | How do I verify a basis, plan fill, reuse factors or condense an interface? |
+| S68–S70, S74, S75 | [Verified solves and networks](verified-systems.md) | How do I certify an iterate, fit a sparse design or query a grounded network? |
+| S76–S80 | [Polynomial, jet and Haar transforms](transforms.md) | How do I reuse evaluation points, compute formal derivatives or certify a compressed field? |
+| S73, S81–S83, S85 | [Spectral solves and reduced models](reduction.md) | How do I reuse spectra, apply nested blocks or check the error of a reduction? |
+| S86, S88–S90, S99 | [Optimization and convex support](optimization.md) | How do I apply curvature, verify an optimum or combine directional bounds? |
+| S92–S95, S100 | [Combinatorics and sampling](combinatorics.md) | How do I count parses, evaluate trees, transform subsets, select a basis or estimate a mean? |
+| S84, S87, S96–S98 | [Validated continuous calculations](validated.md) | How do I bound a series, integral or flow, certify a root or differentiate a regular branch? |
 
 ## Read the notation
 

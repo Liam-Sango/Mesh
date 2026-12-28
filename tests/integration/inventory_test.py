@@ -1,10 +1,14 @@
-"""Exercise the three-digit boundary without registering fictional kernels."""
+"""Exercise wave membership and contracts without registering fictional kernels."""
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
-from mesh_inventory import catalogue_entries, generated_files, validate
+from mesh_inventory import (CAPABILITIES, PRIMARY_INPUTS, WAVE_BY_ID, catalogue_entries, generated_files,
+                            reference_inputs, required_ids, validate)
+import mesh_registration_checks as replay
+from mesh_route_index import stable_pivot
 
 
 class InventoryTest(unittest.TestCase):
@@ -12,10 +16,21 @@ class InventoryTest(unittest.TestCase):
         template = catalogue_entries()[0]
         self.entries = [dict(template, id=f'S{i:02d}', slug=f'case-{i}',
                              kernel=f'area/s{i:02d}_case.c') for i in range(1, 101)]
-        self.cases = {e['id']: {'pin': 'pin.' + e['slug']} for e in self.entries}
+        self.cases = {}
+        for entry in self.entries:
+            ident = entry['id']
+            selector = PRIMARY_INPUTS.get(ident, 'test.input@1')
+            selectors = reference_inputs(ident) if ident in CAPABILITIES else (selector,)
+            self.cases[ident] = {'pin': f'{ident}.test.v1', 'operation': 'test.observe',
+                                 'operands': [('model', 'TestInput', s) for s in selectors]}
+            if WAVE_BY_ID[ident] != 'B0':
+                role, provided, requires = CAPABILITIES.get(ident, ('K', f'{ident.lower()}@1', ()))
+                entry.update(wave=WAVE_BY_ID[ident], role=role, capabilities=[provided],
+                             dependencies=list(requires), inputs=list(dict.fromkeys(selectors)),
+                             guarantee='exact', operations=[dict(request='test.observe', contract='observe')])
 
     def test_three_digits(self):
-        validate(self.entries)
+        validate(self.entries, 'B10')
         files = generated_files(self.entries, self.cases)
         self.assertEqual(len(files), 3)
         for text in files.values():
@@ -30,10 +45,103 @@ class InventoryTest(unittest.TestCase):
                        dict(sweep=dict(scale="n", sizes=[1, 1], limits=["work"])),
                        dict(sweep=dict(scale="n", sizes=[1, 2], limits=["unknown"]))):
             with self.subTest(change=change), self.assertRaises(ValueError):
-                validate(self.entries[:-1] + [dict(self.entries[-1], **change)])
+                validate(self.entries[:-1] + [dict(self.entries[-1], **change)], 'B10')
         del self.cases['S100']
         with self.assertRaises(ValueError):
             generated_files(self.entries, self.cases)
+
+    def test_stable_comparisons(self):
+        # New keys on either side of the median must leave every path
+        # to an older operation unchanged, including successful charges.
+        age = dict(a=3, b=2, c=3, d=2, e=4, f=2, g=3, h=2, i=4)
+
+        def paths(names, path=()):
+            if not names:
+                return {}
+            index = stable_pivot(names, age)
+            key = names[index]
+            branch = path + (key,)
+            return {key: branch, **paths(names[:index], branch), **paths(names[index + 1:], branch)}
+
+        old = paths('bdfh')
+        self.assertEqual(old['b'], ('f', 'd', 'b'))
+        for expanded in ('abcdfgh', 'abcdefghi'):
+            new = paths(expanded)
+            self.assertEqual(old, {key: new[key] for key in old})
+            old = new
+
+    def test_wave_membership(self):
+        for n in range(11):
+            wave = f'B{n}'
+            ids = required_ids(wave)
+            self.assertEqual(len(set(ids)), 50 + 5 * n)
+            validate([entry for entry in self.entries if entry['id'] in ids], wave)
+        self.assertEqual(required_ids('B3')[-5:], ['S61', 'S62', 'S63', 'S65', 'S91'])
+        self.assertEqual(required_ids('B10'), [entry['id'] for entry in self.entries])
+        for entries, wave in [(self.entries[:50], 'B1'), (self.entries[:56], 'B1'),
+                              (self.entries[:65], 'B3'), (self.entries[1:56], 'B1'),
+                              (self.entries[:53] + self.entries[54:55] + self.entries[53:54], 'B1')]:
+            with self.subTest(wave=wave), self.assertRaises(ValueError):
+                validate(entries, wave)
+
+    def test_inference_contracts(self):
+        for change in (dict(role='K'), dict(wave='B3'), dict(guarantee='enclosed'),
+                       dict(inputs=['inference.input@2']), dict(capabilities=['inference.messages@2']),
+                       dict(capabilities=['inference.tree@1']), dict(dependencies=[]),
+                       dict(dependencies=['inference.tree']), dict(dependencies=['inference.tree@2']),
+                       dict(operations=[]), dict(operations=self.entries[51]['operations'] * 2)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate(self.entries[:51] + [dict(self.entries[51], **change)] + self.entries[52:55], 'B1')
+        self.entries[50]['dependencies'] = ['inference.messages@1']
+        with self.assertRaisesRegex(ValueError, 'Cyclic'):
+            validate(self.entries[:55], 'B1')
+
+    def test_compiled_dependencies(self):
+        for index in (56, 58):
+            entries = self.entries[:60]
+            entries[index] = dict(entries[index], dependencies=[])
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                validate(entries, 'B2')
+
+    def test_moment_contracts(self):
+        entries = [e for e in self.entries if e['id'] in required_ids('B3')]
+        for change in (dict(role='K'), dict(dependencies=[]), dict(inputs=['population@1'])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate(entries[:-1] + [dict(entries[-1], **change)], 'B3')
+
+    def test_wave_dependency_order(self):
+        # S91 ships before S64. Numeric ordering does not imply availability.
+        entries = [entry for entry in self.entries if entry['id'] in required_ids('B4')]
+        self.assertEqual(self.entries[63]['dependencies'], ['linear.bareiss@1'])
+        validate(entries, 'B4')
+        self.entries[90]['dependencies'] = ['linear.blocks@1']
+        with self.assertRaisesRegex(ValueError, 'later wave'):
+            validate(entries, 'B4')
+
+    def test_reference_ownership(self):
+        for pin in ('S51.test.v1', 'S52.test.v2', 'S52.test'):
+            with self.subTest(pin=pin), self.assertRaises(ValueError):
+                self.cases['S52']['pin'] = pin
+                generated_files(self.entries, self.cases)
+
+    def test_compiled_inference(self):
+        entries = self.entries[50:55]
+        cases = {e['id']: self.cases[e['id']] for e in entries}
+        dump = ''.join(f'@@ {i}\n{i} {i}.test.v1 test.observe {PRIMARY_INPUTS[i]} -> '
+                       'tuple@1 exact status=available contract="observe"\n'
+                       for i in cases) + '@@ core\n'
+        parser = Mock()
+        parser.error.side_effect = ValueError
+        path = Mock()
+        with patch.object(replay, 'catalogue_entries', return_value=entries), \
+                patch.object(replay, 'REFERENCE_CASES', cases):
+            path.read_text.return_value = dump
+            self.assertEqual(len(replay.read_registry(path, parser)), 5)
+            for old, new in [('S51.test.v1', 'S52.test.v1'), ('S51.test.v1', 'S51.test.v2'),
+                             ('exact', 'enclosed'), ('inference.input@1', 'inference.input@2')]:
+                path.read_text.return_value = dump.replace(old, new, 1)
+                with self.subTest(new=new), self.assertRaises(ValueError):
+                    replay.read_registry(path, parser)
 
 
 if __name__ == '__main__':

@@ -44,8 +44,8 @@ MESH_PRIVATE MeshApiStatus mesh_plan_probe_route(const MeshBuiltinRoute *route,
                                                  MeshApiBound *bound);
 MESH_PRIVATE int mesh_plan_compare_implementations(const Node *left, const Node *right);
 MESH_PRIVATE size_t mesh_plan_conversion_steps(const Node *node);
-MESH_PRIVATE MeshApiStatus mesh_plan_select_route(MeshContext *ctx, Node *node, Node *nodes,
-                                                  const MeshPolicy *policy, const char *pin, size_t *visits,
+MESH_PRIVATE MeshApiStatus mesh_plan_select_route(MeshPlan *plan, Node *node, Node *nodes,
+                                                  const MeshPolicy *policy, const char *pin,
                                                   const char **why, ConsiderRoute consider, void *state);
 MESH_PRIVATE Node *mesh_plan_single_consumer(const MeshPlan *plan, MeshNodeId producer);
 MESH_PRIVATE MeshApiStatus mesh_plan_try_fusion(MeshPlan *plan, MeshNodeId producer_id, Node *consumer,

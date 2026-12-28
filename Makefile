@@ -24,7 +24,8 @@ EXAMPLES := $(addprefix $(BUILD_DIR)/examples/,$(EXAMPLE_NAMES))
 EXAMPLE_OBJECTS := $(EXAMPLES:$(BUILD_DIR)/examples/%=$(OBJ_DIR)/examples/%.o) $(OBJ_DIR)/examples/vector_adapter.o
 BENCHMARK := $(BUILD_DIR)/benchmarks/mesh_benchmark
 REGISTRY_DUMP := $(BUILD_DIR)/tools/mesh_registry_dump
-DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BUILD_DIR)/benchmarks/suite.d $(REGISTRY_DUMP).d
+ROUTE_DUMP := $(BUILD_DIR)/tools/mesh_route_dump
+DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BUILD_DIR)/benchmarks/suite.d $(REGISTRY_DUMP).d $(ROUTE_DUMP).d
 LIBRARY := $(LIB_DIR)/libmesh.a
 
 .PHONY: all test install benchmark registry-docs clean
@@ -49,7 +50,7 @@ $(BUILD_DIR)/tests/corpus: tests/harness/corpus.c $(wildcard tests/fixtures/*) $
 	python3 tools/mesh_registry_docs.py --examples-c $(@D)/mesh_registry_examples.c
 	$(CC) $(CPPFLAGS) -Iinclude -I$(@D) $(CFLAGS) $(FPFLAGS) $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
 
-test: corpus $(TEST_PROGRAMS) $(EXAMPLES)
+test: corpus $(TEST_PROGRAMS) $(EXAMPLES) route-index-check
 	python3 tests/integration/inventory_test.py
 	python3 tests/integration/release_snapshot_test.py
 	python3 tools/check_layout.py
@@ -75,7 +76,7 @@ benchmark-quick benchmark-full: $(BENCHMARK)
 docs: docs-check
 	python3 tools/build_manual.py --output "$(BUILD_DIR)/docs/html"
 
-docs-check: $(REGISTRY_DUMP)
+docs-check: $(REGISTRY_DUMP) route-index-check
 	python3 tools/mesh_registry_docs.py $(REGISTRY_DUMP) --check
 	python3 tools/mesh_api_docs.py --check
 	python3 tools/mesh_api_docs.py --check-installed .
@@ -88,6 +89,17 @@ registry-docs: $(REGISTRY_DUMP)
 $(BENCHMARK): benchmarks/suite.c $(LIBRARY)
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) -Iinclude $(CFLAGS) $(FPFLAGS) -MMD -MP -MF $(BUILD_DIR)/benchmarks/suite.d $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
+
+.PHONY: route-index route-index-check
+route-index: $(ROUTE_DUMP)
+	python3 tools/mesh_route_index.py $<
+
+route-index-check: $(ROUTE_DUMP)
+	python3 tools/mesh_route_index.py $< --check
+
+$(ROUTE_DUMP): tools/mesh_route_dump.c $(LIBRARY)
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) -Iinclude -Iinclude/internal $(CFLAGS) $(FPFLAGS) -MMD -MP $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
 
 $(REGISTRY_DUMP): tools/mesh_registry_dump.c $(LIBRARY)
 	@mkdir -p $(@D)
@@ -124,6 +136,6 @@ $(OBJ_DIR)/%.o: src/%.c
 	$(CC) $(CPPFLAGS) -Iinclude -Iinclude/internal $(CFLAGS) $(FPFLAGS) -MMD -MP -c $< -o $@
 
 clean:
-	$(RM) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(REGISTRY_DUMP) $(DEP_FILES)
+	$(RM) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
 
 -include $(DEP_FILES)

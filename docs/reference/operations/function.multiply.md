@@ -93,3 +93,20 @@ pairwise local polynomial products
 | --- | --- | --- | --- |
 | INTERVAL, INTERVAL | `function.continuous_cp@1` | INTERVAL | enclosed |
 | Q, Q | `function.continuous_cp@1` | Q | exact |
+
+## S60.add.multiply.v1
+
+[S60](../../specialists/S60.md) · registry default exact · available
+
+Construct the pointwise product on the shared ordered Boolean cube.
+
+**Inputs in order**  `function.add@1`, `function.add@1`
+
+**Nominal output**  `function.add@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| Q, Q | `function.add@1` | Q | exact |
+| Z, Z | `function.add@1` | Z | exact |

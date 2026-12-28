@@ -19,3 +19,19 @@ product of cardinalities
 | Operand domains in order | Observed format | Result domain | Guarantee |
 | --- | --- | --- | --- |
 | BOOL | `scalar.natural@1` | NAT | exact |
+
+## S58.zdd.count.v1
+
+[S58](../../specialists/S58.md) · registry default exact · available
+
+Count distinct members of the family.
+
+**Inputs in order**  `set.zdd@1`
+
+**Nominal output**  `scalar.natural@1`
+
+**Attributes**  No attributes.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| BOOL | `scalar.natural@1` | NAT | exact |

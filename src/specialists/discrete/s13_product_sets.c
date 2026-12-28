@@ -163,6 +163,30 @@ MeshApiStatus mesh_discrete_probe_product(const MeshBuiltinRoute *r, const MeshM
     return MESH_OK;
 }
 
+/* The caller has checked the product structure and bounded its bit width.
+ * S63 supplies one implicit axis per cycle, with identical local sets. */
+MeshApiStatus mesh_discrete_product_count(MeshContext *ctx, size_t n, const uint64_t *offsets,
+                                           uint64_t repeated, MeshNum *out)
+{
+    MeshNum num = {0};
+    MeshApiStatus s = mesh_num_u64(ctx, MESH_DOMAIN_NAT, 1, &num);
+    for (size_t i = 0; s == MESH_OK && i < n; i++) {
+        MeshNum factor = {0}, next = {0};
+        uint64_t width = offsets ? offsets[i + 1] - offsets[i] : repeated;
+        s = mesh_num_u64(ctx, MESH_DOMAIN_NAT, width, &factor);
+        if (s == MESH_OK)
+            s = mesh_num_mul(ctx, MESH_DOMAIN_NAT, &num, &factor, &next);
+        mesh_num_clear(ctx, &factor);
+        mesh_num_clear(ctx, &num);
+        num = next;
+    }
+    if (s == MESH_OK)
+        *out = num;
+    else
+        mesh_num_clear(ctx, &num);
+    return s;
+}
+
 MeshApiStatus mesh_discrete_run_product(MeshContext *ctx, const MeshBuiltinRoute *r,
                                         const MeshValue *const *in, const MeshRequest *req, MeshValue **out)
 {
@@ -242,16 +266,7 @@ MeshApiStatus mesh_discrete_run_product(MeshContext *ctx, const MeshBuiltinRoute
     }
     if (count) {
         MeshNum num = {0};
-        s = mesh_num_u64(ctx, MESH_DOMAIN_NAT, 1, &num);
-        for (size_t i = 0; s == MESH_OK && i < p.n; i++) {
-            MeshNum factor = {0}, next = {0};
-            s = mesh_num_u64(ctx, MESH_DOMAIN_NAT, p.offsets[i + 1] - p.offsets[i], &factor);
-            if (s == MESH_OK)
-                s = mesh_num_mul(ctx, MESH_DOMAIN_NAT, &num, &factor, &next);
-            mesh_num_clear(ctx, &factor);
-            mesh_num_clear(ctx, &num);
-            num = next;
-        }
+        s = mesh_discrete_product_count(ctx, p.n, p.offsets, 0, &num);
         if (s == MESH_OK)
             s = mesh_native_number(ctx, MESH_DOMAIN_NAT, &num, out);
         mesh_num_clear(ctx, &num);

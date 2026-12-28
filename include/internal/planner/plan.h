@@ -12,15 +12,29 @@ enum {
     RUN_NODE_WORK = 512,
     RUN_OUTPUT_WORK = 128,
     CHECK_INTERVAL_WORK = 64,
+    INLINE_CONVERSION_STEPS = 2,
     MAX_CONVERSION_STEPS = MESH_KIND_LIMIT,
 };
 
+/* The default search depth fits inline. Longer paths share their suffix
+ * while frontier states compete. Only the search may mutate a unique suffix. */
 typedef struct {
-    const MeshBuiltinRoute *steps[MAX_CONVERSION_STEPS];
+    size_t references, bytes;
+    const MeshBuiltinRoute *steps[];
+} ConversionTail;
+
+typedef struct {
+    const MeshBuiltinRoute *steps[INLINE_CONVERSION_STEPS];
+    ConversionTail *tail;
     MeshMetadata meta;
     MeshApiBound bound;
     size_t count;
 } Conversion;
+
+static inline const MeshBuiltinRoute *mesh_plan_step(const Conversion *path, size_t i)
+{
+    return i < INLINE_CONVERSION_STEPS ? path->steps[i] : path->tail->steps[i - INLINE_CONVERSION_STEPS];
+}
 
 /* Graphs and plans own their requests. A plan can replace an unobserved
  * subexpression with a registered contraction. */
@@ -36,9 +50,36 @@ typedef struct {
     Conversion conversions[MESH_API_INPUTS];
 } Node;
 
+/* A tail belongs to one operand of one node. Its owners can only be the
+ * current search, the best candidate, the allocated frontier slots and the
+ * final plan. The slot allocation bound keeps the reference count in range. */
+static inline void mesh_plan_retain_paths(const Node *node)
+{
+    for (size_t i = 0; i < node->ninputs; ++i)
+        if (node->conversions[i].tail)
+            ++node->conversions[i].tail->references;
+}
+
+static inline void mesh_plan_release_tail(MeshContext *ctx, Conversion *path)
+{
+    ConversionTail *tail = path->tail;
+    if (tail && !--tail->references)
+        mesh_api_free(ctx, tail, tail->bytes);
+    path->tail = NULL;
+}
+
+static inline void mesh_plan_release_paths(MeshContext *ctx, Node *node)
+{
+    for (size_t i = 0; i < node->ninputs; ++i)
+        mesh_plan_release_tail(ctx, &node->conversions[i]);
+}
+
 typedef struct {
     MeshMetadata metadata;
-    MeshAxisGroup *axes;
+    union {
+        MeshAxisGroup *axes;
+        MeshValue *source;
+    };
     size_t first_count, second_count, bytes;
     const char *first_space, *second_space;
 } InputSignature;

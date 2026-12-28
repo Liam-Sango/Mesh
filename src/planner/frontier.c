@@ -10,8 +10,18 @@ typedef struct {
 
 typedef struct {
     Node *nodes;
+    size_t owned_prefix;
     PlanScore score;
 } PlanState;
+
+/* States borrow requests but own a reference to each conversion suffix
+ * in their evaluated prefix. Unused slots never contain initialized nodes. */
+static void release_state_paths(MeshContext *ctx, PlanState *state)
+{
+    for (size_t i = 0; i < state->owned_prefix; ++i)
+        mesh_plan_release_paths(ctx, &state->nodes[i]);
+    state->owned_prefix = 0;
+}
 
 typedef struct {
     MeshPlan *plan;
@@ -146,8 +156,12 @@ static MeshApiStatus consider_state(void *search, const Node *option)
     PlanState *selected = &frontier->next[slot];
     if (slot == frontier->count ||
         state_better(score, frontier->current, selected, frontier->index, memory)) {
+        release_state_paths(plan->ctx, selected);
         selected->score = score;
         memcpy(selected->nodes, frontier->current, frontier->node_bytes);
+        selected->owned_prefix = frontier->index + 1;
+        for (size_t i = 0; i < selected->owned_prefix; ++i)
+            mesh_plan_retain_paths(&selected->nodes[i]);
         if (slot == frontier->count)
             ++frontier->count;
     }
@@ -159,7 +173,7 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
                                          bool fuse, bool *used_fusion)
 {
     MeshContext *ctx = plan->ctx;
-    size_t slots, node_bytes, all_nodes, all_states, aux_bytes;
+    size_t slots, node_bytes, all_nodes, all_states, aux_bytes, initialized = 0;
     if (!mesh_api_mul_size(width, 2, &slots) || !mesh_api_mul_size(plan->count, sizeof(Node), &node_bytes) ||
         !mesh_api_mul_size(slots, node_bytes, &all_nodes) ||
         !mesh_api_mul_size(slots, sizeof(PlanState), &all_states) ||
@@ -177,6 +191,7 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
         goto done;
     for (size_t i = 0; i < slots; ++i)
         states[i] = (PlanState){.nodes = nodes + i * plan->count};
+    initialized = slots;
     PlanState *current = states;
     PlanFrontier frontier = {.plan = plan,
                              .next = states + width,
@@ -235,15 +250,15 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
                     node->req.operation_id = MESH_UNIT_MASS_EXPECTATION;
                     node->fusion = pattern;
                     *used_fusion = true;
-                    status = mesh_plan_select_route(ctx, node, frontier.current, &policy, NULL,
-                                                    &plan->candidates, &why, consider_state, &frontier);
+                    status = mesh_plan_select_route(plan, node, frontier.current, &policy, NULL,
+                                                    &why, consider_state, &frontier);
                     *node = original;
                     if (status == MESH_NOMEM)
                         goto done;
                 }
             }
-            status = mesh_plan_select_route(ctx, node, frontier.current, &policy, NULL, &plan->candidates,
-                                            &why, consider_state, &frontier);
+            status = mesh_plan_select_route(plan, node, frontier.current, &policy, NULL, &why,
+                                            consider_state, &frontier);
             if (status == MESH_NOMEM)
                 goto done;
             if (status != MESH_OK && (j == 0 || status != MESH_NO_ROUTE || !strcmp(why, "search_limit"))) {
@@ -256,6 +271,8 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
                 mesh_api_fail(ctx, rejection, (MeshNodeId)i, plan->nodes[i].req.operation_id, NULL, reason);
             goto done;
         }
+        for (size_t j = 0; j < count; ++j)
+            release_state_paths(ctx, &current[j]);
         PlanState *previous = current;
         current = frontier.next;
         frontier.next = previous;
@@ -296,10 +313,13 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
         }
         plan->nodes[i] = *selected;
         plan->nodes[i].req = owned;
+        mesh_plan_retain_paths(&plan->nodes[i]);
     }
     status = MESH_OK;
 
 done:
+    for (size_t i = 0; i < initialized; ++i)
+        release_state_paths(ctx, &states[i]);
     while (retained) {
         FusedRequest *entry = retained;
         retained = entry->next;

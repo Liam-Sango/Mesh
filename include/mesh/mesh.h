@@ -305,8 +305,9 @@ MESH_PUBLIC void mesh_graph_release(MeshGraph *graph);
 
 /** Compile a graph using representative borrowed values in input slot order and the supplied
  * policy or defaults. The owned plan copies request and shape metadata, including the
- * requested output format, and pins the registry generation. Representative values and the
- * graph can be released after compilation. Planning can fail with route, guarantee, budget,
+ * requested output format, and pins the registry generation. Inference and Schur matrix inputs are retained and
+ * must be supplied by identity on each run. The graph can be released after compilation.
+ * Planning can fail with route, guarantee, budget,
  * or allocation errors. */
 MESH_PUBLIC MeshApiStatus mesh_plan_compile(MeshContext *ctx, const MeshGraph *graph,
     const MeshValue *const *inputs, size_t input_count, const MeshPolicy *policy,
@@ -331,6 +332,22 @@ MESH_PUBLIC MeshApiStatus mesh_plan_explain(MeshContext *ctx, const MeshPlan *pl
 
 /** Release the plan and its copied data. A null plan is accepted. */
 MESH_PUBLIC void mesh_plan_release(MeshPlan *plan);
+
+/** Supply one independent fair bit (0 or 1) on MESH_OK. Return MESH_BUFFER_SMALL
+ * for exhaustion or another failure status to stop the draw. The callback must
+ * not reenter this context. Mesh does not retain the callback or its user data. */
+typedef MeshApiStatus (*MeshRandomBit)(void *user, uint8_t *bit);
+
+/** Draw from a prepared circuit.sampler@1 using up to bit_limit callback reads.
+ * The limit contributes to work admission before any reads. The returned U64 vector
+ * contains the number of bits consumed, an upper bound on the expected number of
+ * bits for an unlimited stream, then one coordinate per axis. Rejection may need
+ * arbitrarily many reads. Exhaustion returns MESH_BUFFER_SMALL without an assignment.
+ * Failed draws leave the output slot untouched. Already consumed bits stay consumed.
+ * Record reads. On exhaustion replay the entire prefix from bit zero and append
+ * independent fair bits. Discarding exhausted draws can bias the distribution. */
+MESH_PUBLIC MeshApiStatus mesh_sampler_draw(MeshContext *ctx, const MeshValue *sampler,
+    MeshRandomBit read_bit, void *user, size_t bit_limit, MeshValue **out);
 
 /** Count registered specialist IDs in the context. An extension implementation under an
  * existing ID leaves the count unchanged. A null context yields zero. */

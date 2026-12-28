@@ -4,6 +4,7 @@
 #include "specialists/legacy/routes.h"
 #include "registry/extension.h"
 #include "core/vector.h"
+#include "core/execution.h"
 #include <string.h>
 
 MeshApiStatus mesh_plan_probe_route(const MeshBuiltinRoute *route, const MeshMetadata *const *inputs,
@@ -44,7 +45,7 @@ typedef struct {
     const MeshBuiltinRoute **conversions;
     size_t conversion_count, conversion_bytes;
     size_t *visits;
-    bool pinned, limited, budget_refusal;
+    bool pinned, limited, budget_refusal, visited_candidate;
     MeshApiStatus reason;
     const char *why;
     ConsiderRoute consider;
@@ -57,7 +58,7 @@ static const char *next_implementation(const Node *node, size_t *operand, size_t
     while (*operand < node->ninputs) {
         const Conversion *conversion = &node->conversions[*operand];
         if (*step < conversion->count)
-            return conversion->steps[(*step)++]->implementation_id;
+            return mesh_plan_step(conversion, (*step)++)->implementation_id;
         ++*operand;
         *step = 0;
     }
@@ -118,9 +119,10 @@ static bool eligible_conversion(const MeshBuiltinRoute *route, const MeshPolicy 
 static MeshApiStatus load_conversions(RouteSearch *search)
 {
     MeshContext *ctx = search->ctx;
+    MeshRouteRange candidates = mesh_registry_conversions();
     size_t count = 0;
     for (size_t i = 0;; ++i) {
-        const MeshBuiltinRoute *route = mesh_api_context_route_at(ctx, i);
+        const MeshBuiltinRoute *route = mesh_registry_candidate(ctx, candidates, i);
         if (!route)
             break;
         const MeshApiStatus status = mesh_api_charge(ctx, 64);
@@ -140,7 +142,7 @@ static MeshApiStatus load_conversions(RouteSearch *search)
     if (!search->conversions)
         return status;
     for (size_t i = 0;; ++i) {
-        const MeshBuiltinRoute *route = mesh_api_context_route_at(ctx, i);
+        const MeshBuiltinRoute *route = mesh_registry_candidate(ctx, candidates, i);
         if (!route)
             break;
         status = mesh_api_charge(ctx, 64);
@@ -153,9 +155,12 @@ static MeshApiStatus load_conversions(RouteSearch *search)
             status = mesh_api_charge(ctx, 64);
             if (status != MESH_OK)
                 return status;
-            if (strcmp(search->conversions[position - 1]->implementation_id, route->implementation_id) <= 0)
+            const MeshBuiltinRoute *prior = search->conversions[position - 1];
+            if (prior->inputs[0] < route->inputs[0] ||
+                (prior->inputs[0] == route->inputs[0] &&
+                 strcmp(prior->implementation_id, route->implementation_id) <= 0))
                 break;
-            search->conversions[position] = search->conversions[position - 1];
+            search->conversions[position] = prior;
             --position;
         }
         search->conversions[position] = route;
@@ -219,9 +224,12 @@ static MeshApiStatus consider_formed_route(RouteSearch *search, MeshApiBound con
     option->meta = meta;
     option->bound = bound;
     if (search->consider) {
+        /* The frontier retains its own winners. Do not keep a second
+         * per-node winner that the frontier would immediately discard. */
         status = search->consider(search->search, option);
-        if (status != MESH_OK)
-            return status;
+        if (status == MESH_OK)
+            search->visited_candidate = true;
+        return status;
     }
     const size_t choice_steps =
         mesh_plan_conversion_steps(option) + mesh_plan_conversion_steps(&search->best);
@@ -230,13 +238,50 @@ static MeshApiStatus consider_formed_route(RouteSearch *search, MeshApiBound con
         return status;
     if (route_better(option, &search->best, search->policy->prefer_memory)) {
         status = mesh_api_charge(search->ctx, sizeof search->best);
-        if (status == MESH_OK)
+        if (status == MESH_OK) {
+            mesh_plan_release_paths(search->ctx, &search->best);
             search->best = *option;
+            mesh_plan_retain_paths(&search->best);
+        }
     }
     return status;
 }
 
 static MeshApiStatus search_operands(RouteSearch *search, size_t operand, MeshApiBound previous);
+
+/* The target depth is fixed for this search branch. Reserve exactly its
+ * remaining suffix and detach before changing a path retained by a winner. */
+static MeshApiStatus push_step(MeshContext *ctx, Conversion *path, const MeshBuiltinRoute *route,
+                               size_t depth)
+{
+    if (path->count < INLINE_CONVERSION_STEPS) {
+        path->steps[path->count++] = route;
+        return MESH_OK;
+    }
+    const size_t used = path->count - INLINE_CONVERSION_STEPS;
+    if (!path->tail || path->tail->references > 1) {
+        size_t bytes;
+        if (!mesh_api_add_size(used, depth, &bytes) ||
+            !mesh_api_mul_size(bytes, sizeof route, &bytes) ||
+            !mesh_api_add_size(bytes, sizeof(ConversionTail), &bytes))
+            return MESH_BUDGET;
+        MeshApiStatus status = mesh_api_charge(ctx, bytes);
+        if (status != MESH_OK)
+            return status;
+        ConversionTail *tail = mesh_plan_alloc(ctx, bytes, &status);
+        if (!tail)
+            return status;
+        tail->references = 1;
+        tail->bytes = bytes;
+        if (used)
+            memcpy(tail->steps, path->tail->steps, used * sizeof route);
+        mesh_plan_release_tail(ctx, path);
+        path->tail = tail;
+    }
+    path->tail->steps[used] = route;
+    ++path->count;
+    return MESH_OK;
+}
 
 /* Explore only paths of this length. The mutable path belongs to one operand;
  * when it reaches its target, enumerate choices for the next operand. */
@@ -245,20 +290,35 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
 {
     Conversion *path = &search->option.conversions[operand];
     const MeshKind target = search->option.route->inputs[operand];
-    for (size_t i = 0; i < search->conversion_count; ++i) {
+    /* The merged conversion table groups each source kind in the previous
+     * implementation-ID tie order. Skip unrelated kinds without probing. */
+    const MeshKind source = path->meta.kind;
+    size_t first = 0, last = search->conversion_count;
+    while (first < last) {
+        MeshApiStatus status = mesh_api_charge(search->ctx, 8);
+        if (status != MESH_OK)
+            return status;
+        const size_t middle = first + (last - first) / 2;
+        if (search->conversions[middle]->inputs[0] < source)
+            first = middle + 1;
+        else
+            last = middle;
+    }
+    for (size_t i = first; i < search->conversion_count; ++i) {
         const MeshBuiltinRoute *route = search->conversions[i];
         MeshApiStatus status = mesh_api_charge(search->ctx, 8);
         if (status != MESH_OK)
             return status;
-        if (route->inputs[0] != path->meta.kind || route->output == path->meta.kind ||
-            (depth == 1) != (route->output == target))
+        if (route->inputs[0] != source)
+            break;
+        if (route->output == source || (depth == 1) != (route->output == target))
             continue;
         status = mesh_api_charge(search->ctx, path->count);
         if (status != MESH_OK)
             return status;
         bool cycle = false;
         for (size_t j = 0; j < path->count; ++j)
-            cycle |= route->output == path->steps[j]->inputs[0];
+            cycle |= route->output == mesh_plan_step(path, j)->inputs[0];
         if (cycle)
             continue;
         status = charge_probe(search);
@@ -283,9 +343,11 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
         MeshApiBound combined;
         if (!combine_bound(earlier, bound, &combined))
             continue;
+        status = push_step(search->ctx, path, route, depth);
+        if (status != MESH_OK)
+            return status;
         path->meta = meta;
         path->bound = combined;
-        path->steps[path->count++] = route;
         if (depth > 1) {
             status = search_conversion_depth(search, operand, depth - 1, previous);
         } else if (combine_bound(previous, combined, &bound)) {
@@ -293,6 +355,8 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
             status = search_operands(search, operand + 1, bound);
         }
         --path->count;
+        if (path->count == INLINE_CONVERSION_STEPS)
+            mesh_plan_release_tail(search->ctx, path);
         path->meta = original;
         path->bound = earlier;
         if (status != MESH_OK || search->limited)
@@ -329,10 +393,26 @@ static MeshApiStatus search_operands(RouteSearch *search, size_t operand, MeshAp
     return MESH_OK;
 }
 
-MeshApiStatus mesh_plan_select_route(MeshContext *ctx, Node *node, Node *nodes, const MeshPolicy *policy,
-                                     const char *pin, size_t *visits, const char **why,
-                                     ConsiderRoute consider, void *state)
+/* For a one-operation graph the direct candidate is a complete plan. Include
+ * staging, signature validation and any output tolerance checks in its cost. */
+static bool single_route_fits(const MeshPlan *plan, Node *node, const Node *candidate, MeshApiBound *total)
 {
+    MeshApiBound overhead;
+    const MeshMetadata saved = node->meta;
+    node->meta = candidate->meta;
+    const bool valid = mesh_plan_overhead(plan, plan->nodes, &overhead);
+    node->meta = saved;
+    return valid && combine_bound(overhead, candidate->bound, total) &&
+           mesh_api_admit(plan->ctx, total->work, total->live_bytes) == MESH_OK;
+}
+
+MeshApiStatus mesh_plan_select_route(MeshPlan *plan, Node *node, Node *nodes, const MeshPolicy *policy,
+                                     const char *pin, const char **why, ConsiderRoute consider, void *state)
+{
+    MeshContext *ctx = plan->ctx;
+    size_t *visits = &plan->candidates;
+    const size_t work_limit = ctx->execution->limits.work;
+    bool reserved = false;
     RouteSearch search = {.ctx = ctx,
                           .policy = policy,
                           .conversion_policy = *policy,
@@ -346,32 +426,69 @@ MeshApiStatus mesh_plan_select_route(MeshContext *ctx, Node *node, Node *nodes, 
     search.conversion_policy.result_format = NULL;
     for (size_t i = 0; i < node->ninputs; ++i) {
         search.original[i] = &nodes[node->inputs[i]].meta;
-        search.option.conversions[i].count = 0;
+        search.option.conversions[i] = (Conversion){0};
     }
-    MeshApiStatus status = MESH_OK;
-    bool loaded = false;
+    MeshRouteRange candidates;
+    MeshApiStatus status = mesh_registry_lookup(ctx, pin ? pin : node->req.operation_id,
+                                                pin != NULL, &candidates);
+    if (status != MESH_OK)
+        goto done;
+    /* Do not spend speculative work on routes whose mismatching operands
+     * lack a first or last conversion edge. Context extensions can add new edges. */
+    bool loaded = false, indirect = false;
     /* Evaluate identity choices before spending probe capacity on conversions. */
     for (size_t pass = 0; pass < 2 && !search.limited; ++pass) {
-        if (pass && (pin || !ctx->config.budget.max_conversion_depth ||
+        if (pass && (!indirect || pin || !ctx->config.budget.max_conversion_depth ||
                      !strncmp(node->req.operation_id, "convert.", 8)))
             break;
+        if (pass && !consider && search.best.route) {
+            /* Unpinned multi-operation graphs use the frontier. A partial
+             * state there is not a fallback for the whole graph. Here the
+             * direct winner has no tails and can stay in the plan while we
+             * compare conversions. Bound charges at the execution layer so
+             * extension probe work observes the same ceiling. */
+            MeshApiBound total;
+            if (single_route_fits(plan, node, &search.best, &total) &&
+                total.work <= work_limit - ctx->execution->usage.work) {
+                *node = search.best;
+                /* A speculative probe must not strand an otherwise readable
+                 * result. Leave room for one fixed-width scalar read (the
+                 * 32-unit conversion and its emitted word). This reserves
+                 * only available slack, never a new admission requirement. */
+                const size_t slack = work_limit - total.work - ctx->execution->usage.work;
+                const size_t read = 32 + sizeof(int64_t);
+                ctx->execution->limits.work = work_limit - total.work - (slack < read ? slack : read);
+                reserved = true;
+            }
+        }
         for (size_t i = 0; !search.limited; ++i) {
-            const MeshBuiltinRoute *route = mesh_api_context_route_at(ctx, i);
+            const MeshBuiltinRoute *route = mesh_registry_candidate(ctx, candidates, i);
             if (!route)
                 break;
-            status = mesh_api_charge(ctx, 3u * 40u);
+            /* Built-in slots already match the lookup key. Only appended
+             * extension routes require the full selector checks. */
+            bool indexed = i < candidates.count;
+            status = mesh_api_charge(ctx, indexed ? (pin ? 40u : 8u) : 3u * 40u);
             if (status != MESH_OK)
                 goto done;
-            if (strcmp(route->operation_id, node->req.operation_id) ||
-                (pin && strcmp(pin, route->specialist_id) && strcmp(pin, route->implementation_id)))
+            if (((pin || !indexed) && strcmp(route->operation_id, node->req.operation_id)) ||
+                (!indexed && pin && strcmp(pin, route->specialist_id) && strcmp(pin, route->implementation_id)))
                 continue;
             if (!strcmp(search.why, "missing_specialist"))
                 search.why = "incompatible_input";
             if (route->input_count != node->ninputs)
                 continue;
-            bool direct = true;
-            for (size_t j = 0; j < route->input_count; ++j)
-                direct &= search.original[j]->kind == route->inputs[j];
+            bool direct = true, possible = true;
+            for (size_t j = 0; j < route->input_count; ++j) {
+                MeshKind source = search.original[j]->kind;
+                if (source != route->inputs[j]) {
+                    direct = false;
+                    possible &= ctx->extensions || mesh_registry_conversion_possible(source, route->inputs[j]);
+                }
+            }
+            if (!possible)
+                continue;
+            indirect |= !direct;
             if (direct == (pass != 0))
                 continue;
             if (!pin &&
@@ -400,14 +517,27 @@ MeshApiStatus mesh_plan_select_route(MeshContext *ctx, Node *node, Node *nodes, 
                 goto done;
         }
     }
-    if (search.best.route) {
+done:
+    ctx->execution->limits.work = work_limit;
+    mesh_api_free(ctx, search.conversions, search.conversion_bytes);
+    if (reserved && (status == MESH_BUDGET || status == MESH_OK)) {
+        /* A better-scoring route can still need more live space or more
+         * validation work. Recheck it after freeing the search table. */
+        MeshApiBound total;
+        status = MESH_OK;
+        if (search.best.route == node->route || !single_route_fits(plan, node, &search.best, &total))
+            goto cleanup;
+    }
+    if (status == MESH_OK && search.best.route) {
+        /* Transfer the winning references to the compiled node. */
         *node = search.best;
-    } else {
+        search.best.ninputs = 0;
+    } else if (status == MESH_OK && !search.visited_candidate) {
         status = search.limited ? MESH_NO_ROUTE : search.budget_refusal ? MESH_BUDGET : search.reason;
     }
 
-done:
-    mesh_api_free(ctx, search.conversions, search.conversion_bytes);
+cleanup:
+    mesh_plan_release_paths(ctx, &search.best);
     *why = search.limited ? "search_limit" : status == MESH_BUDGET ? "budget" : search.why;
     return status;
 }

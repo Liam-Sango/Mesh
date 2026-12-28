@@ -38,4 +38,22 @@ For `[−0.01, 0.02]`, a relative tolerance alone gives zero allowance. An absol
 
 The registered guarantee and output on an operation page describe the route. Check the actual domain and guarantee with `mesh_value_describe`. Domain-dependent routes may produce a different scalar format or enclosure.
 
+## Exact arithmetic on bounds
+
+[Validated calculations](../mathematics/validated.md) can return pairs of
+exact rational endpoints in a numeric vector. The endpoints enclose a
+mathematical quantity that may be irrational. Check the pair width before
+accepting a result. The policy flags for native interval values do not
+test the width of pairs stored as rational vector entries. S87 and
+`contraction.point` require an exact state.
+
+## Arithmetic and sampling confidence
+
+For [S100](../specialists/S100.md), exact precision refers to the sample
+statistics computed from the supplied tape. The sample mean can differ
+from the population mean. Supply the statistical tolerance and failure
+probability in the model vector. The interval width flags above cannot
+replace those inputs. Read the [sampling assumptions and confidence rule](../mathematics/combinatorics.md)
+before interpreting the result or reusing observations.
+
 [Configuration fields](../reference/types/configuration.md) · [Output conversion](extracting-results.md)

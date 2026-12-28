@@ -245,3 +245,20 @@ sample selected point
 | --- | --- | --- | --- |
 | INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
 | Q | `scalar.rational@1` | Q | exact |
+
+## S60.add.evaluate.v1
+
+[S60](../../specialists/S60.md) · registry default exact · available
+
+Read one exact leaf by following the supplied assignment.
+
+**Inputs in order**  `function.add@1`
+
+**Nominal output**  `scalar.rational@1`
+
+**Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact |
+| Z | `scalar.bigint@1` | Z | exact |

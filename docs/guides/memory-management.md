@@ -16,6 +16,11 @@ Each successful acquisition has its own release obligation. A context holds the 
 
 ## Replace a value safely
 
+Plans retain an additional reference for each inference model, checked
+tree or messages input. Keep your own reference to pass the original
+handle on each run. Releasing the plan drops its references. Account for
+the retained storage when several plans are live.
+
 Use a separate result pointer initialized to `NULL`. Only after success release the old reference and store the new one. Two pointers to the same value do not establish two owned references. Call `mesh_value_retain` and check its status if another owner must release independently.
 
 ## Handle partial failure

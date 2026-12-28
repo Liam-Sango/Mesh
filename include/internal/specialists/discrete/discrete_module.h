@@ -64,6 +64,9 @@ MESH_PRIVATE MeshApiStatus mesh_discrete_run_packed_count(MeshContext *ctx, Line
 MESH_PRIVATE MeshApiStatus mesh_discrete_run_linear(MeshContext *ctx, const MeshBuiltinRoute *r,
                                                     const MeshValue *const *in, const MeshRequest *req,
                                                     MeshValue **out);
+/* With NULL offsets, every axis has the same certified cardinality. */
+MESH_PRIVATE MeshApiStatus mesh_discrete_product_count(MeshContext *, size_t, const uint64_t *,
+                                                       uint64_t, MeshNum *);
 MESH_PRIVATE MeshApiStatus mesh_discrete_import_product(MeshContext *ctx, const void *arg, size_t size,
                                                         MeshValue **out);
 MESH_PRIVATE MeshApiStatus mesh_discrete_probe_product(const MeshBuiltinRoute *r,

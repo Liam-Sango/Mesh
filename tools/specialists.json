@@ -1640,5 +1640,2651 @@
     "benchmark": "run_ridge_solve_work_cap_comparisons",
     "sweep": {"scale": "rows", "sizes": [3, 4, 5], "limits": ["work", "bytes", "output"]},
     "variant": 0
+  },
+  {
+    "id": "S51",
+    "slug": "decomposition-certificate-validation",
+    "package": "discrete",
+    "format": "inference.input",
+    "wave": "B1",
+    "role": "V",
+    "capabilities": [
+      "inference.tree@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "inference.input@1"
+    ],
+    "semantics": "Check coverage, ownership and connected variable occurrences. Read width, maximum product, bag and separator products, and separator positions.",
+    "coefficient_domains": "NAT, Q, BOOL, integral min-plus",
+    "guard": "Parents precede children. Sorted residual scopes fit their owner and every residual axis occurs in one connected subtree.",
+    "resource_bound": "Validation scans bag and factor incidences with sorted membership checks.",
+    "acceptance_oracle": "Compare every separator with a direct intersection and reject disconnected occurrences.",
+    "operations": [
+      {
+        "request": "inference.validate",
+        "contract": "Check coverage, ownership and connected variable occurrences."
+      },
+      {
+        "request": "inference.bag",
+        "contract": "Read width, maximum product, bag and separator products, and separator positions."
+      }
+    ],
+    "kernel": "discrete/s51_decomposition.c",
+    "test": "specialists/inference_test.c",
+    "fixture": "check_inference",
+    "benchmark": "run_inference_validate",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S52",
+    "slug": "reusable-junction-tree-messages",
+    "package": "discrete",
+    "format": "inference.tree",
+    "wave": "B1",
+    "role": "C",
+    "capabilities": [
+      "inference.messages@1"
+    ],
+    "dependencies": [
+      "inference.tree@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "inference.tree@1"
+    ],
+    "semantics": "Cache both directions and unnormalized bag weights. Read the root reduction. Read one complete bag in row-major order.",
+    "coefficient_domains": "NAT, Q, BOOL, integral min-plus",
+    "guard": "Checked tree without a cutset. Marginal length equals the bag product.",
+    "resource_bound": "For b bags, m factors and maximum product P, O((b+m)P) scalar operations per component and O(bP) stored cells per component.",
+    "acceptance_oracle": "Compare repeated marginals and totals with enumerated assignments.",
+    "operations": [
+      {
+        "request": "inference.prepare",
+        "contract": "Cache both directions and unnormalized bag weights."
+      },
+      {
+        "request": "inference.total",
+        "contract": "Read the root reduction."
+      },
+      {
+        "request": "inference.marginal",
+        "contract": "Read one complete bag in row-major order."
+      }
+    ],
+    "kernel": "discrete/s52_messages.c",
+    "test": "specialists/inference_test.c",
+    "fixture": "check_inference",
+    "benchmark": "run_inference_prepare",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S53",
+    "slug": "cutset-conditioned-inference",
+    "package": "discrete",
+    "format": "inference.tree",
+    "wave": "B1",
+    "role": "C",
+    "capabilities": [
+      "inference.condition@1"
+    ],
+    "dependencies": [
+      "inference.tree@1",
+      "inference.messages@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "inference.tree@1"
+    ],
+    "semantics": "Stream the reduction over cutset assignments. Recover one feasible or minimum-cost assignment.",
+    "coefficient_domains": "NAT, Q, BOOL, integral min-plus",
+    "guard": "Fully covered residual model. Witness requires BOOL or integral min-plus.",
+    "resource_bound": "Multiply one residual pass by the cutset arity product. Reuse the same workspace.",
+    "acceptance_oracle": "Compare the streamed sum and the best witness with full enumeration.",
+    "operations": [
+      {
+        "request": "inference.condition",
+        "contract": "Stream the reduction over cutset assignments."
+      },
+      {
+        "request": "inference.witness",
+        "contract": "Recover one feasible or minimum-cost assignment."
+      }
+    ],
+    "kernel": "discrete/s53_condition.c",
+    "test": "specialists/inference_test.c",
+    "fixture": "check_inference",
+    "benchmark": "run_inference_condition",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S54",
+    "slug": "additive-observable-expectation-semiring",
+    "package": "discrete",
+    "format": "inference.messages",
+    "wave": "B1",
+    "role": "K",
+    "capabilities": [
+      "inference.statistics@1"
+    ],
+    "dependencies": [
+      "inference.tree@1",
+      "inference.messages@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "inference.messages@1"
+    ],
+    "semantics": "Read total mass and weighted additive sums. Divide each weighted sum by positive total mass.",
+    "coefficient_domains": "Q",
+    "guard": "Supply at least one signed statistic per entry with nonnegative weights. Normalization requires positive mass.",
+    "resource_bound": "One mass and k sums per cell, O(k+1) arithmetic per pair operation.",
+    "acceptance_oracle": "Compare weighted sums and normalized means with explicit weighted enumeration.",
+    "operations": [
+      {
+        "request": "inference.statistics",
+        "contract": "Read total mass and weighted additive sums."
+      },
+      {
+        "request": "inference.normalize",
+        "contract": "Divide each weighted sum by positive total mass."
+      }
+    ],
+    "kernel": "discrete/s54_statistics.c",
+    "test": "specialists/inference_test.c",
+    "fixture": "check_inference",
+    "benchmark": "run_inference_statistics",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S55",
+    "slug": "bounded-list-optimal-traceback",
+    "package": "discrete",
+    "format": "inference.tree",
+    "wave": "B1",
+    "role": "C",
+    "capabilities": [
+      "inference.topk@1"
+    ],
+    "dependencies": [
+      "inference.tree@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "inference.tree@1"
+    ],
+    "semantics": "List up to k feasible assignments by cost then lexicographic coordinates.",
+    "coefficient_domains": "integral min-plus",
+    "guard": "Positive k, empty cutset and signed 64-bit integral costs.",
+    "resource_bound": "Up to k squared joins per child per bag assignment, with ordered insertion and explicit coordinate rows.",
+    "acceptance_oracle": "Sort feasible assignments by cost and coordinates before truncation.",
+    "operations": [
+      {
+        "request": "inference.topk",
+        "contract": "List up to k feasible assignments by cost then lexicographic coordinates."
+      }
+    ],
+    "kernel": "discrete/s55_topk.c",
+    "test": "specialists/inference_test.c",
+    "fixture": "check_inference",
+    "benchmark": "run_inference_topk",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S56",
+    "slug": "deterministic-decomposable-circuits",
+    "package": "discrete",
+    "format": "circuit",
+    "wave": "B2",
+    "role": "K",
+    "capabilities": [
+      "circuit@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "circuit@1"
+    ],
+    "semantics": "Decision guards partition a finite axis. A positive witness uses only nonzero weights, including on axes omitted by the selected branch.",
+    "coefficient_domains": "Nonnegative Q",
+    "guard": "Each decision tests a fresh axis with exactly one child per value. AND children have disjoint scopes.",
+    "resource_bound": "Count from stored masses after charged scope checks, smoothing and exact arithmetic. Traceback visits the DAG and fills omitted axes.",
+    "acceptance_oracle": "Enumerate all assignments when a decision branch omits an axis. Compare total mass and check the witness.",
+    "operations": [
+      {
+        "request": "circuit.total",
+        "contract": "Sum the nonnegative rational weights of all complete satisfying assignments."
+      },
+      {
+        "request": "circuit.witness",
+        "contract": "Return a positive-mass assignment in axis order. Reject zero total mass."
+      }
+    ],
+    "kernel": "discrete/s56_circuit.c",
+    "test": "specialists/circuit_test.c",
+    "fixture": "check_compiled",
+    "benchmark": "run_s56",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S57",
+    "slug": "frontier-decision-compilation",
+    "package": "discrete",
+    "format": "frontier",
+    "wave": "B2",
+    "role": "C",
+    "capabilities": [
+      "frontier.compile@1"
+    ],
+    "dependencies": [
+      "circuit@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "frontier@1"
+    ],
+    "semantics": "The caller specifies when each axis may be forgotten. Binary axes with implicit unit weights can also produce a Boolean diagram for S32.",
+    "coefficient_domains": "Boolean constraints with optional nonnegative Q weights",
+    "guard": "An axis stays live through the final constraint using it. Domains and tables are explicit.",
+    "resource_bound": "At each level multiply the live frontier arities by the current arity. Charge all transitions, constraint checks and output nodes.",
+    "acceptance_oracle": "Forget a free binary variable and verify that both choices contribute to the count. Reject a schedule that forgets a required variable early.",
+    "operations": [
+      {
+        "request": "frontier.compile",
+        "contract": "Compile scheduled local constraints into a deterministic circuit with one branch per value."
+      },
+      {
+        "request": "frontier.bdd",
+        "contract": "Compile binary axes with implicit unit weights to a reduced ordered Boolean diagram."
+      }
+    ],
+    "kernel": "discrete/s57_frontier.c",
+    "test": "specialists/circuit_test.c",
+    "fixture": "check_compiled",
+    "benchmark": "run_s57",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S58",
+    "slug": "zero-suppressed-set-diagrams",
+    "package": "discrete",
+    "format": "set.zdd",
+    "wave": "B2",
+    "role": "K",
+    "capabilities": [
+      "set.zdd@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "set.zdd@1"
+    ],
+    "semantics": "An omitted axis is absent from every set below it. The two terminals represent no sets and the singleton family containing the empty set.",
+    "coefficient_domains": "Boolean membership, natural counts",
+    "guard": "Ordered nodes have distinct triples and a nonzero inclusion child. Binary operations require identical axis order.",
+    "resource_bound": "Binary apply bounds pairs by the product of input sizes. Enumeration also charges each emitted bit vector. For P potential node pairs, the work bound includes P squared collision checks even if the reduced result is small.",
+    "acceptance_oracle": "Distinguish zero members from one empty subset. Check union and intersection by enumerating their characteristic vectors.",
+    "operations": [
+      {
+        "request": "set.union",
+        "contract": "Construct the family containing every set in either input."
+      },
+      {
+        "request": "set.intersection",
+        "contract": "Construct the family of sets present in both inputs."
+      },
+      {
+        "request": "set.count",
+        "contract": "Count distinct members of the family."
+      },
+      {
+        "request": "set.contains",
+        "contract": "Test membership of one subset given by its characteristic vector."
+      },
+      {
+        "request": "set.witness",
+        "contract": "Return the lexicographically first membership vector. Reject an empty family."
+      },
+      {
+        "request": "set.enumerate",
+        "contract": "Return a count followed by up to limit membership vectors in lexicographic order."
+      }
+    ],
+    "kernel": "discrete/s58_zdd.c",
+    "test": "specialists/diagrams_test.c",
+    "fixture": "check_compiled",
+    "benchmark": "run_s58",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8,
+        10
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S59",
+    "slug": "exact-weighted-circuit-sampling",
+    "package": "discrete",
+    "format": "circuit",
+    "wave": "B2",
+    "role": "C",
+    "capabilities": [
+      "circuit.sampler@1"
+    ],
+    "dependencies": [
+      "circuit@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "circuit@1"
+    ],
+    "semantics": "Use circuit.sample for an explicit tape or mesh_sampler_draw for a callback. On exhaustion replay the same prefix and extend it. Discarding unfinished draws can bias the distribution.",
+    "coefficient_domains": "Nonnegative Q",
+    "guard": "Circuit weights are nonnegative and total mass must be positive. An exact random law assumes fresh independent fair bits.",
+    "resource_bound": "Preparation stores one conditional per decision edge and literal value. Work per draw includes the bit limit and traversal. Rejection has no fixed worst-case number of bits.",
+    "acceptance_oracle": "For masses 1 and 2, reject candidate 3 and check that candidate 0 selects the first option while 1 and 2 select the second.",
+    "operations": [
+      {
+        "request": "circuit.prepare",
+        "contract": "Prepare conditional rational probabilities for repeated draws from a positive-mass circuit."
+      },
+      {
+        "request": "circuit.sample",
+        "contract": "Use supplied bits for one exact draw. Return consumption, an expected bit bound and coordinates."
+      }
+    ],
+    "kernel": "discrete/s59_sampler.c",
+    "test": "specialists/sampler_test.c",
+    "fixture": "check_compiled",
+    "benchmark": "run_s59",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S60",
+    "slug": "algebraic-decision-diagrams",
+    "package": "discrete",
+    "format": "function.add",
+    "wave": "B2",
+    "role": "K",
+    "capabilities": [
+      "function.add@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "function.add@1"
+    ],
+    "semantics": "A skipped binary axis doubles its contribution to a sum. Weighted summation multiplies two functions pointwise before summing the resulting diagram.",
+    "coefficient_domains": "Z or Q",
+    "guard": "Use a shared order, matching exact domains and canonical arithmetic for all terminal comparisons.",
+    "resource_bound": "Binary apply can visit the product of the input sizes. Include exact leaf widths, unique nodes and skipped-level powers of two. For P potential node pairs, the work bound includes P squared collision checks even if the reduced result is small.",
+    "acceptance_oracle": "Compare exact sums and products with a dense table, including a skipped axis and equal fractions in different forms.",
+    "operations": [
+      {
+        "request": "function.add",
+        "contract": "Construct the pointwise sum on the shared ordered Boolean cube."
+      },
+      {
+        "request": "function.multiply",
+        "contract": "Construct the pointwise product on the shared ordered Boolean cube."
+      },
+      {
+        "request": "function.evaluate",
+        "contract": "Read one exact leaf by following the supplied assignment."
+      },
+      {
+        "request": "function.sum",
+        "contract": "Sum over all Boolean assignments, counting skipped variables."
+      },
+      {
+        "request": "function.weighted_sum",
+        "contract": "Sum pointwise products with a second diagram of weights."
+      }
+    ],
+    "kernel": "discrete/s60_add.c",
+    "test": "specialists/diagrams_test.c",
+    "fixture": "check_compiled",
+    "benchmark": "run_s60",
+    "sweep": {
+      "scale": "axes",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S61",
+    "slug": "permutation-invariant-histogram-functions",
+    "package": "discrete",
+    "format": "histogram",
+    "wave": "B3",
+    "role": "K",
+    "capabilities": [
+      "histogram@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "histogram@1"
+    ],
+    "semantics": "Every permutation of a labelled assignment selects the same entry. Extrema compare entries directly. Only the sum includes multiplicity.",
+    "coefficient_domains": "Q",
+    "guard": "Supply exactly one rational value per weak composition of n into d parts in ascending lexicographic order.",
+    "resource_bound": "There are binomial(n + d − 1, d − 1) entries. Account for exact multinomial widths and n coordinates when requesting a witness.",
+    "acceptance_oracle": "For two binary variables and table [1, 4, 9], check the labelled sum 18 and recover both extremal assignments.",
+    "operations": [
+      {
+        "request": "histogram.sum",
+        "contract": "Sum the table over labelled assignments using exact multinomial multiplicities."
+      },
+      {
+        "request": "histogram.min",
+        "contract": "Return the smallest table value."
+      },
+      {
+        "request": "histogram.max",
+        "contract": "Return the largest table value."
+      },
+      {
+        "request": "histogram.argmin",
+        "contract": "Reconstruct a sorted assignment for the first minimum in histogram order."
+      },
+      {
+        "request": "histogram.argmax",
+        "contract": "Reconstruct a sorted assignment for the first maximum in histogram order."
+      }
+    ],
+    "kernel": "discrete/s61_histogram.c",
+    "test": "specialists/symmetry_test.c",
+    "fixture": "check_symmetry",
+    "benchmark": "run_s61",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S62",
+    "slug": "exact-markov-lumping",
+    "package": "probability",
+    "format": "markov.partition",
+    "wave": "B3",
+    "role": "V,C",
+    "capabilities": [
+      "markov.quotient@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "markov.partition@1"
+    ],
+    "semantics": "Each member of a source block must send the same total probability to every destination block. The quotient starts with the aggregated initial mass.",
+    "coefficient_domains": "Exact rational probabilities and rewards",
+    "guard": "Use every block ID and supply exact stochastic rows. Reward preservation also requires equal rewards inside each block.",
+    "resource_bound": "Read the original square transition table and aggregate probabilities with exact rational arithmetic. The resulting chain has one state per block.",
+    "acceptance_oracle": "Compare several full and reduced evolutions. Change one outgoing block sum or one within-block reward and check rejection.",
+    "operations": [
+      {
+        "request": "distribution.quotient",
+        "contract": "Verify strong lumpability and construct a Markov chain on the supplied blocks."
+      },
+      {
+        "request": "distribution.lump_rewards",
+        "contract": "Verify lumpability and block-constant rewards. Return one exact reward per block."
+      }
+    ],
+    "kernel": "process/s62_lumping.c",
+    "test": "specialists/lumping_test.c",
+    "fixture": "check_lumping",
+    "benchmark": "run_s62",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S63",
+    "slug": "finite-group-orbit-counts",
+    "package": "discrete",
+    "format": "group.action",
+    "wave": "B3",
+    "role": "C",
+    "capabilities": [
+      "group.action@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "group.action@1"
+    ],
+    "semantics": "Burnside averaging uses the number of fixed points or independent colour choices on permutation cycles.",
+    "coefficient_domains": "Natural counts",
+    "guard": "Each row must be a distinct permutation. The rows must form a group under composition. Colourings require a positive colour count.",
+    "resource_bound": "Include validation of the full multiplication closure, one fixed-set count per group element, exact addition and division by the group order.",
+    "acceptance_oracle": "Check that rotations of three binary positions give four orbits. Reject an incomplete group.",
+    "operations": [
+      {
+        "request": "group.orbits",
+        "contract": "Average fixed-set counts over a checked permutation group. Require exact divisibility."
+      }
+    ],
+    "kernel": "discrete/s63_orbits.c",
+    "test": "specialists/symmetry_test.c",
+    "fixture": "check_symmetry",
+    "benchmark": "run_s63",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S64",
+    "slug": "certified-block-diagonal-operators",
+    "package": "linear",
+    "format": "linear.blocks",
+    "wave": "B4",
+    "role": "K,V",
+    "capabilities": [
+      "linear.blocks@1"
+    ],
+    "dependencies": [
+      "linear.bareiss@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.blocks@1",
+      "vector.number@1"
+    ],
+    "semantics": "Import checks VU = I and computes VAU. Entries between distinct blocks must vanish. Apply and solve transform the input by V and the output by U.",
+    "coefficient_domains": "Q",
+    "guard": "Use strictly increasing offsets from zero through n. A zero determinant prevents solving but permits trace, determinant and application.",
+    "resource_bound": "Two dense transforms cost O(n²) per vector. Allow O(n³) verification and the sum of cubed block sizes for preparation, plus coefficient growth.",
+    "acceptance_oracle": "Compare both vector operations with the original dense matrix and check the sum of traces and product of determinants.",
+    "operations": [
+      {
+        "request": "linear.block_apply",
+        "contract": "Apply U diag(Bᵢ) V to a rational vector."
+      },
+      {
+        "request": "linear.solve",
+        "contract": "Solve through all verified blocks with a canonical rational right-hand side."
+      },
+      {
+        "request": "linear.block_trace",
+        "contract": "Sum the diagonal entries of the transformed blocks."
+      },
+      {
+        "request": "linear.determinant",
+        "contract": "Multiply the exact determinants of the transformed blocks."
+      }
+    ],
+    "kernel": "linear/s64_blocks.c",
+    "test": "specialists/blocks_test.c",
+    "fixture": "check_blocks",
+    "benchmark": "run_s64",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S65",
+    "slug": "finite-population-factorial-moments",
+    "package": "probability",
+    "format": "population",
+    "wave": "B3",
+    "role": "K",
+    "capabilities": [
+      "population@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "population@1"
+    ],
+    "semantics": "Products of falling factorials count ordered selections. Ordinary powers require a Stirling basis change.",
+    "coefficient_domains": "Natural category sizes, rational results",
+    "guard": "The sample size and total requested degree cannot exceed the population. A feasible order above the sample size gives zero for a falling factorial.",
+    "resource_bound": "The selected factorial formula uses O(d + r) scalar operations for d categories and total order r. Ordinary moments also charge basis conversion.",
+    "acceptance_oracle": "Enumerate all pairs drawn from two categories of size two. The mixed first-order product has expectation 2/3.",
+    "operations": [
+      {
+        "request": "population.factorial",
+        "contract": "Compute the expectation of the product of falling factorials at the requested orders."
+      },
+      {
+        "request": "population.ordinary",
+        "contract": "Convert to ordinary powers and return the requested mixed raw moment."
+      },
+      {
+        "request": "population.moments",
+        "contract": "Construct all raw moments through the requested degree under sampling without replacement."
+      }
+    ],
+    "kernel": "process/s65_population.c",
+    "test": "specialists/moments_test.c",
+    "fixture": "check_moments",
+    "benchmark": "run_s65",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        6,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S66",
+    "slug": "sparse-elimination-patterns",
+    "package": "linear",
+    "format": "linear.pattern",
+    "wave": "B4",
+    "role": "V,K",
+    "capabilities": [
+      "linear.pattern@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.csr@1"
+    ],
+    "semantics": "Eliminate vertices in order and connect every pair of later neighbours. A column stores the remaining neighbours in elimination coordinates.",
+    "coefficient_domains": "Symmetric sparsity structure",
+    "guard": "Use a square CSR matrix with symmetric structure and a permutation of the vertex IDs. The optional width cap bounds the number of later neighbours.",
+    "resource_bound": "For later counts cᵢ, the two ancestor walks take O(n + nnz + Σcᵢ) work. Store O(n + Σcᵢ) positions. The report includes Σcᵢ² for downstream factorization.",
+    "acceptance_oracle": "Simulate clique completion and compare every column, parent and fill count.",
+    "operations": [
+      {
+        "request": "linear.elimination_pattern",
+        "contract": "Construct a symbolic factor pattern in the supplied elimination order."
+      },
+      {
+        "request": "linear.describe_pattern",
+        "contract": "Read fill, work, tree and column information as an integer vector."
+      }
+    ],
+    "kernel": "linear/s66_pattern.c",
+    "test": "specialists/pattern_test.c",
+    "fixture": "check_pattern",
+    "benchmark": "run_s66",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S67",
+    "slug": "sparse-positive-definite-factor-solves",
+    "package": "linear",
+    "format": "linear.ldlt",
+    "wave": "B4",
+    "role": "K",
+    "capabilities": [
+      "linear.ldlt@1"
+    ],
+    "dependencies": [
+      "linear.pattern@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.csr@1"
+    ],
+    "semantics": "Factor a rational CSR matrix in the order certified by S66. Apply the permutation, two triangular solves and a diagonal solve, then restore the original order.",
+    "coefficient_domains": "Q",
+    "guard": "Require exact symmetry, a compatible filled pattern and strictly positive pivots. Right-hand sides have canonical labels.",
+    "resource_bound": "For column counts cᵢ below the diagonal, allow O(n + Σcᵢ²) arithmetic and O(n + Σcᵢ) factor entries. Each solve visits the stored columns. Include indexing and rational widths.",
+    "acceptance_oracle": "Multiply each solution by the original matrix. Compare with a dense solve and with S22 for tridiagonal systems.",
+    "operations": [
+      {
+        "request": "linear.ldlt",
+        "contract": "Prepare a reusable positive-pivot LDLᵀ factor using the supplied symbolic pattern."
+      },
+      {
+        "request": "linear.solve",
+        "contract": "Solve from the prepared LDLᵀ factor and return a rational vector in original order."
+      }
+    ],
+    "kernel": "linear/s67_ldlt.c",
+    "test": "specialists/pattern_test.c",
+    "fixture": "check_pattern",
+    "benchmark": "run_s67",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S68",
+    "slug": "sparse-qr-least-squares",
+    "package": "linear",
+    "format": "linear.qr",
+    "wave": "B5",
+    "role": "K",
+    "capabilities": [
+      "linear.qr@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.csr@1",
+      "linear.qr_schedule@1"
+    ],
+    "semantics": "In elimination order A[:, order] = U R. The columns of U are orthogonal with squared norms D and R is unit upper triangular. This scaled QR representation stays rational.",
+    "coefficient_domains": "Q",
+    "guard": "Use a valid schedule covering every required row and predecessor. Zero squared norm prevents certification of full column rank.",
+    "resource_bound": "Charge schedule validation, sparse column storage and every projection over a front. Dense panels with a rows and b columns require O(ab²) arithmetic. Fill and rational widths can dominate.",
+    "acceptance_oracle": "Compare a small overdetermined fit with a dense QR solve and check that the residual is orthogonal to every design column.",
+    "operations": [
+      {
+        "request": "linear.qr_factor",
+        "contract": "Factor a rational CSR design with a verified sparse column assembly schedule."
+      },
+      {
+        "request": "linear.qr_apply",
+        "contract": "Apply the unnormalized orthogonal columns U to a vector in step order."
+      },
+      {
+        "request": "linear.qr_transpose",
+        "contract": "Compute Uᵀb in step order for a vector indexed by physical row."
+      },
+      {
+        "request": "linear.qr_norms",
+        "contract": "Return the squared column norms of U in step order."
+      },
+      {
+        "request": "linear.qr_solve",
+        "contract": "Solve least squares from the scaled QR factors and restore the original column order."
+      }
+    ],
+    "kernel": "linear/s68_qr.c",
+    "test": "specialists/qr_test.c",
+    "fixture": "check_qr",
+    "benchmark": "run_s68",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S69",
+    "slug": "residual-certified-conjugate-gradients",
+    "package": "linear",
+    "format": "linear.cg",
+    "wave": "B5",
+    "role": "K,C",
+    "capabilities": [
+      "linear.cg@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.csr@1",
+      "vector.number@1"
+    ],
+    "semantics": "Exact rational PCG starts from zero. A positive strict diagonal dominance margin μ certifies positive definiteness. The report gives the iterate, true infinity residual, μ and the residual divided by μ.",
+    "coefficient_domains": "Q",
+    "guard": "Require symmetric rational CSR, positive strict diagonal dominance, a canonical rational load and an iteration budget between one and n. This test can reject other positive definite matrices.",
+    "resource_bound": "For k iterations allow O(k(nnz + n)) arithmetic and O(n) vector entries, plus symmetry verification, a fresh residual and exact arithmetic widths.",
+    "acceptance_oracle": "Compare the error after one step with the reported bound, then compare the completed solve with S71.",
+    "operations": [
+      {
+        "request": "linear.cg",
+        "contract": "Run bounded preconditioned CG and certify the infinity error from the recomputed residual and dominance margin."
+      }
+    ],
+    "kernel": "linear/s69_cg.c",
+    "test": "specialists/krylov_test.c",
+    "fixture": "check_krylov",
+    "benchmark": "run_s69",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S70",
+    "slug": "residual-certified-restarted-gmres",
+    "package": "linear",
+    "format": "linear.gmres",
+    "wave": "B5",
+    "role": "K,C",
+    "capabilities": [
+      "linear.gmres@1"
+    ],
+    "dependencies": [
+      "linear.inverse@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.inverse@1",
+      "vector.number@1"
+    ],
+    "semantics": "Minimize the Euclidean residual over each restarted Krylov space using rational orthogonal directions. S74 recomputes the infinity residual and certifies an infinity error bound.",
+    "coefficient_domains": "Q",
+    "guard": "Supply a positive restart length no greater than n, positive cycle count and an explicit reorthogonalization flag. Require the S74 contraction test.",
+    "resource_bound": "For j cycles of length m allow O(j(m nnz + m²n)) arithmetic and O(mn + m) stored coefficients for the paired bases. Include the S74 check separately.",
+    "acceptance_oracle": "Compare with the exact solution and verify the bound independently, including a restart that makes no progress.",
+    "operations": [
+      {
+        "request": "linear.gmres",
+        "contract": "Run restarted GMRES and verify the proposal using the supplied approximate inverse."
+      }
+    ],
+    "kernel": "linear/s70_gmres.c",
+    "test": "specialists/krylov_test.c",
+    "fixture": "check_inverse",
+    "benchmark": "run_s70",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S71",
+    "slug": "fraction-free-integer-linear-algebra",
+    "package": "linear",
+    "format": "linear.bareiss",
+    "wave": "B4",
+    "role": "K",
+    "capabilities": [
+      "linear.bareiss@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.bareiss@1",
+      "vector.number@1"
+    ],
+    "semantics": "Row scaling turns the matrix into integers. Fraction-free updates divide by the previous pivot. The determinant corrects for row scales and swaps.",
+    "coefficient_domains": "Q",
+    "guard": "Supply a nonempty square matrix. Exact divisions must succeed. Singular matrices have determinant zero and cannot be used for solves.",
+    "resource_bound": "Budget O(n³) arithmetic for elimination and O(n²) for each solve. Minor sizes depend on the cleared input width, including rational denominator growth.",
+    "acceptance_oracle": "Compare with rational elimination. Multiply the computed solution by the original unscaled matrix.",
+    "operations": [
+      {
+        "request": "linear.solve",
+        "contract": "Solve a nonsingular rational system using the stored pivoted fraction-free factors."
+      },
+      {
+        "request": "linear.determinant",
+        "contract": "Return the determinant of the original matrix, correcting for scaling and pivot parity."
+      }
+    ],
+    "kernel": "linear/s71_bareiss.c",
+    "test": "specialists/blocks_test.c",
+    "fixture": "check_blocks",
+    "benchmark": "run_s71",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S72",
+    "slug": "schur-interface-condensation",
+    "package": "linear",
+    "format": "linear.schur",
+    "wave": "B4",
+    "role": "C",
+    "capabilities": [
+      "linear.schur@1"
+    ],
+    "dependencies": [
+      "linear.bareiss@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.schur@1",
+      "vector.number@1"
+    ],
+    "semantics": "Eliminate each interior Aᵢ against its coupling and local load. Subtract its contribution from the boundary matrix and right-hand side.",
+    "coefficient_domains": "Q",
+    "guard": "List the boundary first and omit cross-interior couplings. Require invertible interiors. Solving also requires a nonsingular reduced matrix.",
+    "resource_bound": "For boundary width b and interior sizes kᵢ, allow Σ(kᵢ³ + kᵢ²b + kᵢb²) arithmetic plus O(b³) for a boundary solve. Charge exact widths and the dense interface.",
+    "acceptance_oracle": "Assemble the full matrix and substitute the boundary and reconstructed interiors into every equation.",
+    "operations": [
+      {
+        "request": "linear.condense",
+        "contract": "Return the reduced augmented boundary matrix as a row-major rational vector."
+      },
+      {
+        "request": "linear.schur_solve",
+        "contract": "Solve for the boundary or reconstruct the selected zero-based interior block."
+      }
+    ],
+    "kernel": "linear/s72_schur.c",
+    "test": "specialists/schur_test.c",
+    "fixture": "check_schur",
+    "benchmark": "run_s72",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S73",
+    "slug": "diagonalized-sylvester-solves",
+    "package": "linear",
+    "format": "linear.spectrum",
+    "wave": "B7",
+    "role": "K,C",
+    "capabilities": [
+      "linear.spectrum@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Store A, U, the inverse of U and the eigenvalues in that order, with row-major matrices. Pass two prepared spectra and the row-major vector C to sylvester.solve.",
+    "coefficient_domains": "Q",
+    "guard": "Use canonical Q vectors and n > 0. Both eigenbases must be invertible and every cross-sum of eigenvalues nonzero.",
+    "resource_bound": "Preparation takes cubic scalar work. A solve takes O(ab(a + b)) rational operations and O(ab) extra cells for an a by b solution.",
+    "acceptance_oracle": "Substitute the returned X into the original equation with nonsymmetric coefficients.",
+    "operations": [
+      {
+        "request": "sylvester.prepare",
+        "contract": "Verify a square rational eigensystem of the supplied size."
+      },
+      {
+        "request": "sylvester.solve",
+        "contract": "Solve using the left and right spectra and return row-major X."
+      }
+    ],
+    "kernel": "linear/s73_sylvester.c",
+    "test": "specialists/sylvester_test.c",
+    "fixture": "check_sylvester",
+    "benchmark": "run_s73",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        1,
+        2,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S74",
+    "slug": "approximate-inverse-residual-certificates",
+    "package": "linear",
+    "format": "linear.inverse",
+    "wave": "B5",
+    "role": "V",
+    "capabilities": [
+      "linear.inverse@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.inverse@1",
+      "vector.number@1"
+    ],
+    "semantics": "Compute q = ‖I − MA‖∞ using absolute row sums. If q < 1 the exact infinity error is bounded by ‖M(b − Ax)‖∞ / (1 − q).",
+    "coefficient_domains": "Q",
+    "guard": "Use two nonempty square rational CSR matrices of the same size with canonical rational load and proposal vectors. A contraction factor of one or more fails the certificate.",
+    "resource_bound": "Charge both matrix-vector products and every contributing pair in MA. The verifier accumulates one product row at a time and stores O(n) temporary cells.",
+    "acceptance_oracle": "Compare with an exact rational solve, testing both a perfect inverse and a contraction arbitrarily close to one.",
+    "operations": [
+      {
+        "request": "linear.certify_inverse",
+        "contract": "Return the proposal followed by the true residual infinity norm, contraction factor and verified infinity error bound."
+      }
+    ],
+    "kernel": "linear/s74_inverse.c",
+    "test": "specialists/inverse_test.c",
+    "fixture": "check_inverse",
+    "benchmark": "run_s74",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S75",
+    "slug": "anchored-laplacian-observations",
+    "package": "linear",
+    "format": "linear.laplacian",
+    "wave": "B5",
+    "role": "C",
+    "capabilities": [
+      "linear.laplacian@1"
+    ],
+    "dependencies": [
+      "linear.ldlt@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.laplacian@1",
+      "vector.number@1"
+    ],
+    "semantics": "Import adds parallel conductances, fixes the anchor potential to zero and factors the grounded Laplacian. Positive pivots certify connectivity for positive edges.",
+    "coefficient_domains": "Q",
+    "guard": "List each undirected edge once. Require at least two vertices, positive rational conductances, distinct endpoints and balanced canonical injections including the anchor.",
+    "resource_bound": "Assembly takes O(V + E) structural work. Add S66 fill analysis and S67 factorization in vertex order. Each observation charges a sparse solve and O(V) additional work.",
+    "acceptance_oracle": "Check series and parallel resistances and confirm energy and voltage differences are independent of the anchor.",
+    "operations": [
+      {
+        "request": "network.potential",
+        "contract": "Return the potential at one vertex relative to the grounded anchor."
+      },
+      {
+        "request": "network.energy",
+        "contract": "Return the exact dissipated power bᵀx under the specified injection."
+      },
+      {
+        "request": "network.resistance",
+        "contract": "Return the effective resistance for a unit injection at source and withdrawal at sink."
+      }
+    ],
+    "kernel": "linear/s75_laplacian.c",
+    "test": "specialists/laplacian_test.c",
+    "fixture": "check_laplacian",
+    "benchmark": "run_s75",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S76",
+    "slug": "multipoint-polynomial-evaluation",
+    "package": "algebra",
+    "format": "polynomial.tree",
+    "wave": "B6",
+    "role": "K",
+    "capabilities": [
+      "polynomial.tree@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Coefficients start at the constant term. Evaluation preserves point order and multiplicity. Interpolation returns a polynomial of degree less than the point count.",
+    "coefficient_domains": "Q",
+    "guard": "Use nonempty canonical rational vectors and at most n coefficients for n points. Interpolation needs n samples and distinct points.",
+    "resource_bound": "Schoolbook tree arithmetic takes O(n²) scalar operations with O(n log n) stored coefficients. Charge rational widths and the dense output.",
+    "acceptance_oracle": "Compare every coordinate with Horner evaluation and interpolate back to the padded coefficient vector.",
+    "operations": [
+      {
+        "request": "polynomial.tree_build",
+        "contract": "Prepare a reusable monic subproduct tree from the points."
+      },
+      {
+        "request": "polynomial.tree_evaluate",
+        "contract": "Propagate polynomial remainders to the leaves and return all values."
+      },
+      {
+        "request": "polynomial.tree_interpolate",
+        "contract": "Recover ascending coefficients from samples at distinct points."
+      }
+    ],
+    "kernel": "algebra/s76_multipoint.c",
+    "test": "specialists/multipoint_test.c",
+    "fixture": "check_multipoint",
+    "benchmark": "run_s76",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S77",
+    "slug": "truncated-formal-power-series",
+    "package": "algebra",
+    "format": "series.truncated",
+    "wave": "B6",
+    "role": "K",
+    "capabilities": [
+      "series.truncated@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "A vector of length m represents its polynomial modulo zᵐ. Newton lifting computes reciprocals. The formal logarithm and exponential use exact rational divisions.",
+    "coefficient_domains": "Q",
+    "guard": "Use canonical nonempty Q vectors. Binary operations need equal lengths. The constant term must be nonzero for reciprocal, one for log and zero for exp.",
+    "resource_bound": "Addition is linear. Schoolbook truncated products are quadratic in m. Account for intermediates and rational growth in lifting and recurrences.",
+    "acceptance_oracle": "Check a reciprocal by truncated multiplication and compare exponential coefficients against an independent recurrence.",
+    "operations": [
+      {
+        "request": "series.add",
+        "contract": "Add equal-length series coefficient by coefficient."
+      },
+      {
+        "request": "series.multiply",
+        "contract": "Multiply modulo zᵐ."
+      },
+      {
+        "request": "series.reciprocal",
+        "contract": "Invert a series with nonzero constant using Newton lifting."
+      },
+      {
+        "request": "series.log",
+        "contract": "Take the formal logarithm of a series with constant one."
+      },
+      {
+        "request": "series.exp",
+        "contract": "Take the formal exponential of a series with constant zero."
+      }
+    ],
+    "kernel": "algebra/s77_series.c",
+    "test": "specialists/series_test.c",
+    "fixture": "check_series",
+    "benchmark": "run_s77",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S78",
+    "slug": "certified-integer-convolution",
+    "package": "algebra",
+    "format": "signal.integer_convolution",
+    "wave": "B6",
+    "role": "C",
+    "capabilities": [
+      "signal.integer_convolution@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "The exact route reconstructs signed integer coefficients. Each individual field route returns canonical nonnegative integer residues only.",
+    "coefficient_domains": "Z",
+    "guard": "Supply two nonempty Z vectors labelled from zero. The linear output must fit 2²⁶ entries. For reconstruction, twice the proved magnitude bound must be below the product of the two primes.",
+    "resource_bound": "For padded length L allow O(L log L) field work and O(L) scratch words plus input limb scans and explicit output.",
+    "acceptance_oracle": "Compare padded and unpadded cases with signed schoolbook multiplication and reduce each answer independently modulo both primes.",
+    "operations": [
+      {
+        "request": "signal.convolve_integer",
+        "contract": "Reconstruct the signed linear convolution under the checked coefficient bound."
+      },
+      {
+        "request": "signal.convolve_p2013265921",
+        "contract": "Return linear convolution residues modulo 2013265921 with generator 31."
+      },
+      {
+        "request": "signal.convolve_p1811939329",
+        "contract": "Return linear convolution residues modulo 1811939329 with generator 13."
+      }
+    ],
+    "kernel": "algebra/s78_reconstruction.c",
+    "test": "specialists/reconstruction_test.c",
+    "fixture": "check_reconstruction",
+    "benchmark": "run_s78",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        8,
+        16,
+        32
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S79",
+    "slug": "multivariate-truncated-jets",
+    "package": "algebra",
+    "format": "algebra.jet",
+    "wave": "B6",
+    "role": "K",
+    "capabilities": [
+      "algebra.jet@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Coefficients use graded order with descending lexicographic order inside each degree. Derivative extraction restores the multi-index factorial.",
+    "coefficient_domains": "Q",
+    "guard": "Use canonical rational coefficients and matching shapes. Reciprocals require a nonzero constant. Substitute a jet with zero constant to preserve truncation.",
+    "resource_bound": "J = binomial(d + p, p) coefficients grow combinatorially. Budget index storage, coefficient products, repeated products for substitution and rational widths.",
+    "acceptance_oracle": "Compare mixed partials and factorial scaling with explicit polynomial derivatives.",
+    "operations": [
+      {
+        "request": "jet.build",
+        "contract": "Construct a dense Taylor jet from graded rational coefficients."
+      },
+      {
+        "request": "jet.add",
+        "contract": "Add equal-shape jets."
+      },
+      {
+        "request": "jet.multiply",
+        "contract": "Multiply and discard terms above the total degree limit."
+      },
+      {
+        "request": "jet.reciprocal",
+        "contract": "Compute the reciprocal in the truncated algebra."
+      },
+      {
+        "request": "jet.compose",
+        "contract": "Substitute the second jet for one axis of the first."
+      },
+      {
+        "request": "jet.derivative",
+        "contract": "Return the indexed derivative including factorial scaling."
+      }
+    ],
+    "kernel": "algebra/s79_jet.c",
+    "test": "specialists/jet_test.c",
+    "fixture": "check_jet",
+    "benchmark": "run_s79",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        1,
+        2,
+        3
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S80",
+    "slug": "certified-haar-coefficient-processing",
+    "package": "fields",
+    "format": "field.haar",
+    "wave": "B6",
+    "role": "K",
+    "capabilities": [
+      "field.haar@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Coefficient zero stores the sum. Each positive heap index stores the left sum minus the right sum. The error observation reports cumulative squared Euclidean loss.",
+    "coefficient_domains": "Q",
+    "guard": "Use a power-of-two length. Sparse labels increase strictly within the grid. A threshold preserves the sum.",
+    "resource_bound": "Full analysis and reconstruction visit O(n) samples. Sparse storage and threshold scans depend on the represented coefficient count. Point queries follow the ancestor path. Include rational widths.",
+    "acceptance_oracle": "Check exact round trips and compare measured squared reconstruction loss with the weighted discarded energy.",
+    "operations": [
+      {
+        "request": "haar.analyze",
+        "contract": "Transform canonical samples into rational Haar coefficients."
+      },
+      {
+        "request": "haar.sparse",
+        "contract": "Construct a field from labelled coefficients with zeros omitted."
+      },
+      {
+        "request": "haar.reconstruct",
+        "contract": "Reconstruct all samples from the current coefficients."
+      },
+      {
+        "request": "haar.point",
+        "contract": "Return one sample by following its ancestors."
+      },
+      {
+        "request": "haar.threshold",
+        "contract": "Remove details at or below the magnitude limit and accumulate the squared loss."
+      },
+      {
+        "request": "haar.error",
+        "contract": "Return the accumulated squared Euclidean error."
+      }
+    ],
+    "kernel": "fields/s80_haar.c",
+    "test": "specialists/haar_test.c",
+    "fixture": "check_haar",
+    "benchmark": "run_s80",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        8,
+        16,
+        32
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S81",
+    "slug": "tensor-train-rounding-with-error",
+    "package": "linear",
+    "format": "tensor.rounding",
+    "wave": "B7",
+    "role": "K",
+    "capabilities": [
+      "tensor.rounding@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "function.tt@1",
+      "scalar.rational@1"
+    ],
+    "semantics": "Supply a rational tensor train and a nonnegative squared Frobenius error limit. Read the proposed train and its exact squared error from the accepted result.",
+    "coefficient_domains": "Q",
+    "guard": "Require a positive rank cap. A proposed reduction must pass the exact error test.",
+    "resource_bound": "Charge orthogonalization, local decompositions, retained cores and exact contractions including rational bit growth.",
+    "acceptance_oracle": "Compare a small rounded train and the original entry by entry and sum the squared differences.",
+    "operations": [
+      {
+        "request": "rounding.compress",
+        "contract": "Propose a bounded-rank train and verify its squared Frobenius error."
+      },
+      {
+        "request": "rounding.train",
+        "contract": "Read the accepted approximation as a rational tensor train."
+      },
+      {
+        "request": "rounding.error",
+        "contract": "Return the exact squared Frobenius error of this reduction."
+      }
+    ],
+    "kernel": "linear/s81_rounding.c",
+    "test": "specialists/rounding_test.c",
+    "fixture": "check_rounding",
+    "benchmark": "run_s81",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S82",
+    "slug": "hierarchical-low-rank-matrices",
+    "package": "linear",
+    "format": "linear.hmatrix",
+    "wave": "B7",
+    "role": "K",
+    "capabilities": [
+      "linear.hmatrix@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Build row-major leaves from canonical rational vectors. Stack compatible blocks or compose them with addition and multiplication. Apply the result to a column vector.",
+    "coefficient_domains": "Q",
+    "guard": "Use positive dimensions and matching interfaces. A factor leaf represents U times the transpose of V.",
+    "resource_bound": "Charge stored coefficients, traversal instructions, intermediates and explicit vectors. Uncompressed products may grow with each composition.",
+    "acceptance_oracle": "Expand small factored blocks independently and compare every output row with dense arithmetic.",
+    "operations": [
+      {
+        "request": "hmatrix.dense",
+        "contract": "Build a dense leaf with the supplied column count."
+      },
+      {
+        "request": "hmatrix.factor",
+        "contract": "Build a leaf from two row-major factors with the supplied column count."
+      },
+      {
+        "request": "hmatrix.hstack",
+        "contract": "Join blocks with equal row counts horizontally."
+      },
+      {
+        "request": "hmatrix.vstack",
+        "contract": "Join blocks with equal column counts vertically."
+      },
+      {
+        "request": "hmatrix.add",
+        "contract": "Superpose two matrices with the same shape."
+      },
+      {
+        "request": "hmatrix.multiply",
+        "contract": "Compose compatible matrices in operand order."
+      },
+      {
+        "request": "hmatrix.matvec",
+        "contract": "Apply the traversal to a rational column vector."
+      }
+    ],
+    "kernel": "linear/s82_hmatrix.c",
+    "test": "specialists/hmatrix_test.c",
+    "fixture": "check_hmatrix",
+    "benchmark": "run_s82",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        8,
+        16,
+        32
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S83",
+    "slug": "projection-residual-certification",
+    "package": "linear",
+    "format": "linear.projection",
+    "wave": "B7",
+    "role": "V",
+    "capabilities": [
+      "linear.projection@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Pass the basis Q and matrix A as row-major rational vectors with the same row count. The residual is the squared Frobenius norm of A minus Q times its transpose times A.",
+    "coefficient_domains": "Q",
+    "guard": "Both vectors need canonical labels and positive dimensions. The basis must satisfy QᵀQ = I exactly.",
+    "resource_bound": "For n rows, r basis columns and m data columns, allow O(nr(r + m)) rational operations, r temporary cells and requested output.",
+    "acceptance_oracle": "Compare the energy difference with a direct sum of squared entry errors.",
+    "operations": [
+      {
+        "request": "projection.residual",
+        "contract": "Validate the basis and return the exact squared projection residual."
+      },
+      {
+        "request": "projection.apply",
+        "contract": "Validate the basis and return the row-major orthogonal projection."
+      }
+    ],
+    "kernel": "linear/s83_projection.c",
+    "test": "specialists/projection_test.c",
+    "fixture": "check_projection",
+    "benchmark": "run_s83",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S84",
+    "slug": "chebyshev-series-enclosures",
+    "package": "algebra",
+    "format": "function.chebyshev",
+    "wave": "B10",
+    "role": "K,V",
+    "capabilities": [
+      "function.chebyshev@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Supply canonical rational vectors model = [a,b,A,r,c0,e0,...,cm,em] and point = [x]. Use the affine map from [a,b] to [−1,1]. With A=r=0 the coefficients ck define an exact polynomial and all ek must vanish. Otherwise the true coefficients are A r^k.",
+    "coefficient_domains": "Q",
+    "guard": "Require a < b, a ≤ x ≤ b and at least one coefficient. In series mode require 0 < |r| < 1 and |ck − A r^k| ≤ ek. Return exact rational endpoints [lower,upper].",
+    "resource_bound": "Use O(m+1) rational operations and constant temporary cell count. Charge bit growth for mapped powers and accumulated denominators.",
+    "acceptance_oracle": "Compare cubic polynomials with direct evaluation and verify analytic examples at both endpoints. Reject unsupported ratios and insufficient errors.",
+    "operations": [
+      {
+        "request": "chebyshev.evaluate",
+        "contract": "Enclose the series value at x using checked coefficient errors and a derived uniform tail."
+      }
+    ],
+    "kernel": "algebra/s84_chebyshev.c",
+    "test": "specialists/chebyshev_test.c",
+    "fixture": "check_chebyshev",
+    "benchmark": "run_s84",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        8,
+        16
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S85",
+    "slug": "reduced-linear-dynamics-with-defect",
+    "package": "linear",
+    "format": "linear.reduced",
+    "wave": "B7",
+    "role": "C,V",
+    "capabilities": [
+      "linear.reduced@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "linear.csr@1"
+    ],
+    "semantics": "Supply A, V and W as rational CSR matrices with WᵀV = I. Pass the resulting model, full initial vector and reduced initial vector to each observation.",
+    "coefficient_domains": "Q",
+    "guard": "Use compatible positive dimensions and canonical initial vectors. The step count is nonnegative.",
+    "resource_bound": "Charge basis checks and model formation, then reduced updates, defect evaluation, norm propagation and requested output at the admitted rational widths.",
+    "acceptance_oracle": "Compare lifted states with the full trajectory and check the infinity norm error recurrence independently.",
+    "operations": [
+      {
+        "request": "reduced.build",
+        "contract": "Validate the bases and prepare the reduced dynamics and defect."
+      },
+      {
+        "request": "reduced.state",
+        "contract": "Return the reduced state after the requested steps."
+      },
+      {
+        "request": "reduced.lift",
+        "contract": "Lift the reduced state to the original coordinates."
+      },
+      {
+        "request": "reduced.error",
+        "contract": "Bound the infinity norm of the lifted state error."
+      }
+    ],
+    "kernel": "linear/s85_reduced.c",
+    "test": "specialists/reduced_test.c",
+    "fixture": "check_reduced",
+    "benchmark": "run_s85",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S86",
+    "slug": "hessian-vector-products",
+    "package": "algebra",
+    "format": "expression.hvp",
+    "wave": "B8",
+    "role": "C",
+    "capabilities": [
+      "expression.hvp@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "expression.dag@1",
+      "vector.number@1"
+    ],
+    "semantics": "Supply an exact scalar expression DAG, point and direction over Q. The returned vector holds the Hessian times the direction in input slot order.",
+    "coefficient_domains": "Q",
+    "guard": "Match the DAG input labels in both vectors. Every active denominator and negative-power base must be nonzero.",
+    "resource_bound": "Use a constant number of sweeps over the active DAG, linear tape storage and explicit output. Include power costs and rational growth.",
+    "acceptance_oracle": "Compare against analytical second derivatives on shared subexpressions and mixed terms.",
+    "operations": [
+      {
+        "request": "calculus.hvp",
+        "contract": "Apply the Hessian of a scalar expression to the supplied direction."
+      }
+    ],
+    "kernel": "algebra/s86_hvp.c",
+    "test": "specialists/hvp_test.c",
+    "fixture": "check_hvp",
+    "benchmark": "run_s86",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S87",
+    "slug": "implicit-solution-sensitivities",
+    "package": "algebra",
+    "format": "calculus.implicit",
+    "wave": "B10",
+    "role": "C",
+    "capabilities": [
+      "calculus.implicit@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Use canonical rational vectors for the flattened polynomial rows [output, coefficient, state exponents…, parameter exponents…], exact state z and concatenation [parameters, direction]. Set degree to a positive upper bound on total degree.",
+    "coefficient_domains": "Q",
+    "guard": "Require nonempty state and parameter vectors, integer indices and nonnegative integer exponents in range. Verify zero residual, nonsingular state Jacobian and zero linear solve residual.",
+    "resource_bound": "For r rows, n states, p parameters and degree bound D, charge O(r(n+1)(n+p) log(D+1) + n³) scalar work and O(n²) scratch cells with rational limb growth.",
+    "acceptance_oracle": "Compare two square root branches and coupled polynomial systems with analytic derivatives. Reject nonroots and singular branches.",
+    "operations": [
+      {
+        "request": "implicit.directional",
+        "contract": "Return the exact state derivative along the supplied parameter direction."
+      }
+    ],
+    "kernel": "algebra/s87_implicit.c",
+    "test": "specialists/implicit_test.c",
+    "fixture": "check_implicit",
+    "benchmark": "run_s87",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S88",
+    "slug": "convex-quadratic-optimality-certificates",
+    "package": "linear",
+    "format": "quadratic.optimality",
+    "wave": "B8",
+    "role": "V",
+    "capabilities": [
+      "quadratic.optimality@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Minimize xᵀHx/2 + cᵀx under Ax ≤ b. Pack row-major H, c and rows [Aᵢ,bᵢ] in the first vector. The second holds x followed by the nonnegative multipliers.",
+    "coefficient_domains": "Q",
+    "guard": "Use canonical rational vectors. Require a symmetric positive semidefinite H, feasibility, stationarity and complementary slackness.",
+    "resource_bound": "For n variables and m inequalities allow O(n³ + mn) scalar operations and O(n²) scratch cells, with rational growth included.",
+    "acceptance_oracle": "Check the returned objective against a known active constraint and reject indefinite stationary points.",
+    "operations": [
+      {
+        "request": "quadratic.optimality",
+        "contract": "Verify global optimality for the supplied variable count and return the objective."
+      }
+    ],
+    "kernel": "linear/s88_quadratic.c",
+    "test": "specialists/quadratic_test.c",
+    "fixture": "check_quadratic",
+    "benchmark": "run_s88",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S89",
+    "slug": "bounded-linear-programming",
+    "package": "linear",
+    "format": "linear.lp",
+    "wave": "B8",
+    "role": "K",
+    "capabilities": [
+      "linear.lp@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "The objective length gives dimension d. The first vector holds d lower bounds, d upper bounds and zero or more inequality rows [a,b] meaning aᵀx ≤ b. The second holds the objective.",
+    "coefficient_domains": "Q",
+    "guard": "Use nonempty canonical rational vectors with ordered bounds. Infeasibility returns MESH_GUARANTEE. Dependent bases are skipped.",
+    "resource_bound": "A pure box takes O(d) scalar work. For m > 0 extra inequalities visit binomial(m + 2d,d) bases. Allow O(d³ + md) scalar operations per basis and O(d²) scratch cells. Rational widths and the number of bases can limit admission.",
+    "acceptance_oracle": "Compare an attaining vertex and objective with exact intersections, including a lower-dimensional feasible set.",
+    "operations": [
+      {
+        "request": "lp.maximize",
+        "contract": "Return a maximizing vertex in coordinate order."
+      },
+      {
+        "request": "lp.value",
+        "contract": "Return the maximum linear objective over a finite box and inequalities."
+      }
+    ],
+    "kernel": "linear/s89_lp.c",
+    "test": "specialists/lp_test.c",
+    "fixture": "check_lp",
+    "benchmark": "run_s89",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        1,
+        2,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S90",
+    "slug": "separable-proximal-minimization",
+    "package": "linear",
+    "format": "linear.proximal",
+    "wave": "B8",
+    "role": "K,C",
+    "capabilities": [
+      "linear.proximal@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Supply pairs (center, positive penalty) and rows (first, left_ray, lo, right_ray, hi, a, b, c) for az²/2 + bz + c. Each output pair contains the minimizing coordinate and a subgradient.",
+    "coefficient_domains": "Q",
+    "guard": "Use canonical rational vectors. Require contiguous closed pieces with convex coefficients, matching values and ordered slopes at joins.",
+    "resource_bound": "Scan the total piece count linearly, charging rational widths and explicit output.",
+    "acceptance_oracle": "Check the stationary equation on smooth intervals and both one-sided slopes at breakpoints.",
+    "operations": [
+      {
+        "request": "proximal.solve",
+        "contract": "Solve the separable proximal objective and return coordinate and subgradient pairs."
+      }
+    ],
+    "kernel": "linear/s90_proximal.c",
+    "test": "specialists/proximal_test.c",
+    "fixture": "check_proximal",
+    "benchmark": "run_s90",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S91",
+    "slug": "fixed-order-affine-moment-transfer",
+    "package": "probability",
+    "format": "moments.raw",
+    "wave": "B3",
+    "role": "K,C",
+    "capabilities": [
+      "moments.raw@1"
+    ],
+    "dependencies": [
+      "population@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "moments.raw@1",
+      "moments.transfer@1"
+    ],
+    "semantics": "An update can create correlations between coordinates. The raw basis retains mixed terms through degree K, including the constant one.",
+    "coefficient_domains": "Q",
+    "guard": "Use matching dimensions and order. Independent initialization assumes independent input coordinates only. Supplied moments must have zeroth moment one.",
+    "resource_bound": "For d dimensions and order K the basis contains D = binomial(d + K, K) entries. Budget the dense D by D transfer and exact coefficient growth at each step.",
+    "acceptance_oracle": "Apply (x, y) → (x + y, x) to independent binary coordinates. Compare mixed moments with explicit pushforward.",
+    "operations": [
+      {
+        "request": "moments.apply",
+        "contract": "Apply an exact affine transfer to a compatible raw mixed-moment vector."
+      },
+      {
+        "request": "moments.get",
+        "contract": "Read one raw moment by its vector of nonnegative exponents."
+      }
+    ],
+    "kernel": "process/s91_moments.c",
+    "test": "specialists/moments_test.c",
+    "fixture": "check_moments",
+    "benchmark": "run_s91",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S92",
+    "slug": "weighted-context-free-inside-outside",
+    "package": "discrete",
+    "format": "grammar.inside",
+    "wave": "B9",
+    "role": "K",
+    "capabilities": [
+      "grammar.inside@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Pass a grammar and nonempty word as canonical rational vectors. Each grammar row [A,1,t,0,w] emits terminal t and [A,2,B,C,w] expands to B C. The nonterminals attribute gives the symbol count and symbol zero starts the parse.",
+    "coefficient_domains": "Q",
+    "guard": "Require nonnegative signed 64-bit integer IDs and nonterminals in range. Reject empty productions. Minimum and traceback require a derivation.",
+    "resource_bound": "For p rules, m nonterminals and length n, charge O(p n³ + m n²) scalar work and O(m n²) chart cells plus explicit inputs and output. Account for rational limb growth.",
+    "acceptance_oracle": "Enumerate tiny ordered trees with duplicate rules and check the gradient by differentiating their products.",
+    "operations": [
+      {
+        "request": "parse.count",
+        "contract": "Count ordered derivations, treating every rule row as distinct."
+      },
+      {
+        "request": "parse.inside",
+        "contract": "Sum products of production weights over derivations."
+      },
+      {
+        "request": "parse.feasible",
+        "contract": "Return one if the word has a derivation and zero otherwise, ignoring weights."
+      },
+      {
+        "request": "parse.minimum",
+        "contract": "Minimize the sum of production costs over derivations."
+      },
+      {
+        "request": "parse.traceback",
+        "contract": "Return zero-based rule indices in preorder for one minimum-cost derivation."
+      },
+      {
+        "request": "parse.gradient",
+        "contract": "Differentiate the total inside weight with respect to each production weight in row order."
+      }
+    ],
+    "kernel": "discrete/s92_parse.c",
+    "test": "specialists/parse_test.c",
+    "fixture": "check_parse",
+    "benchmark": "run_s92",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        4,
+        8
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S93",
+    "slug": "weighted-tree-automata-evaluation",
+    "package": "discrete",
+    "format": "automaton.tree",
+    "wave": "B9",
+    "role": "K",
+    "capabilities": [
+      "automaton.tree@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "For s states, pack s final weights followed by one record per symbol with rank r then s^(r+1) row-major weights indexed by ordered child states and parent state last. The tree lists zero-based symbols in postorder.",
+    "coefficient_domains": "Q",
+    "guard": "Use canonical rational vectors and positive states. Every rank and symbol must be a nonnegative integer. Each record must be complete and the postorder traversal must form one tree.",
+    "resource_bound": "For n nodes and maximum rank a, allow O(n s^(a+1)) scalar operations and O(ns) messages plus explicit tables, rational widths and any witness. Admission bounds a tensor by the supplied table length.",
+    "acceptance_oracle": "Enumerate all state assignments on small trees, rescore each returned witness and compare unary chains with S31.",
+    "operations": [
+      {
+        "request": "tree.weight",
+        "contract": "Sum the products of all node transitions and the final weight over every run."
+      },
+      {
+        "request": "tree.best",
+        "contract": "Return the maximum product over all runs including the final weight."
+      },
+      {
+        "request": "tree.witness",
+        "contract": "Return one maximizing run as zero-based states in input node order."
+      }
+    ],
+    "kernel": "discrete/s93_tree.c",
+    "test": "specialists/tree_test.c",
+    "fixture": "check_tree",
+    "benchmark": "run_s93",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        3,
+        7,
+        15
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S94",
+    "slug": "subset-lattice-transforms",
+    "package": "discrete",
+    "format": "subset.table",
+    "wave": "B9",
+    "role": "K",
+    "capabilities": [
+      "subset.table@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Index a canonical rational vector by subset bit mask, starting with the empty subset at index zero.",
+    "coefficient_domains": "Q",
+    "guard": "The table length must be a nonzero power of two. Both requests use Q, including subtraction for inversion.",
+    "resource_bound": "For N = 2^n cells perform nN/2 additions or subtractions. The explicit input and output each use N cells. Allow for rational growth.",
+    "acceptance_oracle": "Compare each output to direct submask enumeration and invert the full table.",
+    "operations": [
+      {
+        "request": "subset.zeta",
+        "contract": "Sum the values at all submasks of each mask."
+      },
+      {
+        "request": "subset.mobius",
+        "contract": "Invert the subset zeta transform by signed differences."
+      }
+    ],
+    "kernel": "discrete/s94_subset.c",
+    "test": "specialists/subset_test.c",
+    "fixture": "check_subset",
+    "benchmark": "run_s94",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        8,
+        16
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S95",
+    "slug": "certified-matroid-greedy-optimization",
+    "package": "discrete",
+    "format": "matroid.greedy",
+    "wave": "B9",
+    "role": "K,C",
+    "capabilities": [
+      "matroid.greedy@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Supply canonical Q vectors for the representation and weights. For m weights pack a vertex count and m undirected endpoint pairs, or concatenate m rational columns of equal positive length. Return an indicator vector in input order, breaking weight ties by earlier position.",
+    "coefficient_domains": "Q",
+    "guard": "Declare the exact rank. Graphic counts and zero-based endpoints must be nonnegative signed 64-bit integers with endpoints below the vertex count. Empty weights require just a vertex count or an empty matrix. A false rank fails validation.",
+    "resource_bound": "Sort in O(m log(m+1)) comparisons and test each element once. Graphic scratch is O(m). For d rows and rank r add O(md(r+1)) rational operations and O(d(r+1)) scratch cells. Include coefficient growth and explicit output.",
+    "acceptance_oracle": "Enumerate all subsets of small graphs and rational column systems with loops, dependencies, ties and negative weights.",
+    "operations": [
+      {
+        "request": "matroid.graphic_independent",
+        "contract": "Return a maximum-weight forest after checking the graphic rank."
+      },
+      {
+        "request": "matroid.graphic_basis",
+        "contract": "Return a maximum-weight spanning forest after checking the graphic rank."
+      },
+      {
+        "request": "matroid.linear_independent",
+        "contract": "Return a maximum-weight independent column set after checking the matrix rank."
+      },
+      {
+        "request": "matroid.linear_basis",
+        "contract": "Return a maximum-weight column basis after checking the matrix rank."
+      }
+    ],
+    "kernel": "discrete/s95_matroid.c",
+    "test": "specialists/matroid_test.c",
+    "fixture": "check_matroid",
+    "benchmark": "run_s95",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        8,
+        12
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S96",
+    "slug": "separable-quadrature-with-error",
+    "package": "algebra",
+    "format": "integration.separated",
+    "wave": "B10",
+    "role": "C",
+    "capabilities": [
+      "integration.separated@1"
+    ],
+    "dependencies": [
+      "function.chebyshev@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Supply canonical rational vectors factors and coefficients. For each term list one [a,b,A,r] block per axis and a matching block [c0,e0,...,cm,em] of common length. Use S84 polynomial or geometric series semantics and product Lebesgue measure.",
+    "coefficient_domains": "Q",
+    "guard": "Require positive dimensions, complete terms on one shared box and valid S84 certificates. Return exact rational endpoints [lower,upper] for the total integral.",
+    "resource_bound": "For R terms in d dimensions use O(R d (m+1)) rational operations and constant temporary cell count. Charge denominator growth across factors and summands.",
+    "acceptance_oracle": "Compare exact polynomial moments with a small product grid. Check sign changes and analytic errors.",
+    "operations": [
+      {
+        "request": "quadrature.integrate",
+        "contract": "Integrate each local model over its interval, multiply enclosures within terms and sum them."
+      }
+    ],
+    "kernel": "algebra/s96_quadrature.c",
+    "test": "specialists/quadrature_test.c",
+    "fixture": "check_quadrature",
+    "benchmark": "run_s96",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        2,
+        3,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S97",
+    "slug": "contraction-root-certificates",
+    "package": "algebra",
+    "format": "root.contraction",
+    "wave": "B10",
+    "role": "V",
+    "capabilities": [
+      "root.contraction@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Supply canonical rational vectors of monomials [output index, coefficient, exponents...] and [lo0, hi0, ..., lo(n−1), hi(n−1), M...] with a row-major n by n preconditioner M. The degree attribute bounds every total degree.",
+    "coefficient_domains": "Q",
+    "guard": "Use nonempty closed intervals. Require an infinity-norm bound strictly below one and inclusion of the whole image. These imply invertibility of M. Inconclusive certificates return MESH_GUARANTEE.",
+    "resource_bound": "For p rows in n variables of degree at most d allow O(p n² log(d+1) + n³) scalar work and O(n²) scratch cells. Include rational denominator and exponent growth.",
+    "acceptance_oracle": "Bound a square root, check coupled roots, reject a singular preconditioner, a unit norm and a failed box inclusion.",
+    "operations": [
+      {
+        "request": "contraction.enclose",
+        "contract": "Return interleaved rational endpoints enclosing the unique root in the supplied box."
+      },
+      {
+        "request": "contraction.point",
+        "contract": "Require the certified box midpoint to be an exact root and return its coordinates."
+      }
+    ],
+    "kernel": "algebra/s97_contraction.c",
+    "test": "specialists/contraction_test.c",
+    "fixture": "check_contraction",
+    "benchmark": "run_s97",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        1,
+        2,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S98",
+    "slug": "validated-taylor-ode-steps",
+    "package": "algebra",
+    "format": "ode.taylor",
+    "wave": "B10",
+    "role": "K,C",
+    "capabilities": [
+      "ode.taylor@1"
+    ],
+    "dependencies": [
+      "algebra.jet@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Supply canonical rational vectors state = [h, r, c1, ..., cn, R] and field = concatenated [target, coefficient, factors..., 0] terms. Each factor and target is a one-based state index. Repeat a factor for powers. Start in the closed infinity ball of radius r about c. Return [lo1, hi1, ..., lon, hin] at time steps × h.",
+    "coefficient_domains": "Q",
+    "guard": "Require nonzero signed h, r ≥ 0, R > 0 and positive steps. Verify Picard inclusion in [−R, R]^n and strict contraction at each step. MESH_GUARANTEE is inconclusive. Exact Q describes endpoints, not a point solution.",
+    "resource_bound": "For m field entries and s steps budget O((s+1)(n+m)) rational operations and O(n) cells. Limit stored working coefficients to 128 + 8W bits for input width W. Optional positive arithmetic_work replaces the default arithmetic allowance. Excess growth or exhaustion returns MESH_BUDGET.",
+    "acceptance_oracle": "Compare a coupled polynomial trajectory and nonlinear rational flow with analytic solutions. Check uncertainty propagation over repeated steps and stiff rejection.",
+    "operations": [
+      {
+        "request": "taylor.advance",
+        "contract": "Certify the endpoint box after the specified positive number of equal signed steps."
+      }
+    ],
+    "kernel": "algebra/s98_taylor.c",
+    "test": "specialists/taylor_test.c",
+    "fixture": "check_taylor",
+    "benchmark": "run_s98",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        1,
+        2,
+        4
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S99",
+    "slug": "convex-support-observations",
+    "package": "fields",
+    "format": "convex.support",
+    "wave": "B8",
+    "role": "C",
+    "capabilities": [
+      "convex.support@1"
+    ],
+    "dependencies": [
+      "linear.lp@1"
+    ],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Pass row-major rational points and a direction vector. The direction length gives the dimension. Each observation stores the direction and maximum dot product. Read it with support.value.",
+    "coefficient_domains": "Q",
+    "guard": "Use nonempty canonical Q vectors. Binary combinations require identical directions. Affine lifting requires a child evaluated at the pulled-back direction.",
+    "resource_bound": "Charge all explicit coordinates, affine entries and child queries. Bounded inequality queries inherit the solver cost of S89.",
+    "acceptance_oracle": "Compare affine, Minkowski and convex hull observations with explicit small point sets.",
+    "operations": [
+      {
+        "request": "support.vertices",
+        "contract": "Observe the convex hull of a nonempty list of row-major points."
+      },
+      {
+        "request": "support.bounded",
+        "contract": "Compute a support observation from a bounded S89 inequality system."
+      },
+      {
+        "request": "support.sum",
+        "contract": "Add observations of two sets for their Minkowski sum."
+      },
+      {
+        "request": "support.hull",
+        "contract": "Take the maximum for the convex hull of the union."
+      },
+      {
+        "request": "support.pullback",
+        "contract": "Return Aᵀu given rows [Aᵢ,bᵢ] and an output direction u."
+      },
+      {
+        "request": "support.affine",
+        "contract": "Verify the child direction Aᵀu and add the translation contribution bᵀu."
+      },
+      {
+        "request": "support.value",
+        "contract": "Read the exact support value."
+      }
+    ],
+    "kernel": "fields/s99_support.c",
+    "test": "specialists/support_test.c",
+    "fixture": "check_support",
+    "benchmark": "run_s99",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        4,
+        8,
+        16
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
+  },
+  {
+    "id": "S100",
+    "slug": "bounded-observable-monte-carlo",
+    "package": "simulation",
+    "format": "statistical.observable",
+    "wave": "B9",
+    "role": "K,C",
+    "capabilities": [
+      "statistical.observable@1"
+    ],
+    "dependencies": [],
+    "guarantee": "exact",
+    "inputs": [
+      "vector.number@1"
+    ],
+    "semantics": "Supply [epsilon, delta, y0, ..., yN−1] and a bit tape as canonical rational vectors. N is a power of two. Set iid=1 to attest fresh independent fair bits with the model and draw count fixed in advance. Each big-endian block then selects a uniform index (one bit for N=1). Return [sample mean, absolute error bound, conditional confidence, draws].",
+    "coefficient_domains": "Q",
+    "guard": "Require iid=1 to attest independent fair bits and a sample count fixed before observation. Require epsilon > 0 and 0 < delta < 1. Insufficient complete draws return MESH_GUARANTEE. Exact arithmetic describes the statistic, not certainty about the population mean.",
+    "resource_bound": "Scan N values and all tape bits. Use at least one draw. For nonconstant range R require 2 draws × epsilon² ≥ R² × (1 + bit length of the reduced denominator of delta). Account for rational growth.",
+    "acceptance_oracle": "Enumerate fair tapes for a small distribution and check its exact expectation, failure mass and replay.",
+    "operations": [
+      {
+        "request": "monte.estimate",
+        "contract": "Set iid to one to attest fresh independent fair bits and a prespecified sample count. Compute exact rational statistics with a conditional Hoeffding guarantee."
+      }
+    ],
+    "kernel": "simulation/s100_monte.c",
+    "test": "specialists/monte_test.c",
+    "fixture": "check_monte",
+    "benchmark": "run_s100",
+    "sweep": {
+      "scale": "size",
+      "sizes": [
+        8,
+        16,
+        32
+      ],
+      "limits": [
+        "work",
+        "bytes",
+        "output"
+      ]
+    },
+    "variant": 0
   }
 ]

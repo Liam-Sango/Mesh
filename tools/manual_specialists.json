@@ -59,6 +59,12 @@
     "tradeoff": "Compose packed binary matrices. Dense elimination can dominate simple applications.",
     "boundary_check": "Use a matrix with a dependent row. Check the image count against two raised to the rank, then test an inconsistent target."
   },
+  "S100": {
+    "title": "Bounded observable Monte Carlo",
+    "task": "Estimate an expectation from fresh fair bits",
+    "tradeoff": "Use a finite dyadic sampler and an exact rational sample mean with a conditional confidence bound.",
+    "boundary_check": "Repeated tape use reproduces a statistic. It cannot provide independent evidence or prove the absence of rare events."
+  },
   "S11": {
     "title": "Binary linear constraints",
     "task": "Count solutions or find a witness",
@@ -298,5 +304,299 @@
     "task": "Solve a ridge regression or evaluate its loss",
     "tradeoff": "Use the supplied design factors for predictions and residuals. Include the response length and factor preparation.",
     "boundary_check": "Check the residual of the regularized normal equations on a small example. A positive penalty does not remove interval pivot checks."
+  },
+  "S51": {
+    "title": "Decomposition validation",
+    "task": "Check a proposed bag tree before running inference",
+    "tradeoff": "Inspect the largest bag cardinality product as well as the tree width. A narrow bag can still contain a very large table.",
+    "boundary_check": "Place an axis in two bags but omit it from a bag on their connecting path. Validation must reject the disconnected occurrences even when every factor fits its owner."
+  },
+  "S52": {
+    "title": "Reusable junction tree messages",
+    "task": "Prepare one model for repeated totals and bag marginals",
+    "tradeoff": "Preparing messages in both directions costs additional storage. Reuse the prepared handle to avoid repeating that work for each bag.",
+    "boundary_check": "Include a zero-weight factor entry. Enumerate the assignments independently and compare each marginal entry, including zeros, before summing the table to recover the total."
+  },
+  "S53": {
+    "title": "Cutset conditioning",
+    "task": "Aggregate over a selected cutset or recover a witness",
+    "tradeoff": "Moving axes into a cutset can shrink residual bags. The number of conditioned cases grows with the product of cutset arities.",
+    "boundary_check": "Choose a feasible assignment that requires a nonzero cutset coordinate. Check the returned coordinates in the original factor tables, including the conditioned positions."
+  },
+  "S54": {
+    "title": "Additive statistics",
+    "task": "Compute weighted sums and expectations of additive observations",
+    "tradeoff": "Local contributions share the model weights. Each additional statistic increases the arithmetic and storage per table entry.",
+    "boundary_check": "Set every entry of one factor to zero. The total mass vanishes and the normalized expectation is undefined. Test the unnormalized result separately."
+  },
+  "S55": {
+    "title": "Bounded optimal traceback",
+    "task": "Recover several lowest-cost assignments",
+    "tradeoff": "Bound the retained alternatives with k. Larger lists increase the cost of joins and the size of the decoded result.",
+    "boundary_check": "Use equal-cost assignments and request more results than exist. Compare the complete list against a sorted enumeration and check that each assignment occurs once."
+  },
+  "S56": {
+    "title": "Deterministic decomposable circuits",
+    "task": "Compute weighted counts and recover a satisfying assignment",
+    "tradeoff": "Reuse one checked circuit for totals, witnesses and sampling.",
+    "boundary_check": "Enumerate all assignments when a decision branch omits an axis. Compare total mass and check the witness."
+  },
+  "S57": {
+    "title": "Frontier decision compilation",
+    "task": "Compile constraints on a bounded active set of variables",
+    "tradeoff": "A narrow frontier can avoid listing every complete assignment.",
+    "boundary_check": "Forget a free binary variable and verify that both choices contribute to the count. Reject a schedule that forgets a required variable early."
+  },
+  "S58": {
+    "title": "Zero-suppressed set diagrams",
+    "task": "Combine and inspect sparse families of sets",
+    "tradeoff": "Use this representation when excluding an item is common.",
+    "boundary_check": "Distinguish zero members from one empty subset. Check union and intersection by enumerating their characteristic vectors."
+  },
+  "S59": {
+    "title": "Exact weighted circuit sampling",
+    "task": "Draw weighted assignments from a prepared circuit",
+    "tradeoff": "Prepare once when drawing repeatedly from unchanged weights.",
+    "boundary_check": "For masses 1 and 2, reject candidate 3 and check that candidate 0 selects the first option while 1 and 2 select the second."
+  },
+  "S60": {
+    "title": "Algebraic decision diagrams",
+    "task": "Apply arithmetic to piecewise discrete functions",
+    "tradeoff": "Shared decisions avoid repeating identical numeric subfunctions.",
+    "boundary_check": "Compare exact sums and products with a dense table, including a skipped axis and equal fractions in different forms."
+  },
+  "S61": {
+    "title": "Permutation-invariant histogram functions",
+    "task": "Aggregate a function of category counts",
+    "tradeoff": "The input table needs one value per histogram.",
+    "boundary_check": "With two symbols, length two and every table entry equal to one, the sum is four. The first histogram (0, 2) gives the minimum witness [1, 1]."
+  },
+  "S62": {
+    "title": "Exact Markov lumping",
+    "task": "Reduce a Markov chain to blocks of states",
+    "tradeoff": "Use the quotient with S37 when only block probabilities matter.",
+    "boundary_check": "Give two states in one valid block rewards 1/2 and 2/4. They agree exactly. Changing the second reward to 1/3 must prevent reward preservation."
+  },
+  "S63": {
+    "title": "Finite group orbit counts",
+    "task": "Count orbits of points or colourings",
+    "tradeoff": "Supply the complete permutation group, including the identity.",
+    "boundary_check": "Use the identity and the swap of two points. There is one point orbit and there are three orbits of binary colourings."
+  },
+  "S64": {
+    "title": "Certified block diagonal operators",
+    "task": "Apply or solve with a supplied change of basis",
+    "tradeoff": "Reuse the verified blocks for multiple right-hand sides.",
+    "boundary_check": "Change a single entry of V so VU differs from I. Import must reject the certificate."
+  },
+  "S65": {
+    "title": "Finite population factorial moments",
+    "task": "Observe counts under uniform sampling without replacement",
+    "tradeoff": "Select a single factorial moment or construct a raw basis for S91.",
+    "boundary_check": "Draw one item from two categories of size one. For the first count X, the second falling factorial has expectation zero while E[X²] is 1/2."
+  },
+  "S66": {
+    "title": "Sparse elimination patterns",
+    "task": "Estimate symbolic fill for a supplied order",
+    "tradeoff": "Try several permutations before preparing an exact factor.",
+    "boundary_check": "Eliminating the centre of a four-vertex star first adds three edges. Eliminating leaves first adds none."
+  },
+  "S67": {
+    "title": "Sparse positive definite factor solves",
+    "task": "Solve symmetric positive definite systems repeatedly",
+    "tradeoff": "Prepare LDLᵀ once and reuse it with compatible vectors.",
+    "boundary_check": "The symmetric matrix with diagonal ones and both off-diagonal entries two has a negative second pivot. Reject it."
+  },
+  "S68": {
+    "title": "Sparse QR least squares",
+    "task": "Fit a full-column-rank rectangular sparse system",
+    "tradeoff": "Supply the assembly schedule and retain the orthogonal columns for repeated loads.",
+    "boundary_check": "Duplicate one design column. The second copy has zero orthogonal remainder and factorization must refuse it."
+  },
+  "S69": {
+    "title": "Residual-certified conjugate gradients",
+    "task": "Bound the error of a partial conjugate gradient solve",
+    "tradeoff": "Choose identity or Jacobi preconditioning on a certified symmetric system.",
+    "boundary_check": "A zero load gives a zero residual at the initial iterate. Do not divide by a zero search-direction norm."
+  },
+  "S70": {
+    "title": "Residual-certified restarted GMRES",
+    "task": "Solve a nonsymmetric system in bounded restart cycles",
+    "tradeoff": "Supply an approximate inverse for independent verification of the final iterate.",
+    "boundary_check": "A quarter-turn matrix can stagnate at restart length one. Its transpose is an exact inverse and exposes the nonzero error."
+  },
+  "S71": {
+    "title": "Fraction-free integer linear algebra",
+    "task": "Compute a determinant or solve a dense rational system",
+    "tradeoff": "Clear denominators and reuse pivoted integer elimination across right-hand sides.",
+    "boundary_check": "Swapping the two rows of the identity gives determinant −1 and exchanges the two entries of any solution."
+  },
+  "S72": {
+    "title": "Schur interface condensation",
+    "task": "Reduce independent interiors to a shared boundary",
+    "tradeoff": "Select the boundary or reconstruct one interior without returning every coordinate.",
+    "boundary_check": "With one scalar interior and all four matrix entries equal to one, condensation succeeds but the reduced coefficient is zero."
+  },
+  "S73": {
+    "title": "Diagonalized Sylvester solves",
+    "task": "Solve AX + XB = C with reusable spectra",
+    "tradeoff": "Verify both eigenbases before transforming a rectangular right side.",
+    "boundary_check": "Even a zero transformed right side cannot justify division by a zero spectral sum."
+  },
+  "S74": {
+    "title": "Approximate inverse residual certificates",
+    "task": "Check an externally proposed linear solution",
+    "tradeoff": "Use a sparse approximate left inverse and an independently recomputed residual.",
+    "boundary_check": "For A = I and M = 2I the contraction factor is exactly one. Reject even a proposal whose residual is zero."
+  },
+  "S75": {
+    "title": "Anchored Laplacian observations",
+    "task": "Query a positive conductance network",
+    "tradeoff": "Reuse one grounded sparse factor for different balanced injections and vertex pairs.",
+    "boundary_check": "An unbalanced injection must fail even if the entire imbalance is located at the anchor."
+  },
+  "S76": {
+    "title": "Multipoint polynomial evaluation",
+    "task": "Evaluate many polynomials on a fixed set of points",
+    "tradeoff": "Retain a subproduct tree to reuse its monic divisors.",
+    "boundary_check": "Repeated points admit evaluation but prevent unique interpolation."
+  },
+  "S77": {
+    "title": "Truncated formal power series",
+    "task": "Compute in a power series quotient",
+    "tradeoff": "Keep only coefficients below the chosen order.",
+    "boundary_check": "Terms at degree m disappear in the quotient. No bound on a discarded analytic tail follows."
+  },
+  "S78": {
+    "title": "Certified integer convolution",
+    "task": "Recover a signed linear convolution",
+    "tradeoff": "Use two transform fields when their product covers the entire signed range.",
+    "boundary_check": "An insufficient product must refuse signed reconstruction even if cancellation might make the actual result fit."
+  },
+  "S79": {
+    "title": "Multivariate truncated jets",
+    "task": "Extract mixed derivatives up to a fixed order",
+    "tradeoff": "Store Taylor coefficients for every monomial of bounded total degree.",
+    "boundary_check": "A nonzero substitution constant could turn an omitted term into a retained term."
+  },
+  "S80": {
+    "title": "Certified Haar coefficient processing",
+    "task": "Read dyadic samples and certify detail loss",
+    "tradeoff": "Retain sparse coefficients for point requests or reconstruct the complete grid.",
+    "boundary_check": "Repeated thresholding must retain all earlier loss without counting a discarded coefficient twice."
+  },
+  "S81": {
+    "title": "Tensor train rounding with error",
+    "task": "Reduce bond ranks under a squared error limit",
+    "tradeoff": "Check a numerical proposal with exact contractions before accepting it.",
+    "boundary_check": "A rank cap alone gives no error guarantee. Rejection does not exclude a better approximation."
+  },
+  "S82": {
+    "title": "Hierarchical low rank matrices",
+    "task": "Apply nested blocks without expanding their entries",
+    "tradeoff": "Use dense or factored leaves and store products without recompression.",
+    "boundary_check": "No bound on block ranks follows from the partition alone."
+  },
+  "S83": {
+    "title": "Projection residual certification",
+    "task": "Certify a proposed orthonormal basis",
+    "tradeoff": "Measure the missed energy without building a square projector.",
+    "boundary_check": "Reject a nonorthogonal basis even if the input happens to lie in its span."
+  },
+  "S84": {
+    "title": "Chebyshev series enclosures",
+    "task": "Bound a polynomial or geometric Chebyshev series at one point",
+    "tradeoff": "Use exact Clenshaw evaluation and derive a uniform remainder from the infinite coefficient law.",
+    "boundary_check": "The series remainder is |A| |r|^(m+1)/(1−|r|). Samples alone cannot certify another function."
+  },
+  "S85": {
+    "title": "Reduced linear dynamics with defect",
+    "task": "Bound the error of a reduced linear trajectory",
+    "tradeoff": "Retain a reduced evolution operator and account for the defect at each step.",
+    "boundary_check": "An exact reduced update may still incur a nonzero lifted defect."
+  },
+  "S86": {
+    "title": "Hessian vector products",
+    "task": "Apply a Hessian to a direction",
+    "tradeoff": "Differentiate reverse adjoints without constructing a Hessian.",
+    "boundary_check": "Zero adjoints do not waive a domain guard on the active expression."
+  },
+  "S87": {
+    "title": "Implicit solution sensitivities",
+    "task": "Differentiate a local solution of a polynomial system",
+    "tradeoff": "Certify the root, propagate directional derivatives and solve the Jacobian system over the rationals.",
+    "boundary_check": "The derivative belongs to the specified local branch. Both residuals and both error bounds are exactly zero on success."
+  },
+  "S88": {
+    "title": "Convex quadratic optimality certificates",
+    "task": "Check a proposed quadratic minimum",
+    "tradeoff": "Validate the Hessian and check a primal and dual witness over Q.",
+    "boundary_check": "Positive diagonal entries alone do not certify positive semidefiniteness."
+  },
+  "S89": {
+    "title": "Bounded linear programming",
+    "task": "Maximize a linear functional on a bounded polytope",
+    "tradeoff": "Enumerate constraint bases in fixed dimension without retaining the vertex set.",
+    "boundary_check": "A singular basis does not establish infeasibility. A tied optimum returns the first maximizing vertex in basis order."
+  },
+  "S90": {
+    "title": "Separable proximal minimization",
+    "task": "Solve independent convex proximal problems",
+    "tradeoff": "Scan quadratic pieces and certify the minimizer by a subgradient.",
+    "boundary_check": "A minimizer can lie at a domain endpoint or at a nonsmooth join."
+  },
+  "S91": {
+    "title": "Fixed-order affine moment transfer",
+    "task": "Propagate mixed moments through an affine update",
+    "tradeoff": "Reuse a transfer with compatible moment vectors.",
+    "boundary_check": "Change only the constant moment of a valid raw vector from one to zero. Import must reject it before any affine update."
+  },
+  "S92": {
+    "title": "Weighted context-free parsing",
+    "task": "Parse a word with a weighted binary grammar",
+    "tradeoff": "Combine subparses by span and reuse the chart to differentiate the total weight.",
+    "boundary_check": "Ambiguity counts derivations of one word. A zero total weight can still have a nonzero derivative."
+  },
+  "S93": {
+    "title": "Weighted tree automata evaluation",
+    "task": "Evaluate an automaton on a ranked tree",
+    "tradeoff": "Contract transition tensors bottom up and retain choices for an optimal run.",
+    "boundary_check": "Negative weights can make a minimizing subtree optimal at its parent. Zero-weight runs remain candidates."
+  },
+  "S94": {
+    "title": "Subset lattice transforms",
+    "task": "Sum a table over all submasks or invert the transform",
+    "tradeoff": "Replace repeated submask scans with one sweep per bit.",
+    "boundary_check": "A singleton encodes the empty ground set. A sparse list does not define an implicit table."
+  },
+  "S95": {
+    "title": "Certified matroid greedy optimization",
+    "task": "Choose a maximum-weight independent set or basis",
+    "tradeoff": "Use exchange and checked independence tests to avoid searching every subset.",
+    "boundary_check": "Independent sets skip negative weights. A basis must reach the declared rank even if some required weights are negative."
+  },
+  "S96": {
+    "title": "Separable quadrature with error",
+    "task": "Integrate a sum of products over a box",
+    "tradeoff": "Integrate Chebyshev factors locally and combine the enclosed moments without a tensor grid.",
+    "boundary_check": "Axis intervals must agree across terms. The input itself defines the separated integrand. No arbitrary sampled function is inferred."
+  },
+  "S97": {
+    "title": "Contraction root certificates",
+    "task": "Certify one root in a closed box",
+    "tradeoff": "Use a preconditioned polynomial Jacobian enclosure to verify a strict contraction.",
+    "boundary_check": "The result is local. Failure does not prove there are no roots. A singleton box still requires a strict contraction."
+  },
+  "S98": {
+    "title": "Validated Taylor ODE steps",
+    "task": "Enclose an autonomous polynomial flow after fixed cubic Taylor steps",
+    "tradeoff": "Use exact S79 jet products to bound the trajectory and transport uncertainty over a finite horizon.",
+    "boundary_check": "Use a smaller step or a different box when verification fails. A loose box can increase both the Lipschitz and derivative bounds."
+  },
+  "S99": {
+    "title": "Convex support observations",
+    "task": "Evaluate a convex set in a requested direction",
+    "tradeoff": "Combine support values without constructing all vertices of an image or sum.",
+    "boundary_check": "A support value in another direction cannot be reused merely because the dimension agrees."
   }
 }

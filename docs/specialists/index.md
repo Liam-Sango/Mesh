@@ -2,6 +2,21 @@
 
 Start with the structure you have and the result you need. The ID also selects a corpus test and a benchmark. For ordinary calls use the [operation name](../reference/operations/index.md). Check [compatibility](../reference/formats/index.md) before connecting two operations.
 
+## Algebra
+
+| Task | Specialist | ID |
+| --- | --- | --- |
+| Evaluate many polynomials on a fixed set of points | [Multipoint polynomial evaluation](S76.md) | S76 |
+| Compute in a power series quotient | [Truncated formal power series](S77.md) | S77 |
+| Recover a signed linear convolution | [Certified integer convolution](S78.md) | S78 |
+| Extract mixed derivatives up to a fixed order | [Multivariate truncated jets](S79.md) | S79 |
+| Bound a polynomial or geometric Chebyshev series at one point | [Chebyshev series enclosures](S84.md) | S84 |
+| Apply a Hessian to a direction | [Hessian vector products](S86.md) | S86 |
+| Differentiate a local solution of a polynomial system | [Implicit solution sensitivities](S87.md) | S87 |
+| Integrate a sum of products over a box | [Separable quadrature with error](S96.md) | S96 |
+| Certify one root in a closed box | [Contraction root certificates](S97.md) | S97 |
+| Enclose an autonomous polynomial flow after fixed cubic Taylor steps | [Validated Taylor ODE steps](S98.md) | S98 |
+
 ## Arithmetic
 
 | Task | Specialist | ID |
@@ -33,6 +48,29 @@ Start with the structure you have and the result you need. The ID also selects a
 | Compare or compose maps driven by shared parity controls | [Shared control XOR maps](S12.md) | S12 |
 | Count or intersect independent sets | [Independent finite sets](S13.md) | S13 |
 | Count assignments using a decision diagram | [Ordered decision diagrams](S32.md) | S32 |
+| Check a proposed bag tree before running inference | [Decomposition validation](S51.md) | S51 |
+| Prepare one model for repeated totals and bag marginals | [Reusable junction tree messages](S52.md) | S52 |
+| Aggregate over a selected cutset or recover a witness | [Cutset conditioning](S53.md) | S53 |
+| Compute weighted sums and expectations of additive observations | [Additive statistics](S54.md) | S54 |
+| Recover several lowest-cost assignments | [Bounded optimal traceback](S55.md) | S55 |
+| Compute weighted counts and recover a satisfying assignment | [Deterministic decomposable circuits](S56.md) | S56 |
+| Compile constraints on a bounded active set of variables | [Frontier decision compilation](S57.md) | S57 |
+| Combine and inspect sparse families of sets | [Zero-suppressed set diagrams](S58.md) | S58 |
+| Draw weighted assignments from a prepared circuit | [Exact weighted circuit sampling](S59.md) | S59 |
+| Apply arithmetic to piecewise discrete functions | [Algebraic decision diagrams](S60.md) | S60 |
+| Aggregate a function of category counts | [Permutation-invariant histogram functions](S61.md) | S61 |
+| Count orbits of points or colourings | [Finite group orbit counts](S63.md) | S63 |
+| Parse a word with a weighted binary grammar | [Weighted context-free parsing](S92.md) | S92 |
+| Evaluate an automaton on a ranked tree | [Weighted tree automata evaluation](S93.md) | S93 |
+| Sum a table over all submasks or invert the transform | [Subset lattice transforms](S94.md) | S94 |
+| Choose a maximum-weight independent set or basis | [Certified matroid greedy optimization](S95.md) | S95 |
+
+## Fields
+
+| Task | Specialist | ID |
+| --- | --- | --- |
+| Read dyadic samples and certify detail loss | [Certified Haar coefficient processing](S80.md) | S80 |
+| Evaluate a convex set in a requested direction | [Convex support observations](S99.md) | S99 |
 
 ## Geometry
 
@@ -61,6 +99,24 @@ Start with the structure you have and the result you need. The ID also selects a
 | Multiply a vector by a factored matrix | [Low rank matrices](S20.md) | S20 |
 | Apply a matrix with irregular sparsity | [Sparse matrices](S21.md) | S21 |
 | Work with a narrow diagonal band | [Banded linear operators](S22.md) | S22 |
+| Apply or solve with a supplied change of basis | [Certified block diagonal operators](S64.md) | S64 |
+| Estimate symbolic fill for a supplied order | [Sparse elimination patterns](S66.md) | S66 |
+| Solve symmetric positive definite systems repeatedly | [Sparse positive definite factor solves](S67.md) | S67 |
+| Fit a full-column-rank rectangular sparse system | [Sparse QR least squares](S68.md) | S68 |
+| Bound the error of a partial conjugate gradient solve | [Residual-certified conjugate gradients](S69.md) | S69 |
+| Solve a nonsymmetric system in bounded restart cycles | [Residual-certified restarted GMRES](S70.md) | S70 |
+| Compute a determinant or solve a dense rational system | [Fraction-free integer linear algebra](S71.md) | S71 |
+| Reduce independent interiors to a shared boundary | [Schur interface condensation](S72.md) | S72 |
+| Solve AX + XB = C with reusable spectra | [Diagonalized Sylvester solves](S73.md) | S73 |
+| Check an externally proposed linear solution | [Approximate inverse residual certificates](S74.md) | S74 |
+| Query a positive conductance network | [Anchored Laplacian observations](S75.md) | S75 |
+| Reduce bond ranks under a squared error limit | [Tensor train rounding with error](S81.md) | S81 |
+| Apply nested blocks without expanding their entries | [Hierarchical low rank matrices](S82.md) | S82 |
+| Certify a proposed orthonormal basis | [Projection residual certification](S83.md) | S83 |
+| Bound the error of a reduced linear trajectory | [Reduced linear dynamics with defect](S85.md) | S85 |
+| Check a proposed quadratic minimum | [Convex quadratic optimality certificates](S88.md) | S88 |
+| Maximize a linear functional on a bounded polytope | [Bounded linear programming](S89.md) | S89 |
+| Solve independent convex proximal problems | [Separable proximal minimization](S90.md) | S90 |
 
 ## Numerical
 
@@ -85,6 +141,9 @@ Start with the structure you have and the result you need. The ID also selects a
 | Propagate a finite-state probability distribution | [Finite Markov chains](S37.md) | S37 |
 | Ask for a count distribution up to a cutoff | [Grouped count distributions](S38.md) | S38 |
 | Combine grouped sample statistics | [Mergeable sufficient statistics](S39.md) | S39 |
+| Reduce a Markov chain to blocks of states | [Exact Markov lumping](S62.md) | S62 |
+| Observe counts under uniform sampling without replacement | [Finite population factorial moments](S65.md) | S65 |
+| Propagate mixed moments through an affine update | [Fixed-order affine moment transfer](S91.md) | S91 |
 
 ## Simulation
 
@@ -94,6 +153,7 @@ Start with the structure you have and the result you need. The ID also selects a
 | Solve a system after a low-rank update | [Low rank inverse updates](S28.md) | S28 |
 | Propagate bounded-depth interactions | [Bounded depth interactions](S29.md) | S29 |
 | Apply a local stencil over a product grid | [Separable grid stencils](S47.md) | S47 |
+| Estimate an expectation from fresh fair bits | [Bounded observable Monte Carlo](S100.md) | S100 |
 
 ## Spectral
 

@@ -71,9 +71,41 @@ static size_t variant;
 #include "specialists/s22_banded.inc"
 #include "specialists/s33_factor.inc"
 #include "specialists/s40_newton.inc"
+#include "specialists/s51_s55_inference.inc"
+#include "specialists/s56_s60_compiled.inc"
+#include "support/scalar_observation.inc"
+#include "specialists/symmetry.inc"
+#include "specialists/exact.inc"
+#include "specialists/verified.inc"
+#include "specialists/transforms.inc"
+#include "specialists/jet.inc"
+#include "specialists/haar.inc"
+#include "specialists/sylvester.inc"
+#include "specialists/rounding.inc"
+#include "specialists/hmatrix.inc"
+#include "specialists/projection.inc"
+#include "specialists/reduced.inc"
+#include "specialists/hvp.inc"
+#include "specialists/quadratic.inc"
+#include "support/convex_observation.inc"
+#include "specialists/lp.inc"
+#include "specialists/proximal.inc"
+#include "specialists/support.inc"
+#include "specialists/parse.inc"
+#include "specialists/tree.inc"
+#include "support/vector_observation.inc"
+#include "specialists/subset.inc"
+#include "specialists/matroid.inc"
+#include "specialists/monte.inc"
+#include "specialists/chebyshev.inc"
+#include "specialists/implicit.inc"
+#include "specialists/quadrature.inc"
+#include "specialists/contraction.inc"
+#include "specialists/taylor.inc"
 #include "support/interval_recurrence.inc"
 
 #include "support/extended.inc"
+#include "support/validated_scale.inc"
 
 typedef struct {
     const char *id, *name;
@@ -89,12 +121,14 @@ static const Benchmark suite[] = {
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--validated-scale"))
+        return validated_scale();
     /* No arguments retains the extended development sweep for CI. */
     if (argc == 1) {
         if (extended() != 0) return 2;
     } else if ((argc != 2 && argc != 3) ||
                (strcmp(argv[1], "--quick") && strcmp(argv[1], "--full"))) {
-        fprintf(stderr, "usage: mesh_benchmark [--quick|--full [ID]]\n");
+        fprintf(stderr, "usage: mesh_benchmark [--quick|--full [ID]|--validated-scale]\n");
         return 1;
     } else if (!strcmp(argv[1], "--quick")) {
         seed_count = 1;

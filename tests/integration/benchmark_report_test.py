@@ -70,6 +70,87 @@ class ReportTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     run.parse(raw.replace(old, new, 1), expected, 1)
 
+    def test_inference_tree_jobs(self):
+        slugs = {entry["id"]: entry["slug"] for entry in run.catalogue_entries()}
+        for number, job in enumerate(("validate", "prepare", "condition", "statistics", "topk"), 51):
+            ident = f"S{number}"
+            with self.subTest(ident=ident):
+                raw = subprocess.check_output([BINARY, "--quick", ident], text=True)
+                result = run.parse(raw, {ident: slugs[ident]}, 1)[ident]
+                self.assertEqual([row["axes"] for row in result["cases"]], [4, 6, 8])
+                self.assertEqual(len(result["boundaries"]), 9)
+                for row in result["cases"]:
+                    self.assertEqual(row["implementation"], f"{ident}.inference.{job}.v1")
+                    self.assertEqual(row["references"], ["specialized", "explicit"])
+                    self.assertEqual(row["bags"], row["axes"] - 1)
+                with self.assertRaises(ValueError):
+                    run.parse(raw.replace("bags=3", "bags=9", 1), {ident: slugs[ident]}, 1)
+
+    def test_repeated_message_queries(self):
+        raw = subprocess.check_output([BINARY, "--full", "S52"], text=True)
+        expected = {"S52": "reusable-junction-tree-messages"}
+        parsed = run.parse(raw, expected, 3)["S52"]
+        self.assertEqual({row["topology"] for row in parsed["cases"]}, {"chain", "star", "binary"})
+        for field in ("topology", "query_count", "queries_direct_work", "setup_routed_us"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                run.parse(raw.replace(field + "=", "omitted=", 1), expected, 3)
+        probe = next(line for line in raw.splitlines() if "limit=work " in line)
+        for invalid in (raw.replace("S52.inference.prepare.v1", "S52.inference.total.v1"),
+                        raw.replace("work_caps_inference", "work_caps_other"),
+                        raw.replace(probe, probe.replace("output_cap=72", "output_cap=71"))):
+            with self.assertRaises(ValueError):
+                run.parse(invalid, expected, 3)
+
+    def test_compiled_jobs(self):
+        slugs = {entry["id"]: entry["slug"] for entry in run.catalogue_entries()}
+        for number, job in enumerate(("circuit.total", "frontier.compile", "zdd.union",
+                                      "circuit.prepare", "add.sum"), 56):
+            ident = f"S{number}"
+            expected = {ident: slugs[ident]}
+            with self.subTest(ident=ident):
+                raw = subprocess.check_output([BINARY, "--quick", ident], text=True)
+                result = run.parse(raw, expected, 1)[ident]
+                sizes = [4, 6, 8, 10] if ident == "S58" else [4, 6, 8]
+                self.assertEqual([row["axes"] for row in result["cases"]], sizes)
+                self.assertEqual(len(result["boundaries"]), 3 * len(sizes))
+                for row in result["cases"]:
+                    self.assertEqual(row["implementation"], f"{ident}.{job}.v1")
+                    self.assertEqual(row["references"], ["specialized", "explicit"])
+                probe = next(line for line in raw.splitlines() if "limit=bytes " in line)
+                for invalid in (raw.replace("depth=", "missing=", 1),
+                                raw.replace(probe, probe.replace("depth=", "missing=")),
+                                raw.replace(job + ".v1", "other.v1")):
+                    with self.assertRaises(ValueError):
+                        run.parse(invalid, expected, 1)
+
+    def test_compiled_bit_costs(self):
+        raw = subprocess.check_output([BINARY, "--full", "S59"], text=True)
+        expected = {"S59": next(e["slug"] for e in run.catalogue_entries() if e["id"] == "S59")}
+        rows = run.parse(raw, expected, 3)["S59"]["cases"]
+        self.assertEqual({(row["seed"], row["actual_bits"] // row["axes"]) for row in rows},
+                         {(1, 4), (2, 1), (3, 2)})
+        for field in ("draws", "query_count", "setup_routed_work", "queries_direct_work",
+                      "actual_bits", "expected_bits_upper",
+                      "expected_bits_numerator", "expected_bits_denominator"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                run.parse(raw.replace(field + "=", field + "=0 ignored=", 1), expected, 3)
+
+    def test_scalar_observations(self):
+        slugs = {e["id"]: e["slug"] for e in run.catalogue_entries()}
+        for ident in run.REDUCTION_JOBS:
+            expected = {ident: slugs[ident]}
+            raw = subprocess.check_output([BINARY, "--quick", ident], text=True)
+            with self.subTest(ident=ident):
+                report = run.parse(raw, expected, 1)[ident]
+                self.assertEqual(len(report["cases"]), 3)
+                self.assertEqual(len(report["boundaries"]), 9)
+                probe = next(line for line in raw.splitlines() if "limit=bytes " in line)
+                for malformed in (raw.replace("answer=", "answer=999999 ignored=", 1),
+                                  raw.replace(probe, probe.replace("answer=", "missing=")),
+                                  raw.replace("implementation=", "missing=", 1)):
+                    with self.assertRaises(ValueError):
+                        run.parse(malformed, expected, 1)
+
     def test_full_json(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "result.json"

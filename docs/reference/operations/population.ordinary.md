@@ -1,0 +1,21 @@
+# population.ordinary
+
+[Operations](index.md) · [Attribute types](../../guides/calling-operations.md) · [Precision](../../guides/precision.md)
+
+Pass operands in the order shown. Availability and nominal outputs come from the build registry. Tables show [tested examples](../../guides/extracting-results.md#read-an-operation-table), not every supported input. Inspect the actual result with `mesh_value_describe`.
+
+## S65.population.ordinary.v1
+
+[S65](../../specialists/S65.md) · registry default exact · available
+
+Convert to ordinary powers and return the requested mixed raw moment.
+
+**Inputs in order**  `population@1`
+
+**Nominal output**  `scalar.rational@1`
+
+**Attributes**  Required `orders` (U64_LIST). Supply one order per category. Total order must not exceed the population.
+
+| Operand domains in order | Observed format | Result domain | Guarantee |
+| --- | --- | --- | --- |
+| NAT | `scalar.rational@1` | Q | exact |

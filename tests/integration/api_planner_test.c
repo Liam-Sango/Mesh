@@ -297,7 +297,31 @@ static void test_partial_request_cleanup(void)
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
+/* The pin scan precedes argument validation. A null result pointer
+ * isolates its charge, including the last byte at the length limit. */
+static void check_pin_scan_budget(void)
+{
+    char pin[4098];
+    const size_t lengths[] = {0, 1, 17, 4096, 4097};
+    for (size_t i = 0; i < sizeof lengths / sizeof lengths[0]; ++i) {
+        memset(pin, 'a', sizeof pin);
+        pin[lengths[i]] = 0;
+        const size_t inspected = lengths[i] > 4096 ? 4097 : lengths[i] + 1;
+        for (size_t cap = inspected - 1; cap <= inspected + 1; ++cap) {
+            MeshConfig cfg = mesh_config_default();
+            cfg.budget.work_units = cap;
+            MeshContext *ctx = NULL;
+            assert(mesh_context_create(&cfg, &ctx) == MESH_OK);
+            assert(mesh_call_specialist(ctx, pin, NULL, NULL, 0, NULL, NULL) ==
+                   (cap < inspected ? MESH_BUDGET : MESH_INVALID));
+            assert(mesh_context_usage(ctx).charged_work == (cap < inspected ? cap : inspected));
+            assert(mesh_context_destroy(ctx) == MESH_OK);
+        }
+    }
+}
+
 int main(void) {
+    check_pin_scan_budget();
     test_partial_request_cleanup();
     check_compact_enclosure_tolerance();
     check_tuple_tolerance();

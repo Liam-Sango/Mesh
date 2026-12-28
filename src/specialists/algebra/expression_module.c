@@ -2,9 +2,6 @@
  * reverse differentiation share primal values and local slopes. */
 #include "specialists/algebra/expression_module.h"
 
-static MeshApiStatus primal(MeshContext *ctx, MeshDomain domain, const ExprNode *node, const MeshNum *point,
-                            const MeshNum *values, MeshNum *out);
-
 bool mesh_expression_is_binary(MeshExpressionOp op)
 {
     return op >= MESH_EXPR_ADD && op <= MESH_EXPR_DIVIDE;
@@ -75,6 +72,16 @@ static size_t propagated(size_t a, size_t b)
     return a && b ? plus(a, b) : 0;
 }
 
+/* For each reverse edge, differentiate the product of adjoint and slope.
+ * The second slope is cheap to recover, so reuse its cell for the tangent
+ * of the adjoint after the forward pass. No additional import storage. */
+static void reverse_bound(Growth *child, Growth parent, size_t slope, size_t change)
+{
+    child->adjoint = merged(child->adjoint, propagated(parent.adjoint, slope));
+    child->second = merged(child->second, propagated(parent.second, slope));
+    child->second = merged(child->second, propagated(parent.adjoint, change));
+}
+
 /* Multipliers for rational coefficient widths. Cross multiplication adds
  * operand widths; sums require one carry bit. Reverse adjoints from
  * multiple uses are bounded by the same addition rule. */
@@ -134,26 +141,46 @@ static void infer_bounds(const Expression *code, size_t n, Growth *growth, MeshM
         value_width = wider(value_width, cell->value);
         derivative_width = wider(derivative_width, wider(cell->first, cell->second));
         derivative_width = wider(derivative_width, cell->forward);
+        cell->second = 0; /* Now available for the reverse sweep. */
     }
     growth[code->root].adjoint = 1;
-    size_t all_inputs = 0;
+    size_t all_inputs = 0, all_changes = 0, hvp_width = 1;
     for (size_t i = n; i-- > 0;) {
         const ExprNode *node = &code->nodes[i];
         const Growth cell = growth[i];
-        if (!node->used || !cell.adjoint)
+        if (!node->used)
             continue;
         derivative_width = wider(derivative_width, cell.adjoint);
-        if (node->op == MESH_EXPR_INPUT)
+        hvp_width = wider(hvp_width, cell.second);
+        if (node->op == MESH_EXPR_INPUT) {
             all_inputs = merged(all_inputs, cell.adjoint);
-        if (mesh_expression_has_child(node->op)) {
-            Growth *a = &growth[node->first];
-            a->adjoint = merged(a->adjoint, propagated(cell.adjoint, cell.first));
+            all_changes = merged(all_changes, cell.second);
         }
-        if (mesh_expression_is_binary(node->op)) {
-            Growth *b = &growth[node->second];
-            b->adjoint = merged(b->adjoint, propagated(cell.adjoint, cell.second));
+        if (!mesh_expression_has_child(node->op))
+            continue;
+        Growth *a = &growth[node->first];
+        Growth *b = mesh_expression_is_binary(node->op) ? &growth[node->second] : NULL;
+        size_t second = 1, da = 0, db = 0;
+        if (node->op == MESH_EXPR_MULTIPLY) {
+            second = a->value;
+            da = b->forward;
+            db = a->forward;
+        } else if (node->op == MESH_EXPR_DIVIDE) {
+            second = plus(cell.value, b->value);
+            da = plus(b->forward, times(b->value, 2));
+            db = plus(merged(cell.forward, plus(second, b->forward)), b->value);
+        } else if (node->op == MESH_EXPR_POWER && node->exponent != 0 && node->exponent != 1) {
+            /* e(e-1)x^(e-2) dx. Include room for the signed decrement. */
+            da = plus(plus(cell.first, a->value),
+                      plus(1 + power_bits(exponent_magnitude(node->exponent)), a->forward));
         }
+        hvp_width = wider(hvp_width, wider(da, db));
+        reverse_bound(a, cell, cell.first, da);
+        if (b)
+            reverse_bound(b, cell, second, db);
     }
+    /* Private width multiplier for the S86 probe. */
+    meta->factor_table_bits_upper = wider(hvp_width, all_changes);
     meta->layout[MESH_EXPR_VALUE_WIDTH] = value_width;
     meta->layout[MESH_EXPR_DERIVATIVE_WIDTH] = wider(value_width, wider(derivative_width, all_inputs));
     meta->axis_count_high = ops;
@@ -304,8 +331,8 @@ static MeshApiStatus power_value(MeshContext *ctx, MeshDomain domain, const Mesh
     return status;
 }
 
-static MeshApiStatus primal(MeshContext *ctx, MeshDomain domain, const ExprNode *node, const MeshNum *point,
-                            const MeshNum *values, MeshNum *out)
+MeshApiStatus mesh_expression_primal(MeshContext *ctx, MeshDomain domain, const ExprNode *node,
+                                     const MeshNum *point, const MeshNum *values, MeshNum *out)
 {
     switch (node->op) {
     case MESH_EXPR_INPUT:
@@ -485,7 +512,7 @@ static MeshApiStatus expression_probe(const MeshBuiltinRoute *route, const MeshM
     return MESH_OK;
 }
 
-static MeshApiStatus labelled(const MeshValue *point, const Expression *code, const MeshNum **numbers)
+MeshApiStatus mesh_expression_labelled(const MeshValue *point, const Expression *code, const MeshNum **numbers)
 {
     size_t length;
     const uint64_t *labels;
@@ -527,9 +554,9 @@ static MeshApiStatus expression_run(MeshContext *ctx, const MeshBuiltinRoute *ro
     const ExprMode what = mode(request);
     const MeshNum *point = NULL, *directions = NULL;
     MeshNum seed = {0};
-    status = labelled(in[1], code, &point);
+    status = mesh_expression_labelled(in[1], code, &point);
     if (status == MESH_OK && what == FORWARD)
-        status = labelled(in[2], code, &directions);
+        status = mesh_expression_labelled(in[2], code, &directions);
     if (status == MESH_OK && what == VJP)
         status = mesh_native_read_number(in[2], &seed);
     MeshNum *values = array(ctx, n, sizeof *values, &status);
@@ -538,7 +565,7 @@ static MeshApiStatus expression_run(MeshContext *ctx, const MeshBuiltinRoute *ro
         const ExprNode *node = &code->nodes[i];
         if (!node->used)
             continue;
-        status = primal(ctx, domain, node, point, values, &values[i]);
+        status = mesh_expression_primal(ctx, domain, node, point, values, &values[i]);
         if (status == MESH_OK && what == FORWARD)
             status = mesh_expression_propagate_forward(ctx, domain, node, values, directions, i, derivatives);
     }

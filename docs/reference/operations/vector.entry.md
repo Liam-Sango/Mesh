@@ -19,4 +19,5 @@ Read the explicitly stored numeric vector entry at an index.
 | Operand domains in order | Observed format | Result domain | Guarantee |
 | --- | --- | --- | --- |
 | INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
+| Q | `scalar.rational@1` | Q | exact |
 | Z | `scalar.bigint@1` | Z | exact |

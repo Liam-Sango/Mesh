@@ -46,13 +46,25 @@ Declarations come from the public headers. See [configuration fields](configurat
 
 [MeshIntegerInput](formats-arithmetic.md#meshintegerinput) · [MeshNumberInput](formats-arithmetic.md#meshnumberinput) · [MeshDyadicTermInput](formats-arithmetic.md#meshdyadicterminput) · [MeshDyadicCountInput](formats-arithmetic.md#meshdyadiccountinput) · [MeshU64VectorInput](formats-arithmetic.md#meshu64vectorinput)
 
+## [mesh/formats/blocks.h](formats-blocks.md)
+
+[MeshBareissInput](formats-blocks.md#meshbareissinput) · [MeshBlocksInput](formats-blocks.md#meshblocksinput)
+
 ## [mesh/formats/bounds.h](formats-bounds.md)
 
 [MeshBoxInput](formats-bounds.md#meshboxinput) · [MeshAffineBoundsInput](formats-bounds.md#meshaffineboundsinput)
 
+## [mesh/formats/circuit.h](formats-circuit.md)
+
+[MeshCircuitOp](formats-circuit.md#meshcircuitop) · [MeshCircuitNode](formats-circuit.md#meshcircuitnode) · [MeshCircuitInput](formats-circuit.md#meshcircuitinput) · [MeshFrontierConstraint](formats-circuit.md#meshfrontierconstraint) · [MeshFrontierInput](formats-circuit.md#meshfrontierinput)
+
 ## [mesh/formats/dag.h](formats-dag.md)
 
 [MeshNumericDagEdge](formats-dag.md#meshnumericdagedge) · [MeshNumericDagInput](formats-dag.md#meshnumericdaginput)
+
+## [mesh/formats/diagrams.h](formats-diagrams.md)
+
+[MeshZddInput](formats-diagrams.md#meshzddinput) · [MeshAddInput](formats-diagrams.md#meshaddinput)
 
 ## [mesh/formats/discrete.h](formats-discrete.md)
 
@@ -66,13 +78,33 @@ Declarations come from the public headers. See [configuration fields](configurat
 
 [MeshGridBoundary](formats-grid.md#meshgridboundary) · [MeshGridKernelAxis](formats-grid.md#meshgridkernelaxis) · [MeshGridKernelInput](formats-grid.md#meshgridkernelinput) · [MeshSeparableFieldInput](formats-grid.md#meshseparablefieldinput)
 
+## [mesh/formats/inference.h](formats-inference.md)
+
+[MeshInferenceBag](formats-inference.md#meshinferencebag) · [MeshInferenceFactor](formats-inference.md#meshinferencefactor) · [MeshInferenceInput](formats-inference.md#meshinferenceinput) · [MeshInferenceGraphInput](formats-inference.md#meshinferencegraphinput)
+
+## [mesh/formats/inverse.h](formats-inverse.md)
+
+[MeshInverseInput](formats-inverse.md#meshinverseinput)
+
+## [mesh/formats/laplacian.h](formats-laplacian.md)
+
+[MeshLaplacianInput](formats-laplacian.md#meshlaplacianinput)
+
 ## [mesh/formats/legacy.h](formats-legacy.md)
 
 [MeshModularAffineInput](formats-legacy.md#meshmodularaffineinput)
 
+## [mesh/formats/lumping.h](formats-lumping.md)
+
+[MeshLumpingInput](formats-lumping.md#meshlumpinginput)
+
 ## [mesh/formats/matrix.h](formats-matrix.md)
 
 [MeshLowRankInput](formats-matrix.md#meshlowrankinput) · [MeshCsrInput](formats-matrix.md#meshcsrinput) · [MeshCscInput](formats-matrix.md#meshcscinput) · [MeshBandedInput](formats-matrix.md#meshbandedinput) · [MeshCertifiedDiagonalI64Input](formats-matrix.md#meshcertifieddiagonali64input)
+
+## [mesh/formats/moments.h](formats-moments.md)
+
+[MeshPopulationInput](formats-moments.md#meshpopulationinput) · [MeshMomentsInput](formats-moments.md#meshmomentsinput) · [MeshMomentTransferInput](formats-moments.md#meshmomenttransferinput)
 
 ## [mesh/formats/polynomial.h](formats-polynomial.md)
 
@@ -81,6 +113,14 @@ Declarations come from the public headers. See [configuration fields](configurat
 ## [mesh/formats/process.h](formats-process.md)
 
 [MeshRecurrenceI64Input](formats-process.md#meshrecurrencei64input) · [MeshRecurrenceInput](formats-process.md#meshrecurrenceinput) · [MeshModularRecurrenceInput](formats-process.md#meshmodularrecurrenceinput) · [MeshDagEdge](formats-process.md#meshdagedge) · [MeshDagInput](formats-process.md#meshdaginput) · [MeshDeterministicAutomatonInput](formats-process.md#meshdeterministicautomatoninput) · [MeshWeightedAutomatonInput](formats-process.md#meshweightedautomatoninput) · [MeshStatsInput](formats-process.md#meshstatsinput) · [MeshNumericStatsInput](formats-process.md#meshnumericstatsinput) · [MeshMarkovRationalInput](formats-process.md#meshmarkovrationalinput) · [MeshBernoulliGroup](formats-process.md#meshbernoulligroup) · [MeshBernoulliPgfInput](formats-process.md#meshbernoullipgfinput) · [MeshBernoulliIntervalGroup](formats-process.md#meshbernoulliintervalgroup) · [MeshBernoulliIntervalPgfInput](formats-process.md#meshbernoulliintervalpgfinput)
+
+## [mesh/formats/qr.h](formats-qr.md)
+
+[MeshQrScheduleInput](formats-qr.md#meshqrscheduleinput)
+
+## [mesh/formats/schur.h](formats-schur.md)
+
+[MeshSchurInput](formats-schur.md#meshschurinput)
 
 ## [mesh/formats/separated.h](formats-separated.md)
 
@@ -106,6 +146,10 @@ Declarations come from the public headers. See [configuration fields](configurat
 
 [MeshSymbolicInput](formats-symbolic.md#meshsymbolicinput)
 
+## [mesh/formats/symmetry.h](formats-symmetry.md)
+
+[MeshHistogramInput](formats-symmetry.md#meshhistograminput) · [MeshActionKind](formats-symmetry.md#meshactionkind) · [MeshActionInput](formats-symmetry.md#meshactioninput)
+
 ## [mesh/formats/tensor.h](formats-tensor.md)
 
 [MeshTtInput](formats-tensor.md#meshttinput) · [MeshTtI64Input](formats-tensor.md#meshtti64input) · [MeshKroneckerInput](formats-tensor.md#meshkroneckerinput) · [MeshKroneckerI64Input](formats-tensor.md#meshkroneckeri64input) · [MeshMpoInput](formats-tensor.md#meshmpoinput) · [MeshMpoI64Input](formats-tensor.md#meshmpoi64input)
@@ -116,7 +160,7 @@ Declarations come from the public headers. See [configuration fields](configurat
 
 ## [mesh/mesh.h](mesh.md)
 
-[MESH_API_VERSION](mesh.md#mesh_api_version) · [MESH_VERSION_MAJOR](mesh.md#mesh_version_major) · [MESH_VERSION_MINOR](mesh.md#mesh_version_minor) · [MESH_VERSION_PATCH](mesh.md#mesh_version_patch) · [MESH_VERSION_STRING](mesh.md#mesh_version_string) · [MeshContext](mesh.md#meshcontext) · [MeshValue](mesh.md#meshvalue) · [MeshGraph](mesh.md#meshgraph) · [MeshPlan](mesh.md#meshplan) · [MeshNodeId](mesh.md#meshnodeid) · [MeshApiStatus](mesh.md#meshapistatus) · [MeshPrecision](mesh.md#meshprecision) · [MeshDomain](mesh.md#meshdomain) · [MeshBudget](mesh.md#meshbudget) · [MeshAllocator](mesh.md#meshallocator) · [MeshConfig](mesh.md#meshconfig) · [MeshPolicy](mesh.md#meshpolicy) · [MeshAccounting](mesh.md#meshaccounting) · [MeshInterval](mesh.md#meshinterval) · [MeshValueInfo](mesh.md#meshvalueinfo) · [MeshAxisGroup](mesh.md#meshaxisgroup) · [MeshDiagnostic](mesh.md#meshdiagnostic) · [MeshBlob](mesh.md#meshblob) · [MeshAttrKind](mesh.md#meshattrkind) · [MeshAttr](mesh.md#meshattr) · [MeshRequest](mesh.md#meshrequest) · [MeshCpI64Input](mesh.md#meshcpi64input) · [MeshGroupedBernoulli](mesh.md#meshgroupedbernoulli) · [MeshGroupedBernoulliInput](mesh.md#meshgroupedbernoulliinput)
+[MESH_API_VERSION](mesh.md#mesh_api_version) · [MESH_VERSION_MAJOR](mesh.md#mesh_version_major) · [MESH_VERSION_MINOR](mesh.md#mesh_version_minor) · [MESH_VERSION_PATCH](mesh.md#mesh_version_patch) · [MESH_VERSION_STRING](mesh.md#mesh_version_string) · [MeshContext](mesh.md#meshcontext) · [MeshValue](mesh.md#meshvalue) · [MeshGraph](mesh.md#meshgraph) · [MeshPlan](mesh.md#meshplan) · [MeshNodeId](mesh.md#meshnodeid) · [MeshApiStatus](mesh.md#meshapistatus) · [MeshPrecision](mesh.md#meshprecision) · [MeshDomain](mesh.md#meshdomain) · [MeshBudget](mesh.md#meshbudget) · [MeshAllocator](mesh.md#meshallocator) · [MeshConfig](mesh.md#meshconfig) · [MeshPolicy](mesh.md#meshpolicy) · [MeshAccounting](mesh.md#meshaccounting) · [MeshInterval](mesh.md#meshinterval) · [MeshValueInfo](mesh.md#meshvalueinfo) · [MeshAxisGroup](mesh.md#meshaxisgroup) · [MeshDiagnostic](mesh.md#meshdiagnostic) · [MeshBlob](mesh.md#meshblob) · [MeshAttrKind](mesh.md#meshattrkind) · [MeshAttr](mesh.md#meshattr) · [MeshRequest](mesh.md#meshrequest) · [MeshCpI64Input](mesh.md#meshcpi64input) · [MeshGroupedBernoulli](mesh.md#meshgroupedbernoulli) · [MeshGroupedBernoulliInput](mesh.md#meshgroupedbernoulliinput) · [MeshRandomBit](mesh.md#meshrandombit)
 
 ## [mesh/mesh_extension.h](mesh_extension.md)
 

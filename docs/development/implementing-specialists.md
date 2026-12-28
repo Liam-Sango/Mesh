@@ -46,16 +46,42 @@ schema and compatibility changes explicit in the [release notes](../../RELEASE_N
 
 A new route in an existing family needs a registered implementation,
 request schema, checked description and replay fixture. It does not change
-the family count. For a new family, append the next ID in numeric order
-to `tools/specialists.json`. Use at least two digits, continuing from
-`S99` to `S100`. Supply the slug, kernel and test paths, fixture function,
-benchmark function, variant and sweep sizes and limits alongside the mathematical description.
+the family count. Give each implementation a unique versioned pin owned by
+its family, for example `S52.inference.prepare.v1`.
+
+For new families, insert the rows in `tools/specialists.json` in numeric
+order. Use at least two digits, continuing from `S99` to `S100`. The
+required set is cumulative through `ACTIVE_WAVE` in `tools/mesh_inventory.py`.
+Change it only when the whole batch is ready. S01 through S50 remain
+mandatory. B3, for example, adds S61, S62, S63, S65 and S91. Leave gaps
+until the corresponding implementation lands. Enumeration positions can
+change as gaps fill, so use the returned ID to identify a specialist.
+
+Supply the slug, kernel and test paths, fixture function, benchmark function,
+variant and sweep sizes and limits alongside the mathematical description.
+For each new family declare the following metadata.
+
+| Field | Meaning | S52 example |
+| --- | --- | --- |
+| `wave` | Required development batch | `B1` |
+| `role` | K for a kernel, C for composition, V for verification | `C` |
+| `inputs` | Versioned typed selectors for the primary example | `["inference.tree@1"]` |
+| `capabilities` | Versioned services provided by this family | `["inference.messages@1"]` |
+| `dependencies` | Services the implementation needs, with exact versions | `["inference.tree@1"]` |
+| `guarantee` | Numerical guarantee for the declared operations | `exact` |
+| `operations` | Observations with distinct request names and nonempty contracts | `inference.prepare`, `inference.total`, `inference.marginal` |
+
+Dependencies describe implementation reuse. A caller passes the operands
+listed on the operation page. For example, S53 can use message computation
+internally while accepting a checked tree. The validator resolves dependency
+versions and rejects cycles and duplicate providers. Keep the independent
+role and capability checks in step with the requirements of each new batch.
 
 - Add the primary kernel under `src/specialists/<area>/sNN_name.c` and
   list it in `cmake/library.sources`. Keep the
   route table alongside its module. For a new module, check dispatch in
-  `src/registry/modules.c`. Enumeration filters IDs
-  without registered routes.
+  `src/registry/modules.c`. Add the module in dispatch order and map each
+  owned payload kind explicitly. Enumeration filters IDs without registered routes.
 - For a new payload kind, check its metadata in
   `src/api/value.c`, native ownership, cleanup, and
   `src/planner/signatures.c`. A replacement value
@@ -70,6 +96,7 @@ benchmark function, variant and sweep sizes and limits alongside the mathematica
 - Include the fixture in `tests/harness/corpus.c` and the benchmark in
   `benchmarks/suite.c`. Run `python3 tools/mesh_registry_docs.py --contracts-only`
   to regenerate the registry IDs, fixture and benchmark manifests and contracts.
+  Run `make -j1 route-index` to refresh the compiled route lookup tables.
   The layout check expects one entry per specialist in both manifests.
   Add a boundary check and a fixture for each new result variant. Verify
   the answer against an independent calculation, then [generate the first result tables](documentation.md#first-replay-for-a-new-specialist) and run [the test guide](testing.md).

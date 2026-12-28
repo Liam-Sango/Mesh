@@ -1,6 +1,7 @@
 """Run the development benchmark and validate a complete, fresh report."""
 import argparse
 import json
+import math
 import platform
 import re
 import subprocess
@@ -93,6 +94,157 @@ def check_output_boundary(measured, probe, suffix):
         raise ValueError(f"invalid output boundary for {measured['case']}")
 
 
+INFERENCE_JOBS = {"S51": "validate", "S52": "prepare", "S53": "condition",
+                  "S54": "statistics", "S55": "topk"}
+
+
+def validate_inference(identifier, row):
+    # Each seed fixes a message tree. S52 reuses one preparation for the
+    # total and two endpoint marginals, including decoding all nine words.
+    expected = {1: "chain", 2: "star", 3: "binary"}
+    job = INFERENCE_JOBS[identifier]
+    outputs = {"validate": "u64:48", "prepare": "i64:72", "condition": "i64:8",
+               "statistics": "i64:16", "topk": f"u64:{8 * (1 + 3 * (1 + row['axes']))}"}
+    if (row["case"] != "inference" or row.get("topology") != expected.get(row["seed"])
+            or row.get("bags") != row["axes"] - 1 or row.get("output") != outputs[job]
+            or row.get("output_cap") != int(outputs[job].split(":")[1])
+            or row.get("implementation") != f"{identifier}.inference.{job}.v1"
+            or row["references"] != ["specialized", "explicit"]):
+        raise ValueError("invalid inference fixture")
+    if job != "prepare":
+        return
+    validate_prepared_queries(row, 3)
+
+
+def validate_prepared_queries(row, count):
+    if row.get("query_count") != count:
+        raise ValueError("incomplete prepared queries")
+    for method in ("direct", "routed"):
+        setup = row.get(f"setup_{method}_work")
+        queries = row.get(f"queries_{method}_work")
+        if (type(setup) is not int or type(queries) is not int or min(setup, queries) <= 0
+                or setup + queries != row.get(method + "_charged_work")
+                or not isinstance(row.get(f"setup_{method}_us"), dict)
+                or not isinstance(row.get(f"queries_{method}_us"), dict)):
+            raise ValueError(f"incomplete {method} query accounting")
+
+
+COMPILED_JOBS = {"S56": "circuit.total", "S57": "frontier.compile", "S58": "zdd.union",
+                 "S59": "circuit.prepare", "S60": "add.sum"}
+
+
+def validate_compiled(identifier, row):
+    axes, seed = row["axes"], row["seed"]
+    sampling = identifier == "S59"
+    depth = 0 if sampling else axes if identifier == "S57" else axes - seed
+    size = 8 * (axes + 2) if sampling else 8
+    output = f"u64:{size}" if sampling else "i64:8"
+    if (row["case"] != "compiled" or row.get("depth") != depth
+            or row.get("output") != output or row.get("output_cap") != size
+            or row.get("implementation") != f"{identifier}.{COMPILED_JOBS[identifier]}.v1"
+            or row["references"] != ["specialized", "explicit"]):
+        raise ValueError("invalid compiled fixture")
+    if sampling:
+        validate_prepared_queries(row, 1)
+        # A biased coordinate takes two bits per attempt, with 3/4 acceptance.
+        # The first stream rejects once per coordinate, the third never does.
+        expected = {"draws": 1, "actual_bits": axes * {1: 4, 2: 1, 3: 2}[seed],
+                    "expected_bits_upper": axes * (2 if seed == 2 else 4),
+                    "expected_bits_numerator": axes if seed == 2 else 8 * axes,
+                    "expected_bits_denominator": 1 if seed == 2 else 3}
+        if any(type(row.get(k)) is not int or row[k] != v for k, v in expected.items()):
+            raise ValueError("invalid sample bit accounting")
+
+
+SYSTEM_JOBS = {"S64": "blocks.solve", "S66": "pattern.analyze", "S67": "ldlt.solve",
+               "S71": "bareiss.solve", "S72": "schur.solve",
+               "S68": "qr.factor", "S69": "cg.solve", "S70": "gmres.solve",
+               "S74": "inverse.certify", "S75": "network.resistance"}
+TRANSFORM_JOBS = {"S76": "tree.evaluate", "S77": "series.reciprocal", "S78": "convolution.integer",
+                  "S79": "jet.derivative", "S80": "haar.point"}
+MODEL_JOBS = {"S73": "sylvester.solve", "S81": "rounding.error", "S82": "hmatrix.matvec",
+              "S83": "projection.residual", "S85": "reduced.error"}
+OPTIMIZATION_JOBS = {"S86": "expression.hvp", "S88": "quadratic.optimality", "S89": "lp.value",
+                     "S90": "proximal.solve", "S99": "support.vertices"}
+COMBINATORIAL_JOBS = {"S92": "parse.count", "S93": "tree.weight", "S94": "subset.zeta",
+                      "S95": "matroid.graphic_independent", "S100": "monte.estimate"}
+VALIDATED_JOBS = {"S84": "chebyshev.evaluate", "S87": "implicit.directional",
+                  "S96": "quadrature.integrate", "S97": "contraction.enclose", "S98": "taylor.advance"}
+REDUCTION_JOBS = {**VALIDATED_JOBS, **COMBINATORIAL_JOBS, **OPTIMIZATION_JOBS, **MODEL_JOBS, **SYSTEM_JOBS, **TRANSFORM_JOBS, "S61": "histogram.sum", "S62": "lumping.quotient", "S63": "group.orbits",
+                  "S65": "population.factorial", "S91": "moments.apply"}
+
+
+def validate_reduction(identifier, row):
+    n, seed = row["size"], row["seed"]
+    if identifier == "S66":
+        answer = seed - 1 + sum(i * i for i in range(n + 2 - seed))
+    elif identifier == "S74":
+        answer = 2 * seed
+    elif identifier == "S75":
+        answer = n * seed
+    elif identifier == "S76":
+        answer = n * seed
+    elif identifier == "S77":
+        answer = seed ** (n - 1)
+    elif identifier == "S78":
+        answer = n * seed * seed
+    elif identifier == "S79":
+        answer = 2 * seed * seed
+    elif identifier == "S80":
+        answer = seed + 2
+    elif identifier == "S73":
+        answer = seed
+    elif identifier == "S81":
+        answer = seed ** 2
+    elif identifier in {"S82", "S85"}:
+        answer = n * seed
+    elif identifier == "S83":
+        answer = (n - 1) * seed ** 2
+    elif identifier in {"S84", "S98"}:
+        answer = n * seed
+    elif identifier in {"S87", "S97"}:
+        answer = seed
+    elif identifier == "S96":
+        answer = seed ** n
+    elif identifier == "S86":
+        answer = 2 * n * seed
+    elif identifier == "S88":
+        answer = n * seed ** 2
+    elif identifier == "S89":
+        answer = seed
+    elif identifier == "S90":
+        answer = n + seed - 1
+    elif identifier == "S92":
+        answer = (math.comb(2 * n - 2, n - 1) // n) << (seed % (n + 1))
+    elif identifier == "S93":
+        answer = (seed + 1) << (n - 1)
+    elif identifier == "S94":
+        answer = n * seed
+    elif identifier == "S95":
+        answer = int(seed % 2 == 0)
+    elif identifier == "S100":
+        answer = seed + 1
+    elif identifier == "S99":
+        answer = n * (seed + n)
+    elif identifier in SYSTEM_JOBS:
+        answer = seed
+    elif identifier == "S61":
+        answer = (n * (n + 1) + 4 * seed) * 2 ** (n - 2)
+    elif identifier == "S62":
+        answer = 1 + seed % 2
+    elif identifier == "S63":
+        answer = sum((seed + 1) ** math.gcd(i, n) for i in range(n)) // n
+    elif identifier == "S65":
+        answer = (n * seed // 2 - 1) ** 2
+    else:
+        answer = n + (n + seed) ** 2
+    if (row["case"] != "reduction" or row.get("answer") != answer
+            or row.get("implementation") != f"{identifier}.{REDUCTION_JOBS[identifier]}.v1"
+            or row.get("output") != "i64:8" or row.get("output_cap") != 8
+            or row["references"] != ["specialized", "explicit"]):
+        raise ValueError("invalid scalar observation")
+
+
 def validate_sweep(identifier, group, spec, seeds):
     """Match each measured workload with exactly one probe per declared limit."""
     sizes = spec["sizes"]
@@ -113,6 +265,15 @@ def validate_sweep(identifier, group, spec, seeds):
     if len(cases) != len(group["cases"]) or cases.keys() != required:
         raise ValueError(f"duplicate, missing or unexpected scale for {identifier}")
 
+    if identifier in INFERENCE_JOBS:
+        for measured in cases.values():
+            validate_inference(identifier, measured)
+    if identifier in COMPILED_JOBS:
+        for measured in cases.values():
+            validate_compiled(identifier, measured)
+    if identifier in REDUCTION_JOBS:
+        for measured in cases.values():
+            validate_reduction(identifier, measured)
     pending = {(case, limit) for case in cases for limit in spec["limits"]}
     for row in group["boundaries"]:
         case = key(row)
@@ -125,6 +286,17 @@ def validate_sweep(identifier, group, spec, seeds):
             raise ValueError(f"unexpected or duplicate boundary for {identifier}")
         pending.remove((case, limit))
         measured = cases[case]
+        # A tighter probe must describe the same workload as its successful
+        # case. Axes alone do not identify the shape of a bag tree.
+        if identifier in INFERENCE_JOBS or identifier in COMPILED_JOBS or identifier in REDUCTION_JOBS:
+            if identifier in REDUCTION_JOBS:
+                shape = ("answer",)
+            else:
+                shape = ("bags", "topology") if identifier in INFERENCE_JOBS else ("depth",)
+            if (suffix != "adjacent" or any(row.get(field) != measured[field]
+                    for field in (*shape, "implementation", "output"))
+                    or row.get("output_cap") != measured["output_cap"] - (limit == "output")):
+                raise ValueError(f"boundary fixture mismatch for {identifier}")
         if "implementation" in row and row["implementation"] != measured.get("implementation"):
             raise ValueError(f"boundary implementation mismatch for {identifier}")
         if limit == "output":
@@ -207,11 +379,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--quick", action="store_true", help="one seed per scale (default)")
+    modes.add_argument("--validated-scale", action="store_true", help="validated continuous capacity grid")
     modes.add_argument("--full", action="store_true", help="three seeds per scale")
     parser.add_argument("--binary", type=Path, default=Path("build/make/benchmarks/mesh_benchmark"))
     parser.add_argument("--specialist", type=str.upper, metavar="ID")
     parser.add_argument("--json", type=Path, metavar="FILE")
     args = parser.parse_args()
+    if args.validated_scale:
+        if args.specialist:
+            parser.error("--validated-scale runs the complete capacity grid")
+        from validated_scale import run_scale
+        try:
+            run_scale(args.binary, args.json)
+        except (OSError, subprocess.CalledProcessError, ValueError, ZeroDivisionError) as error:
+            parser.error(str(error))
+        return
     expected = {s["id"]: s["slug"] for s in catalogue_entries()}
     mode = "full" if args.full else "quick"
     command = [str(args.binary.resolve()), "--" + mode]

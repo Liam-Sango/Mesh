@@ -70,10 +70,21 @@ fusion if probes remain. There is no general retry of failed kernels.
 
 ### Private interfaces and metadata
 
+The built-in registry uses generated tables in `registry/index.h`. An
+operation name or selector maps to slots in the original module order.
+The planner examines context-local extensions separately. After changing
+route declarations, run `make -j1 route-index` and check the updated tables
+against the compiled modules. The explicit payload owner table in
+`src/registry/modules.c` determines which module handles a native kind.
+
 Under `include/internal/`, `planner/plan.h` owns the graph, plan, node and
 signature layouts. `planner/steps.h` connects planner translation units.
 A route visitor receives a transient candidate. Copy what must survive the
 visit and respect the lifetime of shared fusion requests.
+The first two conversion steps of each operand fit in the node. A longer
+path owns a reference to additional storage shared by candidate states.
+Retain that storage when copying a path and release it when discarding
+a candidate, on failed compilation and on plan destruction.
 `registry/routes.h` and `registry/modules.h` describe dispatch, while
 `api/metadata.h` defines the internal kinds and layout indices.
 Consumers should include installed headers only.
@@ -87,8 +98,10 @@ and destruction. Do not infer label equality from equal dimensions.
 
 ### Reuse and rollback
 
-Compilation records structural assumptions and numerical bounds. A plan
-does not retain the representative inputs. At run time, an incompatible
+Compilation records structural assumptions and numerical bounds. Most
+input slots use copied metadata. Inference model, tree and message slots
+retain their representative handles to bind the data and decomposition
+to that exact input and prevent address reuse. At run time, an incompatible
 signature, changed registry generation or exceeded execution envelope can
 produce `MESH_STALE_PLAN`. An admissible shape can still contain a zero
 pivot or fail another data-dependent guard. Recompiling unchanged data will

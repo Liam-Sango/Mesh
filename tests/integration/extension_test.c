@@ -596,6 +596,202 @@ static void conversion_combinations(const MeshFormatRegistration *format, const 
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
+/* Two equivalent fourth edges force a search branch after the common
+ * prefix has been retained. A second consumer exercises frontier sharing. */
+static size_t deep_conversion_case(const MeshFormatRegistration *format, const MeshOperationRegistration *op,
+                                   size_t operations, size_t fail_at)
+{
+    Fault fault = {0};
+    MeshConfig config = mesh_config_default();
+    config.budget.max_conversion_depth = 4;
+    config.allocator = (MeshAllocator){&fault, fault_alloc, fault_realloc, fault_free};
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    const char *ids[] = {format->format_id, "chain.one", "chain.two", "chain.three", "chain.four"};
+    const char *steps[] = {"chain.a", "chain.b", "chain.c", "chain.d"};
+    assert(mesh_register_format(ctx, format) == MESH_OK);
+    MeshOperationRegistration edge = *op;
+    edge.registration_kind = MESH_REG_CONVERSION;
+    edge.operation_id = "convert.chain";
+    edge.probe = copy_probe;
+    edge.run = copy_run;
+    for (size_t i = 0; i < 4; ++i) {
+        MeshFormatRegistration next = *format;
+        next.format_id = ids[i + 1];
+        assert(mesh_register_format(ctx, &next) == MESH_OK);
+        edge.input_format_ids = &ids[i];
+        edge.output_format_id = next.format_id;
+        edge.implementation_id = steps[i];
+        assert(mesh_register_operation(ctx, &edge) == MESH_OK);
+    }
+    edge.implementation_id = "chain.z";
+    assert(mesh_register_operation(ctx, &edge) == MESH_OK);
+    edge.registration_kind = MESH_REG_PRIMITIVE;
+    edge.operation_id = "chain.consume";
+    edge.implementation_id = "chain.consume.v1";
+    edge.input_format_ids = &ids[4];
+    edge.output_format_id = ids[0];
+    assert(mesh_register_operation(ctx, &edge) == MESH_OK);
+
+    const int64_t n = 37;
+    MeshValue *input = NULL;
+    assert(mesh_value_import(ctx, ids[0], &n, sizeof n, &input) == MESH_OK);
+    MeshGraph *graph = NULL;
+    MeshNodeId node;
+    const MeshRequest request = {.operation_id = edge.operation_id};
+    assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+    assert(mesh_graph_input(graph, 0, &node) == MESH_OK);
+    for (size_t i = 0; i < operations; ++i)
+        assert(mesh_graph_add(graph, &request, &node, 1, &node) == MESH_OK);
+    assert(mesh_graph_set_outputs(graph, &node, 1) == MESH_OK);
+    const size_t calls = fault.calls, live = fault.live, bytes = mesh_context_usage(ctx).live_bytes;
+    if (fail_at)
+        fault.fail_at = calls + fail_at;
+    const MeshValue *inputs[] = {input};
+    MeshPlan *plan = NULL;
+    const MeshApiStatus status = mesh_plan_compile(ctx, graph, inputs, 1, NULL, &plan);
+    const size_t allocations = fault.calls - calls;
+    fault.fail_at = 0;
+    if (fail_at) {
+        assert(status == MESH_NOMEM && !plan);
+    } else {
+        assert(status == MESH_OK && plan);
+        MeshBlob description = {0};
+        assert(mesh_plan_explain(ctx, plan, &description) == MESH_OK);
+        assert(strstr(description.data, "step=3 conversion=chain.d"));
+        assert(!strstr(description.data, "chain.z"));
+        mesh_blob_release(ctx, &description);
+        MeshPlan *other = NULL;
+        const size_t retained = mesh_context_usage(ctx).live_bytes;
+        assert(mesh_plan_compile(ctx, graph, inputs, 1, NULL, &other) == MESH_OK && other != plan);
+        /* Exercise both release orders. The survivor must still own its suffix. */
+        if (operations == 2) {
+            MeshPlan *swap = plan;
+            plan = other;
+            other = swap;
+        }
+        for (int run = 0; run < 3; ++run) {
+            if (run == 1) {
+                mesh_plan_release(plan);
+                plan = other;
+                assert(mesh_context_usage(ctx).live_bytes == retained);
+            }
+            MeshValue *result = NULL;
+            MeshBlob output = {0};
+            assert(mesh_plan_run(ctx, plan, inputs, 1, &result, 1) == MESH_OK);
+            assert(mesh_value_export(ctx, result, "application/octet-stream", NULL, 0, &output) == MESH_OK);
+            assert(output.size == sizeof n && !memcmp(output.data, &n, sizeof n));
+            mesh_blob_release(ctx, &output);
+            mesh_value_release(result);
+        }
+        mesh_plan_release(plan);
+    }
+    assert(fault.live == live && mesh_context_usage(ctx).live_bytes == bytes);
+    mesh_graph_release(graph);
+    mesh_value_release(input);
+    assert(mesh_context_destroy(ctx) == MESH_OK && !fault.live);
+    return allocations;
+}
+
+/* Establish the complete direct cost with conversions disabled. The same
+ * work cap must permit execution even when optional search is enabled. */
+typedef struct {
+    size_t assembly, work, retained, execution, cap;
+} DirectCost;
+
+static DirectCost direct_cost(const MeshFormatRegistration *format, const MeshOperationRegistration *op,
+                              size_t depth, size_t inactive, size_t cap, MeshApiStatus expected)
+{
+    MeshConfig config = mesh_config_default();
+    config.budget.max_conversion_depth = depth;
+    config.budget.work_units = cap;
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    MeshFormatRegistration extra = *format;
+    for (size_t i = 0; i < inactive; ++i) {
+        char id[40];
+        snprintf(id, sizeof id, "inactive.%zu", i);
+        extra.format_id = id;
+        assert(mesh_register_format(ctx, &extra) == MESH_OK);
+    }
+    extra.format_id = "example.indirect@1";
+    assert(mesh_register_format(ctx, format) == MESH_OK);
+    assert(mesh_register_format(ctx, &extra) == MESH_OK);
+    assert(mesh_register_operation(ctx, op) == MESH_OK);
+    MeshOperationRegistration alt = *op;
+    alt.implementation_id = "example.indirect.v1";
+    alt.input_format_ids = &extra.format_id;
+    alt.probe = copy_probe;
+    assert(mesh_register_operation(ctx, &alt) == MESH_OK);
+    alt.registration_kind = MESH_REG_CONVERSION;
+    alt.implementation_id = "example.bridge.v1";
+    alt.operation_id = "convert.example";
+    alt.input_format_ids = op->input_format_ids;
+    alt.output_format_id = extra.format_id;
+    alt.run = copy_run;
+    assert(mesh_register_operation(ctx, &alt) == MESH_OK);
+
+    const int64_t n = 17;
+    MeshValue *input = NULL;
+    assert(mesh_value_import(ctx, format->format_id, &n, sizeof n, &input) == MESH_OK);
+    const MeshValue *inputs[] = {input};
+    const MeshRequest request = {.operation_id = op->operation_id};
+    const MeshAccounting imported = mesh_context_usage(ctx);
+    MeshGraph *graph = NULL;
+    MeshNodeId node;
+    assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+    assert(mesh_graph_input(graph, 0, &node) == MESH_OK);
+    assert(mesh_graph_add(graph, &request, &node, 1, &node) == MESH_OK);
+    assert(mesh_graph_set_outputs(graph, &node, 1) == MESH_OK);
+    const MeshAccounting before = mesh_context_usage(ctx);
+    MeshPlan *plan = NULL;
+    assert(mesh_plan_compile(ctx, graph, inputs, 1, NULL, &plan) == expected);
+    const MeshAccounting after = mesh_context_usage(ctx);
+    DirectCost cost = {.assembly = before.charged_work - imported.charged_work,
+                       .work = after.charged_work - before.charged_work,
+                       .retained = after.live_bytes - before.live_bytes};
+    if (expected == MESH_OK) {
+        if (cap == SIZE_MAX) {
+            MeshBlob explain = {0};
+            size_t upper = 0;
+            assert(mesh_plan_explain(ctx, plan, &explain) == MESH_OK);
+            assert(strstr(explain.data, op->implementation_id));
+            const char *work = strstr(explain.data, "work_upper=");
+            assert(work && sscanf(work, "work_upper=%zu", &upper) == 1);
+            cost.cap = after.charged_work + upper;
+            mesh_blob_release(ctx, &explain);
+        }
+        MeshValue *result = NULL;
+        const size_t prepared = mesh_context_usage(ctx).charged_work;
+        assert(mesh_plan_run(ctx, plan, inputs, 1, &result, 1) == MESH_OK);
+        cost.execution = mesh_context_usage(ctx).charged_work - prepared;
+        mesh_value_release(result);
+        mesh_plan_release(plan);
+    } else {
+        assert(!plan);
+    }
+    assert(mesh_context_usage(ctx).live_bytes == before.live_bytes);
+    assert(mesh_context_usage(ctx).charged_work <= cap);
+    mesh_graph_release(graph);
+    mesh_value_release(input);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+    return cost;
+}
+
+static void check_direct_budget(const MeshFormatRegistration *format, const MeshOperationRegistration *op)
+{
+    const DirectCost direct = direct_cost(format, op, 0, 0, SIZE_MAX, MESH_OK);
+    const DirectCost search = direct_cost(format, op, 2, 0, SIZE_MAX, MESH_OK);
+    const DirectCost extra = direct_cost(format, op, 2, 32, SIZE_MAX, MESH_OK);
+    assert(search.work > direct.work && search.retained == direct.retained);
+    assert(direct.assembly && direct.work && direct.execution);
+    assert(extra.assembly == search.assembly && extra.execution == search.execution);
+    assert(extra.work == search.work && extra.retained == search.retained);
+    direct_cost(format, op, 2, 0, direct.cap - 1, MESH_BUDGET);
+    direct_cost(format, op, 2, 0, direct.cap, MESH_OK);
+    direct_cost(format, op, 2, 0, direct.cap + (search.work - direct.work) / 2, MESH_OK);
+}
+
 static MeshApiStatus tie_run(const void *user, MeshKernelScope *scope, const MeshNativeView *in,
                              size_t count, const MeshAttr *attrs, size_t attr_count, void *payload,
                              size_t capacity, size_t *written)
@@ -945,10 +1141,18 @@ int main(void)
     conversion_combinations(&format, &op, 2, 9, "search_limit");
     conversion_combinations(&format, &op, 2, 10, NULL);
     conversion_combinations(&format, &op, 4, 256, NULL);
+    size_t deep_allocations = 0;
+    for (size_t operations = 1; operations <= 2; ++operations) {
+        const size_t count = deep_conversion_case(&format, &op, operations, 0);
+        for (size_t i = 1; i <= count; ++i)
+            deep_conversion_case(&format, &op, operations, i);
+        deep_allocations += count;
+    }
+    check_direct_budget(&format, &op);
     check_tied_routes(&format, &op, false);
     check_tied_routes(&format, &op, true);
     check_ieee_operation_order();
     printf("Extension tests passed (%zu injected allocation failures).\n",
-            allocations + planning_allocations + registry_allocations);
+            allocations + planning_allocations + registry_allocations + deep_allocations);
     return 0;
 }

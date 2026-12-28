@@ -34,7 +34,7 @@ as `(1 + 2) × (3 + 4) = 21`.
 The default Make target builds only `build/make/lib/libmesh.a`. Run
 `make -j1 test` with Python 3 to run the test corpus described in `tests/README.md` and examples.
 The [library guide](docs/index.md) covers integration and the
-[specialist index](docs/specialists/index.md) groups all 50 specialists by task.
+[specialist index](docs/specialists/index.md) groups all 100 specialists by task.
 
 ## Install with CMake
 
@@ -66,6 +66,7 @@ target_link_libraries(my_app PRIVATE Mesh::mesh)
 | Request an interval for a mean and variance | [Grouped moments](examples/grouped_moments.c) |
 | Compile once and run with new values | [Reusable graph](examples/reusable_graph.c) |
 | Combine operations across specialists | [Workflow guide](docs/guides/combining-specialists.md) |
+| Reuse a factor model for several queries | [Checked trees and messages](docs/guides/combining-specialists.md#reuse-a-checked-factor-model) |
 | Find a function, status or conversion | [API reference](docs/reference/api/index.md) and [registry index](docs/reference/operations/index.md) |
 | Choose a representation and check the mathematics | [Worked examples](docs/tutorials/index.md) and [mathematics notes](docs/mathematics/index.md) |
 | Evaluate performance for a workload | [Benchmarks and comparison methods](docs/performance/benchmarking.md) |

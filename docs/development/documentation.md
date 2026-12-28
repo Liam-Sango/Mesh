@@ -26,6 +26,7 @@ Open `build/manual-cmake/docs/html/index.html`. Keep the HTML directory together
 | Public functions and descriptors | The declaration and its immediately preceding `/** ... */` contract in `include/mesh/` supply the reference. The inventory check rejects missing contracts and duplicate declarations. |
 | Public types | Header declarations and the comment immediately above each typedef. The reference includes public callback structure definitions. Review field explanations separately in [configuration](../reference/types/configuration.md). |
 | Requests | The compiled `mesh_registry_dump` supplies actual routes. `tools/mesh_request_schemas.py` describes their accepted attributes. |
+| Route indexes | `tools/mesh_route_index.py` reads the unindexed module tables through a static `mesh_route_dump` build. Run `make -j1 route-index-check` to verify the checked-in tables. |
 | Specialist explanations | `tools/specialists.json` contains mathematics, operation contracts, kernel, representative test, fixture and benchmark metadata. `tools/manual_specialists.json` holds the task, tradeoff and boundary check. |
 | Example helpers | `tools/mesh_registry_docs.py` shares descriptor checks and helper generation with the test corpus. Verify mathematical answers independently. |
 | Typed import table | `tools/mesh_manual.py` combines example descriptors with alternate types and selector mappings. Check every accepted descriptor size and the stored value against the owning importer. |
@@ -46,6 +47,7 @@ From the repository root run the following in order.
 ```sh
 python3 tools/mesh_registry_docs.py --contracts-only
 python3 tools/check_abi.py --generate
+make -j1 route-index
 make -j1 registry-docs
 python3 tools/mesh_api_docs.py
 make -j1 docs-check
@@ -68,6 +70,7 @@ independent numerical checks before accepting any snapshot changes.
 ```sh
 python3 tools/mesh_registry_docs.py --contracts-only
 python3 tools/check_abi.py --generate
+make -j1 route-index
 cmake -S . -B build/first -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=ON -DMESH_CHECK_REGISTRATIONS=ON -DMESH_BUILD_BENCHMARKS=ON
 cmake --build build/first -j1

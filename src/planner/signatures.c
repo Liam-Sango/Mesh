@@ -36,6 +36,11 @@ static void signature_spaces(const MeshMetadata *meta, InputSignature *signature
     case MESH_KIND_EXPRESSION:
         signature->first_count = meta->layout[MESH_EXPR_INPUTS];
         break;
+    case MESH_KIND_CIRCUIT:
+    case MESH_KIND_FRONTIER:
+    case MESH_KIND_ZDD:
+    case MESH_KIND_SAMPLER:
+    case MESH_KIND_ADD:
     case MESH_KIND_GRID_STENCIL:
     case MESH_KIND_FILTER_KERNEL:
     case MESH_KIND_SEPARABLE_FIELD:
@@ -74,6 +79,18 @@ MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *
     for (size_t i = 0; i < plan->slots; ++i) {
         InputSignature *signature = &plan->signatures[i];
         signature->metadata = inputs[i]->meta;
+        /* Only live HVP consumers bind the second-order width during compilation. */
+        if (signature->metadata.kind == MESH_KIND_EXPRESSION)
+            signature->metadata.factor_table_bits_upper = 0;
+        if (mesh_source_bound_kind(inputs[i]->meta.kind)) {
+            /* Bind variable-length partitions, scopes and certificates to this exact input.
+             * Retention also rules out address reuse during the lifetime of the plan. */
+            status = mesh_value_retain((MeshValue *)inputs[i]);
+            if (status != MESH_OK)
+                return status;
+            signature->source = (MeshValue *)inputs[i];
+            continue;
+        }
         signature_spaces(&signature->metadata, signature);
         size_t groups;
         if (!mesh_api_add_size(signature->first_count, signature->second_count, &groups) ||
@@ -117,6 +134,8 @@ bool mesh_plan_tt_bounds_fit(const MeshMetadata *value, const MeshMetadata *limi
 
 bool mesh_plan_matches_signature(const MeshValue *value, const InputSignature *signature)
 {
+    if (mesh_source_bound_kind(signature->metadata.kind))
+        return value == signature->source;
     if (value->meta.kind == MESH_KIND_TUPLE) {
         /* The visit bound is an output admission detail, not tuple identity. */
         MeshMetadata compatible = value->meta;
@@ -150,6 +169,12 @@ bool mesh_plan_matches_signature(const MeshValue *value, const InputSignature *s
         MeshMetadata compatible = value->meta;
         compatible.layout[MESH_SYMBOLIC_CANDIDATES] = limit;
         compatible.factor_table_bits_upper = denominator;
+        if (!mesh_api_same_metadata(&compatible, &signature->metadata))
+            return false;
+    } else if (value->meta.kind == MESH_KIND_EXPRESSION &&
+               !signature->metadata.factor_table_bits_upper) {
+        MeshMetadata compatible = value->meta;
+        compatible.factor_table_bits_upper = 0;
         if (!mesh_api_same_metadata(&compatible, &signature->metadata))
             return false;
     } else if (!mesh_api_same_metadata(&value->meta, &signature->metadata))

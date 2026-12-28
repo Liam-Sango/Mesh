@@ -1,9 +1,10 @@
-/* The module list defines import search order. Ownership also depends on contiguous kind ranges.
- * Update both mappings when adding a representation. */
+/* Built-in tables are immutable. A context contributes only its own extensions. */
 #include "specialists/legacy/routes.h"
 #include "api/native.h"
 #include "registry/extension.h"
 #include "core/vector.h"
+
+#include <string.h>
 
 /* Registration order determines the route indices exposed by the registry.
  * Grouping the source files by domain must not change that order. */
@@ -29,69 +30,241 @@ static const MeshNativeModule *const modules[] = {
     &mesh_field_tt_module,
     &mesh_expression_module,
     &mesh_grid_module,
+    &mesh_inference_module,
+    &mesh_circuit_module,
+    &mesh_frontier_module,
+    &mesh_zdd_module,
+    &mesh_sampler_module,
+    &mesh_add_module,
+    &mesh_histogram_module,
+    &mesh_lumping_module,
+    &mesh_orbits_module,
+    &mesh_population_module,
+    &mesh_moments_module,
+    &mesh_blocks_module,
+    &mesh_pattern_module,
+    &mesh_ldlt_module,
+    &mesh_bareiss_module,
+    &mesh_schur_module,
+    &mesh_qr_module,
+    &mesh_cg_module,
+    &mesh_gmres_module,
+    &mesh_inverse_module,
+    &mesh_laplacian_module,
+    &mesh_multipoint_module,
+    &mesh_series_module,
+    &mesh_reconstruction_module,
+    &mesh_jet_module,
+    &mesh_haar_module,
+    &mesh_sylvester_module,
+    &mesh_rounding_module,
+    &mesh_hmatrix_module,
+    &mesh_projection_module,
+    &mesh_reduced_module,
+    &mesh_hvp_module,
+    &mesh_quadratic_module,
+    &mesh_lp_module,
+    &mesh_proximal_module,
+    &mesh_support_module,
+    &mesh_parse_module,
+    &mesh_tree_module,
+    &mesh_subset_module,
+    &mesh_matroid_module,
+    &mesh_monte_module,
+    &mesh_chebyshev_module,
+    &mesh_implicit_module,
+    &mesh_quadrature_module,
+    &mesh_contraction_module,
+    &mesh_taylor_module,
+};
+
+/* Only the payload owner supplies destruction and observation hooks. A module
+ * implementing additional routes for that representation need not own it. */
+static const MeshNativeModule *const owners[MESH_KIND_LIMIT] = {
+    [MESH_KIND_NUM_Z] = &mesh_arithmetic_module,
+    [MESH_KIND_NUM_Q] = &mesh_arithmetic_module,
+    [MESH_KIND_NUM_NAT] = &mesh_arithmetic_module,
+    [MESH_KIND_NUM_BOOL] = &mesh_arithmetic_module,
+    [MESH_KIND_NUM_GF2] = &mesh_arithmetic_module,
+    [MESH_KIND_NUM_MINPLUS] = &mesh_arithmetic_module,
+    [MESH_KIND_COUNT_SPARSE] = &mesh_arithmetic_module,
+    [MESH_KIND_U64_VECTOR] = &mesh_arithmetic_module,
+    [MESH_KIND_UNARY] = &mesh_discrete_module,
+    [MESH_KIND_AFFINE_GF2] = &mesh_discrete_module,
+    [MESH_KIND_CONSTRAINTS] = &mesh_discrete_module,
+    [MESH_KIND_CONTROL_XOR] = &mesh_discrete_module,
+    [MESH_KIND_PRODUCT_SET] = &mesh_discrete_module,
+    [MESH_KIND_RELATION] = &mesh_discrete_module,
+    [MESH_KIND_CP] = &mesh_separated_module,
+    [MESH_KIND_CP_TROPICAL] = &mesh_separated_module,
+    [MESH_KIND_GROUPED_PRODUCT] = &mesh_separated_module,
+    [MESH_KIND_POLY_BOOL] = &mesh_symbolic_module,
+    [MESH_KIND_WALSH] = &mesh_symbolic_module,
+    [MESH_KIND_NUM_VECTOR] = &mesh_vector_module,
+    [MESH_KIND_KRONECKER] = &mesh_tensor_module,
+    [MESH_KIND_TT] = &mesh_tensor_module,
+    [MESH_KIND_MPO] = &mesh_tensor_module,
+    [MESH_KIND_LOW_RANK] = &mesh_matrix_module,
+    [MESH_KIND_CSR] = &mesh_matrix_module,
+    [MESH_KIND_BANDED] = &mesh_matrix_module,
+    [MESH_KIND_BOX] = &mesh_bounds_module,
+    [MESH_KIND_AFFINE_BOUNDS] = &mesh_bounds_module,
+    [MESH_KIND_RECURRENCE] = &mesh_process_module,
+    [MESH_KIND_AUTOMATON] = &mesh_process_module,
+    [MESH_KIND_DAG] = &mesh_process_module,
+    [MESH_KIND_MARKOV] = &mesh_process_module,
+    [MESH_KIND_PGF] = &mesh_process_module,
+    [MESH_KIND_STATS] = &mesh_process_module,
+    [MESH_KIND_UNIVARIATE] = &mesh_polynomial_module,
+    [MESH_KIND_CONTINUOUS_CP] = &mesh_polynomial_module,
+    [MESH_KIND_RANK1_FAMILY] = &mesh_simulation_module,
+    [MESH_KIND_RANK1_RESPONSE] = &mesh_simulation_module,
+    [MESH_KIND_RANK1_OBSERVABLE] = &mesh_simulation_module,
+    [MESH_KIND_NILPOTENT_FAMILY] = &mesh_interaction_module,
+    [MESH_KIND_POLYNOMIAL_VECTOR] = &mesh_interaction_module,
+    [MESH_KIND_WEIGHTED_DAG] = &mesh_dag_module,
+    [MESH_KIND_BDD] = &mesh_bdd_module,
+    [MESH_KIND_FACTOR_GRAPH] = &mesh_factor_graph_module,
+    [MESH_KIND_GRAPH_CSR] = &mesh_structured_discrete_module,
+    [MESH_KIND_WOODBURY] = &mesh_structured_numeric_module,
+    [MESH_KIND_INTERPOLANT] = &mesh_structured_numeric_module,
+    [MESH_KIND_FIELD_MOD] = &mesh_structured_numeric_module,
+    [MESH_KIND_DESIGN_LOW_RANK] = &mesh_structured_numeric_module,
+    [MESH_KIND_RIDGE_MODEL] = &mesh_structured_numeric_module,
+    [MESH_KIND_PIECEWISE] = &mesh_structured_fields_module,
+    [MESH_KIND_AFFINE3] = &mesh_structured_fields_module,
+    [MESH_KIND_AFFINE3_INSTANCES] = &mesh_structured_fields_module,
+    [MESH_KIND_FIELD_CP_TT] = &mesh_structured_fields_module,
+    [MESH_KIND_EXPRESSION] = &mesh_expression_module,
+    [MESH_KIND_GRID_STENCIL] = &mesh_grid_module,
+    [MESH_KIND_SEPARABLE_FIELD] = &mesh_grid_module,
+    [MESH_KIND_FILTER_KERNEL] = &mesh_grid_module,
+    [MESH_KIND_INFERENCE_INPUT] = &mesh_inference_module,
+    [MESH_KIND_DECOMPOSITION] = &mesh_inference_module,
+    [MESH_KIND_MESSAGES] = &mesh_inference_module,
+    [MESH_KIND_CIRCUIT] = &mesh_circuit_module,
+    [MESH_KIND_FRONTIER] = &mesh_frontier_module,
+    [MESH_KIND_ZDD] = &mesh_zdd_module,
+    [MESH_KIND_SAMPLER] = &mesh_sampler_module,
+    [MESH_KIND_ADD] = &mesh_add_module,
+    [MESH_KIND_HISTOGRAM] = &mesh_histogram_module,
+    [MESH_KIND_LUMPING] = &mesh_lumping_module,
+    [MESH_KIND_ACTION] = &mesh_orbits_module,
+    [MESH_KIND_POPULATION] = &mesh_population_module,
+    [MESH_KIND_MOMENTS] = &mesh_moments_module,
+    [MESH_KIND_TRANSFER] = &mesh_moments_module,
+    [MESH_KIND_BLOCKS] = &mesh_blocks_module,
+    [MESH_KIND_PATTERN] = &mesh_pattern_module,
+    [MESH_KIND_LDLT] = &mesh_ldlt_module,
+    [MESH_KIND_BAREISS] = &mesh_bareiss_module,
+    [MESH_KIND_SCHUR] = &mesh_schur_module,
+    [MESH_KIND_QR_SCHEDULE] = &mesh_qr_module,
+    [MESH_KIND_QR] = &mesh_qr_module,
+    [MESH_KIND_INVERSE] = &mesh_inverse_module,
+    [MESH_KIND_PRODUCT_TREE] = &mesh_multipoint_module,
+    [MESH_KIND_JET] = &mesh_jet_module,
+    [MESH_KIND_HAAR] = &mesh_haar_module,
+    [MESH_KIND_SYLVESTER] = &mesh_sylvester_module,
+    [MESH_KIND_ROUNDING] = &mesh_rounding_module,
+    [MESH_KIND_HMATRIX] = &mesh_hmatrix_module,
+    [MESH_KIND_REDUCED] = &mesh_reduced_module,
+    [MESH_KIND_SUPPORT] = &mesh_support_module,
+    [MESH_KIND_LAPLACIAN] = &mesh_laplacian_module,
 };
 
 const MeshNativeModule *mesh_native_owner(MeshKind kind)
 {
-    if (kind >= MESH_KIND_NUM_Z && kind <= MESH_KIND_U64_VECTOR)
-        return &mesh_arithmetic_module;
-    if (kind >= MESH_KIND_UNARY && kind <= MESH_KIND_RELATION)
-        return &mesh_discrete_module;
-    if (kind >= MESH_KIND_CP && kind <= MESH_KIND_GROUPED_PRODUCT)
-        return &mesh_separated_module;
-    if (kind == MESH_KIND_POLY_BOOL || kind == MESH_KIND_WALSH)
-        return &mesh_symbolic_module;
-    if (kind == MESH_KIND_NUM_VECTOR)
-        return &mesh_vector_module;
-    if (kind >= MESH_KIND_KRONECKER && kind <= MESH_KIND_MPO)
-        return &mesh_tensor_module;
-    if (kind >= MESH_KIND_LOW_RANK && kind <= MESH_KIND_BANDED)
-        return &mesh_matrix_module;
-    if (kind == MESH_KIND_BOX || kind == MESH_KIND_AFFINE_BOUNDS)
-        return &mesh_bounds_module;
-    if (kind >= MESH_KIND_RECURRENCE && kind <= MESH_KIND_STATS)
-        return &mesh_process_module;
-    if (kind == MESH_KIND_UNIVARIATE || kind == MESH_KIND_CONTINUOUS_CP)
-        return &mesh_polynomial_module;
-    if (kind >= MESH_KIND_RANK1_FAMILY && kind <= MESH_KIND_RANK1_OBSERVABLE)
-        return &mesh_simulation_module;
-    if (kind == MESH_KIND_NILPOTENT_FAMILY || kind == MESH_KIND_POLYNOMIAL_VECTOR)
-        return &mesh_interaction_module;
-    if (kind == MESH_KIND_WEIGHTED_DAG)
-        return &mesh_dag_module;
-    if (kind == MESH_KIND_BDD)
-        return &mesh_bdd_module;
-    if (kind == MESH_KIND_FACTOR_GRAPH)
-        return &mesh_factor_graph_module;
-    if (kind == MESH_KIND_GRAPH_CSR)
-        return &mesh_structured_discrete_module;
-    if (kind >= MESH_KIND_WOODBURY && kind <= MESH_KIND_RIDGE_MODEL)
-        return &mesh_structured_numeric_module;
-    if (kind >= MESH_KIND_PIECEWISE && kind <= MESH_KIND_FIELD_CP_TT)
-        return &mesh_structured_fields_module;
-    if (kind == MESH_KIND_EXPRESSION)
-        return &mesh_expression_module;
-    if (kind >= MESH_KIND_GRID_STENCIL && kind <= MESH_KIND_FILTER_KERNEL)
-        return &mesh_grid_module;
-    return NULL;
+    return (size_t)kind < MESH_KIND_LIMIT ? owners[kind] : NULL;
+}
+
+const MeshNativeModule *mesh_registry_module_at(size_t index)
+{
+    return index < sizeof modules / sizeof modules[0] ? modules[index] : NULL;
+}
+
+/* Module zero denotes the legacy table. Store positions instead of copying
+ * routes so compiled plans always retain the original descriptor pointers. */
+typedef struct {
+    size_t module, offset;
+} RoutePosition;
+
+typedef struct {
+    const char *key;
+    size_t first;
+    unsigned count, key_bytes, left, right;
+} RouteKey;
+
+#include "registry/index.h"
+
+const MeshBuiltinRoute *mesh_api_route_at(size_t index)
+{
+    if (index >= sizeof positions / sizeof positions[0])
+        return NULL;
+    RoutePosition pos = positions[index];
+    if (!pos.module)
+        return pos.offset < mesh_api_route_count ? &mesh_api_routes[pos.offset] : NULL;
+    const MeshNativeModule *module = mesh_registry_module_at(pos.module - 1);
+    return module && pos.offset < module->route_count ? &module->routes[pos.offset] : NULL;
 }
 
 const MeshBuiltinRoute *mesh_api_context_route_at(const MeshContext *ctx, size_t index)
 {
-    if (index < mesh_api_route_count)
-        return &mesh_api_routes[index];
-    index -= mesh_api_route_count;
-    for (size_t i = 0; i < sizeof modules / sizeof modules[0]; ++i) {
-        if (index < modules[i]->route_count)
-            return &modules[i]->routes[index];
-        index -= modules[i]->route_count;
-    }
-    return mesh_extension_route_at(ctx, index);
+    const size_t builtins = sizeof positions / sizeof positions[0];
+    return index < builtins ? mesh_api_route_at(index) : mesh_extension_route_at(ctx, index - builtins);
 }
 
-const MeshBuiltinRoute *mesh_api_route_at(size_t index)
+const MeshBuiltinRoute *mesh_registry_candidate(const MeshContext *ctx, MeshRouteRange range, size_t index)
 {
-    return mesh_api_context_route_at(NULL, index);
+    return index < range.count ? mesh_api_route_at(range.slots[index])
+                               : mesh_extension_route_at(ctx, index - range.count);
+}
+
+bool mesh_registry_conversion_possible(MeshKind source, MeshKind target)
+{
+    return (size_t)source < MESH_KIND_LIMIT && conversion_sources[source] &&
+           (size_t)target < MESH_KIND_LIMIT && conversion_targets[target];
+}
+
+MeshRouteRange mesh_registry_conversions(void)
+{
+    return (MeshRouteRange){conversion_slots, sizeof conversion_slots / sizeof conversion_slots[0]};
+}
+
+MeshApiStatus mesh_registry_lookup(MeshContext *ctx, const char *key, bool by_pin, MeshRouteRange *out)
+{
+    const RouteKey *keys = by_pin ? selector_keys : operation_keys;
+    const size_t *slots = by_pin ? selector_slots : operation_slots;
+    const size_t *roots = by_pin ? selector_roots : operation_roots;
+    *out = (MeshRouteRange){0};
+    /* Match the generator's three-byte prefix. The key may be shorter,
+     * unknown or an extension. Only strcmp can confirm a built-in hit. */
+    if (ctx) {
+        MeshApiStatus status = mesh_api_charge(ctx, 3);
+        if (status != MESH_OK)
+            return status;
+    }
+    unsigned bucket = 0;
+    for (size_t i = 0; i < 3 && key[i]; ++i)
+        bucket = (33 * bucket + (unsigned char)key[i]) % 256;
+    /* Generated one-based children keep older comparison paths stable. */
+    size_t index = roots[bucket];
+    while (index) {
+        const RouteKey *entry = keys + (index - 1);
+        /* The stored key, including its terminator, bounds the comparison.
+         * A NULL context is the already-admitted second description pass. */
+        if (ctx) {
+            MeshApiStatus status = mesh_api_charge(ctx, entry->key_bytes);
+            if (status != MESH_OK)
+                return status;
+        }
+        int comparison = strcmp(key, entry->key);
+        if (!comparison) {
+            *out = (MeshRouteRange){slots + entry->first, entry->count};
+            break;
+        }
+        index = comparison < 0 ? entry->left : entry->right;
+    }
+    return MESH_OK;
 }
 
 MeshApiStatus mesh_native_import(MeshContext *ctx, const char *format, const void *input, size_t bytes,

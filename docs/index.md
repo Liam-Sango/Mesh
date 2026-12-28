@@ -12,10 +12,16 @@ Mesh is a C11 library for computing with known mathematical structure. A host ap
 | Repeated independent trials | Mean, variance or cumulative probability | [Probability](tutorials/probability.md) |
 | A large product field | Four output cells after filtering and projection | [Field workflow](tutorials/fields.md) |
 | Boolean constraints | A count and a witness | [Discrete search](tutorials/search.md) |
+| Local factor tables and a bag tree | Repeated marginal or expectation queries | [Factor inference](guides/combining-specialists.md#reuse-a-checked-factor-model) |
+| Local constraints, a circuit or a set family | Count, sample or combine decisions | [Circuits and decision diagrams](mathematics/compiled.md) |
+| Exchangeable inputs, state partitions or mixed moments | Count or propagate expectations | [Symmetry and moments](mathematics/symmetry.md) |
+| Repeated solves or independent interiors | Prepare factors or reduce an interface | [Exact systems](mathematics/exact-systems.md) |
+| Least squares, iteration bounds or network queries | Check a solution or query a grounded factor | [Verified systems](mathematics/verified-systems.md) |
+| Polynomial batches, series, derivatives or dyadic samples | Reuse a tree, truncate by order or read an ancestor path | [Transforms](mathematics/transforms.md) |
 | A structured system or grid | Response bounds or a stencil action | [Simulation](tutorials/simulation.md) |
 | A low-rank design or expression graph | Loss or derivatives | [Learning](tutorials/learning.md) |
 
-See the [tutorial directory](tutorials/index.md) for example programs and independent checks. For other problems, [choose a representation](guides/choosing-representations.md) or browse [all 50 specialists](specialists/index.md). Start with [the computational model](concepts/structured-computation.md) if the input is currently dense.
+See the [tutorial directory](tutorials/index.md) for example programs and independent checks. For other problems, [choose a representation](guides/choosing-representations.md) or browse [all 100 specialists](specialists/index.md). Start with [the computational model](concepts/structured-computation.md) if the input is currently dense.
 
 ## Implement and verify
 

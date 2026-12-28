@@ -12,39 +12,19 @@
  * nonconsecutive IDs or contributes several routes to one specialist. */
 #include "registry/specialists.h"
 
-static bool specialist_registered(const char *id)
-{
-    for (size_t i = 0;; ++i) {
-        const MeshBuiltinRoute *route = mesh_api_route_at(i);
-        if (!route)
-            return false;
-        if (strcmp(id, route->specialist_id) == 0)
-            return true;
-    }
-}
-
+/* The generated index verifies every catalogue ID has a built-in route. */
 size_t mesh_registry_specialist_count(const MeshContext *ctx)
 {
-    if (!ctx)
-        return 0;
-    size_t count = 0;
-    for (size_t i = 0; i < sizeof specialist_ids / sizeof specialist_ids[0]; ++i) {
-        count += specialist_registered(specialist_ids[i]);
-    }
-    return count + mesh_extension_specialist_count(ctx);
+    const size_t count = sizeof specialist_ids / sizeof specialist_ids[0];
+    return ctx ? count + mesh_extension_specialist_count(ctx) : 0;
 }
 
 const char *mesh_registry_specialist_id(const MeshContext *ctx, size_t index)
 {
     if (!ctx)
         return NULL;
-    for (size_t i = 0; i < sizeof specialist_ids / sizeof specialist_ids[0]; ++i) {
-        if (!specialist_registered(specialist_ids[i]))
-            continue;
-        if (!index--)
-            return specialist_ids[i];
-    }
-    return mesh_extension_specialist_id(ctx, index);
+    const size_t count = sizeof specialist_ids / sizeof specialist_ids[0];
+    return index < count ? specialist_ids[index] : mesh_extension_specialist_id(ctx, index - count);
 }
 
 static bool registry_match(const char *id, const MeshBuiltinRoute *route)
@@ -178,9 +158,13 @@ static MeshApiStatus describe_route(const MeshContext *ctx, const MeshBuiltinRou
 static MeshApiStatus describe_routes(MeshContext *ctx, const char *id, bool interval_environment,
                                      RegistryText *text)
 {
+    MeshRouteRange candidates;
+    MeshApiStatus lookup = mesh_registry_lookup(text->data ? NULL : ctx, id, true, &candidates);
+    if (lookup != MESH_OK)
+        return lookup;
     bool matched = false;
     for (size_t i = 0;; ++i) {
-        const MeshBuiltinRoute *route = mesh_api_context_route_at(ctx, i);
+        const MeshBuiltinRoute *route = mesh_registry_candidate(ctx, candidates, i);
         if (!route)
             break;
         if (!text->data) {

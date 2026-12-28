@@ -325,3 +325,13 @@ typedef struct {
     size_t group_count;
 } MeshGroupedBernoulliInput;
 ```
+
+## MeshRandomBit
+
+Supply one independent fair bit (0 or 1) on MESH_OK. Return MESH_BUFFER_SMALL
+for exhaustion or another failure status to stop the draw. The callback must
+not reenter this context. Mesh does not retain the callback or its user data.
+
+```c
+typedef MeshApiStatus (*MeshRandomBit)(void *user, uint8_t *bit);
+```
