@@ -29,7 +29,7 @@ void bench_timing_close(void);
 #if defined(__GNUC__) || defined(__clang__)
 #define BENCH_KEEP(value) __asm__ __volatile__("" : : "m" (value) : "memory")
 #else
-void bench_keep(const void *value);
+extern void (*volatile bench_keep)(const void *);
 #define BENCH_KEEP(value) bench_keep(&(value))
 #endif
 

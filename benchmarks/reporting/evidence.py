@@ -10,6 +10,21 @@ import subprocess
 import tempfile
 
 
+def native_environment(**controls):
+    """Only the current invocation may select fixtures, budgets or instrumentation."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("MESH_BENCH_")}
+    env.update(controls)
+    return env
+
+
+def fingerprint(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def provenance(binary, command):
     def git(*args):
         try:
@@ -23,7 +38,7 @@ def provenance(binary, command):
                 revision=os.getenv("MESH_BENCH_REVISION"),
                 dirty={"0": False, "1": True}.get(os.getenv("MESH_BENCH_DIRTY")),
                 runner_dirty=None if status is None else bool(status), command=command,
-                binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+                binary_sha256=fingerprint(binary),
                 build=os.getenv("MESH_BENCH_BUILD", "unspecified"),
                 machine=platform.machine(), processor=platform.processor(), cpus=os.cpu_count(),
                 affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,

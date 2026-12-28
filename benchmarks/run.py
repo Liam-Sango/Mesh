@@ -1,6 +1,5 @@
 """Run the development benchmark and validate a complete, fresh report."""
 import argparse
-import os
 import tempfile
 import platform
 import subprocess
@@ -9,7 +8,7 @@ from pathlib import Path
 
 
 from reporting.grid import REDUCTION_JOBS, catalogue_entries, parse, samples
-from reporting.evidence import measurements, provenance, publish
+from reporting.evidence import measurements, native_environment, provenance, publish
 
 
 def summary(results, selection=None):
@@ -69,7 +68,7 @@ def measure(args, mode, selected, pins, sweeps, directory):
     if len(selected) == 1:
         command.append(next(iter(selected)))
     raw = directory / "samples.jsonl"
-    env = dict(os.environ, MESH_BENCH_SAMPLES=str(raw), MESH_BENCH_PRECISE=str(int(precise)))
+    env = native_environment(MESH_BENCH_SAMPLES=str(raw), MESH_BENCH_PRECISE=str(int(precise)))
     run = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=True, env=env)
     expected = {s["id"]: s["slug"] for s in catalogue_entries() if len(selected) != 1 or s["id"] in selected}
     results = parse(run.stdout, expected, seeds, fixed)

@@ -36,6 +36,11 @@ static void bernoulli(size_t n)
 
     MeshBernoulliGroup fair={n,1,2};
     MeshBernoulliPgfInput pgf={1,&fair};
+    /* Expand the group once into independent trials over denominator two.
+     * The timed sums must read the trials, even for this homogeneous input. */
+    uint8_t numerators[16];
+    assert(n <= sizeof numerators && fair.denominator == 2);
+    memset(numerators, (int)fair.numerator, n);
     MeshValue *model=IMPORT("distribution.bernoulli_pgf@1",pgf);
     MeshAttr cut=U("k",n/2);
     const char *pins[]={"S38.pgf.prefix_pmf.v1","S38.pgf.cdf_prefix.v1","S38.pgf.moments12.v1"};
@@ -47,7 +52,12 @@ static void bernoulli(size_t n)
         MEASURE(pins[k],k==2?"fair_moment_sums":"fair_binomial_counts","trials",n,8*cells,out,{
             memset(out,0,cells*sizeof *out);
             if(k==2) {
-                for(size_t i=0;i<n;i++) {out[0]+=2;out[1]++;}
+                BENCH_KEEP(numerators);
+                for(size_t i=0;i<n;i++) {
+                    const int64_t p=numerators[i];
+                    out[0]+=2*p;
+                    out[1]+=p*(2-p);
+                }
             } else {
                 out[0]=1;
                 for(size_t i=0;i<n;i++)

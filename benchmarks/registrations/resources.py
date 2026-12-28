@@ -9,7 +9,8 @@ if __package__ in (None, ""):
 
 from inventory.catalogue import read_json, require
 from registrations.analysis import observation
-from registrations.report import BASE_TRIALS, BUDGET, RESOURCES, TOTAL_PROFILES, select, validate
+from registrations.sources import complete_coverage
+from registrations.report import SCALES, BASE_TRIALS, BUDGET, RESOURCES, TOTAL_PROFILES, select, validate
 from reporting.evidence import publish
 
 
@@ -248,9 +249,10 @@ def audit(report, baseline=None):
     workloads = defaultdict(dict)
     for (field, value), group in sorted(groups.items()):
         workloads[field][value] = summarize(group, limits, by_workload=True)
-    coverage = dict(complete=registrations == available, selected_registrations=registrations,
-                    available_registrations=available, oracle_fixtures=sum(summary["oracle"].values()),
-                    grid_fixtures=sum(summary["grid"].values()))
+    oracles, grids = (sum(summary[kind].values()) for kind in ("oracle", "grid"))
+    coverage = dict(complete=complete_coverage(registrations, available, oracles, grids, SCALES),
+                    selected_registrations=registrations, available_registrations=available,
+                    oracle_fixtures=oracles, grid_fixtures=grids)
     result = dict(schema="mesh.registration-resources.v2", scope="prepared_call", selection=report["selection"],
                   provenance=report["provenance"], budget=report["budget"], work_model=report["work_model"],
                   registrations=registrations, fixtures=len(rows), coverage=coverage, summary=summary,
@@ -271,7 +273,7 @@ def main():
     parser.add_argument("--baseline", type=Path, help="compare resource measurements for matching fixtures")
     parser.add_argument("--json", required=True, type=Path)
     parser.add_argument("--require-fit", action="store_true", help="fail on any measured memory-only refusal")
-    parser.add_argument("--require-complete", action="store_true", help="require all available registrations")
+    parser.add_argument("--require-complete", action="store_true", help="require all registrations, oracle fixtures and grid levels")
     args = parser.parse_args()
     try:
         inputs = [path.resolve() for path in (args.capture, args.baseline) if path is not None]
@@ -279,7 +281,7 @@ def main():
         baseline = read_json(args.baseline) if args.baseline is not None else None
         result = audit(read_json(args.capture), baseline)
         require(not args.require_complete or result["coverage"]["complete"],
-                "capture does not cover all available registrations")
+                "capture does not cover the full registration and fixture inventory")
         if args.require_complete and baseline is not None:
             paired = result["baseline_comparison"]
             require(not paired["baseline_only"] and not paired["candidate_only"] and not paired["excluded"],

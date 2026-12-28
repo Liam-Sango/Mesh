@@ -1,7 +1,6 @@
 """Run each scale grid with real v2 contexts, including imports and teardown."""
 import argparse
 from collections import defaultdict
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,7 +13,7 @@ if __package__ in (None, ""):
 
 from inventory.catalogue import require
 from registrations.report import GRID_OWNERS, SCALES, programs, select, library_identity
-from reporting.evidence import provenance, publish
+from reporting.evidence import fingerprint, native_environment, provenance, publish
 
 
 # These fixtures can select one exact case, including its original preparation.
@@ -32,14 +31,12 @@ DIAGNOSTIC = ("status", "resource", "node", "work", "requested", "remaining", "w
 
 
 def capture(executable, pins, policy, sidecar, digest, case=None):
-    env = dict(os.environ, MESH_BENCH_LIFECYCLE=policy, MESH_BENCH_PINS=",".join(pins),
-               MESH_BENCH_SAMPLES=str(sidecar), MESH_BENCH_PRECISE="0", MESH_BENCH_WORK_POLICY="")
-    for key in ("MESH_BENCH_VARIANT", "MESH_BENCH_CASE_PIN", "MESH_BENCH_CASE_SCALE"):
-        env.pop(key, None)
+    env = native_environment(MESH_BENCH_LIFECYCLE=policy, MESH_BENCH_PINS=",".join(pins),
+                             MESH_BENCH_SAMPLES=str(sidecar), MESH_BENCH_PRECISE="0", MESH_BENCH_WORK_POLICY="")
     if case is not None:
         env.update(MESH_BENCH_CASE_PIN=case[0], MESH_BENCH_CASE_SCALE=case[1])
     process = subprocess.run([str(executable)], env=env, text=True, capture_output=True)
-    require(digest == hashlib.sha256(executable.read_bytes()).hexdigest(),
+    require(digest == fingerprint(executable),
             "grid executable changed during capture")
     created, destroyed, calls, phases, outcomes = [], [], defaultdict(list), [], []
     for line in process.stdout.splitlines():
@@ -141,7 +138,7 @@ def summarize_case(run, pin, scale):
 
 
 def measure(executable, pins, policy, sidecar, isolatable=False):
-    digest = hashlib.sha256(executable.read_bytes()).hexdigest()
+    digest = fingerprint(executable)
     run = capture(executable, pins, policy, sidecar, digest)
     expected = {(pin, scale) for pin in pins for scale in SCALES}
     pinned = [event for event in run["outcomes"] if event["stage"] == "pinned"]

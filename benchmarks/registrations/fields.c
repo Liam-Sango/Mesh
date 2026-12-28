@@ -317,10 +317,8 @@ static void reference(const Route *route, const Fixture *f, const Scale *s, cons
     int64_t *actual = conversion ? NULL : allocate(q->count, sizeof *actual);
     if (!conversion) values(f, q, route, expected, true);
     size_t batch = 1;
-    size_t rep = 0;
-    bool calibrated = false;
     uint64_t elapsed[BENCH_TIMING_REPS];
-    while (rep < BENCH_TIMING_REPS) {
+    for (int rep = -1; rep < BENCH_TIMING_REPS;) {
         const uint64_t start = bench_time_ns();
         for (size_t i = 0; i < batch; ++i) {
             if (conversion) {
@@ -331,19 +329,20 @@ static void reference(const Route *route, const Fixture *f, const Scale *s, cons
                 BENCH_KEEP(*actual);
             }
         }
-        elapsed[rep] = bench_time_ns() - start;
+        const uint64_t duration = bench_time_ns() - start;
         if (conversion)
             require(selected.label == target && selected.value == f->values[route->form],
                     "reference selected the wrong label");
         else
             require(!memcmp(expected, actual, q->count * sizeof *actual), "reference disagrees with dense oracle");
-        if (!calibrated) {
-            const size_t next = bench_timing_batch(batch, elapsed[rep]);
+        if (rep < 0) {
+            const size_t next = bench_timing_batch(batch, duration);
             if (next != batch) {
                 batch = next;
                 continue;
             }
-            calibrated = true;
+        } else {
+            elapsed[rep] = duration;
         }
         ++rep;
     }

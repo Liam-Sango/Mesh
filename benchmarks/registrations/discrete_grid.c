@@ -254,20 +254,27 @@ static void run_bdd(MeshContext *ctx, size_t scale_index)
         }
         const size_t expected = op == COUNT ? total : op == BDD_WITNESS ? first : bdd_formula(n, selected, false);
         uint64_t elapsed[BENCH_TIMING_REPS];
-        size_t batch = 1, rep = 0, actual = 0;
-        while (rep < BENCH_TIMING_REPS) {
+        size_t batch = 1, actual = 0;
+        for (int rep = -1; rep < BENCH_TIMING_REPS;) {
             const uint64_t start = bench_time_ns();
             for (size_t i = 0; i < batch; ++i) {
                 actual = bdd_reference(op, nodes[0], nodes[1], n, selected, fixed, conventional);
                 BENCH_KEEP(actual);
                 BENCH_KEEP(conventional);
             }
-            elapsed[rep] = bench_time_ns() - start;
+            const uint64_t duration = bench_time_ns() - start;
             require(op <= CONDITION ? !memcmp(oracle, conventional, rows) : actual == expected,
                     "ROBDD conventional result disagrees with pair formula");
-            const size_t next = rep == 0 ? bench_timing_batch(batch, elapsed[rep]) : batch;
-            if (next != batch) batch = next;
-            else ++rep;
+            if (rep < 0) {
+                const size_t next = bench_timing_batch(batch, duration);
+                if (next != batch) {
+                    batch = next;
+                    continue;
+                }
+            } else {
+                elapsed[rep] = duration;
+            }
+            ++rep;
         }
         GRID_CAPACITY(route->pin, scale, sizeof actual + (op <= CONDITION ? rows : 0), {
             actual = bdd_reference(op, nodes[0], nodes[1], n, selected, fixed, conventional);
@@ -472,18 +479,25 @@ static void run_factor(MeshContext *ctx, size_t scale_index)
             continue;
         }
         uint64_t elapsed[BENCH_TIMING_REPS];
-        size_t batch = 1, rep = 0;
-        while (rep < BENCH_TIMING_REPS) {
+        size_t batch = 1;
+        for (int rep = -1; rep < BENCH_TIMING_REPS;) {
             const uint64_t start = bench_time_ns();
             for (size_t i = 0; i < batch; ++i) {
                 chain_reference(&chain, op, selected, oracle.mass, &actual);
                 BENCH_KEEP(actual);
             }
-            elapsed[rep] = bench_time_ns() - start;
+            const uint64_t duration = bench_time_ns() - start;
             check_chain_reference(&chain, op, selected, &actual, &oracle);
-            const size_t next = rep == 0 ? bench_timing_batch(batch, elapsed[rep]) : batch;
-            if (next != batch) batch = next;
-            else ++rep;
+            if (rep < 0) {
+                const size_t next = bench_timing_batch(batch, duration);
+                if (next != batch) {
+                    batch = next;
+                    continue;
+                }
+            } else {
+                elapsed[rep] = duration;
+            }
+            ++rep;
         }
         GRID_CAPACITY(route->pin, scale, n * sizeof *point + sizeof actual.marginal +
                       sizeof actual.mass + sizeof actual.moment + sizeof actual.first +

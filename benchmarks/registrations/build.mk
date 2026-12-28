@@ -39,3 +39,22 @@ benchmark-registration-test: benchmark-pin-build
 
 benchmark-registration-regression:
 	python3 benchmarks/registrations/compare_pins.py --baseline $(BASELINE) --candidate $(CANDIDATE) $(if $(JSON),--json "$(JSON)")
+
+# Run complete captures sequentially. A new output directory prevents a
+# failed run from leaving a mixture of old and new policy reports.
+AUDIT_DIR ?= $(BUILD_DIR)/audit
+.PHONY: benchmark-audit
+benchmark-audit: benchmark-pin-build $(BENCHMARK) $(REGISTRY_DUMP)
+	@mkdir "$(AUDIT_DIR)"
+	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --full --json "$(AUDIT_DIR)/full.json"
+	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --registrations --json "$(AUDIT_DIR)/v1.json"
+	python3 benchmarks/inventory/catalogue.py --registry-dump "$(REGISTRY_DUMP)" --report "$(AUDIT_DIR)/full.json" --registration-report "$(AUDIT_DIR)/v1.json"
+	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/registrations/lifecycle.py "$(PIN_DIR)" --json "$(AUDIT_DIR)/life.json"
+	@set -e; for policy in guaranteed incremental; do \
+		MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --registrations --work-policy "$$policy" --json "$(AUDIT_DIR)/$$policy.json"; \
+	done
+	@set -e; for model in v1 guaranteed incremental; do \
+		python3 benchmarks/registrations/resources.py "$(AUDIT_DIR)/$$model.json" --require-fit --require-complete --json "$(AUDIT_DIR)/$$model-resources.json"; \
+	done
+	python3 benchmarks/registrations/work_contracts.py --evidence "$(AUDIT_DIR)" > "$(AUDIT_DIR)/contracts.tmp"
+	mv "$(AUDIT_DIR)/contracts.tmp" "$(AUDIT_DIR)/contracts.json"

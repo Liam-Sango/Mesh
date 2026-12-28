@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT / "benchmarks"))
 
+from registrations.sources import ORACLE_FIXTURES
 from inventory.catalogue import read_json, require
 from registrations.contracts import catalogue
 from registrations.lifecycle import balanced_contexts, balanced_event, refusal, refusal_event
@@ -236,6 +237,16 @@ def compare_streams(observations):
             "policy-dependent grid charges")
 
 
+def capture_identity(report):
+    """Mode-independent inputs for a pair of captures from one build."""
+    schemes = {row.get("operand_fingerprint_scheme")
+               for entry in report["registrations"].values()
+               for group in entry["sources"].values() for row in group["observations"]}
+    require(len(schemes) == 1, "mixed operand encodings in policy capture")
+    return (report["budget"], report["provenance"]["library"], schemes.pop(),
+            {name: data["sha256"] for name, data in report["binaries"].items()})
+
+
 def reconcile(directory):
     """Keep admission evidence distinct from an independent tariff proof."""
     contracts = {row["implementation"]: row for row in records()}
@@ -278,8 +289,8 @@ def reconcile(directory):
             grid = grids[contract["comparison"]["grid"]]
             contract.setdefault("observations", {})[policy] = dict(
                 grid_call_work=grid["calls"][pin], prepared=fixtures, budget=report["budget"])
-        current = (seen, report["budget"], {k: v["sha256"] for k, v in report["binaries"].items()})
-        require(len(seen) == 2737 and (identities is None or identities == current),
+        current = (seen, capture_identity(report))
+        require(len(seen) == ORACLE_FIXTURES + len(contracts) * len(SCALES) and (identities is None or identities == current),
                 "missing or changed case, budget or executable across policies")
         identities = current
         del report

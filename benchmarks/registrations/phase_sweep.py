@@ -13,15 +13,7 @@ if __package__ in (None, ""):
 
 from inventory.catalogue import require, unique_object
 from registrations.report import SCHEMA, library_identity, oracle, programs, select, validate, validate_trial
-from reporting.evidence import provenance, publish
-
-
-def fingerprint(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+from reporting.evidence import fingerprint, native_environment, provenance, publish
 
 
 def key(row):
@@ -93,11 +85,9 @@ def measurement(executable, source, pins, baseline, work_limit, gate_limit):
     require(executable.is_file(), f"missing {executable}")
     digest = fingerprint(executable)
     require(digest == baseline["binaries"][source]["sha256"], f"{source}: changed executable")
-    env = dict(os.environ, MESH_BENCH_PINS=",".join(pins), MESH_BENCH_WORK_POLICY="incremental",
-               MESH_BENCH_SWEEP_WORK=str(work_limit), MESH_BENCH_SWEEP_GATES=str(gate_limit),
-               MESH_BENCH_PRECISE=str(int(baseline["precise"])))
-    for name in ("MESH_BENCH_VARIANT", "MESH_BENCH_LIFECYCLE", "MESH_BENCH_SAMPLES"):
-        env.pop(name, None)
+    env = native_environment(MESH_BENCH_PINS=",".join(pins), MESH_BENCH_WORK_POLICY="incremental",
+                             MESH_BENCH_SWEEP_WORK=str(work_limit), MESH_BENCH_SWEEP_GATES=str(gate_limit),
+                             MESH_BENCH_PRECISE=str(int(baseline["precise"])))
     process = subprocess.run([str(executable)], env=env, text=True, capture_output=True)
     require(digest == fingerprint(executable), f"{source}: executable changed during capture")
     expected, expected_receipts = {}, Counter()

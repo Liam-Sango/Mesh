@@ -133,17 +133,17 @@ static inline void report_reference(const char *pin, const char *method, const c
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"%s\",\"size\":%zu,"
            "\"method\":\"%s\",\"scope\":\"prepared bounded data to reference result\","
            "\"reference_bytes\":%zu,\"elapsed_ns\":[",pin,scale,axis,size,method,bytes);
-    for (int i=0;i<7;++i) printf("%s%" PRIu64,i?",":"",times[i]);
+    for (int i=0;i<BENCH_TIMING_REPS;++i) printf("%s%" PRIu64,i?",":"",times[i]);
     printf("],\"iterations\":[");
-    for (int i=0;i<7;++i) printf("%s%zu",i?",":"",batch);
+    for (int i=0;i<BENCH_TIMING_REPS;++i) printf("%s%zu",i?",":"",batch);
     puts("]}");
 }
 
 /* Keep the full conventional output observable. Recalibrate on each input.
  * BYTES describes active result and auxiliary array storage in the kernel. */
 #define MEASURE(PIN,METHOD,AXIS,SIZE,BYTES,RESULT,...) do { \
-    uint64_t raw_[7]; size_t reps_=1; \
-    for (int trial_=-1;trial_<7;) { \
+    uint64_t raw_[BENCH_TIMING_REPS]; size_t reps_=1; \
+    for (int trial_=-1;trial_<BENCH_TIMING_REPS;) { \
         uint64_t start_=bench_time_ns(); \
         for (size_t j_=0;j_<reps_;++j_) { \
             __VA_ARGS__; \

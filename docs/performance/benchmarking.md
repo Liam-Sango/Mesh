@@ -25,6 +25,14 @@ trial of each method. A successful reference
 run and a refusal at your chosen limits can coexist. See
 `benchmarks/registrations/README.md` for the grid definitions and paired runs.
 
+For an unfiltered audit, run `make -j1 BUILD_DIR=build/audit-run CFLAGS='-O2 -std=c11' benchmark-audit`
+in a fresh source build. The audit checks the compiled registry, full family
+workloads, all 394 registration grids and both v2 policies. See
+`benchmarks/README.md` in the checkout for output files and repeat runs.
+The conventional byte trial covers declared kernel storage. Mesh uses
+incremental live memory and its admission checks. Neither measures total
+process memory. A single capture cannot establish a speed advantage.
+
 ## Run a single specialist
 
 ```sh

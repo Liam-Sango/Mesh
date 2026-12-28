@@ -10,11 +10,12 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from registrations.sources import ORACLE_FIXTURES
 from inventory.catalogue import read_json, require, unique_object
-from registrations.phase_sweep import fingerprint, key
-from registrations.work_contracts import records
-from registrations.report import oracle, programs, select, unsigned, validate
-from reporting.evidence import provenance, publish
+from registrations.phase_sweep import key
+from registrations.work_contracts import capture_identity, records
+from registrations.report import SCALES, oracle, programs, select, unsigned, validate
+from reporting.evidence import fingerprint, native_environment, provenance, publish
 
 
 PRIMITIVES = ("multiplies", "divisions", "shifts", "linear_limb_ops", "limb_passes")
@@ -56,10 +57,8 @@ def verify(row, reference):
 def capture(directory, source, pins, report):
     exe = directory / ("mesh_pin_" + source + (".exe" if os.name == "nt" else ""))
     digest = fingerprint(exe)
-    env = dict(os.environ, MESH_BENCH_PINS=",".join(pins), MESH_BENCH_WORK_POLICY=report["work_policy"],
-               MESH_BENCH_PRECISE=str(int(report["precise"])))
-    for name in ("VARIANT", "LIFECYCLE", "SAMPLES", "SWEEP_WORK", "SWEEP_GATES", "CASE_PIN", "CASE_SCALE"):
-        env.pop("MESH_BENCH_" + name, None)
+    env = native_environment(MESH_BENCH_PINS=",".join(pins), MESH_BENCH_WORK_POLICY=report["work_policy"],
+                             MESH_BENCH_PRECISE=str(int(report["precise"])))
     process = subprocess.run([str(exe)], env=env, text=True, capture_output=True)
     require(process.returncode == 0 and digest == fingerprint(exe),
             f"{source}: changed or failed executable {process.returncode} {process.stderr[:500]}")
@@ -133,19 +132,30 @@ def summarize(cases, contracts):
     return summary
 
 
+def price_stream(cases):
+    """Equal totals alone would miss a reordered sequence of debits."""
+    prices = {(r["source"], *key(r), tuple(r["operand_exports"])):
+              (r["debits"], *(r[k] for k in PRICES)) for r in cases}
+    require(len(prices) == len(cases), "duplicate case")
+    return prices
+
+
 def run(directory, evidence):
     result = dict(schema="mesh.work-recount.v2", provenance=provenance(Path(__file__), sys.argv),
                   sites=["source", "line", "visits", "total", "maximum"], binaries={}, policies={})
     pins = select()
     contracts = {r["implementation"]: r for r in records()}
     lines = enrollment_sites()
-    previous = None
+    previous = baseline = None
     for policy in ("guaranteed", "incremental"):
         path = evidence / (policy + ".json")
         report = read_json(path)
         validate(report)
         require(report["work_policy"] == policy and pins.keys() == report["registrations"].keys(),
                 "wrong policy or registration inventory")
+        identity = capture_identity(report)
+        require(baseline is None or identity == baseline, "changed policy capture inputs or binaries")
+        baseline = identity
         cases = []
         for source, group in programs(pins).items():
             digest, rows = capture(directory, source, group, report)
@@ -153,15 +163,13 @@ def run(directory, evidence):
             for row in rows:
                 verify_enrollment(row, contracts[row["pin"]]["enrollment"], lines)
             cases.extend(rows)
-        require(len(cases) == 2737 and {r["pin"] for r in cases} == set(pins), "incomplete recount")
+        require(len(cases) == ORACLE_FIXTURES + len(pins) * len(SCALES) and {r["pin"] for r in cases} == set(pins), "incomplete recount")
         totals = {k: sum(r[k] for r in cases) for k in TOTALS}
-        prices = {(r["source"], *key(r), tuple(r["operand_exports"])):
-                  tuple(r[k] for k in PRICES) for r in cases}
-        require(len(prices) == len(cases), "duplicate case")
+        prices = price_stream(cases)
         if previous is not None:
             require(prices.keys() == previous.keys(), "policy cases changed")
             result["policy_price_differences"] = sum(previous[k] != prices[k] for k in prices)
-            require(not result["policy_price_differences"], "tariffs differ between policies")
+            require(not result["policy_price_differences"], "tariffs or debit order differ between policies")
         previous = prices
         require(all(totals[k] for k in PRIMITIVES), "missing arithmetic hook coverage")
         result["policies"][policy] = dict(baseline=fingerprint(path), cases=cases, totals=totals,

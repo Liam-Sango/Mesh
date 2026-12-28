@@ -19,6 +19,36 @@ select one ID. The runner prints a table and writes JSON next to the binary
 unless given `--json FILE`. A failed calculation or invalid report exits
 with an error before writing results. Run on an idle host for timing studies.
 
+## Reproduce the complete benchmark audit
+
+From a clean checkout, use a fresh build directory. The following target
+uses the same optimized static library for every ordinary capture. It runs
+the full family grid, all pinned calls under v1 and both v2 policies,
+and the public grid lifecycle under both v2 policies. It checks the
+compiled registry, the memory-only trials and the two v2 debit streams.
+
+```sh
+export MESH_BENCH_REVISION="$(git rev-parse HEAD)" MESH_BENCH_DIRTY=0
+make -j1 BUILD_DIR=build/release-bench CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic -Werror' benchmark-audit
+```
+
+Only set the revision and clean flag when they describe the compiled
+sources. Omit them in an unversioned source archive. The target creates
+`build/release-bench/audit/`. Choose a new `AUDIT_DIR` for a repeat run.
+Existing evidence is never overwritten by this target. The final
+`contracts.json` appears after both policies reconcile. Earlier files
+are useful diagnostics if a run stops. Expect 100 families, 394 registrations,
+1,555 oracle observations and 1,182 grid comparisons per registration
+capture. Fixed-budget refusals are recorded outcomes. A missing comparison,
+a memory-only refusal or an incomplete lifecycle fails the audit.
+The [instrumented recount](registrations/README.md#recount-prepared-v2-calls)
+is a separate build. Use the audit directory as its evidence directory.
+
+For changes to the harness, run `benchmark-test` and
+`benchmark-registration-test` with the same build directory and flags.
+For performance claims, collect independent captures on an idle machine.
+An audit on a busy machine checks correctness and coverage only.
+
 ## Choose the question first
 
 | Question | Make target | JSON evidence |

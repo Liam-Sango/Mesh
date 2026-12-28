@@ -247,26 +247,30 @@ static void report(const Case *test, const Answer *expected, const char *axis, s
                          test->operation == RATIONAL ? "limb_copy_unit_denominator" : "dense_binary_limbs";
     uint64_t elapsed[BENCH_TIMING_REPS];
     size_t batch = 1;
-    for (size_t rep = 0; rep < BENCH_TIMING_REPS; ++rep) {
-        for (;;) {
-            Answer answer = {0};
-            const uint64_t start = bench_time_ns();
-            for (size_t i = 0; i < batch; ++i) {
-                reference(test, &answer);
-                BENCH_KEEP(answer);
-            }
-            elapsed[rep] = bench_time_ns() - start;
-            if (test->operation == INTERVAL)
-                require(answer.interval.lower == expected->interval.lower &&
-                        answer.interval.upper == expected->interval.upper, "unstable interval reference");
-            else
-                require(equal(&answer.exact, &expected->exact) && answer.order == expected->order &&
-                        answer.denominator == expected->denominator, "unstable exact reference");
-            const size_t next = bench_timing_batch(batch, elapsed[rep]);
-            if (rep || batch == next)
-                break;
-            batch = next;
+    for (int rep = -1; rep < BENCH_TIMING_REPS;) {
+        Answer answer = {0};
+        const uint64_t start = bench_time_ns();
+        for (size_t i = 0; i < batch; ++i) {
+            reference(test, &answer);
+            BENCH_KEEP(answer);
         }
+        const uint64_t duration = bench_time_ns() - start;
+        if (test->operation == INTERVAL)
+            require(answer.interval.lower == expected->interval.lower &&
+                    answer.interval.upper == expected->interval.upper, "unstable interval reference");
+        else
+            require(equal(&answer.exact, &expected->exact) && answer.order == expected->order &&
+                    answer.denominator == expected->denominator, "unstable exact reference");
+        if (rep < 0) {
+            const size_t next = bench_timing_batch(batch, duration);
+            if (next != batch) {
+                batch = next;
+                continue;
+            }
+        } else {
+            elapsed[rep] = duration;
+        }
+        ++rep;
     }
     const size_t bytes = (test->words * sizeof(uint32_t) + sizeof(size_t)) *
         (test->operation <= CMP || test->operation == INTERVAL ? 2 : 1) +

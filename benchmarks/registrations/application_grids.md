@@ -20,7 +20,7 @@ for the exact levels and method of each implementation.
 | --- | --- |
 | S02, S05 | Scan independent dyadic Bernoulli groups. Check the weighted mean, variance and odd-parity recurrence against the reported intervals. |
 | S37, S62 | Advance a deterministic finite chain using dense row propagation. Check the distribution, conditioning and reward expectation. Aggregate each row by block and compare the quotient trajectory and rewards. |
-| S38 | Count fair-coin outcomes by Pascal recurrence at increasing trial counts. Sum the prefix for the CDF and separately accumulate mean and variance. |
+| S38 | Count fair-coin outcomes by Pascal recurrence at increasing trial counts. Sum the prefix for the CDF. For moments, expand the group into per-trial numerators before timing and sum the mean and variance contributions over denominator four. The scan is linear in trials. A closed form is also available for identical coins. |
 | S39 | Increase feature dimension. Compare aliasing, addition of independent sufficient statistics and conversion to a mean vector and population covariance. Check the resulting entries. |
 | S65 | Enumerate labelled unordered pairs without replacement from two equal categories. Compare factorial and ordinary moments and all entries of the degree-two moment table. |
 | S91 | Compare a univariate affine update against a binomial expansion for a deterministic input. Read the individual moments separately. |

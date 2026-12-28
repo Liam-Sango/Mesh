@@ -1,663 +1,663 @@
-include/internal/specialists/algebra/dense_poly.h	65	poly_visit	3
-include/internal/specialists/algebra/dense_poly.h	81	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	84	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	194	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	199	poly_visit	3
-include/internal/specialists/algebra/dense_poly.h	202	poly_visit	3
-include/internal/specialists/algebra/dense_poly.h	205	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	209	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	226	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	237	poly_visit	2
-include/internal/specialists/algebra/dense_poly.h	242	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	271	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	274	poly_visit	4
-include/internal/specialists/algebra/dense_poly.h	300	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	324	poly_visit	1
-include/internal/specialists/algebra/dense_poly.h	326	poly_visit	2
-include/internal/specialists/algebra/jet.h	12	poly_visit	3
-include/internal/specialists/algebra/jet.h	20	poly_visit	3
-include/internal/specialists/algebra/jet.h	24	poly_visit	2
-include/internal/specialists/algebra/jet.h	29	poly_visit	5
-include/internal/specialists/algebra/jet.h	46	poly_visit	3
-include/internal/specialists/algebra/jet.h	50	poly_visit	2
-include/internal/specialists/algebra/jet.h	52	poly_visit	1
-include/internal/specialists/algebra/jet.h	68	poly_visit	2
-include/internal/specialists/algebra/jet.h	73	poly_visit	2
-include/internal/specialists/algebra/jet.h	91	poly_visit	1
-include/internal/specialists/algebra/jet.h	97	poly_visit	2
-include/internal/specialists/algebra/jet.h	105	poly_visit	2
-include/internal/specialists/algebra/jet.h	108	poly_visit	1
-include/internal/specialists/algebra/jet.h	117	poly_visit	2
-include/internal/specialists/algebra/jet.h	123	poly_visit	1
-include/internal/specialists/linear/dense_q.h	20	dense_visit	2
-include/internal/specialists/linear/dense_q.h	32	dense_visit	3
-src/api/call.c	59	mesh_api_charge	1
-src/api/call.c	74	mesh_api_charge	1
-src/api/context.c	414	mesh_api_charge	1
-src/api/native.c	86	mesh_api_charge	2
-src/api/value.c	382	mesh_api_charge	2
-src/api/value.c	387	mesh_api_charge	2
-src/api/value.c	398	mesh_api_charge	3
-src/api/value.c	404	mesh_api_charge	1
-src/api/value.c	408	mesh_api_charge	3
-src/api/value.c	419	mesh_api_charge	3
-src/api/value.c	453	mesh_api_charge	1
-src/api/value.c	483	mesh_api_charge	1
-src/api/value.c	485	mesh_api_charge	1
-src/api/value.c	545	mesh_api_charge	1
-src/api/value.c	563	mesh_api_charge	1
-src/api/value.c	577	mesh_api_charge	2
-src/api/value.c	631	mesh_api_charge	1
-src/api/value.c	669	mesh_api_charge	32
-src/core/core.c	348	mesh_core_facade_charge	1
-src/core/core.c	351	mesh_core_facade_charge	1
-src/core/core.c	369	mesh_core_facade_charge	1
-src/core/core.c	396	mesh_core_facade_charge	1
-src/core/core.c	405	MESH_CORE_WORK	1
-src/core/core.c	409	MESH_CORE_WORK	1
-src/core/core.c	415	mesh_core_facade_charge	1
-src/core/core.c	434	mesh_core_facade_charge	1
-src/core/core.c	618	MESH_CORE_WORK	2
-src/core/core.c	629	mesh_core_facade_charge	1
-src/core/core.c	669	mesh_core_facade_charge	1
-src/core/interval.c	136	MESH_CORE_WORK	1
-src/core/interval.c	141	MESH_CORE_WORK	3
-src/core/interval.c	152	MESH_CORE_WORK	1
-src/core/interval.c	157	MESH_CORE_WORK	1
-src/core/interval.c	168	MESH_CORE_WORK	1
-src/core/interval.c	173	MESH_CORE_WORK	1
-src/core/interval.c	196	MESH_CORE_WORK	4
-src/core/interval.c	232	MESH_CORE_WORK	5
-src/core/interval.c	236	MESH_CORE_WORK	12
-src/core/interval.c	273	MESH_CORE_WORK	6
-src/core/interval.c	287	MESH_CORE_WORK	2
-src/core/interval.c	292	MESH_CORE_WORK	2
-src/core/numeric.c	310	mesh_api_charge	1
-src/core/numeric.c	314	mesh_api_charge	1
-src/core/numeric.c	361	mesh_api_charge	1
-src/core/numeric.c	365	mesh_api_charge	1
-src/core/numeric.c	419	mesh_api_charge	1
-src/core/numeric.c	489	v2_charge	1
-src/core/numeric.c	501	mesh_api_charge	130
-src/core/numeric.c	510	mesh_api_charge	2
-src/core/numeric.c	538	v2_charge	1
-src/core/numeric.c	673	mesh_api_charge	1
-src/core/numeric.c	682	v2_charge	1
-src/core/numeric.c	694	mesh_api_charge	4
-src/core/numeric.c	705	mesh_api_charge	1
-src/core/numeric.c	739	mesh_api_charge	1
-src/core/numeric.c	757	v2_charge	1
-src/core/numeric.c	826	mesh_api_charge	32
-src/core/numeric.c	843	v2_charge	1
-src/core/numeric.c	847	v2_charge	4
-src/core/numeric.c	853	v2_charge	1
-src/core/numeric.c	878	v2_charge	1
-src/core/numeric.c	885	v2_charge	1
-src/core/numeric.c	893	v2_charge	1
-src/core/numeric.c	898	v2_charge	1
-src/core/numeric.c	903	v2_charge	1
-src/core/numeric.c	910	v2_charge	1
-src/core/numeric.c	939	v2_charge	1
-src/core/numeric.c	958	mesh_api_charge	1
-src/core/numeric.c	1007	v2_charge	1
-src/core/numeric.c	1013	v2_charge	1
-src/core/numeric.c	1017	v2_charge	1
-src/core/numeric.c	1060	v2_charge	1
-src/core/numeric.c	1119	v2_charge	1
-src/core/numeric.c	1221	v2_charge	3
-src/core/numeric.c	1228	v2_charge	1
-src/core/numeric.c	1233	v2_charge	1
-src/core/numeric.c	1243	v2_charge	1
-src/core/numeric.c	1247	v2_charge	2
-src/core/numeric.c	1275	v2_charge	1
-src/planner/compile.c	18	mesh_plan_v2_charge	1
-src/planner/compile.c	25	mesh_plan_v2_charge	1
-src/planner/compile.c	33	mesh_plan_v2_charge	1
-src/planner/compile.c	74	mesh_plan_v2_charge	1
-src/planner/compile.c	82	mesh_plan_v2_charge	1
-src/planner/compile.c	115	mesh_plan_v2_charge	1
-src/planner/compile.c	123	mesh_plan_v2_charge	1
-src/planner/compile.c	155	mesh_api_charge	1
-src/planner/compile.c	175	mesh_plan_v2_charge	1
-src/planner/compile.c	235	mesh_plan_v2_charge	1
-src/planner/compile.c	262	mesh_plan_v2_charge	1
-src/planner/execute.c	36	mesh_api_charge	1
-src/planner/execute.c	56	mesh_api_charge	1
-src/planner/execute.c	74	mesh_api_charge	1
-src/planner/execute.c	105	mesh_api_charge	1
-src/planner/execute.c	125	mesh_api_charge	1
-src/planner/execute.c	155	mesh_api_charge	1
-src/planner/execute.c	216	mesh_api_charge	1
-src/planner/execute.c	230	mesh_api_charge	1
-src/planner/execute.c	270	mesh_api_charge	1
-src/planner/frontier.c	40	mesh_plan_v2_charge	1
-src/planner/frontier.c	47	mesh_plan_v2_charge	1
-src/planner/frontier.c	68	mesh_plan_v2_charge	1
-src/planner/frontier.c	146	mesh_plan_v2_charge	1
-src/planner/frontier.c	162	mesh_api_charge	1
-src/planner/frontier.c	280	mesh_plan_v2_charge	1
-src/planner/frontier.c	288	mesh_plan_v2_charge	1
-src/planner/frontier.c	441	mesh_plan_v2_charge	1
-src/planner/fusion.c	12	mesh_plan_v2_charge	1
-src/planner/fusion.c	20	mesh_plan_v2_charge	1
-src/planner/fusion.c	27	mesh_plan_v2_charge	1
-src/planner/fusion.c	221	mesh_plan_v2_charge	1
-src/planner/graph.c	92	mesh_plan_v2_charge	1
-src/planner/graph.c	139	mesh_api_charge	1
-src/planner/request.c	16	mesh_api_charge	1
-src/planner/request.c	110	mesh_api_charge	2
-src/planner/request.c	183	mesh_api_charge	1
-src/planner/request.c	216	mesh_plan_v2_charge	1
-src/planner/signatures.c	80	mesh_plan_v2_charge	2
-src/planner/signatures.c	188	mesh_plan_v2_charge	1
-src/planner/validation.c	87	mesh_plan_v2_charge	1
-src/planner/validation.c	104	mesh_plan_v2_charge	1
-src/registry/catalogue.c	282	mesh_api_charge	128
-src/registry/catalogue.c	357	mesh_api_charge	1
-src/registry/extension.c	87	mesh_api_charge	1
-src/registry/extension.c	112	mesh_api_charge	2
-src/registry/extension.c	174	mesh_api_charge	1
-src/registry/extension.c	193	mesh_api_charge	1
-src/registry/extension.c	196	mesh_api_charge	1
-src/registry/extension.c	260	mesh_api_charge	1
-src/registry/modules.c	281	mesh_api_charge	1
-src/registry/modules.c	288	mesh_api_charge	3
-src/registry/modules.c	320	mesh_api_charge	1
-src/specialists/algebra/s15_separated_functions.c	666	mesh_api_charge	1
-src/specialists/algebra/s15_separated_functions.c	904	mesh_api_charge	1
-src/specialists/algebra/s15_separated_functions.c	910	mesh_api_charge	1
-src/specialists/algebra/s15_separated_functions.c	930	mesh_api_charge	4
-src/specialists/algebra/s15_separated_functions.c	939	mesh_api_charge	4
-src/specialists/algebra/s15_separated_functions.c	1084	mesh_api_charge	1
-src/specialists/algebra/s23_boolean_polynomial.c	120	mesh_api_charge	5
-src/specialists/algebra/s34_tropical.c	83	mesh_api_charge	2
-src/specialists/algebra/s34_tropical.c	92	mesh_api_charge	1
-src/specialists/algebra/s34_tropical.c	105	mesh_api_charge	1
-src/specialists/algebra/s34_tropical.c	110	mesh_api_charge	1
-src/specialists/algebra/s76_multipoint.c	41	poly_visit	1
-src/specialists/algebra/s76_multipoint.c	87	poly_visit	1
-src/specialists/algebra/s76_multipoint.c	106	poly_visit	1
-src/specialists/algebra/s76_multipoint.c	110	poly_visit	1
-src/specialists/algebra/s76_multipoint.c	114	poly_visit	1
-src/specialists/algebra/s76_multipoint.c	116	poly_visit	3
-src/specialists/algebra/s76_multipoint.c	139	poly_visit	1
-src/specialists/algebra/s76_multipoint.c	158	poly_visit	2
-src/specialists/algebra/s76_multipoint.c	165	poly_visit	2
-src/specialists/algebra/s77_series.c	25	poly_visit	1
-src/specialists/algebra/s77_series.c	28	poly_visit	1
-src/specialists/algebra/s77_series.c	58	poly_visit	1
-src/specialists/algebra/s77_series.c	64	poly_visit	1
-src/specialists/algebra/s77_series.c	67	poly_visit	1
-src/specialists/algebra/s77_series.c	69	poly_visit	3
-src/specialists/algebra/s77_series.c	74	poly_visit	1
-src/specialists/algebra/s77_series.c	76	poly_visit	2
-src/specialists/algebra/s77_series.c	91	poly_visit	1
-src/specialists/algebra/s77_series.c	98	poly_visit	1
-src/specialists/algebra/s77_series.c	104	poly_visit	1
-src/specialists/algebra/s77_series.c	108	poly_visit	2
-src/specialists/algebra/s77_series.c	129	poly_visit	1
-src/specialists/algebra/s79_jet.c	41	poly_visit	1
-src/specialists/algebra/s79_jet.c	176	poly_visit	2
-src/specialists/algebra/s79_jet.c	189	poly_visit	1
-src/specialists/algebra/s79_jet.c	208	poly_visit	2
-src/specialists/algebra/s79_jet.c	227	poly_visit	2
-src/specialists/algebra/s79_jet.c	270	poly_visit	1
-src/specialists/algebra/s79_jet.c	280	poly_visit	1
-src/specialists/algebra/s79_jet.c	282	poly_visit	1
-src/specialists/algebra/s79_jet.c	314	poly_visit	1
-src/specialists/algebra/s79_jet.c	321	poly_visit	1
-src/specialists/algebra/s87_implicit.c	131	dense_visit	1
-src/specialists/algebra/s87_implicit.c	144	dense_visit	1
-src/specialists/algebra/s87_implicit.c	149	dense_visit	1
-src/specialists/algebra/s87_implicit.c	175	dense_visit	2
-src/specialists/algebra/s87_implicit.c	225	dense_visit	1
-src/specialists/algebra/s87_implicit.c	230	dense_visit	1
-src/specialists/algebra/s87_implicit.c	243	dense_visit	1
-src/specialists/algebra/s87_implicit.c	249	dense_visit	1
-src/specialists/algebra/symbolic_module.c	769	mesh_api_charge	3
-src/specialists/algebra/symbolic_module.c	777	mesh_api_charge	3
-src/specialists/discrete/s33_factor_graph.c	81	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	85	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	104	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	135	graph_step	16
-src/specialists/discrete/s33_factor_graph.c	141	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	148	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	156	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	162	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	168	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	176	graph_step	4
-src/specialists/discrete/s33_factor_graph.c	184	GRAPH_STEP	6
-src/specialists/discrete/s33_factor_graph.c	199	GRAPH_STEP	5
-src/specialists/discrete/s33_factor_graph.c	212	GRAPH_STEP	4
-src/specialists/discrete/s33_factor_graph.c	221	GRAPH_STEP	5
-src/specialists/discrete/s33_factor_graph.c	259	graph_step	1
-src/specialists/discrete/s33_factor_graph.c	279	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	284	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	288	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	301	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	310	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	376	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	381	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	387	GRAPH_STEP	6
-src/specialists/discrete/s33_factor_graph.c	416	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	420	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	434	GRAPH_STEP	4
-src/specialists/discrete/s33_factor_graph.c	438	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	663	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	667	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	671	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	675	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	717	GRAPH_STEP	4
-src/specialists/discrete/s33_factor_graph.c	724	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	728	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	761	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	769	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	777	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	779	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	787	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	799	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	808	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	830	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	836	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	843	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	902	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	909	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	915	GRAPH_STEP	6
-src/specialists/discrete/s33_factor_graph.c	939	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	956	graph_step	1
-src/specialists/discrete/s33_factor_graph.c	980	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	987	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	997	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	1026	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	1030	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	1125	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	1130	GRAPH_STEP	6
-src/specialists/discrete/s33_factor_graph.c	1169	GRAPH_STEP	4
-src/specialists/discrete/s33_factor_graph.c	1215	GRAPH_STEP	3
-src/specialists/discrete/s33_factor_graph.c	1221	GRAPH_STEP	6
-src/specialists/discrete/s33_factor_graph.c	1241	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	1253	GRAPH_STEP	2
-src/specialists/discrete/s33_factor_graph.c	1258	GRAPH_STEP	1
-src/specialists/discrete/s33_factor_graph.c	1267	GRAPH_STEP	4
-src/specialists/discrete/s33_factor_graph.c	1300	graph_step	1
-src/specialists/discrete/s33_factor_graph.c	1317	graph_step	1
-src/specialists/discrete/s61_histogram.c	14	mesh_api_charge	256
-src/specialists/discrete/s92_parse.c	119	dense_visit	1
-src/specialists/discrete/s92_parse.c	127	dense_visit	1
-src/specialists/discrete/s92_parse.c	225	dense_visit	2
-src/specialists/discrete/s92_parse.c	230	dense_visit	2
-src/specialists/discrete/s92_parse.c	237	dense_visit	3
-src/specialists/discrete/s92_parse.c	244	dense_visit	1
-src/specialists/discrete/s92_parse.c	252	dense_visit	2
-src/specialists/discrete/s92_parse.c	280	dense_visit	1
-src/specialists/fields/field_tt.c	69	visit	3
-src/specialists/fields/field_tt.c	240	visit	1
-src/specialists/fields/field_tt.c	246	visit	2
-src/specialists/fields/field_tt.c	258	visit	4
-src/specialists/fields/field_tt.c	268	visit	8
-src/specialists/fields/field_tt.c	291	visit	2
-src/specialists/fields/field_tt.c	299	visit	1
-src/specialists/fields/field_tt.c	301	visit	3
-src/specialists/fields/field_tt.c	303	visit	5
-src/specialists/fields/field_tt.c	344	visit	1
-src/specialists/fields/field_tt.c	348	visit	4
-src/specialists/fields/field_tt.c	357	visit	1
-src/specialists/fields/field_tt.c	362	visit	4
-src/specialists/fields/field_tt.c	382	visit	1
-src/specialists/fields/field_tt.c	389	visit	4
-src/specialists/fields/field_tt.c	438	visit	1
-src/specialists/fields/field_tt.c	446	visit	7
-src/specialists/fields/field_tt.c	540	visit	1
-src/specialists/fields/field_tt.c	545	visit	8
-src/specialists/fields/field_tt.c	570	visit	4
-src/specialists/fields/field_tt.c	583	visit	7
-src/specialists/fields/field_tt.c	632	mesh_api_charge	1
-src/specialists/fields/field_wrapper.c	66	visit	1
-src/specialists/fields/field_wrapper.c	129	visit	1
-src/specialists/fields/field_wrapper.c	137	visit	2
-src/specialists/fields/field_wrapper.c	145	visit	1
-src/specialists/fields/field_wrapper.c	185	visit	1
-src/specialists/fields/field_wrapper.c	234	visit	2
-src/specialists/fields/field_wrapper.c	308	visit	1
-src/specialists/fields/field_wrapper.c	312	visit	1
-src/specialists/fields/field_wrapper.c	316	visit	1
-src/specialists/fields/field_wrapper.c	320	visit	1
-src/specialists/fields/field_wrapper.c	434	visit	1
-src/specialists/fields/fields_module.c	237	mesh_api_charge	2
-src/specialists/fields/fields_module.c	244	mesh_api_charge	1
-src/specialists/fields/grid_module.c	403	mesh_api_charge	1
-src/specialists/fields/s44_geometry.c	110	mesh_api_charge	12
-src/specialists/fields/s49_field_extraction.c	22	visit	2
-src/specialists/fields/s49_field_extraction.c	36	visit	1
-src/specialists/fields/s49_field_extraction.c	41	visit	2
-src/specialists/fields/s49_field_extraction.c	48	visit	2
-src/specialists/fields/s49_field_extraction.c	144	mesh_api_charge	1
-src/specialists/fields/s49_field_extraction.c	173	visit	1
-src/specialists/fields/s49_field_extraction.c	179	visit	1
-src/specialists/fields/s49_field_extraction.c	237	visit	1
-src/specialists/fields/s49_field_extraction.c	241	visit	2
-src/specialists/fields/s49_field_extraction.c	256	visit	2
-src/specialists/fields/s49_field_extraction.c	262	visit	4
-src/specialists/fields/s49_field_extraction.c	280	visit	2
-src/specialists/fields/s49_field_extraction.c	285	visit	8
-src/specialists/fields/s49_field_extraction.c	351	visit	3
-src/specialists/fields/s49_field_extraction.c	453	visit	1
-src/specialists/fields/s49_field_extraction.c	459	visit	4
-src/specialists/fields/s49_field_extraction.c	508	visit	2
-src/specialists/fields/s49_field_extraction.c	515	visit	4
-src/specialists/fields/s49_field_extraction.c	529	visit	1
-src/specialists/fields/s49_field_extraction.c	542	visit	1
-src/specialists/fields/s49_field_extraction.c	546	visit	1
-src/specialists/fields/s49_field_extraction.c	553	visit	2
-src/specialists/fields/s49_field_extraction.c	557	visit	8
-src/specialists/fields/s49_field_extraction.c	564	visit	2
-src/specialists/fields/s49_field_extraction.c	679	visit	1
-src/specialists/fields/s49_field_extraction.c	683	visit	4
-src/specialists/fields/s49_field_extraction.c	702	visit	1
-src/specialists/fields/s49_field_extraction.c	714	visit	8
-src/specialists/fields/s80_haar.c	193	dense_visit	1
-src/specialists/fields/s80_haar.c	222	dense_visit	2
-src/specialists/fields/s80_haar.c	228	dense_visit	1
-src/specialists/fields/s80_haar.c	249	dense_visit	1
-src/specialists/fields/s80_haar.c	277	dense_visit	2
-src/specialists/fields/s80_haar.c	307	dense_visit	4
-src/specialists/fields/s80_haar.c	318	dense_visit	2
-src/specialists/fields/s80_haar.c	355	dense_visit	1
-src/specialists/fields/s80_haar.c	360	dense_visit	2
-src/specialists/fields/s80_haar.c	367	dense_visit	1
-src/specialists/fields/s80_haar.c	419	dense_visit	1
-src/specialists/fields/s80_haar.c	424	dense_visit	2
-src/specialists/fields/s80_haar.c	427	dense_visit	2
-src/specialists/fields/s80_haar.c	466	dense_visit	1
-src/specialists/legacy/routes.c	50	legacy_work	1
-src/specialists/legacy/routes.c	68	legacy_work	1
-src/specialists/legacy/routes.c	138	legacy_work	1
-src/specialists/legacy/routes.c	246	legacy_work	4
-src/specialists/legacy/routes.c	259	legacy_work	1
-src/specialists/legacy/routes.c	267	legacy_work	2
-src/specialists/legacy/routes.c	317	legacy_work	1
-src/specialists/legacy/routes.c	595	legacy_work	2
-src/specialists/legacy/s01_integer_logic.c	50	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	77	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	79	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	96	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	98	MESH_CORE_WORK	2
-src/specialists/legacy/s01_integer_logic.c	103	MESH_CORE_WORK	6
-src/specialists/legacy/s01_integer_logic.c	109	MESH_CORE_WORK	2
-src/specialists/legacy/s01_integer_logic.c	113	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	116	MESH_CORE_WORK	2
-src/specialists/legacy/s01_integer_logic.c	124	MESH_CORE_WORK	2
-src/specialists/legacy/s01_integer_logic.c	130	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	132	MESH_CORE_WORK	3
-src/specialists/legacy/s01_integer_logic.c	145	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	149	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	205	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	209	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	247	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	251	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	269	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	272	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	275	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	278	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	281	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	284	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	297	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	300	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	319	MESH_CORE_WORK	1
-src/specialists/legacy/s01_integer_logic.c	330	mesh_core_facade_charge	1
-src/specialists/legacy/s02_floating_point.c	36	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	41	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	43	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	48	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	55	MESH_CORE_WORK	2
-src/specialists/legacy/s02_floating_point.c	74	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	84	MESH_CORE_WORK	2
-src/specialists/legacy/s02_floating_point.c	89	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	93	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	97	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	119	MESH_CORE_WORK	2
-src/specialists/legacy/s02_floating_point.c	125	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	130	MESH_CORE_WORK	4
-src/specialists/legacy/s02_floating_point.c	143	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	147	MESH_CORE_WORK	3
-src/specialists/legacy/s02_floating_point.c	151	MESH_CORE_WORK	2
-src/specialists/legacy/s02_floating_point.c	174	MESH_CORE_WORK	2
-src/specialists/legacy/s02_floating_point.c	185	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	194	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	206	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	209	MESH_CORE_WORK	2
-src/specialists/legacy/s02_floating_point.c	232	MESH_CORE_WORK	1
-src/specialists/legacy/s02_floating_point.c	252	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	36	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	41	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	43	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	48	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	55	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	76	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	79	MESH_CORE_WORK	2
-src/specialists/legacy/s03_linear_algebra.c	85	MESH_CORE_WORK	2
-src/specialists/legacy/s03_linear_algebra.c	90	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	94	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	96	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	98	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	123	MESH_CORE_WORK	2
-src/specialists/legacy/s03_linear_algebra.c	125	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	136	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	144	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	146	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	154	MESH_CORE_WORK	8
-src/specialists/legacy/s03_linear_algebra.c	184	MESH_CORE_WORK	2
-src/specialists/legacy/s03_linear_algebra.c	188	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	211	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	216	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	223	MESH_CORE_WORK	1
-src/specialists/legacy/s03_linear_algebra.c	270	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	22	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	28	MESH_CORE_WORK	2
-src/specialists/legacy/s04_non_linear.c	53	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	57	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	61	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	76	MESH_CORE_WORK	4
-src/specialists/legacy/s04_non_linear.c	98	MESH_CORE_WORK	2
-src/specialists/legacy/s04_non_linear.c	100	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	123	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	127	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	131	MESH_CORE_WORK	1
-src/specialists/legacy/s04_non_linear.c	149	MESH_CORE_WORK	2
-src/specialists/legacy/s05_probabilistics.c	32	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	37	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	39	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	44	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	51	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	72	MESH_CORE_WORK	2
-src/specialists/legacy/s05_probabilistics.c	77	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	81	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	105	MESH_CORE_WORK	2
-src/specialists/legacy/s05_probabilistics.c	109	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	123	MESH_CORE_WORK	6
-src/specialists/legacy/s05_probabilistics.c	147	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	152	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	157	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	160	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	164	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	166	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	178	MESH_CORE_WORK	2
-src/specialists/legacy/s05_probabilistics.c	194	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	203	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	208	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	210	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	218	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	222	MESH_CORE_WORK	3
-src/specialists/legacy/s05_probabilistics.c	225	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	233	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	235	MESH_CORE_WORK	3
-src/specialists/legacy/s05_probabilistics.c	246	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	248	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	251	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	256	MESH_CORE_WORK	1
-src/specialists/legacy/s05_probabilistics.c	287	MESH_CORE_WORK	1
-src/specialists/legacy/s06_dynamics.c	33	MESH_CORE_WORK	1
-src/specialists/legacy/s06_dynamics.c	39	MESH_CORE_WORK	2
-src/specialists/legacy/s06_dynamics.c	73	MESH_CORE_WORK	1
-src/specialists/legacy/s06_dynamics.c	95	MESH_CORE_WORK	1
-src/specialists/legacy/s06_dynamics.c	102	MESH_CORE_WORK	12
-src/specialists/legacy/s06_dynamics.c	131	MESH_CORE_WORK	1
-src/specialists/legacy/s06_dynamics.c	135	MESH_CORE_WORK	1
-src/specialists/legacy/s06_dynamics.c	152	MESH_CORE_WORK	5
-src/specialists/legacy/s07_calculus.c	34	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	39	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	41	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	46	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	53	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	74	MESH_CORE_WORK	2
-src/specialists/legacy/s07_calculus.c	79	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	83	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	85	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	111	MESH_CORE_WORK	2
-src/specialists/legacy/s07_calculus.c	115	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	138	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	145	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	151	MESH_CORE_WORK	1
-src/specialists/legacy/s07_calculus.c	199	MESH_CORE_WORK	1
-src/specialists/linear/s18_tensor_train.c	530	tensor_step	2
-src/specialists/linear/s18_tensor_train.c	535	tensor_step	1
-src/specialists/linear/s18_tensor_train.c	555	tensor_step	2
-src/specialists/linear/s18_tensor_train.c	570	tensor_step	1
-src/specialists/linear/s18_tensor_train.c	581	tensor_step	2
-src/specialists/linear/s18_tensor_train.c	588	tensor_step	1
-src/specialists/linear/s18_tensor_train.c	592	tensor_step	3
-src/specialists/linear/s18_tensor_train.c	600	tensor_step	1
-src/specialists/linear/s18_tensor_train.c	604	tensor_step	1
-src/specialists/linear/s18_tensor_train.c	608	tensor_step	11
-src/specialists/linear/s18_tensor_train.c	615	tensor_step	2
-src/specialists/linear/s18_tensor_train.c	634	tensor_step	1
-src/specialists/linear/s18_tensor_train.c	654	tensor_step	6
-src/specialists/linear/s18_tensor_train.c	716	tensor_condition_step	3
-src/specialists/linear/s18_tensor_train.c	751	tensor_condition_step	2
-src/specialists/linear/s18_tensor_train.c	960	tensor_condition_step	1
-src/specialists/linear/s18_tensor_train.c	965	tensor_condition_step	2
-src/specialists/linear/s18_tensor_train.c	971	tensor_condition_step	1
-src/specialists/linear/s18_tensor_train.c	976	tensor_condition_step	1
-src/specialists/linear/s18_tensor_train.c	982	tensor_condition_step	2
-src/specialists/linear/s18_tensor_train.c	1009	tensor_condition_step	2
-src/specialists/linear/s18_tensor_train.c	1199	mesh_api_charge	4
-src/specialists/linear/s18_tensor_train.c	1209	mesh_api_charge	6
-src/specialists/linear/s18_tensor_train.c	1221	mesh_api_charge	12
-src/specialists/linear/s18_tensor_train.c	1248	mesh_api_charge	1
-src/specialists/linear/s18_tensor_train.c	1300	tensor_step	4
-src/specialists/linear/s18_tensor_train.c	1328	mesh_api_charge	1
-src/specialists/linear/s18_tensor_train.c	1397	mesh_api_charge	1
-src/specialists/linear/s19_matrix_product.c	493	tensor_step	3
-src/specialists/linear/s19_matrix_product.c	564	tensor_step	2
-src/specialists/linear/s19_matrix_product.c	569	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	574	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	579	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	605	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	609	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	613	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	621	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	630	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	635	tensor_step	9
-src/specialists/linear/s19_matrix_product.c	642	tensor_step	3
-src/specialists/linear/s19_matrix_product.c	665	tensor_step	4
-src/specialists/linear/s19_matrix_product.c	779	tensor_step	2
-src/specialists/linear/s19_matrix_product.c	784	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	789	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	794	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	814	tensor_step	3
-src/specialists/linear/s19_matrix_product.c	837	tensor_step	2
-src/specialists/linear/s19_matrix_product.c	845	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	849	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	853	tensor_step	5
-src/specialists/linear/s19_matrix_product.c	861	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	865	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	869	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	873	tensor_step	1
-src/specialists/linear/s19_matrix_product.c	877	tensor_step	13
-src/specialists/linear/s19_matrix_product.c	887	tensor_step	5
-src/specialists/linear/s19_matrix_product.c	896	tensor_step	4
-src/specialists/linear/s19_matrix_product.c	918	tensor_step	2
-src/specialists/linear/s19_matrix_product.c	939	tensor_step	10
-src/specialists/linear/s22_banded.c	351	mesh_api_charge	3
-src/specialists/linear/s83_projection.c	105	dense_visit	1
-src/specialists/linear/s83_projection.c	110	dense_visit	1
-src/specialists/linear/s83_projection.c	196	dense_visit	1
-src/specialists/linear/s83_projection.c	202	dense_visit	1
-src/specialists/linear/structured_numeric_module.c	51	mesh_api_charge	2
-src/specialists/linear/structured_numeric_module.c	82	mesh_api_charge	1
-src/specialists/linear/structured_numeric_module.c	86	mesh_api_charge	1
-src/specialists/linear/structured_numeric_module.c	96	mesh_api_charge	1
-src/specialists/linear/structured_numeric_module.c	98	mesh_api_charge	1
-src/specialists/linear/tensor_module.c	176	mesh_api_charge	2
-src/specialists/linear/tensor_module.c	184	mesh_api_charge	1024
-src/specialists/linear/tensor_module.c	562	tensor_step	2
-src/specialists/linear/tensor_module.c	584	tensor_step	1
-src/specialists/linear/tensor_module.c	604	tensor_step	1
-src/specialists/linear/tensor_module.c	609	tensor_step	2
-src/specialists/linear/tensor_module.c	615	tensor_step	1
-src/specialists/linear/tensor_module.c	622	tensor_step	1
-src/specialists/linear/tensor_module.c	629	tensor_step	1
-src/specialists/linear/tensor_module.c	639	tensor_step	1
-src/specialists/linear/tensor_module.c	652	tensor_step	1
-src/specialists/linear/tensor_module.c	662	tensor_step	2
-src/specialists/linear/tensor_module.c	671	tensor_step	1
-src/specialists/linear/tensor_module.c	677	tensor_step	1
-src/specialists/linear/tensor_module.c	682	tensor_step	1
-src/specialists/linear/tensor_module.c	689	tensor_step	1
-src/specialists/linear/tensor_module.c	696	tensor_step	1
-src/specialists/linear/tensor_module.c	701	tensor_step	6
-src/specialists/linear/tensor_module.c	730	tensor_step	3
-src/specialists/simulation/s27_response.c	106	rank_work	1
-src/specialists/simulation/s27_response.c	109	rank_work	3
-src/specialists/simulation/s27_response.c	116	rank_work	3
-src/specialists/simulation/s27_response.c	135	rank_work	1
-src/specialists/simulation/s27_response.c	145	rank_work	1
-src/specialists/simulation/s27_response.c	153	rank_work	1
-src/specialists/simulation/s27_response.c	199	rank_work	1
-src/specialists/simulation/s27_response.c	201	rank_work	1
-src/specialists/simulation/s27_response.c	242	rank_work	1
-src/specialists/simulation/s27_response.c	263	rank_work	1
-src/specialists/simulation/s27_response.c	271	rank_work	1
-src/specialists/simulation/s27_response.c	281	rank_work	1
-src/specialists/simulation/s27_response.c	290	rank_work	1
-src/specialists/simulation/s27_response.c	295	rank_work	1
-src/specialists/simulation/s27_response.c	299	rank_work	2
-src/specialists/simulation/s27_response.c	303	mesh_api_charge	1
-src/specialists/simulation/s27_response.c	307	rank_work	1
-src/specialists/simulation/s27_response.c	324	rank_work	1
-src/specialists/simulation/s27_response.c	329	rank_work	1
-src/specialists/simulation/s27_response.c	334	rank_work	1
-src/specialists/simulation/s27_response.c	380	rank_work	1
-src/specialists/simulation/s27_response.c	384	rank_work	1
-src/specialists/simulation/s27_response.c	391	rank_work	1
-src/specialists/simulation/s27_response.c	400	rank_work	1
-src/specialists/simulation/s27_response.c	402	rank_work	1
-src/specialists/simulation/s27_response.c	448	rank_work	1
-src/specialists/simulation/s27_response.c	468	rank_work	1
-src/specialists/simulation/s27_response.c	480	rank_work	1
-src/specialists/simulation/s27_response.c	522	rank_work	2
-src/specialists/simulation/s27_response.c	526	rank_work	1
-src/specialists/simulation/s27_response.c	586	rank_work	1
-src/specialists/simulation/s27_response.c	626	rank_work	1
-src/specialists/simulation/s27_response.c	634	rank_work	1
-src/specialists/simulation/s27_response.c	656	rank_work	1
-src/specialists/simulation/s27_response.c	660	rank_work	2
-src/specialists/simulation/s27_response.c	668	rank_work	1
-src/specialists/simulation/s27_response.c	672	rank_work	1
-src/specialists/simulation/s27_response.c	690	rank_work	2
-src/specialists/simulation/s27_response.c	725	rank_work	1
-src/specialists/simulation/s27_response.c	751	rank_work	2
-src/specialists/simulation/s27_response.c	788	rank_work	1
-src/specialists/simulation/s27_response.c	837	rank_work	2
-src/specialists/simulation/s27_response.c	844	rank_work	1
-src/specialists/simulation/s27_response.c	1069	rank_work	1
-src/specialists/simulation/s29_interaction.c	139	mesh_api_charge	1
-src/specialists/simulation/s29_interaction.c	155	mesh_api_charge	1
-src/specialists/simulation/s29_interaction.c	182	mesh_api_charge	1
-src/specialists/simulation/s29_interaction.c	186	mesh_api_charge	2
-src/specialists/simulation/s29_interaction.c	310	mesh_api_charge	2
-src/specialists/simulation/s29_interaction.c	329	mesh_api_charge	1
-src/specialists/simulation/s29_interaction.c	418	mesh_api_charge	1
-src/specialists/simulation/s29_interaction.c	529	mesh_api_charge	1
-src/specialists/simulation/s29_interaction.c	546	mesh_api_charge	1
-src/specialists/simulation/s29_interaction.c	550	mesh_api_charge	1
+include/internal/specialists/algebra/dense_poly.h	65	poly_visit	3	[0, ["POLY_TRY(poly_visit(ctx, 3)); /* visit, increment and shift */"]]
+include/internal/specialists/algebra/dense_poly.h	81	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "const MeshAttr *attr = req->attrs + i;"]]
+include/internal/specialists/algebra/dense_poly.h	84	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1)); /* compare against a fixed key */"]]
+include/internal/specialists/algebra/dense_poly.h	194	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "*out = 0;"]]
+include/internal/specialists/algebra/dense_poly.h	199	poly_visit	3	[0, ["POLY_TRY(poly_visit(ctx, 3));"]]
+include/internal/specialists/algebra/dense_poly.h	202	poly_visit	3	[0, ["POLY_TRY(poly_visit(ctx, 3)); /* visit, top shift and comparison */"]]
+include/internal/specialists/algebra/dense_poly.h	205	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "width += shift;"]]
+include/internal/specialists/algebra/dense_poly.h	209	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "shift >>= 1;"]]
+include/internal/specialists/algebra/dense_poly.h	226	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "*out = numerator > denominator ? numerator : denominator;"]]
+include/internal/specialists/algebra/dense_poly.h	237	poly_visit	2	[0, ["POLY_TRY(poly_visit(p->ctx, 2)); /* visit and ID comparison */"]]
+include/internal/specialists/algebra/dense_poly.h	242	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "if (bits > p->bits) {"]]
+include/internal/specialists/algebra/dense_poly.h	271	poly_visit	1	[0, ["POLY_TRY(poly_visit(v->context, 1));"]]
+include/internal/specialists/algebra/dense_poly.h	274	poly_visit	4	[0, ["POLY_TRY(poly_visit(v->context, 4)); /* width comparison, heap sum and scale, retained sum */"]]
+include/internal/specialists/algebra/dense_poly.h	300	poly_visit	1	[0, ["status = poly_visit(p->ctx, 1);"]]
+include/internal/specialists/algebra/dense_poly.h	324	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "for (size_t j = 0; j < ny && j < limit - i; ++j) {"]]
+include/internal/specialists/algebra/dense_poly.h	326	poly_visit	2	[0, ["POLY_TRY(poly_visit(p->ctx, 2)); /* visit and destination index sum */"]]
+include/internal/specialists/algebra/jet.h	12	poly_visit	3	[0, ["POLY_TRY(poly_visit(ctx, 3));", "const size_t n = moment_add(d, order), m = d < order ? d : order;"]]
+include/internal/specialists/algebra/jet.h	20	poly_visit	3	[0, ["POLY_TRY(poly_visit(ctx, 3));", "const size_t factor = n - m + j;"]]
+include/internal/specialists/algebra/jet.h	24	poly_visit	2	[0, ["POLY_TRY(poly_visit(ctx, 2)); /* visit and one-word remainder */"]]
+include/internal/specialists/algebra/jet.h	29	poly_visit	5	[0, ["POLY_TRY(poly_visit(ctx, 5)); /* three divisions, checked product and limit test */"]]
+include/internal/specialists/algebra/jet.h	46	poly_visit	3	[0, ["POLY_TRY(poly_visit(ctx, 3));", "suffix += alpha[--i];"]]
+include/internal/specialists/algebra/jet.h	50	poly_visit	2	[0, ["POLY_TRY(poly_visit(ctx, 2));", "POLY_TRY(jet_count(ctx, d - i, suffix - 1, &before));"]]
+include/internal/specialists/algebra/jet.h	52	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));"]]
+include/internal/specialists/algebra/jet.h	68	poly_visit	2	[0, ["POLY_TRY(poly_visit(ctx, 2));", "if (alpha[i - 1])"]]
+include/internal/specialists/algebra/jet.h	73	poly_visit	2	[0, ["POLY_TRY(poly_visit(ctx, 2));", "const uint64_t tail = alpha[d - 1];"]]
+include/internal/specialists/algebra/jet.h	91	poly_visit	1	[1, ["for (size_t i = 0; i < n && s == MESH_OK; ++i) {", "s = poly_visit(meter, 1);"]]
+include/internal/specialists/algebra/jet.h	97	poly_visit	2	[0, ["s = poly_visit(meter, 2);", "if (s != MESH_OK)"]]
+include/internal/specialists/algebra/jet.h	105	poly_visit	2	[0, ["s = poly_visit(meter, 2);", "if (s != MESH_OK || beta[k] > alpha[k])"]]
+include/internal/specialists/algebra/jet.h	108	poly_visit	1	[1, ["break;", "s = poly_visit(meter, 1);"]]
+include/internal/specialists/algebra/jet.h	117	poly_visit	2	[0, ["s = poly_visit(meter, 2); /* accumulation's zero tests */"]]
+include/internal/specialists/algebra/jet.h	123	poly_visit	1	[0, ["s = poly_visit(meter, 1);", "if (s != MESH_OK) {"]]
+include/internal/specialists/linear/dense_q.h	20	dense_visit	2	[0, ["s = dense_visit(v->context, 2);"]]
+include/internal/specialists/linear/dense_q.h	32	dense_visit	3	[0, ["MeshApiStatus s = dense_visit(ctx, 3);"]]
+src/api/call.c	59	mesh_api_charge	1	[0, ["MeshApiStatus status = v2 ? mesh_api_charge(c, 1) : MESH_OK;", "if (status == MESH_OK)", "status = call_impl(c, NULL, r, in, n, pol, out);"]]
+src/api/call.c	74	mesh_api_charge	1	[0, ["MeshApiStatus status = v2 ? mesh_api_charge(c, 1) : MESH_OK;", "if (status == MESH_OK)", "status = mesh_call_specialist_impl(c, pin, r, in, n, pol, out);"]]
+src/api/context.c	414	mesh_api_charge	1	[0, ["const MeshApiStatus charge = mesh_api_charge(ctx, 1);"]]
+src/api/native.c	86	mesh_api_charge	2	[0, ["status = mesh_api_charge(ctx, 2);"]]
+src/api/value.c	382	mesh_api_charge	2	[1, ["for (size_t i = 0; i < value->data.count.count; ++i) {", "if (v2 && (status = mesh_api_charge(ctx, 2)) != MESH_OK)"]]
+src/api/value.c	387	mesh_api_charge	2	[1, ["continue;", "if (v2 && (status = mesh_api_charge(ctx, 2)) != MESH_OK)"]]
+src/api/value.c	398	mesh_api_charge	3	[0, ["if (v2 && (status = mesh_api_charge(ctx, 3)) != MESH_OK)", "return status;", "const uint64_t scaled = magnitude << term.exponent;"]]
+src/api/value.c	404	mesh_api_charge	1	[0, ["if (v2 && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/api/value.c	408	mesh_api_charge	3	[1, ["}", "if (v2 && (status = mesh_api_charge(ctx, 3)) != MESH_OK)"]]
+src/api/value.c	419	mesh_api_charge	3	[0, ["if (v2 && (status = mesh_api_charge(ctx, 3)) != MESH_OK)", "return status;", "*out = -(int64_t)(magnitude - 1) - 1;"]]
+src/api/value.c	453	mesh_api_charge	1	[0, ["MeshApiStatus status = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;", "if (status != MESH_OK)", "return mesh_api_fail(ctx, status, UINT32_MAX, NULL, NULL, NULL);", "if (value->meta.kind != MESH_KIND_INTERVAL) {"]]
+src/api/value.c	483	mesh_api_charge	1	[0, ["MeshApiStatus status = mesh_api_charge(ctx, 1);"]]
+src/api/value.c	485	mesh_api_charge	1	[0, ["status = mesh_api_charge(ctx, 1);"]]
+src/api/value.c	545	mesh_api_charge	1	[2, ["{", "if (mesh_api_v2(out->context)) {", "out->status = mesh_api_charge(out->context, 1);"]]
+src/api/value.c	563	mesh_api_charge	1	[2, ["for (size_t i = 0; ok && i < value->data.count.count; ++i) {", "if (mesh_api_v2(out->context)) {", "out->status = mesh_api_charge(out->context, 1);"]]
+src/api/value.c	577	mesh_api_charge	2	[0, ["out->status = mesh_api_charge(out->context, 2);"]]
+src/api/value.c	631	mesh_api_charge	1	[0, ["MeshApiStatus status = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;", "if (status != MESH_OK)", "return mesh_api_fail(ctx, status, UINT32_MAX, NULL, NULL, NULL);", "status = MESH_UNSUPPORTED;"]]
+src/api/value.c	669	mesh_api_charge	32	[0, ["status = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, 32);"]]
+src/core/core.c	348	mesh_core_facade_charge	1	[1, ["const void *parameters = ctx != NULL ? (const void *)&callback_context : encoder->parameters;", "MeshStatus status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)"]]
+src/core/core.c	351	mesh_core_facade_charge	1	[0, ["status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)", ": mesh_execution_charge(execution, encoder->planning_work);"]]
+src/core/core.c	369	mesh_core_facade_charge	1	[0, ["status = mesh_core_facade_charge(ctx, 1);", "if (status == MESH_STATUS_OK) {", "MeshContext *previous = callback_context;"]]
+src/core/core.c	396	mesh_core_facade_charge	1	[1, ["}", "MeshStatus status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)"]]
+src/core/core.c	405	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(ctx, 1);", "if (!valid_code(execution, inputs[i]) || operation->input_formats[i] == NULL) {"]]
+src/core/core.c	409	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(ctx, 1);", "if (inputs[i]->format != operation->input_formats[i]) {"]]
+src/core/core.c	415	mesh_core_facade_charge	1	[0, ["status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)", ": mesh_execution_charge(execution, operation->planning_work);"]]
+src/core/core.c	434	mesh_core_facade_charge	1	[1, ["}", "status = mesh_core_facade_charge(ctx, 1);", "if (status == MESH_STATUS_OK) {", "previous = callback_context;"]]
+src/core/core.c	618	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(ctx, 2); /* entry and format comparison */"]]
+src/core/core.c	629	mesh_core_facade_charge	1	[0, ["status = ctx != NULL ? mesh_core_facade_charge(ctx, 1)", ": mesh_execution_charge(execution, decoder->planning_work);"]]
+src/core/core.c	669	mesh_core_facade_charge	1	[1, ["if (status == MESH_STATUS_OK) {", "status = mesh_core_facade_charge(ctx, 1);"]]
+src/core/interval.c	136	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (fegetround() != FE_TONEAREST) {"]]
+src/core/interval.c	141	MESH_CORE_WORK	3	[0, ["MESH_CORE_WORK(meter, 3);"]]
+src/core/interval.c	152	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (x.lower != v) {"]]
+src/core/interval.c	157	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "*result = x.upper == v;"]]
+src/core/interval.c	168	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (!isfinite(x.lower)) {"]]
+src/core/interval.c	173	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "*result = isfinite(x.upper);"]]
+src/core/interval.c	196	MESH_CORE_WORK	4	[0, ["MESH_CORE_WORK(meter, 4); /* Two additions and outward endpoint adjustments. */"]]
+src/core/interval.c	232	MESH_CORE_WORK	5	[0, ["MESH_CORE_WORK(meter, 5);"]]
+src/core/interval.c	236	MESH_CORE_WORK	12	[0, ["MESH_CORE_WORK(meter, 12); /* Four products, six extrema, two outward adjustments. */"]]
+src/core/interval.c	273	MESH_CORE_WORK	6	[0, ["MESH_CORE_WORK(meter, 6); /* Two signs, two divisions and two outward adjustments. */"]]
+src/core/interval.c	287	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "const double rounded = (double)count;"]]
+src/core/interval.c	292	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "*result = (MeshFpInterval){ nextafter(rounded, -INFINITY), nextafter(rounded, INFINITY) };"]]
+src/core/numeric.c	310	mesh_api_charge	1	[0, ["MeshApiStatus status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;", "if (status != MESH_OK)", "return status;", "if (!a->sign || !b->sign)"]]
+src/core/numeric.c	314	mesh_api_charge	1	[0, ["return v2 ? MESH_OK : mesh_api_charge(ctx, 1);", "if (is_one(a))"]]
+src/core/numeric.c	361	mesh_api_charge	1	[0, ["MeshApiStatus status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;", "if (status != MESH_OK)", "return status;", "if (!a->sign)"]]
+src/core/numeric.c	365	mesh_api_charge	1	[0, ["return v2 ? MESH_OK : mesh_api_charge(ctx, 1);", "const size_t bits = integer_bits(a);"]]
+src/core/numeric.c	419	mesh_api_charge	1	[0, ["MeshApiStatus status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;", "if (status != MESH_OK)", "return status;", "if (!den->size)"]]
+src/core/numeric.c	489	v2_charge	1	[2, ["static MeshApiStatus reduce_fraction(MeshContext *ctx, MeshNum *n)", "{", "MeshApiStatus status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	501	mesh_api_charge	130	[0, ["status = v2 ? MESH_OK : mesh_api_charge(ctx, 130);"]]
+src/core/numeric.c	510	mesh_api_charge	2	[0, ["status = mesh_api_charge(ctx, 2); /* Euclidean visit and word remainder. */"]]
+src/core/numeric.c	538	v2_charge	1	[0, ["status = v2_charge(ctx, 1);", "if (status == MESH_OK)"]]
+src/core/numeric.c	673	mesh_api_charge	1	[0, ["status = mesh_api_charge(ctx, 1);", "if (status != MESH_OK)"]]
+src/core/numeric.c	682	v2_charge	1	[3, ["MeshApiStatus mesh_num_import(MeshContext *ctx, MeshDomain domain, const MeshNumberInput *input,", "MeshNum *out)", "{", "MeshApiStatus status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	694	mesh_api_charge	4	[0, ["status = mesh_api_charge(ctx, 4);"]]
+src/core/numeric.c	705	mesh_api_charge	1	[1, ["value.positive_infinity = true;", "return finish(ctx, domain, mesh_api_charge(ctx, 1), &value, out);"]]
+src/core/numeric.c	739	mesh_api_charge	1	[1, ["MeshNum value = {.numerator = n};", "return finish(ctx, domain, mesh_api_charge(ctx, 1), &value, out);"]]
+src/core/numeric.c	757	v2_charge	1	[2, ["MeshApiStatus mesh_num_copy(MeshContext *ctx, const MeshNum *value, MeshNum *out)", "{", "MeshApiStatus status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	826	mesh_api_charge	32	[0, ["status = mesh_api_charge(ctx, 32);"]]
+src/core/numeric.c	843	v2_charge	1	[1, ["} else {", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	847	v2_charge	4	[0, ["status = v2_charge(ctx, 4);"]]
+src/core/numeric.c	853	v2_charge	1	[2, ["y = (MeshFpInterval){-y.upper, -y.lower};", "}", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	878	v2_charge	1	[0, ["status = v2_charge(ctx, 1);", "if (status != MESH_OK)", "return status;", "if (a->interval.upper < b->interval.lower) {"]]
+src/core/numeric.c	885	v2_charge	1	[2, ["return MESH_OK;", "}", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	893	v2_charge	1	[1, ["/* Overlapping intervals compare equal only for identical points. */", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	898	v2_charge	1	[2, ["if (a->interval.lower != a->interval.upper)", "return MESH_GUARANTEE;", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	903	v2_charge	1	[2, ["if (a->interval.lower != b->interval.upper)", "return MESH_GUARANTEE;", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	910	v2_charge	1	[1, ["} else if (a->positive_infinity || b->positive_infinity) {", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	939	v2_charge	1	[1, ["MeshNum r = {0};", "MeshApiStatus status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	958	mesh_api_charge	1	[0, ["status = mesh_api_charge(ctx, 1);", "} else if (domain == MESH_DOMAIN_Q || domain == MESH_DOMAIN_MINPLUS) {"]]
+src/core/numeric.c	1007	v2_charge	1	[0, ["MeshApiStatus status = v2_charge(ctx, 1);", "if (status != MESH_OK)", "return status;", "if (domain != MESH_DOMAIN_Q && domain != MESH_DOMAIN_INTERVAL)"]]
+src/core/numeric.c	1013	v2_charge	1	[2, ["return MESH_UNSUPPORTED;", "if (domain == MESH_DOMAIN_INTERVAL) {", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	1017	v2_charge	1	[1, ["if (b->interval.lower == 0) {", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	1060	v2_charge	1	[1, ["while (status == MESH_OK && power) {", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	1119	v2_charge	1	[1, ["/* Scan one four-byte chunk at a time up to the first nonzero word. */", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	1221	v2_charge	3	[0, ["status = v2_charge(ctx, 3);"]]
+src/core/numeric.c	1228	v2_charge	1	[2, ["}", "}", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	1233	v2_charge	1	[1, ["return MESH_RANGE;", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	1243	v2_charge	1	[2, ["upper = DBL_MAX;", "}", "status = v2_charge(ctx, 1);"]]
+src/core/numeric.c	1247	v2_charge	2	[0, ["status = v2_charge(ctx, 2);"]]
+src/core/numeric.c	1275	v2_charge	1	[0, ["status = v2_charge(ctx, 1);", "if (status != MESH_OK)", "return status;", "if (value->interval.lower != value->interval.upper)"]]
+src/planner/compile.c	18	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i < plan->count; ++i) {", "const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/compile.c	25	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i < plan->noutputs; ++i) {", "const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/compile.c	33	mesh_plan_v2_charge	1	[0, ["MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/compile.c	74	mesh_plan_v2_charge	1	[2, ["* for its tolerance checks before reserving a complete direct route. */", "for (size_t i = 0; i < plan->count; ++i) {", "MeshApiStatus visit = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/compile.c	82	mesh_plan_v2_charge	1	[2, ["}", "for (size_t i = 0; i < plan->count; ++i) {", "MeshApiStatus visit = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/compile.c	115	mesh_plan_v2_charge	1	[1, ["for (size_t j = 0; j <= i; ++j) {", "visit = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/compile.c	123	mesh_plan_v2_charge	1	[1, ["for (size_t k = j + 1; k < plan->count; ++k) {", "visit = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/compile.c	155	mesh_api_charge	1	[0, ["s = mesh_api_charge(c, 1);"]]
+src/planner/compile.c	175	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i < n; i++) {", "s = mesh_plan_v2_charge(c, 1);"]]
+src/planner/compile.c	235	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i < p->count; ++i) {", "s = mesh_plan_v2_charge(c, 1);"]]
+src/planner/compile.c	262	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i < p->noutputs; i++) {", "s = mesh_plan_v2_charge(c, 1);"]]
+src/planner/execute.c	36	mesh_api_charge	1	[1, ["for (size_t j = 0; j < node->ninputs; ++j) {", "status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/planner/execute.c	56	mesh_api_charge	1	[1, ["mesh_api_work_phase(ctx, id, \"conversion_probe\");", "status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/planner/execute.c	74	mesh_api_charge	1	[1, ["mesh_api_work_phase(ctx, id, \"conversion\");", "status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/planner/execute.c	105	mesh_api_charge	1	[1, ["mesh_api_work_phase(ctx, id, \"probe\");", "status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/planner/execute.c	125	mesh_api_charge	1	[1, ["mesh_api_work_phase(ctx, id, \"kernel\");", "status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/planner/execute.c	155	mesh_api_charge	1	[1, ["for (size_t i = 0; i < n; ++i) {", "status = v2 ? mesh_api_charge(c, 1) : MESH_OK;"]]
+src/planner/execute.c	216	mesh_api_charge	1	[1, ["for (size_t i = 0; i < p->count; ++i) {", "status = v2 ? mesh_api_charge(c, 1) : MESH_OK;"]]
+src/planner/execute.c	230	mesh_api_charge	1	[1, ["mesh_api_work_phase(c, (MeshNodeId)i, \"node\");", "status = v2 ? mesh_api_charge(c, 1) : MESH_OK;"]]
+src/planner/execute.c	270	mesh_api_charge	1	[1, ["mesh_api_work_phase(c, id, \"output_validation\");", "status = v2 ? mesh_api_charge(c, 1) : MESH_OK;"]]
+src/planner/frontier.c	40	mesh_plan_v2_charge	1	[2, ["size_t *last = frontier->last, *released = frontier->released;", "for (size_t i = 0; i < plan->count; ++i) {", "const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/frontier.c	47	mesh_plan_v2_charge	1	[2, ["}", "for (size_t i = 0; i < plan->count; ++i) {", "const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/frontier.c	68	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i <= frontier->index; ++i) {", "const MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/frontier.c	146	mesh_plan_v2_charge	1	[0, ["*status = mesh_plan_v2_charge(frontier->plan->ctx, 1);"]]
+src/planner/frontier.c	162	mesh_api_charge	1	[0, ["*status = mesh_api_charge(frontier->plan->ctx, 1);"]]
+src/planner/frontier.c	280	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i < plan->count; ++i) {", "status = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/frontier.c	288	mesh_plan_v2_charge	1	[1, ["for (size_t j = 0; j < count; ++j) {", "status = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/frontier.c	441	mesh_plan_v2_charge	1	[1, ["const Node *selected = &best->nodes[i];", "status = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/fusion.c	12	mesh_plan_v2_charge	1	[1, ["for (size_t i = 0; i < plan->noutputs; ++i) {", "*status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/fusion.c	20	mesh_plan_v2_charge	1	[1, ["for (size_t i = producer + 1; i < plan->count; ++i) {", "*status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/fusion.c	27	mesh_plan_v2_charge	1	[1, ["for (size_t j = 0; j < node->ninputs; ++j) {", "*status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/fusion.c	221	mesh_plan_v2_charge	1	[0, ["MeshApiStatus status = mesh_plan_v2_charge(plan->ctx, 1);"]]
+src/planner/graph.c	92	mesh_plan_v2_charge	1	[0, ["alloc_status = mesh_plan_v2_charge(g->ctx, 1);"]]
+src/planner/graph.c	139	mesh_api_charge	1	[0, ["return mesh_api_charge(ctx, 1);"]]
+src/planner/request.c	16	mesh_api_charge	1	[0, ["const MeshApiStatus status = mesh_api_charge(c, 1);"]]
+src/planner/request.c	110	mesh_api_charge	2	[0, ["const MeshApiStatus status = mesh_api_charge(ctx, 2);"]]
+src/planner/request.c	183	mesh_api_charge	1	[0, ["status = mesh_api_charge(ctx, 1);"]]
+src/planner/request.c	216	mesh_plan_v2_charge	1	[0, ["status = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/signatures.c	80	mesh_plan_v2_charge	2	[0, ["status = mesh_plan_v2_charge(ctx, 2);"]]
+src/planner/signatures.c	188	mesh_plan_v2_charge	1	[0, ["const MeshApiStatus status = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/validation.c	87	mesh_plan_v2_charge	1	[0, ["MeshApiStatus status = mesh_plan_v2_charge(ctx, 1);"]]
+src/planner/validation.c	104	mesh_plan_v2_charge	1	[0, ["status = mesh_plan_v2_charge(ctx, 1);"]]
+src/registry/catalogue.c	282	mesh_api_charge	128	[0, ["MeshApiStatus status = mesh_api_charge(ctx, 128);"]]
+src/registry/catalogue.c	357	mesh_api_charge	1	[0, ["MeshApiStatus status = mesh_api_charge(ctx, 1);"]]
+src/registry/extension.c	87	mesh_api_charge	1	[0, ["if (mesh_api_v2(ctx) && i % 4 == 0 && (*status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/registry/extension.c	112	mesh_api_charge	2	[0, ["if (mesh_api_v2(ctx) && (*status = mesh_api_charge(ctx, 2)) != MESH_OK)"]]
+src/registry/extension.c	174	mesh_api_charge	1	[0, ["MeshApiStatus status = mesh_api_charge(ctx, 1);", "if (status == MESH_OK)", "status = register_format(ctx, registration, contract);"]]
+src/registry/extension.c	193	mesh_api_charge	1	[0, ["if (contract && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/registry/extension.c	196	mesh_api_charge	1	[0, ["if (contract && builtin.info.format_id && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/registry/extension.c	260	mesh_api_charge	1	[0, ["MeshApiStatus status = mesh_api_charge(ctx, 1);", "if (status == MESH_OK)", "status = register_operation(ctx, registration, contract);"]]
+src/registry/modules.c	281	mesh_api_charge	1	[1, ["/* Charge the visit before reading even a short key's terminator. */", "MeshApiStatus status = mesh_api_charge(ctx, 1);"]]
+src/registry/modules.c	288	mesh_api_charge	3	[0, ["MeshApiStatus status = mesh_api_charge(ctx, 3);"]]
+src/registry/modules.c	320	mesh_api_charge	1	[1, ["if (mesh_api_v2(ctx)) {", "MeshApiStatus status = mesh_api_charge(ctx, 1);"]]
+src/specialists/algebra/s15_separated_functions.c	666	mesh_api_charge	1	[0, ["s = mesh_api_charge(ctx, 1);", "if (s == MESH_OK)"]]
+src/specialists/algebra/s15_separated_functions.c	904	mesh_api_charge	1	[2, ["for (size_t r = 0; r < rank; r++) {", "if (metered) {", "s = mesh_api_charge(ctx, 1);"]]
+src/specialists/algebra/s15_separated_functions.c	910	mesh_api_charge	1	[2, ["for (size_t z = 0; z < (w ? w->meta.layout[MESH_PRODUCT_TERMS] : 1); z++) {", "if (metered) {", "s = mesh_api_charge(ctx, 1);"]]
+src/specialists/algebra/s15_separated_functions.c	930	mesh_api_charge	4	[2, ["for (size_t k = 0; k < n; k++) {", "if (metered) {", "s = mesh_api_charge(ctx, 4);"]]
+src/specialists/algebra/s15_separated_functions.c	939	mesh_api_charge	4	[2, ["for (size_t j = 0; j < (size_t)mesh_separated_arities(v)[k]; j++) {", "if (metered) {", "s = mesh_api_charge(ctx, 4);"]]
+src/specialists/algebra/s15_separated_functions.c	1084	mesh_api_charge	1	[2, ["for (size_t i = 0; i < count; i++) {", "if (metered) {", "s = mesh_api_charge(ctx, 1);"]]
+src/specialists/algebra/s23_boolean_polynomial.c	120	mesh_api_charge	5	[0, ["if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 5)) != MESH_OK)"]]
+src/specialists/algebra/s34_tropical.c	83	mesh_api_charge	2	[0, ["if (v2 && (s = mesh_api_charge(ctx, 2)) != MESH_OK)"]]
+src/specialists/algebra/s34_tropical.c	92	mesh_api_charge	1	[1, ["for (size_t r = 0; r < rank; r++) {", "if (v2 && (s = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/specialists/algebra/s34_tropical.c	105	mesh_api_charge	1	[1, ["for (size_t k = 0; k < n; k++) {", "if (v2 && (s = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/specialists/algebra/s34_tropical.c	110	mesh_api_charge	1	[1, ["for (size_t j = 1; j < (size_t)mesh_separated_arities(v)[k]; j++) {", "if (v2 && (s = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/specialists/algebra/s76_multipoint.c	41	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));"]]
+src/specialists/algebra/s76_multipoint.c	87	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "if (n == 1) {"]]
+src/specialists/algebra/s76_multipoint.c	106	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "if (m > n) {"]]
+src/specialists/algebra/s76_multipoint.c	110	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "POLY_TRY(mesh_num_copy(p->ctx, f + i, scratch + i));"]]
+src/specialists/algebra/s76_multipoint.c	114	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "for (size_t j = 0; j < n; ++j) {"]]
+src/specialists/algebra/s76_multipoint.c	116	poly_visit	3	[0, ["POLY_TRY(poly_visit(p->ctx, 3)); /* visit and destination index */"]]
+src/specialists/algebra/s76_multipoint.c	139	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "POLY_TRY(poly_reset(p, out, n));"]]
+src/specialists/algebra/s76_multipoint.c	158	poly_visit	2	[0, ["POLY_TRY(poly_visit(p->ctx, 2));"]]
+src/specialists/algebra/s76_multipoint.c	165	poly_visit	2	[0, ["POLY_TRY(poly_visit(p->ctx, 2)); /* visit and duplicate-point test */"]]
+src/specialists/algebra/s77_series.c	25	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "POLY_TRY(poly_bits(ctx, req, &bits));"]]
+src/specialists/algebra/s77_series.c	28	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "if (in[i]->info.domain != MESH_DOMAIN_Q)"]]
+src/specialists/algebra/s77_series.c	58	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "if (mesh_num_is_zero(MESH_DOMAIN_Q, f))"]]
+src/specialists/algebra/s77_series.c	64	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "const size_t len = n - d < d ? n - d : d;"]]
+src/specialists/algebra/s77_series.c	67	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "for (size_t j = 0; j < d; ++j) {"]]
+src/specialists/algebra/s77_series.c	69	poly_visit	3	[0, ["POLY_TRY(poly_visit(p->ctx, 3));"]]
+src/specialists/algebra/s77_series.c	74	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "for (size_t j = 0; j <= i; ++j) {"]]
+src/specialists/algebra/s77_series.c	76	poly_visit	2	[0, ["POLY_TRY(poly_visit(p->ctx, 2));", "POLY_TRY(poly_accumulate(p, g + d + i, high + i - j, g + j, true));"]]
+src/specialists/algebra/s77_series.c	91	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "int64_t c;"]]
+src/specialists/algebra/s77_series.c	98	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "if (!mesh_num_is_zero(MESH_DOMAIN_Q, f))"]]
+src/specialists/algebra/s77_series.c	104	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "POLY_TRY(poly_index(p, k));"]]
+src/specialists/algebra/s77_series.c	108	poly_visit	2	[0, ["POLY_TRY(poly_visit(p->ctx, 2));", "POLY_TRY(poly_accumulate(p, g + k, weights + j, factor + k - j, false));"]]
+src/specialists/algebra/s77_series.c	129	poly_visit	1	[0, ["POLY_TRY(poly_visit(p->ctx, 1));", "POLY_TRY(poly_op(p, z + i, mesh_num_add, x + i, y + i));"]]
+src/specialists/algebra/s79_jet.c	41	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "if (op == BUILD) {"]]
+src/specialists/algebra/s79_jet.c	176	poly_visit	2	[0, ["POLY_TRY(poly_visit(ctx, 2));"]]
+src/specialists/algebra/s79_jet.c	189	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "if (g[0].numerator.sign)"]]
+src/specialists/algebra/s79_jet.c	208	poly_visit	2	[1, ["for (size_t k = p + 1; k && s == MESH_OK;) {", "s = poly_visit(ctx, 2);"]]
+src/specialists/algebra/s79_jet.c	227	poly_visit	2	[1, ["for (size_t i = 0; i < n && s == MESH_OK; ++i) {", "s = poly_visit(ctx, 2);"]]
+src/specialists/algebra/s79_jet.c	270	poly_visit	1	[1, ["for (size_t i = 0; i < index && s == MESH_OK; ++i) {", "s = poly_visit(ctx, 1);"]]
+src/specialists/algebra/s79_jet.c	280	poly_visit	1	[0, ["s = poly_visit(ctx, 1);", "for (uint64_t j = 2; s == MESH_OK && j <= alpha[i]; ++j) {"]]
+src/specialists/algebra/s79_jet.c	282	poly_visit	1	[0, ["s = poly_visit(ctx, 1);", "if (s != MESH_OK)"]]
+src/specialists/algebra/s79_jet.c	314	poly_visit	1	[1, ["for (size_t i = 0; i < n && s == MESH_OK; ++i) {", "s = poly_visit(ctx, 1);"]]
+src/specialists/algebra/s79_jet.c	321	poly_visit	1	[0, ["POLY_TRY(poly_visit(ctx, 1));", "if (!a[0].numerator.sign)"]]
+src/specialists/algebra/s87_implicit.c	131	dense_visit	1	[1, ["for (size_t at = 0; s == MESH_OK && at < length; at += stride) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/algebra/s87_implicit.c	144	dense_visit	1	[1, ["MeshNum product = {0}, change = {0};", "s = dense_visit(ctx, 1);"]]
+src/specialists/algebra/s87_implicit.c	149	dense_visit	1	[1, ["for (size_t j = 0; s == MESH_OK && j < vars; ++j) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/algebra/s87_implicit.c	175	dense_visit	2	[0, ["s = dense_visit(ctx, 2);"]]
+src/specialists/algebra/s87_implicit.c	225	dense_visit	1	[1, ["for (size_t i = 0; s == MESH_OK && i < n * n; ++i) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/algebra/s87_implicit.c	230	dense_visit	1	[1, ["for (size_t i = 0; s == MESH_OK && i < n; ++i) {", "s = dense_visit(ctx, 1);", "if (s != MESH_OK)"]]
+src/specialists/algebra/s87_implicit.c	243	dense_visit	1	[0, ["s = dense_visit(ctx, 1);", "if (s == MESH_OK)", "s = dense_dot(ctx, n, jac + i * n, 1, x, 1, residual + i);"]]
+src/specialists/algebra/s87_implicit.c	249	dense_visit	1	[0, ["s = dense_visit(ctx, 1);", "if (s == MESH_OK && !mesh_num_is_zero(Q, residual + i))"]]
+src/specialists/algebra/symbolic_module.c	769	mesh_api_charge	3	[0, ["MeshApiStatus status = mesh_api_charge(meter, 3);"]]
+src/specialists/algebra/symbolic_module.c	777	mesh_api_charge	3	[0, ["status = mesh_api_charge(meter, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	81	GRAPH_STEP	3	[2, ["size_t z = 1;", "for (size_t i = 0; i < n; i++) {", "MeshApiStatus s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	85	GRAPH_STEP	3	[1, ["if (mask & (UINT64_C(1) << i)) {", "s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	104	GRAPH_STEP	3	[1, ["while (x) {", "MeshApiStatus s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	135	graph_step	16	[0, ["MeshApiStatus s = v2 ? graph_step(c, 16) : mesh_api_charge(c, n * (n + 8) + 8 * k + 16);"]]
+src/specialists/discrete/s33_factor_graph.c	141	GRAPH_STEP	3	[2, ["size_t arity[63];", "for (size_t i = 0; i < n; i++) {", "s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	148	GRAPH_STEP	2	[1, ["for (size_t j = 0; j < i; j++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	156	GRAPH_STEP	2	[1, ["for (size_t i = 0; i < k; i++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	162	GRAPH_STEP	3	[1, ["return MESH_INVALID;", "s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	168	GRAPH_STEP	1	[2, ["if (seen & bit)", "return MESH_INVALID;", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	176	graph_step	4	[0, ["s = v2 ? graph_step(c, 4) : mesh_api_charge(c, 4 * n + 16);"]]
+src/specialists/discrete/s33_factor_graph.c	184	GRAPH_STEP	6	[1, ["return s == MESH_RANGE ? MESH_INVALID : s;", "s = GRAPH_STEP(v2, c, 6);"]]
+src/specialists/discrete/s33_factor_graph.c	199	GRAPH_STEP	5	[1, ["for (size_t j = 0; j < z; j++) {", "s = GRAPH_STEP(v2, c, 5);"]]
+src/specialists/discrete/s33_factor_graph.c	212	GRAPH_STEP	4	[1, ["for (size_t t = 0; t < 2; t++) {", "s = GRAPH_STEP(v2, c, 4);"]]
+src/specialists/discrete/s33_factor_graph.c	221	GRAPH_STEP	5	[1, ["if (count) {", "s = GRAPH_STEP(v2, c, 5);"]]
+src/specialists/discrete/s33_factor_graph.c	259	graph_step	1	[0, ["s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, work);"]]
+src/specialists/discrete/s33_factor_graph.c	279	GRAPH_STEP	3	[1, ["for (size_t i = 0; i < k && s == MESH_OK; i++) {", "s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	284	GRAPH_STEP	2	[2, ["uint64_t bit = UINT64_C(1) << x->elimination_order[i], union_scope = 0;", "for (size_t j = 0; j < used; j++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	288	GRAPH_STEP	1	[1, ["if (sc[j] & bit) {", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	301	GRAPH_STEP	2	[1, ["break;", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	310	GRAPH_STEP	2	[1, ["maxcells = cells;", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	376	GRAPH_STEP	1	[1, ["for (size_t i = 0; i < f && s == MESH_OK; i++) {", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	381	GRAPH_STEP	1	[1, ["for (size_t j = 0; j < x->factors[i].entry_count; j++, pos++) {", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	387	GRAPH_STEP	6	[1, ["break;", "s = GRAPH_STEP(v2, c, 6);"]]
+src/specialists/discrete/s33_factor_graph.c	416	GRAPH_STEP	3	[2, ["size_t z = 0;", "for (size_t i = 0; i < n; i++) {", "MeshApiStatus s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	420	GRAPH_STEP	2	[1, ["if (scope & (UINT64_C(1) << i)) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	434	GRAPH_STEP	4	[1, ["for (size_t i = n; i > 0; i--) {", "MeshApiStatus s = GRAPH_STEP(v2, c, 4);"]]
+src/specialists/discrete/s33_factor_graph.c	438	GRAPH_STEP	2	[1, ["if (scope & (UINT64_C(1) << (i - 1))) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	663	GRAPH_STEP	1	[1, ["{", "MeshApiStatus s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	667	GRAPH_STEP	2	[0, ["s = GRAPH_STEP(v2, c, 2);", "if (s != MESH_OK || !fs[i].active)"]]
+src/specialists/discrete/s33_factor_graph.c	671	GRAPH_STEP	1	[0, ["s = GRAPH_STEP(v2, c, 1);", "if (s != MESH_OK || !(fs[i].scope & bucket))"]]
+src/specialists/discrete/s33_factor_graph.c	675	GRAPH_STEP	1	[0, ["s = GRAPH_STEP(v2, c, 1);", "if (s != MESH_OK || fs[i].unit)"]]
+src/specialists/discrete/s33_factor_graph.c	717	GRAPH_STEP	4	[1, ["mesh_api_work_stage(c, \"factor_graph_eliminate_bucket\");", "MeshApiStatus s = GRAPH_STEP(v2, c, 4);"]]
+src/specialists/discrete/s33_factor_graph.c	724	GRAPH_STEP	2	[2, ["uint64_t bit = UINT64_C(1) << variable, unions = 0;", "for (size_t j = 0; j < used; j++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	728	GRAPH_STEP	1	[1, ["if (fs[j].active && (fs[j].scope & bit)) {", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	761	GRAPH_STEP	2	[1, ["for (size_t ix = 0; ix < cells && s == MESH_OK; ix++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	769	GRAPH_STEP	1	[1, ["for (size_t value = 0; value < arity[variable] && s == MESH_OK; value++) {", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	777	GRAPH_STEP	1	[0, ["s = GRAPH_STEP(v2, c, 1);", "if (s == MESH_OK && mesh_num_is_zero(g->domain, &sum)) {"]]
+src/specialists/discrete/s33_factor_graph.c	779	GRAPH_STEP	1	[0, ["s = GRAPH_STEP(v2, c, 1);", "if (s == MESH_OK && !mesh_num_is_zero(g->domain, &term))"]]
+src/specialists/discrete/s33_factor_graph.c	787	GRAPH_STEP	1	[0, ["s = GRAPH_STEP(v2, c, 1);", "if (s == MESH_OK && cmp < 0)"]]
+src/specialists/discrete/s33_factor_graph.c	799	GRAPH_STEP	2	[0, ["s = GRAPH_STEP(v2, c, 2);", "if (s == MESH_OK) {"]]
+src/specialists/discrete/s33_factor_graph.c	808	GRAPH_STEP	2	[0, ["s = GRAPH_STEP(v2, c, 2);", "if (s == MESH_OK && fs[j].active && (fs[j].scope & bit))"]]
+src/specialists/discrete/s33_factor_graph.c	830	GRAPH_STEP	2	[1, ["for (size_t j = k; j > 0; j--) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	836	GRAPH_STEP	1	[1, ["if (s == MESH_OK)", "s = GRAPH_STEP(v2, c, 1);", "if (s != MESH_OK)"]]
+src/specialists/discrete/s33_factor_graph.c	843	GRAPH_STEP	2	[1, ["}", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	902	GRAPH_STEP	3	[0, ["s = GRAPH_STEP(v2, c, 3);", "if (s == MESH_OK && (remaining & (UINT64_C(1) << i)))"]]
+src/specialists/discrete/s33_factor_graph.c	909	GRAPH_STEP	1	[0, ["s = GRAPH_STEP(v2, c, 1);", "if (s == MESH_OK)"]]
+src/specialists/discrete/s33_factor_graph.c	915	GRAPH_STEP	6	[2, ["s = product(c, v2, g->domain, fs, used, 0, arity, coord, n, &entries(z)[i]);", "if (s == MESH_OK)", "s = GRAPH_STEP(v2, c, 6);"]]
+src/specialists/discrete/s33_factor_graph.c	939	GRAPH_STEP	1	[1, ["mesh_api_work_stage(c, \"factor_graph_setup\");", "MeshApiStatus s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	956	graph_step	1	[0, ["s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, bound.work);"]]
+src/specialists/discrete/s33_factor_graph.c	980	GRAPH_STEP	3	[1, ["for (size_t i = 0; i < f; i++) {", "s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	987	GRAPH_STEP	3	[2, ["}", "for (size_t i = 0; i < n; i++) {", "s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	997	GRAPH_STEP	2	[1, ["for (size_t i = 0; i < n; i++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	1026	GRAPH_STEP	2	[1, ["for (size_t i = 0; i < used; i++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	1030	GRAPH_STEP	1	[1, ["if (fs[i].active) {", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	1125	GRAPH_STEP	2	[0, ["MeshApiStatus s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	1130	GRAPH_STEP	6	[1, ["if (part->size != 0) {", "s = GRAPH_STEP(v2, c, 6);"]]
+src/specialists/discrete/s33_factor_graph.c	1169	GRAPH_STEP	4	[1, ["for (size_t i = 0; i < count; ++i) {", "s = GRAPH_STEP(v2, c, 4);"]]
+src/specialists/discrete/s33_factor_graph.c	1215	GRAPH_STEP	3	[1, ["for (size_t i = 0; i < total && s == MESH_OK; i++) {", "s = GRAPH_STEP(v2, c, 3);"]]
+src/specialists/discrete/s33_factor_graph.c	1221	GRAPH_STEP	6	[2, ["s = mesh_num_copy(c, v, &entries(z)[i]);", "if (s == MESH_OK)", "s = GRAPH_STEP(v2, c, 6);"]]
+src/specialists/discrete/s33_factor_graph.c	1241	GRAPH_STEP	1	[0, ["MeshApiStatus s = GRAPH_STEP(v2, c, 1);", "if (s != MESH_OK)"]]
+src/specialists/discrete/s33_factor_graph.c	1253	GRAPH_STEP	2	[1, ["for (size_t i = 0; i < g->n; i++) {", "s = GRAPH_STEP(v2, c, 2);"]]
+src/specialists/discrete/s33_factor_graph.c	1258	GRAPH_STEP	1	[2, ["if (ax(g)[i].id != ax(h)[i].id)", "return MESH_INVALID;", "s = GRAPH_STEP(v2, c, 1);"]]
+src/specialists/discrete/s33_factor_graph.c	1267	GRAPH_STEP	4	[1, ["for (size_t i = 0; i < g->f; i++) {", "s = GRAPH_STEP(v2, c, 4);"]]
+src/specialists/discrete/s33_factor_graph.c	1300	graph_step	1	[0, ["s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, bound->work / (reuse_mass ? 2 : 4));"]]
+src/specialists/discrete/s33_factor_graph.c	1317	graph_step	1	[0, ["s = v2 ? graph_step(c, 1) : mesh_api_begin_kernel(c, bound->work / 4);"]]
+src/specialists/discrete/s61_histogram.c	14	mesh_api_charge	256	[0, ["MeshApiStatus s = mesh_api_charge(ctx, 256);"]]
+src/specialists/discrete/s92_parse.c	119	dense_visit	1	[1, ["for (size_t i = 0; i < plan->n; ++i) {", "MeshApiStatus s = dense_visit(ctx, 1);"]]
+src/specialists/discrete/s92_parse.c	127	dense_visit	1	[1, ["for (size_t i = 0; i < plan->rows; ++i, data += 5) {", "MeshApiStatus s = dense_visit(ctx, 1);"]]
+src/specialists/discrete/s92_parse.c	225	dense_visit	2	[0, ["MeshApiStatus visit = dense_visit(ctx, 2);"]]
+src/specialists/discrete/s92_parse.c	230	dense_visit	2	[1, ["for (size_t i = 0; i <= n - len; ++i) {", "visit = dense_visit(ctx, 2);"]]
+src/specialists/discrete/s92_parse.c	237	dense_visit	3	[0, ["visit = dense_visit(ctx, 3);"]]
+src/specialists/discrete/s92_parse.c	244	dense_visit	1	[0, ["visit = dense_visit(ctx, 1);"]]
+src/specialists/discrete/s92_parse.c	252	dense_visit	2	[1, ["for (size_t k = r->terminal ? 0 : 1; k < len; ++k) {", "visit = dense_visit(ctx, 2);"]]
+src/specialists/discrete/s92_parse.c	280	dense_visit	1	[0, ["MeshApiStatus visit = dense_visit(ctx, 1);"]]
+src/specialists/fields/field_tt.c	69	visit	3	[0, ["MeshApiStatus s = visit(ctx, 3);"]]
+src/specialists/fields/field_tt.c	240	visit	1	[1, ["for (size_t k = 0; query->axes && k < query->axes->as.u64_list.length; ++k) {", "s = visit(ctx, 1);"]]
+src/specialists/fields/field_tt.c	246	visit	2	[1, ["while (i < n) {", "s = visit(ctx, 2);"]]
+src/specialists/fields/field_tt.c	258	visit	4	[1, ["for (size_t i = 0, offset = 0; s == MESH_OK && i < n; ++i) {", "s = visit(ctx, 4);"]]
+src/specialists/fields/field_tt.c	268	visit	8	[1, ["for (size_t r = 0; s == MESH_OK && r < right; ++r) {", "s = visit(ctx, 8);"]]
+src/specialists/fields/field_tt.c	291	visit	2	[1, ["for (size_t i = 0; s == MESH_OK && i < tt->axis_count; ++i) {", "s = visit(ctx, 2);"]]
+src/specialists/fields/field_tt.c	299	visit	1	[0, ["s = visit(ctx, 1);", "if (s == MESH_OK && p->removed[i])"]]
+src/specialists/fields/field_tt.c	301	visit	3	[0, ["s = visit(ctx, 3);"]]
+src/specialists/fields/field_tt.c	303	visit	5	[0, ["s = visit(ctx, 5);"]]
+src/specialists/fields/field_tt.c	344	visit	1	[1, ["for (size_t j = 0; j < query->rows; ++j) {", "s = visit(ctx, 1);"]]
+src/specialists/fields/field_tt.c	348	visit	4	[1, ["for (size_t i = 0; i < n; ++i) {", "s = visit(ctx, 4);"]]
+src/specialists/fields/field_tt.c	357	visit	1	[1, ["for (size_t i = 0, j = 0; i < n; ++i) {", "s = visit(ctx, 1);"]]
+src/specialists/fields/field_tt.c	362	visit	4	[1, ["continue;", "s = visit(ctx, 4);"]]
+src/specialists/fields/field_tt.c	382	visit	1	[1, ["for (size_t j = 0; s == MESH_OK && j < query->rows; ++j) {", "s = visit(ctx, 1);"]]
+src/specialists/fields/field_tt.c	389	visit	4	[1, ["for (size_t i = query->kept; i-- > 0;) {", "s = visit(ctx, 4);"]]
+src/specialists/fields/field_tt.c	438	visit	1	[1, ["for (size_t i = first; s == MESH_OK && i < end; ++i) {", "s = visit(ctx, 1);"]]
+src/specialists/fields/field_tt.c	446	visit	7	[1, ["for (size_t k = 0; s == MESH_OK && k < common; ++k) {", "s = visit(ctx, 7);"]]
+src/specialists/fields/field_tt.c	540	visit	1	[1, ["for (size_t i = 0, j = 0; i < tt->axis_count; ++i) {", "s = visit(ctx, 1);"]]
+src/specialists/fields/field_tt.c	545	visit	8	[1, ["continue;", "s = visit(ctx, 8);"]]
+src/specialists/fields/field_tt.c	570	visit	4	[1, ["for (size_t j = 0, offset = 0; s == MESH_OK && j < kept; ++j) {", "s = visit(ctx, 4);"]]
+src/specialists/fields/field_tt.c	583	visit	7	[1, ["for (size_t h = 0; s == MESH_OK && h < left; ++h) {", "s = visit(ctx, 7);"]]
+src/specialists/fields/field_tt.c	632	mesh_api_charge	1	[0, ["s = mesh_api_charge(ctx, 1);"]]
+src/specialists/fields/field_wrapper.c	66	visit	1	[1, ["MeshValue *v = NULL;", "s = visit(c, 1);"]]
+src/specialists/fields/field_wrapper.c	129	visit	1	[1, ["for (size_t i = 0; i < x->component_count; ++i) {", "s = visit(c, 1);"]]
+src/specialists/fields/field_wrapper.c	137	visit	2	[0, ["s = visit(c, 2);"]]
+src/specialists/fields/field_wrapper.c	145	visit	1	[1, ["MeshAxisGroup a, b;", "s = visit(c, 1);"]]
+src/specialists/fields/field_wrapper.c	185	visit	1	[1, ["for (size_t i = 0; s == MESH_OK && i < x->component_count; ++i) {", "s = visit(c, 1);"]]
+src/specialists/fields/field_wrapper.c	234	visit	2	[0, ["MeshApiStatus s = visit(c, 2);"]]
+src/specialists/fields/field_wrapper.c	308	visit	1	[0, ["MeshApiStatus s = visit(c, 1);"]]
+src/specialists/fields/field_wrapper.c	312	visit	1	[1, ["const MeshBuiltinRoute *r = &module->routes[i];", "if ((s = visit(c, 1)) != MESH_OK)"]]
+src/specialists/fields/field_wrapper.c	316	visit	1	[0, ["if ((s = visit(c, 1)) != MESH_OK)", "return s;", "if (r->inputs[0] != kind)"]]
+src/specialists/fields/field_wrapper.c	320	visit	1	[0, ["if ((s = visit(c, 1)) != MESH_OK)", "return s;", "if (!strcmp(r->operation_id, op)) {"]]
+src/specialists/fields/field_wrapper.c	434	visit	1	[1, ["return MESH_UNSUPPORTED;", "s = visit(c, 1);"]]
+src/specialists/fields/fields_module.c	237	mesh_api_charge	2	[0, ["MeshApiStatus s = mesh_api_charge(c, 2);"]]
+src/specialists/fields/fields_module.c	244	mesh_api_charge	1	[0, ["MeshApiStatus s = mesh_api_charge(c, 1);"]]
+src/specialists/fields/grid_module.c	403	mesh_api_charge	1	[0, ["status = mesh_api_charge(ctx, 1);"]]
+src/specialists/fields/s44_geometry.c	110	mesh_api_charge	12	[0, ["s = mesh_api_charge(c, 12);"]]
+src/specialists/fields/s49_field_extraction.c	22	visit	2	[0, ["MeshApiStatus s = visit(c, 2);"]]
+src/specialists/fields/s49_field_extraction.c	36	visit	1	[0, ["MeshApiStatus s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	41	visit	2	[1, ["for (size_t i = 0; i < n; ++i) {", "s = visit(c, 2);"]]
+src/specialists/fields/s49_field_extraction.c	48	visit	2	[1, ["for (size_t t = 0; t < j; ++t) {", "s = visit(c, 2);"]]
+src/specialists/fields/s49_field_extraction.c	144	mesh_api_charge	1	[0, ["s = mesh_api_charge(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	173	visit	1	[2, ["for (size_t i = 0; i < n; ++i) {", "bool removed;", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	179	visit	1	[1, ["if (!removed) {", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	237	visit	1	[2, ["for (size_t i = 0; s == MESH_OK && i < n; ++i) {", "bool removed;", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	241	visit	2	[1, ["if (s == MESH_OK && !removed) {", "s = visit(c, 2);"]]
+src/specialists/fields/s49_field_extraction.c	256	visit	2	[0, ["s = visit(c, 2);", "if (s == MESH_OK)", "s = contains(c, axes, ids[i], &removed);", "if (s == MESH_OK && removed) {"]]
+src/specialists/fields/s49_field_extraction.c	262	visit	4	[0, ["s = visit(c, 4);", "if (s == MESH_OK)", "s = accum(c, d, &local, &f[r * oldsum + offset + q], false);"]]
+src/specialists/fields/s49_field_extraction.c	280	visit	2	[0, ["s = visit(c, 2);", "if (s == MESH_OK)", "s = contains(c, axes, ids[i], &removed);", "if (s == MESH_OK && !removed) {"]]
+src/specialists/fields/s49_field_extraction.c	285	visit	8	[1, ["for (size_t q = 0; s == MESH_OK && q < (size_t)dims[i]; ++q) {", "s = visit(c, 8);"]]
+src/specialists/fields/s49_field_extraction.c	351	visit	3	[0, ["MeshApiStatus s = visit(c, 3);"]]
+src/specialists/fields/s49_field_extraction.c	453	visit	1	[2, ["for (size_t i = 0; i < n; ++i) {", "bool removed = false;", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	459	visit	4	[1, ["if (!removed) {", "s = visit(c, 4);"]]
+src/specialists/fields/s49_field_extraction.c	508	visit	2	[0, ["s = visit(c, 2);", "if (s == MESH_OK && project)", "s = contains(c, axes, ids[i], &removed);", "if (s == MESH_OK && removed) {"]]
+src/specialists/fields/s49_field_extraction.c	515	visit	4	[0, ["s = visit(c, 4);", "if (s == MESH_OK)", "s = accum(c, d, &local, &f[t * sum + off + q], false);"]]
+src/specialists/fields/s49_field_extraction.c	529	visit	1	[1, ["for (size_t e = 0; s == MESH_OK && e < count; ++e) {", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	542	visit	1	[2, ["for (size_t i = 0; s == MESH_OK && i < n; ++i) {", "bool removed = false;", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	546	visit	1	[1, ["if (s == MESH_OK && !removed) {", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	553	visit	2	[0, ["s = visit(c, 2);", "if (s == MESH_OK && project)", "s = contains(c, axes, ids[i], &removed);", "if (s == MESH_OK && !removed) {"]]
+src/specialists/fields/s49_field_extraction.c	557	visit	8	[1, ["if (s == MESH_OK && !removed) {", "s = visit(c, 8);"]]
+src/specialists/fields/s49_field_extraction.c	564	visit	2	[1, ["for (size_t h = axis_index + 1; h < sizes->as.u64_list.length; ++h) {", "s = visit(c, 2);"]]
+src/specialists/fields/s49_field_extraction.c	679	visit	1	[1, ["for (size_t p = 0; p < count; ++p) {", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	683	visit	4	[1, ["for (size_t i = 0; i < n; ++i) {", "s = visit(c, 4);"]]
+src/specialists/fields/s49_field_extraction.c	702	visit	1	[1, ["for (size_t p = 0; s == MESH_OK && p < count; ++p) {", "s = visit(c, 1);"]]
+src/specialists/fields/s49_field_extraction.c	714	visit	8	[1, ["for (size_t i = 0; s == MESH_OK && i < n; ++i) {", "s = visit(c, 8);"]]
+src/specialists/fields/s80_haar.c	193	dense_visit	1	[0, ["MeshApiStatus s = dense_visit(ctx, 1);"]]
+src/specialists/fields/s80_haar.c	222	dense_visit	2	[1, ["for (size_t i = 0; i < count; ++i) {", "s = dense_visit(ctx, 2);"]]
+src/specialists/fields/s80_haar.c	228	dense_visit	1	[1, ["if (i) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/fields/s80_haar.c	249	dense_visit	1	[1, ["for (size_t i = 0; i < count && s == MESH_OK; ++i) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/fields/s80_haar.c	277	dense_visit	2	[0, ["const MeshApiStatus s = dense_visit(ctx, 2);"]]
+src/specialists/fields/s80_haar.c	307	dense_visit	4	[0, ["s = dense_visit(ctx, 4); /* Visit, halve, mask and compare. */"]]
+src/specialists/fields/s80_haar.c	318	dense_visit	2	[0, ["s = dense_visit(ctx, 2);", "if (s == MESH_OK)"]]
+src/specialists/fields/s80_haar.c	355	dense_visit	1	[1, ["for (size_t level = 1; s == MESH_OK && level < n; level *= 2) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/fields/s80_haar.c	360	dense_visit	2	[0, ["s = dense_visit(ctx, 2);", "if (s != MESH_OK || a[pos].label >= 2 * level)"]]
+src/specialists/fields/s80_haar.c	367	dense_visit	1	[1, ["for (size_t i = level; s == MESH_OK && i-- > 0;) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/fields/s80_haar.c	419	dense_visit	1	[1, ["for (size_t i = 0; s == MESH_OK && i < count; ++i) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/fields/s80_haar.c	424	dense_visit	2	[0, ["s = dense_visit(ctx, 2);", "if (s != MESH_OK || entry->label < next)"]]
+src/specialists/fields/s80_haar.c	427	dense_visit	2	[1, ["break;", "s = dense_visit(ctx, 2);"]]
+src/specialists/fields/s80_haar.c	466	dense_visit	1	[0, ["s = dense_visit(ctx, 1);", "if (s == MESH_OK && keep[i]) {"]]
+src/specialists/legacy/routes.c	50	legacy_work	1	[0, ["*status = legacy_work(ctx, 1);"]]
+src/specialists/legacy/routes.c	68	legacy_work	1	[0, ["MeshApiStatus status = legacy_work(ctx, 1);"]]
+src/specialists/legacy/routes.c	138	legacy_work	1	[0, ["s = legacy_work(ctx, 1);                         \\"]]
+src/specialists/legacy/routes.c	246	legacy_work	4	[0, ["s = legacy_work(ctx, 4); /* Visit, subtraction, comparison and sum. */"]]
+src/specialists/legacy/routes.c	259	legacy_work	1	[0, ["s = legacy_work(ctx, 1);"]]
+src/specialists/legacy/routes.c	267	legacy_work	2	[1, ["} else if (kind == MESH_KIND_DYNAMICS_MODEL) {", "s = legacy_work(ctx, 2);"]]
+src/specialists/legacy/routes.c	317	legacy_work	1	[0, ["MeshApiStatus s = legacy_work(ctx, 1);"]]
+src/specialists/legacy/routes.c	595	legacy_work	2	[1, ["for (size_t i = 0; i < v->data.count.count; ++i) {", "s = legacy_work(ctx, 2);"]]
+src/specialists/legacy/s01_integer_logic.c	50	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);"]]
+src/specialists/legacy/s01_integer_logic.c	77	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (value < 0) {"]]
+src/specialists/legacy/s01_integer_logic.c	79	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "*result = UINT64_C(0) - (uint64_t)value;"]]
+src/specialists/legacy/s01_integer_logic.c	96	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (right_magnitude != 0) {"]]
+src/specialists/legacy/s01_integer_logic.c	98	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (left_magnitude > UINT64_MAX / right_magnitude) {"]]
+src/specialists/legacy/s01_integer_logic.c	103	MESH_CORE_WORK	6	[0, ["MESH_CORE_WORK(meter, 6);"]]
+src/specialists/legacy/s01_integer_logic.c	109	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (offset_magnitude > UINT64_MAX - product) {"]]
+src/specialists/legacy/s01_integer_logic.c	113	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "result_magnitude = product + offset_magnitude;"]]
+src/specialists/legacy/s01_integer_logic.c	116	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (product >= offset_magnitude) {"]]
+src/specialists/legacy/s01_integer_logic.c	124	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (result_magnitude > (uint64_t)INT64_MAX + (uint64_t)result_negative) {"]]
+src/specialists/legacy/s01_integer_logic.c	130	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (result_magnitude != 0) {"]]
+src/specialists/legacy/s01_integer_logic.c	132	MESH_CORE_WORK	3	[0, ["MESH_CORE_WORK(meter, 3);"]]
+src/specialists/legacy/s01_integer_logic.c	145	MESH_CORE_WORK	1	[4, ["static MeshStatus plan_compose(const MeshOperation *operation, const MeshCode *const *inputs,", "MeshCodePlan *plan)", "{", "const void *meter = mesh_core_callback_meter(operation->parameters);", "MESH_CORE_WORK(meter, 1);"]]
+src/specialists/legacy/s01_integer_logic.c	149	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(inputs[1]) != AFFINE_BYTES) {", "return MESH_STATUS_INVALID_ARGUMENT;", "}", "*plan = (MeshCodePlan){.cost = {.work = 96}, .code_bytes = AFFINE_BYTES};"]]
+src/specialists/legacy/s01_integer_logic.c	205	MESH_CORE_WORK	1	[4, ["static MeshStatus plan_compare(const MeshOperation *operation, const MeshCode *const *inputs,", "MeshCodePlan *plan)", "{", "const void *meter = mesh_core_callback_meter(operation->parameters);", "MESH_CORE_WORK(meter, 1);"]]
+src/specialists/legacy/s01_integer_logic.c	209	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(inputs[1]) != AFFINE_BYTES) {", "return MESH_STATUS_INVALID_ARGUMENT;", "}", "*plan = (MeshCodePlan){.cost = {.work = 16 * WORD_BITS + 48}, .code_bytes = PROFILE_BYTES};"]]
+src/specialists/legacy/s01_integer_logic.c	247	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (query == NULL) {"]]
+src/specialists/legacy/s01_integer_logic.c	251	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(code) != PROFILE_BYTES) {"]]
+src/specialists/legacy/s01_integer_logic.c	269	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "uint64_t kernel_exponent = width;"]]
+src/specialists/legacy/s01_integer_logic.c	272	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "kernel_exponent = scale_zeros < width ? scale_zeros : width;"]]
+src/specialists/legacy/s01_integer_logic.c	275	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "bool has_agreement = offset_zeros == WORD_BITS;"]]
+src/specialists/legacy/s01_integer_logic.c	278	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "has_agreement = kernel_exponent <= offset_zeros;"]]
+src/specialists/legacy/s01_integer_logic.c	281	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "bool has_counterexample = !has_agreement;"]]
+src/specialists/legacy/s01_integer_logic.c	284	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "has_counterexample = kernel_exponent != width;"]]
+src/specialists/legacy/s01_integer_logic.c	297	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "result->counterexample = offset_zeros == WORD_BITS;"]]
+src/specialists/legacy/s01_integer_logic.c	300	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "result->counterexample = width <= offset_zeros;"]]
+src/specialists/legacy/s01_integer_logic.c	319	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (code == NULL || (stage_count != 0 && stages == NULL)) {"]]
+src/specialists/legacy/s01_integer_logic.c	330	mesh_core_facade_charge	1	[0, ["status = mesh_core_facade_charge(meter, 1);"]]
+src/specialists/legacy/s02_floating_point.c	36	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (input == NULL) {"]]
+src/specialists/legacy/s02_floating_point.c	41	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count != 0) {"]]
+src/specialists/legacy/s02_floating_point.c	43	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->groups == NULL) {"]]
+src/specialists/legacy/s02_floating_point.c	48	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count > (SIZE_MAX - BIAS_BYTES) / GROUP_BYTES) {"]]
+src/specialists/legacy/s02_floating_point.c	55	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);", "*plan = (MeshCodePlan){"]]
+src/specialists/legacy/s02_floating_point.c	74	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (!isfinite(model->bias)) {"]]
+src/specialists/legacy/s02_floating_point.c	84	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);", "const MeshFpGroup *group = &model->groups[i];"]]
+src/specialists/legacy/s02_floating_point.c	89	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (!isfinite(group->probability)) {"]]
+src/specialists/legacy/s02_floating_point.c	93	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->probability < 0.0) {"]]
+src/specialists/legacy/s02_floating_point.c	97	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->probability > 1.0) {"]]
+src/specialists/legacy/s02_floating_point.c	119	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "const double rounded = 1.0 - probability;"]]
+src/specialists/legacy/s02_floating_point.c	125	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (probability == 1.0) {"]]
+src/specialists/legacy/s02_floating_point.c	130	MESH_CORE_WORK	4	[0, ["MESH_CORE_WORK(meter, 4);"]]
+src/specialists/legacy/s02_floating_point.c	143	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (bytes < BIAS_BYTES) {"]]
+src/specialists/legacy/s02_floating_point.c	147	MESH_CORE_WORK	3	[0, ["MESH_CORE_WORK(meter, 3);"]]
+src/specialists/legacy/s02_floating_point.c	151	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "const size_t groups = (bytes - BIAS_BYTES) / GROUP_BYTES;"]]
+src/specialists/legacy/s02_floating_point.c	174	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "const size_t groups = (mesh_code_size(inputs[0]) - BIAS_BYTES) / GROUP_BYTES;"]]
+src/specialists/legacy/s02_floating_point.c	185	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "MESH_CORE_COPY(meter, GROUP_BYTES);"]]
+src/specialists/legacy/s02_floating_point.c	194	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const MeshFpInterval weight = mesh_interval_point(fabs(group.weight));"]]
+src/specialists/legacy/s02_floating_point.c	206	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "contribution = magnitude;"]]
+src/specialists/legacy/s02_floating_point.c	209	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "contribution = (MeshFpInterval){ -magnitude.upper, -magnitude.lower };"]]
+src/specialists/legacy/s02_floating_point.c	232	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "result->variance.lower = fmax(0.0, variance.lower);"]]
+src/specialists/legacy/s02_floating_point.c	252	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(code) != sizeof(MeshFpMoments)) {"]]
+src/specialists/legacy/s03_linear_algebra.c	36	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (input == NULL) {"]]
+src/specialists/legacy/s03_linear_algebra.c	41	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count != 0) {"]]
+src/specialists/legacy/s03_linear_algebra.c	43	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->groups == NULL) {"]]
+src/specialists/legacy/s03_linear_algebra.c	48	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count > (SIZE_MAX - 0) / GROUP_BYTES) {"]]
+src/specialists/legacy/s03_linear_algebra.c	55	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "*plan = (MeshCodePlan){"]]
+src/specialists/legacy/s03_linear_algebra.c	76	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "const MeshLinearAxisGroup *group = &model->groups[i];"]]
+src/specialists/legacy/s03_linear_algebra.c	79	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);", "if (!isfinite(group->vector[j])) {"]]
+src/specialists/legacy/s03_linear_algebra.c	85	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);", "if (!isfinite(group->diagonal[j])) {"]]
+src/specialists/legacy/s03_linear_algebra.c	90	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (!isfinite(group->off_diagonal)) {"]]
+src/specialists/legacy/s03_linear_algebra.c	94	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->count != 0) {"]]
+src/specialists/legacy/s03_linear_algebra.c	96	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->vector[0] == 0.0) {"]]
+src/specialists/legacy/s03_linear_algebra.c	98	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->vector[1] == 0.0) {"]]
+src/specialists/legacy/s03_linear_algebra.c	123	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (fabs(value) == scale) {"]]
+src/specialists/legacy/s03_linear_algebra.c	125	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "*result = mesh_interval_point(copysign(1.0, value));"]]
+src/specialists/legacy/s03_linear_algebra.c	136	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "result->lower = fmax(0.0, result->lower);"]]
+src/specialists/legacy/s03_linear_algebra.c	144	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (group->off_diagonal == 0.0) {"]]
+src/specialists/legacy/s03_linear_algebra.c	146	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (group->diagonal[0] == group->diagonal[1]) {"]]
+src/specialists/legacy/s03_linear_algebra.c	154	MESH_CORE_WORK	8	[0, ["MESH_CORE_WORK(meter, 8); /* Five magnitudes and three maxima. */"]]
+src/specialists/legacy/s03_linear_algebra.c	184	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (bytes % GROUP_BYTES != 0) {"]]
+src/specialists/legacy/s03_linear_algebra.c	188	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const size_t groups = bytes / GROUP_BYTES;"]]
+src/specialists/legacy/s03_linear_algebra.c	211	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const size_t groups = mesh_code_size(inputs[0]) / GROUP_BYTES;"]]
+src/specialists/legacy/s03_linear_algebra.c	216	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "MESH_CORE_COPY(meter, GROUP_BYTES);"]]
+src/specialists/legacy/s03_linear_algebra.c	223	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (group.count == 0) {"]]
+src/specialists/legacy/s03_linear_algebra.c	270	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(code) != sizeof(MeshFpInterval)) {"]]
+src/specialists/legacy/s04_non_linear.c	22	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);"]]
+src/specialists/legacy/s04_non_linear.c	28	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);"]]
+src/specialists/legacy/s04_non_linear.c	53	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(inputs[0]) != 16) {"]]
+src/specialists/legacy/s04_non_linear.c	57	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(inputs[1]) != 16) {"]]
+src/specialists/legacy/s04_non_linear.c	61	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "*plan = (MeshCodePlan){.cost = {.work = 64},"]]
+src/specialists/legacy/s04_non_linear.c	76	MESH_CORE_WORK	4	[0, ["MESH_CORE_WORK(meter, 4); /* Visit, outer lookup and two XORs. */"]]
+src/specialists/legacy/s04_non_linear.c	98	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (a[c] == b[c]) {"]]
+src/specialists/legacy/s04_non_linear.c	100	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "++p.count;"]]
+src/specialists/legacy/s04_non_linear.c	123	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (!query) {"]]
+src/specialists/legacy/s04_non_linear.c	127	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (*(const uint64_t *)query < 4) {"]]
+src/specialists/legacy/s04_non_linear.c	131	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(code) != sizeof(Profile)) {"]]
+src/specialists/legacy/s04_non_linear.c	149	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "result->input_bits = *(const uint64_t *)query;"]]
+src/specialists/legacy/s05_probabilistics.c	32	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (input == NULL) {"]]
+src/specialists/legacy/s05_probabilistics.c	37	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count != 0) {"]]
+src/specialists/legacy/s05_probabilistics.c	39	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->groups == NULL) {"]]
+src/specialists/legacy/s05_probabilistics.c	44	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count > (SIZE_MAX - 0) / GROUP_BYTES) {"]]
+src/specialists/legacy/s05_probabilistics.c	51	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "*plan = (MeshCodePlan){"]]
+src/specialists/legacy/s05_probabilistics.c	72	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);"]]
+src/specialists/legacy/s05_probabilistics.c	77	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->probability < 0.0) {"]]
+src/specialists/legacy/s05_probabilistics.c	81	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->probability > 1.0) {"]]
+src/specialists/legacy/s05_probabilistics.c	105	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "if (bytes % GROUP_BYTES != 0) {"]]
+src/specialists/legacy/s05_probabilistics.c	109	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const size_t groups = bytes / GROUP_BYTES;"]]
+src/specialists/legacy/s05_probabilistics.c	123	MESH_CORE_WORK	6	[0, ["MESH_CORE_WORK(meter, 6);"]]
+src/specialists/legacy/s05_probabilistics.c	147	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (x.upper == 0.0) {"]]
+src/specialists/legacy/s05_probabilistics.c	152	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (y.upper == 0.0) {"]]
+src/specialists/legacy/s05_probabilistics.c	157	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "bool half = false;"]]
+src/specialists/legacy/s05_probabilistics.c	160	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "half = x.upper == 0.5;"]]
+src/specialists/legacy/s05_probabilistics.c	164	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (y.lower == 0.5) {"]]
+src/specialists/legacy/s05_probabilistics.c	166	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "half = y.upper == 0.5;"]]
+src/specialists/legacy/s05_probabilistics.c	178	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);", "*result = (MeshFpInterval){fmax(0.0, lower.lower), fmin(0.5, upper.upper)};"]]
+src/specialists/legacy/s05_probabilistics.c	194	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const size_t groups = mesh_code_size(inputs[0]) / GROUP_BYTES;"]]
+src/specialists/legacy/s05_probabilistics.c	203	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "MESH_CORE_COPY(meter, GROUP_BYTES);"]]
+src/specialists/legacy/s05_probabilistics.c	208	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (groups == 1) {"]]
+src/specialists/legacy/s05_probabilistics.c	210	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (count == 1) {"]]
+src/specialists/legacy/s05_probabilistics.c	218	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const bool reflected = p > 0.5;"]]
+src/specialists/legacy/s05_probabilistics.c	222	MESH_CORE_WORK	3	[0, ["MESH_CORE_WORK(meter, 3);", "q = 1.0 - p;"]]
+src/specialists/legacy/s05_probabilistics.c	225	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "flip = !flip;"]]
+src/specialists/legacy/s05_probabilistics.c	233	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "MESH_CORE_TRY(combine(meter, power, base, &candidate));"]]
+src/specialists/legacy/s05_probabilistics.c	235	MESH_CORE_WORK	3	[0, ["MESH_CORE_WORK(meter, 3);", "if (((count >> bit) & 1u) != 0) {"]]
+src/specialists/legacy/s05_probabilistics.c	246	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (odd_probability.lower == odd_probability.upper) {"]]
+src/specialists/legacy/s05_probabilistics.c	248	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "exact = odd_probability.lower == 0.0;"]]
+src/specialists/legacy/s05_probabilistics.c	251	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "exact = odd_probability.lower == 0.5;"]]
+src/specialists/legacy/s05_probabilistics.c	256	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "result = mesh_interval_point(1.0 - odd_probability.lower);"]]
+src/specialists/legacy/s05_probabilistics.c	287	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(code) != sizeof(MeshFpInterval)) {"]]
+src/specialists/legacy/s06_dynamics.c	33	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);"]]
+src/specialists/legacy/s06_dynamics.c	39	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);"]]
+src/specialists/legacy/s06_dynamics.c	73	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(inputs[0]) != CODE_BYTES) {"]]
+src/specialists/legacy/s06_dynamics.c	95	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "unsigned context = start;"]]
+src/specialists/legacy/s06_dynamics.c	102	MESH_CORE_WORK	12	[0, ["MESH_CORE_WORK(meter, 12);"]]
+src/specialists/legacy/s06_dynamics.c	131	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (query == NULL) {"]]
+src/specialists/legacy/s06_dynamics.c	135	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(code) != CODE_BYTES) {"]]
+src/specialists/legacy/s06_dynamics.c	152	MESH_CORE_WORK	5	[0, ["MESH_CORE_WORK(meter, 5); /* Visit, two comparisons, AND and add. */"]]
+src/specialists/legacy/s07_calculus.c	34	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (input == NULL) {"]]
+src/specialists/legacy/s07_calculus.c	39	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count != 0) {"]]
+src/specialists/legacy/s07_calculus.c	41	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->groups == NULL) {"]]
+src/specialists/legacy/s07_calculus.c	46	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (model->group_count > (SIZE_MAX - 0) / GROUP_BYTES) {"]]
+src/specialists/legacy/s07_calculus.c	53	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "*plan = (MeshCodePlan){"]]
+src/specialists/legacy/s07_calculus.c	74	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(parameters, 2);"]]
+src/specialists/legacy/s07_calculus.c	79	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (!isfinite(group->slope)) {"]]
+src/specialists/legacy/s07_calculus.c	83	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->count != 0) {"]]
+src/specialists/legacy/s07_calculus.c	85	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(parameters, 1);", "if (group->base <= 0.0) {"]]
+src/specialists/legacy/s07_calculus.c	111	MESH_CORE_WORK	2	[0, ["MESH_CORE_WORK(meter, 2);"]]
+src/specialists/legacy/s07_calculus.c	115	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const size_t groups = bytes / GROUP_BYTES;"]]
+src/specialists/legacy/s07_calculus.c	138	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "const size_t groups = mesh_code_size(inputs[0]) / GROUP_BYTES;"]]
+src/specialists/legacy/s07_calculus.c	145	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "MESH_CORE_COPY(meter, GROUP_BYTES);"]]
+src/specialists/legacy/s07_calculus.c	151	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (group.count == 0) {"]]
+src/specialists/legacy/s07_calculus.c	199	MESH_CORE_WORK	1	[0, ["MESH_CORE_WORK(meter, 1);", "if (mesh_code_size(code) != sizeof(MeshFpInterval)) {"]]
+src/specialists/linear/s18_tensor_train.c	530	tensor_step	2	[0, ["s = tensor_step(ctx, 2);", "if (s != MESH_OK)", "return s;"]]
+src/specialists/linear/s18_tensor_train.c	535	tensor_step	1	[1, ["return MESH_INVALID;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	555	tensor_step	2	[1, ["MeshDomain d = v->meta.info.domain;", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/s18_tensor_train.c	570	tensor_step	1	[1, ["goto done;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	581	tensor_step	2	[2, ["size_t ov = 0, ow = 0;", "for (size_t k = 0; k < n; k++) {", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/s18_tensor_train.c	588	tensor_step	1	[1, ["for (size_t j = 0; j < rv; j++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	592	tensor_step	3	[0, ["s = tensor_step(ctx, 3);"]]
+src/specialists/linear/s18_tensor_train.c	600	tensor_step	1	[1, ["for (size_t i = 0; i < lv; i++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	604	tensor_step	1	[1, ["for (size_t g = 0; g < lw; g++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	608	tensor_step	11	[0, ["s = tensor_step(ctx, 11);"]]
+src/specialists/linear/s18_tensor_train.c	615	tensor_step	2	[1, ["goto done;", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/s18_tensor_train.c	634	tensor_step	1	[1, ["}", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	654	tensor_step	6	[0, ["s = tensor_step(ctx, 6);"]]
+src/specialists/linear/s18_tensor_train.c	716	tensor_condition_step	3	[0, ["const MeshApiStatus status = tensor_condition_step(ctx, 3);"]]
+src/specialists/linear/s18_tensor_train.c	751	tensor_condition_step	2	[0, ["MeshApiStatus status = tensor_condition_step(ctx, 2); /* Step visit and removal count. */"]]
+src/specialists/linear/s18_tensor_train.c	960	tensor_condition_step	1	[1, ["for (size_t i = 0; i < fixed; i++) {", "s = tensor_condition_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	965	tensor_condition_step	2	[1, ["for (; k < v->meta.layout[MESH_TRAIN_AXES]; k++) {", "s = tensor_condition_step(ctx, 2);"]]
+src/specialists/linear/s18_tensor_train.c	971	tensor_condition_step	1	[1, ["}", "s = tensor_condition_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	976	tensor_condition_step	1	[1, ["return MESH_INVALID;", "s = tensor_condition_step(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	982	tensor_condition_step	2	[1, ["for (size_t j = 0; j < i; j++) {", "s = tensor_condition_step(ctx, 2);"]]
+src/specialists/linear/s18_tensor_train.c	1009	tensor_condition_step	2	[1, ["for (;;) {", "s = tensor_condition_step(ctx, 2);"]]
+src/specialists/linear/s18_tensor_train.c	1199	mesh_api_charge	4	[0, ["s = mesh_api_charge(ctx, 4);"]]
+src/specialists/linear/s18_tensor_train.c	1209	mesh_api_charge	6	[0, ["s = mesh_api_charge(ctx, 6);"]]
+src/specialists/linear/s18_tensor_train.c	1221	mesh_api_charge	12	[0, ["s = mesh_api_charge(ctx, 12);"]]
+src/specialists/linear/s18_tensor_train.c	1248	mesh_api_charge	1	[2, ["for (size_t i = 0; i < lv * lw; i++) {", "if (metered) {", "s = mesh_api_charge(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	1300	tensor_step	4	[0, ["s = tensor_step(ctx, 4);"]]
+src/specialists/linear/s18_tensor_train.c	1328	mesh_api_charge	1	[3, ["}", "for (size_t i = 0; i < count; i++) {", "if (metered) {", "s = mesh_api_charge(ctx, 1);"]]
+src/specialists/linear/s18_tensor_train.c	1397	mesh_api_charge	1	[3, ["size_t first = n ? (size_t)mesh_tensor_dims(v)[0] * (size_t)mesh_tensor_ranks(v)[1] : 1;", "for (size_t i = 0; i < count; i++) {", "if (metered) {", "s = mesh_api_charge(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	493	tensor_step	3	[0, ["const MeshApiStatus status = tensor_step(ctx, 3); /* Visit, increment and shift. */"]]
+src/specialists/linear/s19_matrix_product.c	564	tensor_step	2	[0, ["s = tensor_step(ctx, 2);", "if (s != MESH_OK)", "return s;", "if (ua[k] != mesh_tensor_kron_output_ids(op)[k])"]]
+src/specialists/linear/s19_matrix_product.c	569	tensor_step	1	[2, ["if (ua[k] != mesh_tensor_kron_output_ids(op)[k])", "return MESH_INVALID;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	574	tensor_step	1	[2, ["if (ud[k] != mesh_tensor_kron_rows(op)[k])", "return MESH_INVALID;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	579	tensor_step	1	[2, ["if (va[k] != mesh_tensor_kron_input_ids(op)[k])", "return MESH_INVALID;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	605	tensor_step	1	[1, ["for (size_t i = 0; i < ur; i++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	609	tensor_step	1	[1, ["for (size_t j = 0; j < kr; j++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	613	tensor_step	1	[1, ["for (size_t h = 0; h < vr; h++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	621	tensor_step	1	[1, ["for (size_t k = 0; k < n; k++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	630	tensor_step	1	[0, ["s = tensor_step(ctx, 1);", "if (s != MESH_OK)", "goto done;", "for (size_t y = 0; y < cols; y++) {", "/* Visit and eight scalar operations for the two input indices. */"]]
+src/specialists/linear/s19_matrix_product.c	635	tensor_step	9	[0, ["s = tensor_step(ctx, 9);"]]
+src/specialists/linear/s19_matrix_product.c	642	tensor_step	3	[1, ["goto done;", "s = tensor_step(ctx, 3);"]]
+src/specialists/linear/s19_matrix_product.c	665	tensor_step	4	[1, ["t = (MeshNum){0};", "s = tensor_step(ctx, 4);"]]
+src/specialists/linear/s19_matrix_product.c	779	tensor_step	2	[0, ["s = tensor_step(ctx, 2);", "if (s != MESH_OK)", "return s;", "if (mesh_tensor_ids(u)[k] != mesh_tensor_mpo_output_ids(op)[k])"]]
+src/specialists/linear/s19_matrix_product.c	784	tensor_step	1	[2, ["if (mesh_tensor_ids(u)[k] != mesh_tensor_mpo_output_ids(op)[k])", "return MESH_INVALID;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	789	tensor_step	1	[2, ["if (mesh_tensor_dims(u)[k] != mesh_tensor_mpo_rows(op)[k])", "return MESH_INVALID;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	794	tensor_step	1	[2, ["if (mesh_tensor_ids(v)[k] != mesh_tensor_mpo_input_ids(op)[k])", "return MESH_INVALID;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	814	tensor_step	3	[1, ["MeshDomain d = u->meta.info.domain;", "s = tensor_step(ctx, 3);"]]
+src/specialists/linear/s19_matrix_product.c	837	tensor_step	2	[2, ["size_t ou = 0, oo = 0, ov = 0;", "for (size_t k = 0; k < n; k++) {", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/s19_matrix_product.c	845	tensor_step	1	[1, ["for (size_t ju = 0; ju < ru; ju++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	849	tensor_step	1	[1, ["for (size_t jo = 0; jo < ro; jo++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	853	tensor_step	5	[1, ["for (size_t jv = 0; jv < rv; jv++) {", "s = tensor_step(ctx, 5);"]]
+src/specialists/linear/s19_matrix_product.c	861	tensor_step	1	[1, ["for (size_t iu = 0; iu < lu; iu++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	865	tensor_step	1	[1, ["for (size_t io = 0; io < lo; io++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	869	tensor_step	1	[1, ["for (size_t iv = 0; iv < lv; iv++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/s19_matrix_product.c	873	tensor_step	1	[0, ["s = tensor_step(ctx, 1);", "if (s != MESH_OK)", "goto done;", "for (size_t y = 0; y < cols; y++) {", "s = tensor_step(ctx, 13);"]]
+src/specialists/linear/s19_matrix_product.c	877	tensor_step	13	[0, ["s = tensor_step(ctx, 13);"]]
+src/specialists/linear/s19_matrix_product.c	887	tensor_step	5	[1, ["goto done;", "s = tensor_step(ctx, 5);"]]
+src/specialists/linear/s19_matrix_product.c	896	tensor_step	4	[1, ["goto done;", "s = tensor_step(ctx, 4);"]]
+src/specialists/linear/s19_matrix_product.c	918	tensor_step	2	[1, ["}", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/s19_matrix_product.c	939	tensor_step	10	[0, ["s = tensor_step(ctx, 10);"]]
+src/specialists/linear/s22_banded.c	351	mesh_api_charge	3	[0, ["s = mesh_api_charge(ctx, 3);"]]
+src/specialists/linear/s83_projection.c	105	dense_visit	1	[0, ["MeshApiStatus s = dense_visit(ctx, 1);"]]
+src/specialists/linear/s83_projection.c	110	dense_visit	1	[1, ["MeshNum dot = {0}, expected = {0};", "s = dense_visit(ctx, 1);"]]
+src/specialists/linear/s83_projection.c	196	dense_visit	1	[1, ["for (size_t k = 0; s == MESH_OK && k < r; ++k) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/linear/s83_projection.c	202	dense_visit	1	[1, ["for (size_t i = 0; s == MESH_OK && i < n; ++i) {", "s = dense_visit(ctx, 1);"]]
+src/specialists/linear/structured_numeric_module.c	51	mesh_api_charge	2	[0, ["s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 2) : MESH_OK;"]]
+src/specialists/linear/structured_numeric_module.c	82	mesh_api_charge	1	[1, ["MeshNum f = {0};", "s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/specialists/linear/structured_numeric_module.c	86	mesh_api_charge	1	[1, ["for (size_t j = k + 1; s == MESH_OK && j < n; j++) {", "s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/specialists/linear/structured_numeric_module.c	96	mesh_api_charge	1	[0, ["s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;", "for (size_t j = i + 1; s == MESH_OK && j < n; j++) {"]]
+src/specialists/linear/structured_numeric_module.c	98	mesh_api_charge	1	[1, ["for (size_t j = i + 1; s == MESH_OK && j < n; j++) {", "s = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/specialists/linear/tensor_module.c	176	mesh_api_charge	2	[0, ["s = mesh_api_charge(ctx, 2);"]]
+src/specialists/linear/tensor_module.c	184	mesh_api_charge	1024	[0, ["s = mesh_api_charge(ctx, 1024);"]]
+src/specialists/linear/tensor_module.c	562	tensor_step	2	[1, ["for (size_t i = 0; i < n; i++) {", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/tensor_module.c	584	tensor_step	1	[1, ["if (axes && axes->as.u64_list.length) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	604	tensor_step	1	[1, ["for (size_t i = 0; i < axes->as.u64_list.length; i++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	609	tensor_step	2	[1, ["for (; k < n; k++) {", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/tensor_module.c	615	tensor_step	1	[2, ["break;", "}", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	622	tensor_step	1	[0, ["s = tensor_step(ctx, 1);", "if (s != MESH_OK)", "goto done;", "if (selection[k] != SIZE_MAX) {"]]
+src/specialists/linear/tensor_module.c	629	tensor_step	1	[0, ["s = tensor_step(ctx, 1);", "if (s != MESH_OK)", "goto done;", "if (indices->as.u64_list.data[i] >= mesh_tensor_dims(v)[k]) {"]]
+src/specialists/linear/tensor_module.c	639	tensor_step	1	[2, ["}", "}", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	652	tensor_step	1	[1, ["goto done;", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	662	tensor_step	2	[1, ["for (size_t k = 0; k < n; k++) {", "s = tensor_step(ctx, 2);"]]
+src/specialists/linear/tensor_module.c	671	tensor_step	1	[1, ["} else {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	677	tensor_step	1	[2, ["coordinate = selection[k];", "}", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	682	tensor_step	1	[1, ["if (coordinate != SIZE_MAX) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	689	tensor_step	1	[1, ["for (size_t j = 0; j < right; j++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	696	tensor_step	1	[1, ["for (size_t i = 0; i < left; i++) {", "s = tensor_step(ctx, 1);"]]
+src/specialists/linear/tensor_module.c	701	tensor_step	6	[0, ["s = tensor_step(ctx, 6);"]]
+src/specialists/linear/tensor_module.c	730	tensor_step	3	[0, ["s = tensor_step(ctx, 3);"]]
+src/specialists/simulation/s27_response.c	106	rank_work	1	[0, ["MeshApiStatus status = rank_work(ctx, 1);", "if (status != MESH_OK || !integer->size)"]]
+src/specialists/simulation/s27_response.c	109	rank_work	3	[1, ["return status;", "status = rank_work(ctx, 3);"]]
+src/specialists/simulation/s27_response.c	116	rank_work	3	[1, ["while (top) {", "status = rank_work(ctx, 3);"]]
+src/specialists/simulation/s27_response.c	135	rank_work	1	[1, ["for (size_t i = 0; i < value->meta.layout[MESH_RESPONSE_CELLS]; ++i) {", "MeshApiStatus status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	145	rank_work	1	[1, ["if (status == MESH_OK)", "status = rank_work(ctx, 1);", "if (status != MESH_OK)"]]
+src/specialists/simulation/s27_response.c	153	rank_work	1	[1, ["}", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	199	rank_work	1	[0, ["status = rank_work(ctx, 1);", "for (size_t j = 0; status == MESH_OK && j < counts[i]; ++j) {"]]
+src/specialists/simulation/s27_response.c	201	rank_work	1	[1, ["for (size_t j = 0; status == MESH_OK && j < counts[i]; ++j) {", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	242	rank_work	1	[0, ["MeshApiStatus status = rank_work(ctx, 1);", "if (status == MESH_OK)", "status = add_product(ctx, domain, out, &a[i], &b[i], false);"]]
+src/specialists/simulation/s27_response.c	263	rank_work	1	[1, ["{", "MeshApiStatus status = rank_work(ctx, 1);", "if (status != MESH_OK)"]]
+src/specialists/simulation/s27_response.c	271	rank_work	1	[1, ["if (*zero) {", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	281	rank_work	1	[0, ["MeshApiStatus status = rank_work(ctx, 1);", "if (status == MESH_OK && !positive(domain, value))"]]
+src/specialists/simulation/s27_response.c	290	rank_work	1	[1, ["if (domain == MESH_DOMAIN_INTERVAL) {", "MeshApiStatus status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	295	rank_work	1	[1, ["return mesh_num_copy(ctx, value, out);", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	299	rank_work	2	[1, ["if (value->interval.upper > 0) {", "status = rank_work(ctx, 2);"]]
+src/specialists/simulation/s27_response.c	303	mesh_api_charge	1	[0, ["return mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	307	rank_work	1	[1, ["}", "MeshApiStatus status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	324	rank_work	1	[1, ["for (size_t i = 0; i < n; ++i) {", "MeshApiStatus status = rank_work(ctx, 1);", "if (status != MESH_OK)"]]
+src/specialists/simulation/s27_response.c	329	rank_work	1	[1, ["MeshNum entry = {0};", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	334	rank_work	1	[1, ["MeshNum product = {0};", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	380	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status == MESH_OK)", "status = mesh_num_copy(ctx, &rhs[i], &out[i]);"]]
+src/specialists/simulation/s27_response.c	384	rank_work	1	[1, ["for (size_t j = 0; status == MESH_OK && j < i; ++j) {", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	391	rank_work	1	[1, ["MeshNum quotient = {0};", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	400	rank_work	1	[0, ["status = rank_work(ctx, 1);", "for (size_t j = i + 1; status == MESH_OK && j < n; ++j) {"]]
+src/specialists/simulation/s27_response.c	402	rank_work	1	[1, ["for (size_t j = i + 1; status == MESH_OK && j < n; ++j) {", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	448	rank_work	1	[1, ["bool zero;", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	468	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status == MESH_OK)", "status = mesh_num_mul(ctx, d, &weights[i], v, &b[i]);"]]
+src/specialists/simulation/s27_response.c	480	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status == MESH_OK)", "status = mesh_num_mul(ctx, d, &ratio, &direction[i], &q[i]);"]]
+src/specialists/simulation/s27_response.c	522	rank_work	2	[0, ["status = rank_work(ctx, 2);", "if (status == MESH_OK && bits[i] > 1)"]]
+src/specialists/simulation/s27_response.c	526	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status == MESH_OK)", "status = accum(ctx, domain, out, &b[i], bits[i] == 0);"]]
+src/specialists/simulation/s27_response.c	586	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status != MESH_OK)", "break;"]]
+src/specialists/simulation/s27_response.c	626	rank_work	1	[1, ["MeshNum scaled = {0};", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	634	rank_work	1	[1, ["for (size_t i = 2 * n; status == MESH_OK && i < meta->layout[MESH_RESPONSE_CELLS]; ++i) {", "status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	656	rank_work	1	[1, ["MeshNum remainder = {0};", "MeshApiStatus status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	660	rank_work	2	[1, ["for (size_t j = 0; status == MESH_OK && j < n; ++j) {", "status = rank_work(ctx, 2);"]]
+src/specialists/simulation/s27_response.c	668	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status == MESH_OK && a->interval.lower != b->interval.lower)"]]
+src/specialists/simulation/s27_response.c	672	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status == MESH_OK && a->interval.upper != b->interval.upper)"]]
+src/specialists/simulation/s27_response.c	690	rank_work	2	[0, ["status = rank_work(ctx, 2);", "if (status == MESH_OK)"]]
+src/specialists/simulation/s27_response.c	725	rank_work	1	[1, ["MeshNum row = {0};", "MeshApiStatus status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s27_response.c	751	rank_work	2	[1, ["for (size_t i = 0; i < length; ++i) {", "status = rank_work(ctx, 2);"]]
+src/specialists/simulation/s27_response.c	788	rank_work	1	[0, ["status = rank_work(ctx, 1);", "if (status == MESH_OK)", "status = mesh_num_copy(ctx, &weights[i], &coeff[4 + i]);"]]
+src/specialists/simulation/s27_response.c	837	rank_work	2	[1, ["for (size_t i = 0; status == MESH_OK && i < k; ++i) {", "status = rank_work(ctx, 2);"]]
+src/specialists/simulation/s27_response.c	844	rank_work	1	[0, ["} else if ((status = rank_work(ctx, 1)) != MESH_OK) {"]]
+src/specialists/simulation/s27_response.c	1069	rank_work	1	[1, ["mesh_api_work_stage(ctx, \"rank-one kernel setup\");", "MeshApiStatus status = rank_work(ctx, 1);"]]
+src/specialists/simulation/s29_interaction.c	139	mesh_api_charge	1	[0, ["if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)", "break;", "if (spec->layers[i] > spec->max_depth || (i && spec->layers[i - 1] > spec->layers[i])) {"]]
+src/specialists/simulation/s29_interaction.c	155	mesh_api_charge	1	[1, ["while (status == MESH_OK && e < spec->edge_count && spec->edges[e].row == i) {", "if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/specialists/simulation/s29_interaction.c	182	mesh_api_charge	1	[1, ["for (size_t i = n; status == MESH_OK && i-- > 0;) {", "if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/specialists/simulation/s29_interaction.c	186	mesh_api_charge	2	[0, ["if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 2)) != MESH_OK)"]]
+src/specialists/simulation/s29_interaction.c	310	mesh_api_charge	2	[0, ["if (mesh_api_v2(ctx) && (*status = mesh_api_charge(ctx, 2)) != MESH_OK)"]]
+src/specialists/simulation/s29_interaction.c	329	mesh_api_charge	1	[0, ["MeshApiStatus status = mesh_api_v2(ctx) ? mesh_api_charge(ctx, 1) : MESH_OK;"]]
+src/specialists/simulation/s29_interaction.c	418	mesh_api_charge	1	[1, ["for (size_t j = family->offsets[i]; status == MESH_OK && j < family->offsets[i + 1]; ++j) {", "if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/specialists/simulation/s29_interaction.c	529	mesh_api_charge	1	[1, ["for (size_t i = 0; status == MESH_OK && i < variables; ++i) {", "if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]
+src/specialists/simulation/s29_interaction.c	546	mesh_api_charge	1	[0, ["if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)", "break;", "ids[i] = i;"]]
+src/specialists/simulation/s29_interaction.c	550	mesh_api_charge	1	[1, ["for (size_t j = 0; status == MESH_OK && j < response->counts[i]; ++j) {", "if (mesh_api_v2(ctx) && (status = mesh_api_charge(ctx, 1)) != MESH_OK)"]]

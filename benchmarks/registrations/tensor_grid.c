@@ -264,23 +264,27 @@ static void report(const Grid *grid, const Result *expected)
 {
     uint64_t elapsed[BENCH_TIMING_REPS];
     size_t batch = 1;
-    for (size_t rep = 0; rep < BENCH_TIMING_REPS; ++rep) {
-        for (;;) {
-            Result result;
-            const uint64_t start = bench_time_ns();
-            for (size_t i = 0; i < batch; ++i) {
-                reference(grid, &result);
-                BENCH_KEEP(result);
-            }
-            elapsed[rep] = bench_time_ns() - start;
-            require(result.size == expected->size && result.divisor == expected->divisor &&
-                    !memcmp(result.value, expected->value, result.size * sizeof *result.value),
-                    "unstable grid reference");
-            const size_t next = bench_timing_batch(batch, elapsed[rep]);
-            if (rep || batch == next)
-                break;
-            batch = next;
+    for (int rep = -1; rep < BENCH_TIMING_REPS;) {
+        Result result;
+        const uint64_t start = bench_time_ns();
+        for (size_t i = 0; i < batch; ++i) {
+            reference(grid, &result);
+            BENCH_KEEP(result);
         }
+        const uint64_t duration = bench_time_ns() - start;
+        require(result.size == expected->size && result.divisor == expected->divisor &&
+                !memcmp(result.value, expected->value, result.size * sizeof *result.value),
+                "unstable grid reference");
+        if (rep < 0) {
+            const size_t next = bench_timing_batch(batch, duration);
+            if (next != batch) {
+                batch = next;
+                continue;
+            }
+        } else {
+            elapsed[rep] = duration;
+        }
+        ++rep;
     }
     const size_t bytes = expected->size * sizeof *expected->value + sizeof expected->size +
         sizeof expected->divisor + (grid->function[0].tt ? 2 * grid->function[0].rank * sizeof(uint64_t) : 0);

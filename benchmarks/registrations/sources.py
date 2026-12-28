@@ -7,6 +7,16 @@ ROOT = HERE.parents[1]
 MANIFEST = HERE / "sources.list"
 
 
+# Frozen separately from the measured reports. Update this count when
+# reviewing changes to the oracle corpus, including supplemental shapes.
+ORACLE_FIXTURES = 1555
+
+
+def complete_coverage(registrations, available, oracle_count, grid_count, scales):
+    return (registrations == available and oracle_count == ORACLE_FIXTURES
+            and grid_count == available * len(scales))
+
+
 def oracle_sources():
     inventory = json.loads((HERE.parent / "inventory/registrations.json").read_text(encoding="utf-8"))
     for name in sorted({r["contract_evidence"]["ctest"] for r in inventory}):

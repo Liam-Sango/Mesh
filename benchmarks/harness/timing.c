@@ -188,8 +188,12 @@ void bench_timing_close(void)
 #if !defined(__GNUC__) && !defined(__clang__)
 static const void *volatile kept;
 
-void bench_keep(const void *value)
+static void retain_address(const void *value)
 {
     kept = value;
 }
+
+/* An indirect call through a volatile pointer keeps the result accessible
+ * even when the optimizer can see the fallback implementation. */
+void (*volatile bench_keep)(const void *) = retain_address;
 #endif

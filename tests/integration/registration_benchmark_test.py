@@ -27,9 +27,19 @@ RUN = [sys.executable, str(BENCH / "run.py"), "--registrations", "--binary", str
 
 
 class RecountTests(unittest.TestCase):
+    def test_native_run_does_not_inherit_fixture_controls(self):
+        from reporting.evidence import native_environment
+        leaked = dict(MESH_BENCH_CASE_PIN="stale", MESH_BENCH_SWEEP_WORK="1",
+                      MESH_BENCH_WORK_POLICY="incremental", MESH_BENCH_BYTE_CAP="4",
+                      MESH_BENCH_SAMPLES="old.jsonl", PATH="toolchain")
+        with patch.dict("os.environ", leaked, clear=True):
+            self.assertEqual(native_environment(MESH_BENCH_WORK_POLICY="guaranteed"),
+                             dict(PATH="toolchain", MESH_BENCH_WORK_POLICY="guaranteed"))
+
+
     def test_fixed_price_is_independent_of_debit_argument(self):
-        from registrations.price_build import instrument
-        rule = {1: ("dense_visit", "6")}
+        from registrations.price_build import instrument, Tariff
+        rule = {1: Tariff("dense_visit", "6", "6")}
         source = "return dense_visit(ctx, 6);"
         observed = instrument(source, rule)
         self.assertIn("mesh_recount_expected(6)", observed)
@@ -38,6 +48,44 @@ class RecountTests(unittest.TestCase):
         for bad in ("return visit(ctx, 6);", source + source, source.replace("6", "7"), ""):
             with self.assertRaises(ValueError):
                 instrument(bad, rule)
+
+    def test_price_anchors_fail_closed(self):
+        from registrations.price_build import instrument, resolve_rules, Tariff
+        line = "return dense_visit(ctx,"
+        rules = {92: Tariff("dense_visit", "n + n", "2 * n", (0, (line,)))}
+        source = "/* moved */\n\n" + line + "\n  2 * n);\n"
+        current = resolve_rules(source, rules)
+        self.assertEqual(list(current), [3])
+        self.assertIn("mesh_recount_expected(n + n)", instrument(source, current))
+        for bad in (source * 2, source.replace("visit", "other"), source.replace("2 * n", "3 * n")):
+            with self.assertRaises(ValueError):
+                instrument(bad, resolve_rules(bad, rules))
+
+    def test_policy_pair_identity(self):
+        from registrations.work_contracts import capture_identity
+        from registrations.recount import price_stream, PRICES
+        row = dict.fromkeys(PRICES, 1)
+        row.update(pin="example", variant="small", shape="input", operand_exports=["a"],
+                   source="grid", debits="first", operand_fingerprint_scheme="mesh.bench.operand.v1")
+        self.assertNotEqual(price_stream([row]), price_stream([dict(row, debits="reordered")]))
+        observations = [row]
+        report = dict(provenance=dict(library="static"), budget=dict(work=8),
+                      binaries=dict(grid=dict(sha256="original")),
+                      registrations=dict(example=dict(sources=dict(grid=dict(observations=observations)))))
+        for change in (dict(budget=dict(work=9)), dict(provenance=dict(library="other")),
+                       dict(binaries=dict(grid=dict(sha256="new")))):
+            self.assertNotEqual(capture_identity(report), capture_identity(dict(report, **change)))
+        observations.append({})
+        with self.assertRaises(ValueError):
+            capture_identity(report)
+
+    def test_complete_corpus_requires_oracles_and_all_scales(self):
+        from registrations.sources import complete_coverage
+        scales = ("small", "medium", "large")
+        self.assertTrue(complete_coverage(394, 394, 1555, 1182, scales))
+        for dimensions in ((393, 1555, 1182), (394, 1554, 1182), (394, 1555, 1181)):
+            selected, oracles, grid = dimensions
+            self.assertFalse(complete_coverage(selected, 394, oracles, grid, scales))
 
     def test_enrollment_repricing(self):
         source = "src/registry/modules.c"
@@ -508,7 +556,9 @@ class RegistrationTests(unittest.TestCase):
 
     def test_reject_changed_design_even_when_regenerating_analysis(self):
         for field in ("method", "scope", "axis", "size", "reference_bytes", "memory_trial",
-                      "phases", "memory_limit", "duplicate", "domain", "guarantee", "admission"):
+                      "phases", "memory_limit", "duplicate", "domain", "guarantee", "admission",
+                      "payload_and_trial", "dense_words", "unexpected_dimension", "nonintegral_trial",
+                      "swapped_scales"):
             report = copy.deepcopy(self.report)
             refs = report["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["references"]
             ref = refs[0]
@@ -526,11 +576,37 @@ class RegistrationTests(unittest.TestCase):
                 ref["memory_trial"]["limit"] += 1
             elif field == "duplicate":
                 refs.append(copy.deepcopy(ref))
-            elif field in ("size", "reference_bytes"):
+            elif field == "payload_and_trial":
+                ref["reference_bytes"] += 1
+                ref["memory_trial"]["bytes"] = ref["reference_bytes"]
+            elif field == "nonintegral_trial":
+                ref["memory_trial"]["bytes"] = float(ref["reference_bytes"])
+            elif field == "unexpected_dimension":
+                ref["unchecked_cells"] = 4
+            elif field == "swapped_scales":
+                points = report["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"]
+                points[0]["variant"], points[1]["variant"] = points[1]["variant"], points[0]["variant"]
+            elif field in ("size", "reference_bytes", "dense_words"):
                 ref[field] += 1
             else:
                 ref[field] += "_changed"
             with self.subTest(field=field), self.assertRaises(ValueError):
+                validate(report, generating=True)
+
+    def test_reject_spurious_oracle_evidence(self):
+        for change in ("duplicate", "foreign_source", "unmeasured_domains", "false_variant"):
+            report = copy.deepcopy(self.report)
+            data = report["registrations"]["S08.add.sparse.v1"]["sources"]["count_scaling_test"]
+            extra = copy.deepcopy(data["receipts"][0])
+            if change == "foreign_source":
+                extra["ctest"] = "counts"
+            elif change == "unmeasured_domains":
+                extra["result_domain"] = 8
+            elif change == "false_variant":
+                data["observations"][0]["variant"] = False
+            if change != "false_variant":
+                data["receipts"].append(extra)
+            with self.subTest(change=change), self.assertRaises(ValueError):
                 validate(report, generating=True)
 
     def test_corruption(self):

@@ -71,15 +71,21 @@ A `mesh.registration-benchmark.v2` report includes the following fields.
 | `analysis.profiles[pin]` | Oracle work range, peak additional storage, fixed-limit outcomes, paired capacity and timing curve |
 | `provenance` | Runner checkout, environment, invocation and any supplied build identity |
 
-Calibration is always enabled. Timing covers a public call on prepared
-operands and disposal of its result. Import, construction of the caller's
+Calibration is always enabled. Both methods discard the calibration
+batches and record seven new batches. Mesh timing includes the per-call
+usage reset, the public call on prepared operands and result disposal.
+Under v2 it also includes attaching and detaching the work ledger.
+References can reuse prepared buffers and follow the scope in their design. Import, construction of the caller's
 inputs, comparison against the oracle and measuring allocations are outside
 the timed batches. Read the seven elapsed totals together with their batch
 counts. A short call can remain near the clock floor. Follow the
 [paired comparison procedure](regression.md) before drawing conclusions about
 a change. The runner reads
 `mesh_pin_link.txt` from the build directory and fingerprints the configured
-shared library before and after collection. Avoid loader overrides that
+shared library before and after collection. It also checks each fixture
+executable before and after running it. Native subprocesses receive only
+the fixture controls set for that invocation. Inherited `MESH_BENCH_*`
+settings cannot silently select a case or switch on a refusal sweep. Avoid loader overrides that
 substitute another library. Static builds include the code in each executable. Set
 `MESH_BENCH_BUILD`, `MESH_BENCH_REVISION` and `MESH_BENCH_DIRTY` for known
 compiler flags, full source revision and build-tree state (0 or 1).
@@ -113,7 +119,9 @@ python3 benchmarks/registrations/resources.py build/pins/all.json \
 ```
 
 Use `--baseline old.json` to compare matching pin, source and shape keys.
-With a baseline, `--require-complete` also rejects missing or added fixtures.
+`--require-complete` requires all 394 registrations, the frozen total
+of 1,555 oracle observations and three paired levels per registration.
+With a baseline it also rejects missing, added or excluded fixture pairs.
 If an estimate changes the reported coefficient width, inspect unmatched
 shapes and use the paired timing comparator's `--compare-widths` option
 for unambiguous width changes.
@@ -134,13 +142,18 @@ and do not simulate a full application session. The audit reports measured
 statuses separately from projections based on individual limits. Historical
 captures without these trials have projections only for the missing profiles.
 
-For each successful calibration, `work_units` includes `reserved_units`.
+For a successful v1 calibration, `work_units` includes `reserved_units`.
 The difference is charged directly. `inner_units` counts debits within
 reservations. The audit calls the balance `unspent_units`. It can cover
 fixed loop costs and stays charged. The admission gap instead compares the
 successful work threshold with the total charge. Neither quantity measures
 elapsed time. The audit groups these observations by registration, specialist,
 operation, source and scale.
+
+Under v2 the consumed work is `direct_units + inner_units`. Each
+reservation returns its unused balance. For a balanced, unsaturated
+trial, `reserved_units = inner_units + released_units`. Never add the
+reservation total to v2 consumption.
 
 The audit validates the capture and checks that successful byte-boundary,
 work-boundary and combined-budget replays reproduce the original allocation,
@@ -422,8 +435,10 @@ for this observer. Independent source-level tariff review remains necessary.
 Keep the ordinary policy captures from the commands above. Build a
 separate static fixture set using the same toolchain, architecture and
 optimization flags. Prepare a fresh directory under the checkout's
-`build/` tree. The generator copies the current Git working files, including
-uncommitted edits, and inserts observers into that copy only.
+`build/` tree. In a Git checkout the generator copies the working contents of
+tracked files, including local edits. Newly created inputs must be tracked.
+In a source archive it walks the same source directories. It inserts
+observers into the isolated copy only.
 The instrumentation requires the registration probe and is unsuitable
 for installation, shared libraries or timing.
 
@@ -461,9 +476,12 @@ edges at the two corresponding sites.
 
 The `mesh.work-recount.v2` report separates the `structural` subtotal
 from arithmetic and enrollment. The frozen `fixed_tariffs.tsv` records
-source path, line, helper and unit price. It was transcribed from the
-implementation and detects changes to those prices. Review any moved
-site against its caller before adjusting the table. The variable rules in
+the source path, original line, helper, price and JSON source context.
+The original line is a review hint. The context contains the call's
+zero-based offset and a sequence of nonblank lines. The generator
+requires a unique match and checks the debit argument before writing
+the copy. It tolerates unrelated line shifts. Review stale or ambiguous
+matches against the caller before updating the schedule. The variable rules in
 `price_build.py` and the conditional C observers derive expected amounts
 from storage dimensions, metadata and runtime branches. They share some
 inputs with the implementation. A changed tariff needs a fresh capture.
@@ -471,8 +489,8 @@ Do not regenerate the schedule from the build under test.
 
 Each accepted debit must have one observer, including zero-unit debits.
 Only the two registry sites are priced offline. The runner rejects nonzero
-`unrepriced`, unmatched visits, unbalanced prefixes and unequal policy
-subtotals. Each registration includes its dispatch record, work-bound
+`unrepriced`, unmatched visits, unbalanced prefixes, different ordinary binaries
+or budgets, and mismatched prices or ordered debit fingerprints. Each registration includes its dispatch record, work-bound
 notes and a witness for the largest observed admission requirement.
 A skipped operation can escape both the debit and its observer. These
 checks establish trace agreement on the prepared fixtures. They cannot

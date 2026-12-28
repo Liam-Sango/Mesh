@@ -1,7 +1,6 @@
 """Run the exact implementation probes and retain their independent oracle receipts."""
 from collections import defaultdict
 from datetime import datetime
-import hashlib
 import json
 import math
 import os
@@ -14,7 +13,7 @@ import sys
 import tempfile
 
 from inventory.catalogue import registrations, require, unique_object
-from reporting.evidence import provenance, publish
+from reporting.evidence import fingerprint, native_environment, provenance, publish
 from .sources import check_sources
 from .contracts import catalogue, check_reference
 from .analysis import show, summary as analyze
@@ -48,7 +47,21 @@ GRID_OWNERS = {
 }
 GRIDS = {f"S{i:02d}" if i else "core": name for name, ids in GRID_OWNERS.items() for i in ids}
 SCALES = ("small", "medium", "large")
+REFERENCE_FIELDS = {"pin", "scale", "axis", "size", "method", "scope", "reference_bytes",
+                    "elapsed_ns", "iterations", "statistics", "memory_trial"}
+REFERENCE_DIMENSIONS = {
+    "counts": {"dense_words", "terms_left", "terms_right", "numerator_limbs"},
+    "tensor_grid": {"coefficients", "grid_points", "rank"},
+    "linear_grid": {"rank", "left_nnz", "right_nnz", "checked_entries"},
+    "spectral_grid": {"entries_checked"},
+    "discrete_grid": {"axes", "assignments", "stored_entries"},
+    "fields": {"axis_extent", "axis_label", "coefficients", "component_count", "query_entries",
+               "rank", "shape", "tile_extents", "tile_starts"},
+    **dict.fromkeys(("linx_tensor_grid", "linx_direct_grid", "linx_sparse_grid", "linx_models_grid"),
+                    {"checked_entries"}),
+}
 BUDGET = "resource limit exceeded"
+SIZE_T_BYTES = {2**32 - 1: 4, 2**64 - 1: 8}
 SCALAR_OUTPUTS = {0: "scalar.bool@1", 1: "scalar.natural@1", 2: "scalar.gf2@1",
                   3: "scalar.bigint@1", 4: "scalar.rational@1", 6: "scalar.minplus@1",
                   7: "scalar.interval@1"}
@@ -124,7 +137,9 @@ def decode(stdout, source, pins, clock):
             evidence[pin]["references" if tag == "mesh_reference" else "observations"].append(record)
     for pin, group in evidence.items():
         for ref in group["references"]:
-            ref["memory_trial"] = trials.pop((pin, ref["scale"]))
+            key = (pin, ref["scale"])
+            require(key in trials, f"{pin}: reference without a unique capacity trial for {ref['scale']}")
+            ref["memory_trial"] = trials.pop(key)
     require(not trials, f"{source}: unpaired capacity trial")
     return evidence
 
@@ -134,18 +149,17 @@ def capture(directory, source, pins, limits, precise, temp, work_policy=None):
     if not executable.is_file():
         raise ValueError(f"missing {executable}, build benchmark-pin-build or mesh_pin_benchmarks")
     sidecar = temp / (source + ".jsonl")
-    env = dict(os.environ, MESH_BENCH_PINS=",".join(pins), MESH_BENCH_SAMPLES=str(sidecar),
-               MESH_BENCH_PRECISE=str(int(precise)),
-               MESH_BENCH_WORK_CAP=str(limits["work"]), MESH_BENCH_BYTE_CAP=str(limits["bytes"]),
-               MESH_BENCH_OUTPUT_CAP=str(limits["output"]))
-    env.pop("MESH_BENCH_VARIANT", None)
-    env.pop("MESH_BENCH_LIFECYCLE", None)
+    env = native_environment(MESH_BENCH_PINS=",".join(pins), MESH_BENCH_SAMPLES=str(sidecar),
+                             MESH_BENCH_PRECISE=str(int(precise)),
+                             MESH_BENCH_WORK_CAP=str(limits["work"]), MESH_BENCH_BYTE_CAP=str(limits["bytes"]),
+                             MESH_BENCH_OUTPUT_CAP=str(limits["output"]))
     env["MESH_BENCH_WORK_POLICY"] = work_policy or ""
-    digest = hashlib.sha256(executable.read_bytes()).hexdigest()
+    digest = fingerprint(executable)
     process = subprocess.run([str(executable)], env=env, stdout=subprocess.PIPE, text=True)
     require(process.returncode == 0, f"{source} failed with exit code {process.returncode}")
+    require(fingerprint(executable) == digest, f"{source}: executable changed during capture")
     require(sidecar.is_file(), f"no timed implementation calls in {source}")
-    clock = json.loads(sidecar.read_text(encoding="utf-8"))
+    clock = json.loads(sidecar.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
     info = dict(sha256=digest, clock=clock)
     if source in GRID_OWNERS:
         phases = [line.split(" ", 1)[1] for line in process.stdout.splitlines() if line.startswith("mesh_phases ")]
@@ -162,7 +176,7 @@ def library_identity(directory, destination):
     library = Path(link)
     require(library.is_absolute() and library.is_file(), "missing CMake shared library")
     require(destination.resolve() != library.resolve(), "refusing to replace the shared library")
-    return hashlib.sha256(library.read_bytes()).hexdigest()
+    return fingerprint(library)
 
 
 def run(args, destination):
@@ -305,8 +319,7 @@ def validate_measurement(row, registration, limits, clock):
     pin = registration["implementation"]
     require(row["pin"] == pin and row["operation"] == registration["operation"] and
             row["work_model"] in ("mesh.work.v1", "mesh.work.v2"), f"{pin}: wrong operation or model")
-    require(row["statistics"] == series(row, clock) and
-            all(n <= clock["max_batch"] and not n & (n - 1) for n in row["iterations"]),
+    require(row["statistics"] == series(row, clock),
             f"{pin}: incorrect sample summary or calibration")
     require(re.fullmatch("[0-9a-f]{16}", row["shape"]) and
             re.fullmatch("[0-9a-f]{16}", row["attribute_shape"]), f"{pin}: invalid shape identity")
@@ -353,7 +366,7 @@ def validate_measurement(row, registration, limits, clock):
             all(map(unsigned, comparison.values())) and sum(comparison.values()), f"{pin}: missing replay check")
     trial = row["memory_trial"]
     require(type(trial["executed"]) is bool and unsigned(trial["duration_ns"]) and
-            trial["limit"] == limits["bytes"], f"{pin}: invalid memory trial")
+            unsigned(trial["limit"]) and trial["limit"] == limits["bytes"], f"{pin}: invalid memory trial")
     throughput = row["throughput"]
     require(throughput, f"{pin}: missing throughput")
     require([v["iterations"] for v in throughput] == ([1] if throughput[0]["elapsed_ns"] >= 1000000 else [1, 4, 16])
@@ -362,10 +375,10 @@ def validate_measurement(row, registration, limits, clock):
     require(unsigned(floor), f"{pin}: invalid initial residency")
     success = row["success"]
     v2 = row["work_model"] == "mesh.work.v2"
-    maximum = success["work_limit"] if v2 else None
-    if v2:
-        require(maximum in (2**32 - 1, 2**64 - 1) and maximum == success["live_limit"] == success["output_limit"],
-                f"{pin}: restricted calibration")
+    unlimited = success["work_limit"]
+    require(unlimited in SIZE_T_BYTES and unlimited == success["live_limit"] == success["output_limit"],
+            f"{pin}: restricted calibration")
+    maximum = unlimited if v2 else None
     if v2 and ("capacity_witness" in row or "operand_fingerprint_scheme" in row):
         validate_capacity(row)
     for key in BASE_TRIALS:
@@ -416,6 +429,93 @@ def validate_measurement(row, registration, limits, clock):
                 f"{pin}: invalid {resource} boundary")
 
 
+def validate_reference_dimensions(ref, row, source, pin):
+    vectors = {"shape", "tile_extents", "tile_starts"}
+    dimensions = REFERENCE_DIMENSIONS.get(source, set())
+    require(ref.keys() == REFERENCE_FIELDS | dimensions and
+            all(unsigned(ref[k]) for k in dimensions - vectors) and
+            all(isinstance(ref[k], list) and len(ref[k]) == 3 and all(map(unsigned, ref[k]))
+                for k in dimensions & vectors), f"{pin}: invalid reference dimensions")
+    size = ref["size"]
+    output = row["result"]["format"]
+    word_bytes = SIZE_T_BYTES[row["success"]["live_limit"]]
+    required = ref["reference_bytes"]
+    if source in {"linear_grid", "spectral_grid", "tensor_grid", "discrete_grid"}:
+        require(row["inputs"][0]["layout"][:1] == [size], f"{pin}: reference size differs from operand layout")
+    if source == "counts":
+        # counts.c reports active uint32_t words, a size_t per dense value,
+        # and either an interval (two doubles) or a uint32_t result field.
+        words = size // 32 + 4
+        interval = output == "scalar.interval@1"
+        values = 2 if len(row["inputs"]) == 2 or interval else 1
+        require(ref["dense_words"] == words, f"{pin}: invalid reference dimensions")
+        for operand, side in zip(row["inputs"], ("terms_left", "terms_right")):
+            # The sparse representation exposes the term count; the legacy
+            # representation leaves that layout field at zero.
+            if operand["format"] == "count.dyadic_sparse@1" and operand["layout"][:1] != [0]:
+                require(operand["layout"][:1] == [ref[side]], f"{pin}: reference terms differ from operand layout")
+        require(required == values * (4 * words + word_bytes) + (16 if interval else 4),
+                f"{pin}: invalid reference payload")
+    elif source == "linear_grid":
+        entries = 1 if output.startswith("scalar.") else size if output.startswith("vector.") else size * size
+        require(ref["checked_entries"] == entries, f"{pin}: invalid reference dimensions")
+        require(required == word_bytes + 8 * entries, f"{pin}: invalid reference payload")
+    elif source == "spectral_grid":
+        entries = 1 if output.startswith("scalar.") else 1 << size
+        require(ref["entries_checked"] == entries, f"{pin}: invalid reference dimensions")
+        require(required == 8 * entries, f"{pin}: invalid reference payload")
+    elif source == "tensor_grid":
+        require(ref["grid_points"] == 1 << size, f"{pin}: invalid reference dimensions")
+    elif source == "discrete_grid":
+        assignments = 6 ** (size // 2) * 2 ** (size % 2) if ref["axis"] == "chain_axes" else 1 << size
+        require(ref["axes"] == size and ref["assignments"] == assignments, f"{pin}: invalid reference dimensions")
+
+
+def validate_grid(pin, design, data, registration, budget, clock):
+    measurements, refs = data["observations"], data["references"]
+    for rows, field in ((measurements, "variant"), (refs, "scale")):
+        labels = [r[field] for r in rows]
+        require(len(labels) == len(SCALES) and all(labels.count(scale) == 1 for scale in SCALES),
+                f"{pin}: incomplete scale grid")
+    signatures = {tuple((v["format"], v["domain"], v["guarantee"])
+                        for v in [*row["inputs"], row["result"]]) for row in measurements}
+    guarantee = {"exact": 0, "enclosed": 1}[registration["guarantee"]]
+    require(len(signatures) == 1 and measurements[0]["result"]["guarantee"] == guarantee,
+            f"{pin}: grid domain or guarantee changed")
+    require(not data["receipts"], f"{pin}: misplaced oracle receipt")
+    points = {row["variant"]: row for row in measurements}
+    for ref in refs:
+        require(ref["pin"] == pin and ref["statistics"] == series(ref, clock), f"{pin}: bad reference record")
+        check_reference(pin, design, ref, SCALES)
+        trial = ref["memory_trial"]
+        required = ref["reference_bytes"]
+        require(trial.keys() == {"executed", "duration_ns", "limit", "bytes"} and
+                unsigned(required) and required > 0 and unsigned(trial["duration_ns"]) and
+                unsigned(trial["limit"]) and trial["limit"] == budget["bytes"] and
+                unsigned(trial["bytes"]) and trial["bytes"] == required and
+                trial["executed"] is (required <= trial["limit"]) and
+                (trial["executed"] or trial["duration_ns"] == 0), f"{pin}: reference admission")
+        validate_reference_dimensions(ref, points[ref["scale"]], design["grid"], pin)
+
+
+def validate_oracles(pin, data, contract):
+    measurements = data["observations"]
+    require(not data["references"] and all(r["variant"] == "" for r in measurements) and
+            contract in data["receipts"], f"{pin}: missing independent oracle receipt")
+    domains = {(tuple(v["domain"] for v in r["inputs"]), r["result"]["domain"]) for r in measurements}
+    seen = set()
+    for receipt in data["receipts"]:
+        require(receipt.keys() == contract.keys() and receipt["ctest"] == contract["ctest"] and
+                isinstance(receipt["case"], str) and re.fullmatch("[a-z0-9-]+", receipt["case"]) and
+                unsigned(receipt["checks"]) and receipt["checks"] > 0 and
+                isinstance(receipt["operand_domains"], list) and all(map(unsigned, receipt["operand_domains"])) and
+                unsigned(receipt["result_domain"]), f"{pin}: invalid oracle receipt")
+        signature = (tuple(receipt["operand_domains"]), receipt["result_domain"])
+        require(signature in domains, f"{pin}: no measurement matches the oracle domains")
+        require((receipt["case"], signature) not in seen, f"{pin}: duplicate oracle receipt")
+        seen.add((receipt["case"], signature))
+
+
 def validate(report, generating=False):
     library = report.get("provenance", {}).get("library")
     require(library == "static" or isinstance(library, str) and re.fullmatch("[0-9a-f]{64}", library),
@@ -431,6 +531,10 @@ def validate(report, generating=False):
             all(unsigned(v) and v > 0 for v in report["budget"].values()), "invalid selection or limits")
     selected = select(**report["selection"])
     groups = programs(selected)
+    sources = defaultdict(set)
+    for source, pins in groups.items():
+        for pin in pins:
+            sources[pin].add(source)
     require(len(GRIDS) == sum(map(len, GRID_OWNERS.values())), "duplicate grid owner")
     designs = catalogue(select(), GRIDS)
     records = report["registrations"]
@@ -442,22 +546,23 @@ def validate(report, generating=False):
         if source in GRID_OWNERS:
             phases = binary["phases"]
             require(set(phases) == {"imports", "reads", "routed"} and
-                    all(len(pair) == 2 and all(map(unsigned, pair)) for pair in phases.values()) and
+                    all(len(pair) == 2 and all(map(unsigned, pair)) and (pair[0] or not pair[1])
+                        for pair in phases.values()) and
                     phases["imports"][0] > 0, f"{source}: invalid phase totals")
     total = dict(observations=0, references=0, fixed={"ok": 0, BUDGET: 0})
     diagnostics = set()
+    machine_widths = set()
     for pin, registration in selected.items():
         record = records[pin]
         if generating:
             record["design"] = designs[pin]
         require(record["design"] == designs[pin], f"{pin}: comparison contract drift")
         require(record["registration"] == registration, f"{pin}: contract drift")
-        require(record["sources"].keys() == {s for s in groups if pin in groups[s]},
-                f"{pin}: incomplete source coverage")
+        require(record["sources"].keys() == sources[pin], f"{pin}: incomplete source coverage")
         contract = registration["contract_evidence"]
         for source, data in record["sources"].items():
             clock = report["binaries"][source]["clock"]
-            measurements, refs = data["observations"], data["references"]
+            measurements = data["observations"]
             require(measurements and len({r["shape"] for r in measurements}) == len(measurements),
                     f"{pin}: missing or duplicate observation in {source}")
             for row in measurements:
@@ -466,35 +571,19 @@ def validate(report, generating=False):
                         f"{pin}: mixed work accounting")
                 validate_measurement(row, registration, report["budget"], clock)
                 diagnostics.add("reserved_units" in row["success"])
+                machine_widths.add(row["success"]["work_limit"])
                 total["observations"] += 1
                 total["fixed"][row["fixed"]["status"]] += 1
-            if source in GRIDS.values():
-                require(sorted(r["scale"] for r in refs) == sorted(SCALES) ==
-                        sorted(r["variant"] for r in measurements), f"{pin}: incomplete scale grid")
-                signature = {tuple((v["format"], v["domain"], v["guarantee"])
-                                   for v in [*row["inputs"], row["result"]]) for row in measurements}
-                guarantee = {"exact": 0, "enclosed": 1}[registration["guarantee"]]
-                require(len(signature) == 1 and measurements[0]["result"]["guarantee"] == guarantee,
-                        f"{pin}: grid domain or guarantee changed")
-                require(not data["receipts"], f"{pin}: misplaced oracle receipt")
-                for ref in refs:
-                    check_reference(pin, designs[pin], ref, SCALES)
-                    trial = ref["memory_trial"]
-                    required = ref["reference_bytes"]
-                    require(unsigned(required) and required > 0 and unsigned(trial["duration_ns"]) and
-                            trial["limit"] == report["budget"]["bytes"] and trial["bytes"] == required and
-                            trial["executed"] is (required <= trial["limit"]) and
-                            (trial["executed"] or trial["duration_ns"] == 0), f"{pin}: reference admission")
-                    require(ref["pin"] == pin and ref["method"] and ref["axis"] and ref["scope"] and
-                            ref["statistics"] == series(ref, clock), f"{pin}: bad reference record")
-                total["references"] += len(refs)
+            if source == designs[pin]["grid"]:
+                validate_grid(pin, designs[pin], data, registration, report["budget"], clock)
+                total["references"] += len(data["references"])
             else:
-                require(not refs and all(not r["variant"] for r in measurements) and contract in data["receipts"], f"{pin}: missing independent oracle receipt")
-                require(any([i["domain"] for i in r["inputs"]] == contract["operand_domains"] and
-                            r["result"]["domain"] == contract["result_domain"] for r in measurements),
-                        f"{pin}: no measurement matches the oracle domains")
+                validate_oracles(pin, data, contract)
     require(len(diagnostics) == 1, "mixed legacy and instrumented trials")
+    require(len(machine_widths) == 1, "mixed platform word sizes")
+    analysis = analyze(records, SCALES, report["budget"], report["binaries"])
     if generating:
-        report["analysis"] = analyze(records, SCALES, report["budget"], report["binaries"])
-    require(report["analysis"] == analyze(records, SCALES, report["budget"], report["binaries"]), "inconsistent pin, budget or grid summary")
+        report["analysis"] = analysis
+    else:
+        require(report["analysis"] == analysis, "inconsistent pin, budget or grid summary")
     return total
