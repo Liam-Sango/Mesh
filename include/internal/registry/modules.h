@@ -22,6 +22,11 @@ struct MeshNativeModule {
     MeshApiStatus (*export_value)(MeshContext *, const MeshValue *, const char *, const MeshAttr *, size_t,
                                   MeshBlob *);
     void (*destroy)(MeshValue *);
+    /* V2 probes with input-dependent work charge through the current context.
+     * Planning and execution must use the same metadata and bound rules. */
+    MeshApiStatus (*probe_metered)(MeshContext *, const MeshBuiltinRoute *,
+                                   const MeshMetadata *const *, const MeshRequest *,
+                                   MeshMetadata *, MeshApiBound *);
 };
 
 extern const MeshNativeModule mesh_arithmetic_module;
@@ -98,6 +103,7 @@ typedef struct {
     size_t count;
 } MeshRouteRange;
 
+MeshApiStatus mesh_work_registered(MeshContext *, const char *implementation_id, bool *registered);
 MeshApiStatus mesh_registry_lookup(MeshContext *, const char *key, bool by_pin, MeshRouteRange *);
 MeshRouteRange mesh_registry_conversions(void);
 bool mesh_registry_conversion_possible(MeshKind, MeshKind);

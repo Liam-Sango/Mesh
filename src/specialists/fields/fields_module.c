@@ -234,31 +234,42 @@ static MeshApiStatus slice_route(MeshContext *c, MeshKind kind, const MeshBuilti
     const MeshNativeModule *module = kind == MESH_KIND_CP ? &mesh_separated_module : &mesh_tensor_module;
     for (size_t i = 0; i < module->route_count; ++i) {
         if (mesh_api_v2(c)) {
+            MeshApiStatus s = mesh_api_charge(c, 2);
+            if (s != MESH_OK)
+                return s;
+        }
+        if (strcmp(module->routes[i].operation_id, "function.condition"))
+            continue;
+        if (mesh_api_v2(c)) {
             MeshApiStatus s = mesh_api_charge(c, 1);
             if (s != MESH_OK)
                 return s;
         }
-        if (!strcmp(module->routes[i].operation_id, "function.condition") &&
-            module->routes[i].inputs[0] == kind) {
+        if (module->routes[i].inputs[0] == kind) {
             *target = &module->routes[i];
             return MESH_OK;
         }
     }
     return MESH_INTERNAL;
 }
-static MeshApiStatus fields_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
-                                  const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+static MeshApiStatus fields_probe_metered(MeshContext *c, const MeshBuiltinRoute *r,
+                                          const MeshMetadata *const *in, const MeshRequest *req,
+                                          MeshMetadata *out, MeshApiBound *bound)
 {
     if (in[0]->kind == MESH_KIND_FIELD_CP_TT && strcmp(r->operation_id, "convert.function"))
-        return mesh_field_component_probe(r, in, req, out, bound);
+        return mesh_field_component_probe(c, r, in, req, out, bound);
     if (!strcmp(r->operation_id, "geometry.instance_bounds"))
         return mesh_instances_probe(r, in, req, out, bound);
     if (!strcmp(r->operation_id, "convert.field") || !strcmp(r->operation_id, "convert.function"))
         return mesh_field_wrapper_probe(r, in, req, out, bound);
     if (!strcmp(r->operation_id, "field.slice")) {
         const MeshBuiltinRoute *sr;
-        MeshApiStatus s = slice_route(NULL, in[0]->kind, &sr);
-        return s == MESH_OK ? sr->module->probe(sr, in, req, out, bound) : s;
+        MeshApiStatus s = slice_route(c, in[0]->kind, &sr);
+        if (s != MESH_OK)
+            return s;
+        if (mesh_api_v2(c) && sr->module->probe_metered)
+            return sr->module->probe_metered(c, sr, in, req, out, bound);
+        return sr->module->probe(sr, in, req, out, bound);
     }
     if (!strcmp(r->operation_id, "field.sample_points"))
         return mesh_field_sample_probe(r, in, req, out, bound);
@@ -270,6 +281,11 @@ static MeshApiStatus fields_probe(const MeshBuiltinRoute *r, const MeshMetadata 
     if (in[0]->kind == MESH_KIND_PIECEWISE)
         return mesh_piecewise_probe(r, in, req, out, bound);
     return mesh_geometry_probe(r, in, req, out, bound);
+}
+static MeshApiStatus fields_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+                                  const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return fields_probe_metered(NULL, r, in, req, out, bound);
 }
 static MeshApiStatus fields_run(MeshContext *c, const MeshBuiltinRoute *r, const MeshValue *const *in,
                          const MeshRequest *req, MeshValue **out)
@@ -309,4 +325,5 @@ static MeshApiStatus fields_axis(const MeshValue *v, const char *space, size_t i
     return MESH_INVALID;
 }
 const MeshNativeModule mesh_structured_fields_module = {
-    routes, sizeof routes / sizeof routes[0], fields_import, fields_probe, fields_run, fields_axis, NULL, fields_destroy};
+    routes, sizeof routes / sizeof routes[0], fields_import, fields_probe, fields_run, fields_axis, NULL, fields_destroy,
+    .probe_metered = fields_probe_metered};

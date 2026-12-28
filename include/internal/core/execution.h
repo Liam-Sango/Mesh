@@ -49,9 +49,15 @@ MeshStatus mesh_core_facade_copy(const void *parameters, size_t bytes);
     const MeshStatus core_work_status = (expression); \
     if (core_work_status != MESH_STATUS_OK) return core_work_status; \
 } while (0)
-#define MESH_CORE_WORK(parameters, units) \
-    MESH_CORE_TRY(mesh_core_facade_charge((parameters), (units)))
-#define MESH_CORE_COPY(parameters, bytes) \
-    MESH_CORE_TRY(mesh_core_facade_copy((parameters), (bytes)))
+#define MESH_CORE_WORK(parameters, units) do { \
+    const void *core_work_meter = (parameters); \
+    if (core_work_meter != NULL) \
+        MESH_CORE_TRY(mesh_core_facade_charge(core_work_meter, (units))); \
+} while (0)
+#define MESH_CORE_COPY(parameters, bytes) do { \
+    const void *core_copy_meter = (parameters); \
+    if (core_copy_meter != NULL) \
+        MESH_CORE_TRY(mesh_core_facade_copy(core_copy_meter, (bytes))); \
+} while (0)
 
 #endif

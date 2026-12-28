@@ -304,4 +304,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     return s;
 }
 
-const MeshNativeModule mesh_lp_module = {routes, 2, NULL, probe, run, NULL, NULL, NULL};
+const MeshNativeModule mesh_lp_module = {routes, 2, NULL, probe, run, NULL, NULL, NULL, NULL};

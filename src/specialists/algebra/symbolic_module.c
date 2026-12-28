@@ -1096,4 +1096,4 @@ const MeshNativeModule mesh_symbolic_module = {routes,
                                                symbolic_run,
                                                symbolic_axis,
                                                NULL,
-                                               symbolic_destroy};
+                                               symbolic_destroy, NULL};

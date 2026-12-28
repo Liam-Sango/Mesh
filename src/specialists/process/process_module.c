@@ -345,4 +345,4 @@ static MeshApiStatus process_run(MeshContext *ctx, const MeshBuiltinRoute *r, co
 const MeshNativeModule mesh_process_module = {routes,         sizeof routes / sizeof routes[0],
                                               process_import, mesh_process_probe,
                                               process_run,    NULL,
-                                              NULL,           process_destroy};
+                                              NULL,           process_destroy, NULL};

@@ -37,10 +37,10 @@ static const MeshBuiltinRoute inverse = {
     MESH_KIND_NUM_VECTOR, MESH_PRECISION_EXACT, &mesh_inverse_module, false};
 
 const MeshNativeModule mesh_qr_module = {
-    qr, sizeof qr / sizeof qr[0], import_schedule, mesh_qr_probe, mesh_qr_run, NULL, NULL, mesh_qr_destroy};
+    qr, sizeof qr / sizeof qr[0], import_schedule, mesh_qr_probe, mesh_qr_run, NULL, NULL, mesh_qr_destroy, NULL};
 const MeshNativeModule mesh_cg_module = {
-    &cg, 1, NULL, mesh_cg_probe, mesh_cg_run, NULL, NULL, NULL};
+    &cg, 1, NULL, mesh_cg_probe, mesh_cg_run, NULL, NULL, NULL, NULL};
 const MeshNativeModule mesh_gmres_module = {
-    &gmres, 1, NULL, mesh_gmres_probe, mesh_gmres_run, NULL, NULL, NULL};
+    &gmres, 1, NULL, mesh_gmres_probe, mesh_gmres_run, NULL, NULL, NULL, NULL};
 const MeshNativeModule mesh_inverse_module = {
-    &inverse, 1, mesh_inverse_import, mesh_inverse_probe, mesh_inverse_run, NULL, NULL, mesh_inverse_destroy};
+    &inverse, 1, mesh_inverse_import, mesh_inverse_probe, mesh_inverse_run, NULL, NULL, mesh_inverse_destroy, NULL};

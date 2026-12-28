@@ -320,4 +320,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     return f.status;
 }
 
-const MeshNativeModule mesh_taylor_module = {routes, 1, NULL, probe, run, NULL, NULL, NULL};
+const MeshNativeModule mesh_taylor_module = {routes, 1, NULL, probe, run, NULL, NULL, NULL, NULL};

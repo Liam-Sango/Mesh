@@ -15,14 +15,17 @@ static MeshApiStatus reprobe_status(MeshContext *ctx, MeshApiStatus status)
 }
 
 static MeshApiStatus run_route(MeshContext *ctx, const MeshBuiltinRoute *route,
-                               const MeshValue *const *inputs, const MeshRequest *request, MeshValue **out)
+                               const MeshValue *const *inputs, const MeshRequest *request,
+                               const MeshMetadata *metadata, const MeshApiBound *bound, MeshValue **out)
 {
-    return (route->module ? route->module->run : mesh_api_run_builtin)(ctx, route, inputs, request, out);
+    return route->module ? route->module->run(ctx, route, inputs, request, out)
+                         : mesh_api_run_builtin(ctx, route, inputs, request, metadata, bound, out);
 }
 
 static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValue **args,
                               const MeshPolicy *policy, MeshNodeId id, MeshValue **out)
 {
+    const bool v2 = mesh_api_v2(ctx);
     const MeshMetadata *meta[MESH_API_INPUTS];
     MeshValue *converted[MESH_API_INPUTS] = {0};
     AggregateBound conversions = {0};
@@ -30,10 +33,14 @@ static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValu
     MeshPolicy conversion_policy = *policy;
     conversion_policy.result_format = NULL;
     for (size_t j = 0; j < node->ninputs; ++j) {
-        status = mesh_plan_v2_charge(ctx, 1);
+        status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
         if (status != MESH_OK)
             goto done;
         const Conversion *conversion = &node->conversions[j];
+        if (!conversion->count) {
+            meta[j] = &args[j]->meta;
+            continue;
+        }
         AggregateBound path = {0};
         for (size_t k = 0; k < conversion->count; ++k) {
             const MeshBuiltinRoute *step = mesh_plan_step(conversion, k);
@@ -44,8 +51,9 @@ static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValu
             const bool extension = mesh_extension_kind(step->output);
             MeshMetadata inferred;
             MeshApiBound estimate;
-            mesh_api_work_phase(ctx, id, "conversion_probe");
-            status = mesh_plan_v2_charge(ctx, 1);
+            if (v2)
+                mesh_api_work_phase(ctx, id, "conversion_probe");
+            status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
             if (status != MESH_OK)
                 goto done;
             status = extension ? mesh_extension_probe(ctx, step, input_meta, &request, &conversion_policy,
@@ -54,22 +62,23 @@ static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValu
             status = reprobe_status(ctx, status);
             if (status != MESH_OK)
                 goto done;
-            if (!combine_aggregate_bound(ctx, path, (AggregateBound){.bound = estimate}, &path) ||
+            if (!combine_aggregate_bound(ctx, path, probed_bound(ctx, step, estimate), &path) ||
                 !aggregate_work_fits(path, conversion->bound, conversion->work_overflow) ||
                 path.bound.live_bytes > conversion->bound.live_bytes ||
                 !precision_ok(policy->precision, inferred.info.guarantee)) {
                 status = MESH_STALE_PLAN;
                 goto done;
             }
-            mesh_api_work_phase(ctx, id, "conversion");
-            status = mesh_plan_v2_charge(ctx, 1);
+            if (v2)
+                mesh_api_work_phase(ctx, id, "conversion");
+            status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
             if (status != MESH_OK)
                 goto done;
             status = extension ? mesh_extension_run(ctx, step, input, &request, &inferred, &estimate, &next)
-                               : run_route(ctx, step, input, &request, &next);
+                               : run_route(ctx, step, input, &request, &inferred, &estimate, &next);
             if (status != MESH_OK)
                 goto done;
-            if (mesh_api_v2(ctx) && !mesh_plan_metadata_within(&next->meta, &inferred)) {
+            if (v2 && !mesh_plan_metadata_within(&next->meta, &inferred)) {
                 mesh_value_release(next);
                 status = MESH_STALE_PLAN;
                 goto done;
@@ -83,7 +92,7 @@ static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValu
             goto done;
         }
         meta[j] = &args[j]->meta;
-        if (conversion->count && !mesh_plan_metadata_within(meta[j], &conversion->meta)) {
+        if (!mesh_plan_metadata_within(meta[j], &conversion->meta)) {
             status = MESH_STALE_PLAN;
             goto done;
         }
@@ -91,8 +100,9 @@ static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValu
     MeshMetadata actual;
     MeshApiBound bound;
     const bool extension = mesh_extension_kind(node->route->output);
-    mesh_api_work_phase(ctx, id, "probe");
-    status = mesh_plan_v2_charge(ctx, 1);
+    if (v2)
+        mesh_api_work_phase(ctx, id, "probe");
+    status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
     if (status != MESH_OK)
         goto done;
     status = extension ? mesh_extension_probe(ctx, node->route, meta, &node->req, policy, &actual, &bound)
@@ -104,25 +114,27 @@ static MeshApiStatus run_node(MeshContext *ctx, const Node *node, const MeshValu
                                                    : mesh_api_same_metadata(&node->meta, &actual);
     AggregateBound required;
     if (!same_envelope ||
-        !combine_aggregate_bound(ctx, (AggregateBound){.bound = bound}, conversions, &required) ||
+        !combine_aggregate_bound(ctx, probed_bound(ctx, node->route, bound), conversions, &required) ||
         !aggregate_work_fits(required, node->bound, node->work_overflow) ||
         required.bound.live_bytes > node->bound.live_bytes) {
         status = MESH_STALE_PLAN;
         goto done;
     }
-    mesh_api_work_phase(ctx, id, "kernel");
-    status = mesh_plan_v2_charge(ctx, 1);
+    if (v2)
+        mesh_api_work_phase(ctx, id, "kernel");
+    status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
     if (status != MESH_OK)
         goto done;
     status = extension ? mesh_extension_run(ctx, node->route, args, &node->req, &actual, &bound, out)
-                       : run_route(ctx, node->route, args, &node->req, out);
-    if (status == MESH_OK && mesh_api_v2(ctx) &&
+                       : run_route(ctx, node->route, args, &node->req, &actual, &bound, out);
+    if (status == MESH_OK && v2 &&
         (!mesh_plan_metadata_within(&(*out)->meta, &actual) ||
          !mesh_plan_metadata_within(&(*out)->meta, &node->meta)))
         status = MESH_STALE_PLAN;
 done:
     for (size_t j = 0; j < node->ninputs; ++j)
-        mesh_value_release(converted[j]);
+        if (converted[j])
+            mesh_value_release(converted[j]);
     return status;
 }
 
@@ -130,15 +142,17 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
                               size_t n, MeshValue **outputs)
 {
     MeshApiStatus status;
+    const bool v2 = mesh_api_v2(c);
     MeshApiBound overhead;
-    mesh_api_work_phase(c, UINT32_MAX, "signatures");
-    if (!mesh_api_v2(c) && !mesh_plan_overhead(p, p->nodes, &overhead))
+    if (v2)
+        mesh_api_work_phase(c, UINT32_MAX, "signatures");
+    if (!v2 && !mesh_plan_overhead(p, p->nodes, &overhead))
         return MESH_BUDGET;
-    status = mesh_api_charge(c, mesh_api_v2(c) ? 1 : overhead.work);
+    status = mesh_api_charge(c, v2 ? 1 : overhead.work);
     if (status != MESH_OK)
         return status;
     for (size_t i = 0; i < n; ++i) {
-        status = mesh_plan_v2_charge(c, 1);
+        status = v2 ? mesh_api_charge(c, 1) : MESH_OK;
         if (status != MESH_OK)
             return status;
         if (!inputs[i] || inputs[i]->context != c)
@@ -151,11 +165,12 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         p->noutputs > SIZE_MAX / sizeof(MeshValue *))
         return MESH_BUDGET;
 
-    mesh_api_work_phase(c, UINT32_MAX, "staging");
+    if (v2)
+        mesh_api_work_phase(c, UINT32_MAX, "staging");
     MeshValue **values = mesh_plan_alloc(c, p->count * sizeof *values, &status);
     if (!values)
         return status;
-    status = mesh_plan_v2_charge(c, mesh_api_byte_work(p->count * sizeof *values) + p->count);
+    status = v2 ? mesh_api_charge(c, mesh_api_byte_work(p->count * sizeof *values) + p->count) : MESH_OK;
     if (status != MESH_OK) {
         mesh_api_free(c, values, p->count * sizeof *values);
         return status;
@@ -166,7 +181,7 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         mesh_api_free(c, values, p->count * sizeof *values);
         return status;
     }
-    status = mesh_plan_v2_charge(c, mesh_api_byte_work(p->count * sizeof *uses));
+    status = v2 ? mesh_api_charge(c, mesh_api_byte_work(p->count * sizeof *uses)) : MESH_OK;
     if (status != MESH_OK) {
         mesh_api_free(c, uses, p->count * sizeof *uses);
         mesh_api_free(c, values, p->count * sizeof *values);
@@ -181,7 +196,7 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         mesh_api_free(c, values, p->count * sizeof *values);
         return status;
     }
-    status = mesh_plan_v2_charge(c, mesh_api_byte_work(p->noutputs * sizeof *staged) + p->noutputs);
+    status = v2 ? mesh_api_charge(c, mesh_api_byte_work(p->noutputs * sizeof *staged) + p->noutputs) : MESH_OK;
     if (status != MESH_OK) {
         mesh_api_free(c, staged, p->noutputs * sizeof *staged);
         mesh_api_free(c, uses, p->count * sizeof *uses);
@@ -192,17 +207,17 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
     /* Explicit nodes reserve their emission against the shared output cap.
        A failed plan publishes none of those results. */
     const size_t emitted_before = c->emitted_bytes;
-    status = mesh_plan_v2_charge(c, p->noutputs);
+    status = v2 ? mesh_api_charge(c, p->noutputs) : MESH_OK;
     if (status != MESH_OK)
         goto done;
     for (size_t i = 0; i < p->noutputs; ++i)
         ++uses[p->outputs[i]];
     for (size_t i = 0; i < p->count; ++i) {
-        status = mesh_plan_v2_charge(c, 1);
+        status = v2 ? mesh_api_charge(c, 1) : MESH_OK;
         if (status != MESH_OK)
             goto done;
         if (p->nodes[i].used && !p->nodes[i].input) {
-            status = mesh_plan_v2_charge(c, p->nodes[i].ninputs);
+            status = v2 ? mesh_api_charge(c, p->nodes[i].ninputs) : MESH_OK;
             if (status != MESH_OK)
                 goto done;
             for (size_t j = 0; j < p->nodes[i].ninputs; ++j)
@@ -210,8 +225,9 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         }
     }
     for (size_t i = 0; i < p->count; ++i) {
-        mesh_api_work_phase(c, (MeshNodeId)i, "node");
-        status = mesh_plan_v2_charge(c, 1);
+        if (v2)
+            mesh_api_work_phase(c, (MeshNodeId)i, "node");
+        status = v2 ? mesh_api_charge(c, 1) : MESH_OK;
         if (status != MESH_OK)
             goto done;
         const Node *node = &p->nodes[i];
@@ -221,7 +237,7 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
             values[i] = (MeshValue *)inputs[node->slot];
             continue;
         }
-        status = mesh_plan_v2_charge(c, node->ninputs);
+        status = v2 ? mesh_api_charge(c, node->ninputs) : MESH_OK;
         if (status != MESH_OK)
             goto done;
         const MeshValue *args[MESH_API_INPUTS];
@@ -236,7 +252,7 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
                           "execution failed");
             goto done;
         }
-        status = mesh_plan_v2_charge(c, node->ninputs);
+        status = v2 ? mesh_api_charge(c, node->ninputs) : MESH_OK;
         if (status != MESH_OK)
             goto done;
         for (size_t j = 0; j < node->ninputs; ++j) {
@@ -249,8 +265,9 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
     }
     for (size_t i = 0; i < p->noutputs; ++i) {
         const MeshNodeId id = p->outputs[i];
-        mesh_api_work_phase(c, id, "output_validation");
-        status = mesh_plan_v2_charge(c, 1);
+        if (v2)
+            mesh_api_work_phase(c, id, "output_validation");
+        status = v2 ? mesh_api_charge(c, 1) : MESH_OK;
         if (status != MESH_OK)
             goto done;
         MeshValue *value = values[id];
@@ -268,9 +285,10 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
             goto done;
         staged[i] = value;
     }
-    mesh_api_work_phase(c, UINT32_MAX, "publication");
-    status = mesh_plan_v2_charge(c, mesh_api_byte_work(p->noutputs * sizeof *outputs));
-    if (status == MESH_OK && mesh_api_v2(c))
+    if (v2)
+        mesh_api_work_phase(c, UINT32_MAX, "publication");
+    status = v2 ? mesh_api_charge(c, mesh_api_byte_work(p->noutputs * sizeof *outputs)) : MESH_OK;
+    if (status == MESH_OK && v2)
         status = mesh_api_admit_phase(c, 0, 0);
     if (status != MESH_OK)
         goto done;
@@ -297,7 +315,9 @@ done:
 MeshApiStatus mesh_plan_run(MeshContext *c, const MeshPlan *p, const MeshValue *const *in, size_t n,
                             MeshValue **out, size_t cap)
 {
-    mesh_api_work_enter(c);
+    const bool v2 = mesh_api_v2(c);
+    if (v2)
+        mesh_api_work_enter(c);
     mesh_api_clear_diagnostic(c);
     MeshApiStatus status;
     if (!c || !p || p->ctx != c || n != p->slots || (n && !in) || !out)
@@ -307,10 +327,10 @@ MeshApiStatus mesh_plan_run(MeshContext *c, const MeshPlan *p, const MeshValue *
     else if (p->generation != c->generation)
         status = MESH_STALE_PLAN;
     else {
-        const bool v2 = mesh_api_v2(c);
         const bool reserve = v2 && !mesh_api_incremental(c);
         MeshWorkScope work = {0};
-        mesh_api_work_phase(c, UINT32_MAX, "execution_admission");
+        if (v2)
+            mesh_api_work_phase(c, UINT32_MAX, "execution_admission");
         status = mesh_api_admit(c, v2 ? 0 : p->work, p->peak);
         if (status != MESH_OK && v2)
             mesh_api_resource_failure(c, MESH_RESOURCE_LIVE_MEMORY, p->peak,
@@ -327,5 +347,6 @@ MeshApiStatus mesh_plan_run(MeshContext *c, const MeshPlan *p, const MeshValue *
                 mesh_api_release_work(c, &work);
         }
     }
-    return mesh_api_work_leave(c, mesh_plan_finish(c, status));
+    status = mesh_plan_finish(c, status);
+    return v2 ? mesh_api_work_leave(c, status) : status;
 }

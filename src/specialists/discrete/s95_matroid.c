@@ -286,4 +286,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     return s;
 }
 
-const MeshNativeModule mesh_matroid_module = {routes, 4, NULL, probe, run, NULL, NULL, NULL};
+const MeshNativeModule mesh_matroid_module = {routes, 4, NULL, probe, run, NULL, NULL, NULL, NULL};

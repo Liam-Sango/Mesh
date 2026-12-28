@@ -19,6 +19,7 @@ MeshApiStatus mesh_api_probe_builtin_for(MeshContext *ctx, const MeshBuiltinRout
                                         MeshMetadata *output, MeshApiBound *bound);
 MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *route,
                                    const MeshValue *const *inputs, const MeshRequest *request,
+                                   const MeshMetadata *metadata, const MeshApiBound *bound,
                                    MeshValue **out);
 
 #endif

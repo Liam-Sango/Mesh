@@ -46,13 +46,13 @@ static MeshApiStatus import_schur(MeshContext *ctx, const char *id, const void *
 #define TABLE(routes) routes, sizeof routes / sizeof routes[0]
 
 const MeshNativeModule mesh_blocks_module = {
-    TABLE(block_routes), mesh_blocks_import, mesh_blocks_probe, mesh_blocks_run, NULL, NULL, mesh_blocks_destroy};
+    TABLE(block_routes), mesh_blocks_import, mesh_blocks_probe, mesh_blocks_run, NULL, NULL, mesh_blocks_destroy, NULL};
 const MeshNativeModule mesh_pattern_module = {
-    TABLE(pattern_routes), NULL, mesh_pattern_probe, mesh_pattern_run, NULL, NULL, NULL};
+    TABLE(pattern_routes), NULL, mesh_pattern_probe, mesh_pattern_run, NULL, NULL, NULL, NULL};
 const MeshNativeModule mesh_ldlt_module = {
-    TABLE(ldlt_routes), NULL, mesh_ldlt_probe, mesh_ldlt_run, NULL, NULL, mesh_ldlt_destroy};
+    TABLE(ldlt_routes), NULL, mesh_ldlt_probe, mesh_ldlt_run, NULL, NULL, mesh_ldlt_destroy, NULL};
 const MeshNativeModule mesh_bareiss_module = {
     TABLE(bareiss_routes), mesh_bareiss_import, mesh_bareiss_probe, mesh_bareiss_run, NULL, NULL,
-    mesh_bareiss_destroy};
+    mesh_bareiss_destroy, NULL};
 const MeshNativeModule mesh_schur_module = {
-    TABLE(schur_routes), import_schur, mesh_schur_probe, mesh_schur_run, NULL, NULL, mesh_schur_clear};
+    TABLE(schur_routes), import_schur, mesh_schur_probe, mesh_schur_run, NULL, NULL, mesh_schur_clear, NULL};

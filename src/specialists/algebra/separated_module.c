@@ -682,4 +682,4 @@ done:
 
 const MeshNativeModule mesh_separated_module = {
     routes, sizeof routes / sizeof routes[0], import_cp, separated_probe, separated_run,
-    separated_axis, separated_export_value, separated_destroy};
+    separated_axis, separated_export_value, separated_destroy, NULL};

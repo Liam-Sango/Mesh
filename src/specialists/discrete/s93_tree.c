@@ -306,4 +306,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     return status;
 }
 
-const MeshNativeModule mesh_tree_module = {routes, 3, NULL, probe, run, NULL, NULL, NULL};
+const MeshNativeModule mesh_tree_module = {routes, 3, NULL, probe, run, NULL, NULL, NULL, NULL};

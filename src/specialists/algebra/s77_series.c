@@ -17,13 +17,15 @@ static size_t workspace(const MeshBuiltinRoute *route, size_t n)
     return route->input_count == 1 ? n : 0;
 }
 
-static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+static MeshApiStatus probe_metered(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                            const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     const size_t n = in[0]->layout[MESH_VECTOR_LENGTH];
     size_t bits;
-    POLY_TRY(poly_bits(req, &bits));
+    POLY_TRY(poly_visit(ctx, 1));
+    POLY_TRY(poly_bits(ctx, req, &bits));
     for (size_t i = 0; i < route->input_count; ++i) {
+        POLY_TRY(poly_visit(ctx, 1));
         if (in[i]->info.domain != MESH_DOMAIN_Q)
             return MESH_UNSUPPORTED;
         if (!n || n != in[i]->layout[MESH_VECTOR_LENGTH])
@@ -39,26 +41,43 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
     else if (route->input_count == 1)
         ops = poly_sum(ops, poly_mul(4, n));
     POLY_TRY(mesh_vector_metadata(MESH_DOMAIN_Q, n, bits, out));
-    return poly_bound(out, n, workspace(route, n), ops, bound);
+    return poly_bound(ctx, out, n, workspace(route, n), ops, bound);
 }
+
+static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+                           const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return probe_metered(NULL, route, in, req, out, bound);
+}
+
 
 /* If fg = 1 mod z^d, only the high part of fg is needed to compute
  * g' = g - g(fg-1) mod z^(2d). Keep the low d coefficients in place. */
 static MeshApiStatus reciprocal(DensePoly *p, const MeshNum *f, size_t n, MeshNum *g, MeshNum *high)
 {
+    POLY_TRY(poly_visit(p->ctx, 1));
     if (mesh_num_is_zero(MESH_DOMAIN_Q, f))
         return MESH_GUARANTEE;
     POLY_TRY(poly_index(p, 1));
     POLY_TRY(poly_op(p, g, mesh_num_div, &p->index, f));
     for (size_t d = 1; d < n; d *= 2) {
+        POLY_TRY(poly_visit(p->ctx, 1));
         const size_t len = n - d < d ? n - d : d;
-        for (size_t i = 0; i < len; ++i)
-            for (size_t j = 0; j < d; ++j)
+        for (size_t i = 0; i < len; ++i) {
+            POLY_TRY(poly_visit(p->ctx, 1));
+            for (size_t j = 0; j < d; ++j) {
+                POLY_TRY(poly_visit(p->ctx, 3));
                 POLY_TRY(poly_accumulate(p, high + i, f + (d + i - j), g + j, false));
-        for (size_t i = 0; i < len; ++i)
-            for (size_t j = 0; j <= i; ++j)
+            }
+        }
+        for (size_t i = 0; i < len; ++i) {
+            POLY_TRY(poly_visit(p->ctx, 1));
+            for (size_t j = 0; j <= i; ++j) {
+                POLY_TRY(poly_visit(p->ctx, 2));
                 POLY_TRY(poly_accumulate(p, g + d + i, high + i - j, g + j, true));
-        poly_clear(p, high, len);
+            }
+        }
+        POLY_TRY(poly_reset(p, high, len));
     }
     return MESH_OK;
 }
@@ -69,21 +88,26 @@ static MeshApiStatus differential(DensePoly *p, const MeshNum *f, size_t n, Mesh
 {
     MeshNum *weights = p->cells, *factor = g;
     if (logarithm) {
+        POLY_TRY(poly_visit(p->ctx, 1));
         int64_t c;
         if (mesh_num_get_i64(MESH_DOMAIN_Q, f, &c) != MESH_OK || c != 1)
             return MESH_GUARANTEE;
         factor = weights + n;
         POLY_TRY(reciprocal(p, f, n, factor, weights));
     } else {
+        POLY_TRY(poly_visit(p->ctx, 1));
         if (!mesh_num_is_zero(MESH_DOMAIN_Q, f))
             return MESH_GUARANTEE;
         POLY_TRY(mesh_num_u64(p->ctx, MESH_DOMAIN_Q, 1, g));
     }
     for (size_t k = 1; k < n; ++k) {
+        POLY_TRY(poly_visit(p->ctx, 1));
         POLY_TRY(poly_index(p, k));
         POLY_TRY(poly_op(p, weights + k, mesh_num_mul, &p->index, f + k));
-        for (size_t j = 1; j <= k; ++j)
+        for (size_t j = 1; j <= k; ++j) {
+            POLY_TRY(poly_visit(p->ctx, 2));
             POLY_TRY(poly_accumulate(p, g + k, weights + j, factor + k - j, false));
+        }
         POLY_TRY(poly_op(p, g + k, mesh_num_div, g + k, &p->index));
     }
     return MESH_OK;
@@ -101,8 +125,10 @@ static MeshApiStatus compute(DensePoly *p, const MeshBuiltinRoute *route, const 
     POLY_TRY(poly_open(p, workspace(route, n)));
     POLY_TRY(poly_vector(p, meta, value, &z));
     if (route == routes + ADD) {
-        for (size_t i = 0; i < n; ++i)
+        for (size_t i = 0; i < n; ++i) {
+            POLY_TRY(poly_visit(p->ctx, 1));
             POLY_TRY(poly_op(p, z + i, mesh_num_add, x + i, y + i));
+        }
     } else if (route == routes + MULTIPLY) {
         POLY_TRY(poly_product(p, z, n, x, n, y, n));
     } else if (route == routes + RECIPROCAL) {
@@ -110,8 +136,7 @@ static MeshApiStatus compute(DensePoly *p, const MeshBuiltinRoute *route, const 
     } else {
         POLY_TRY(differential(p, x, n, z, route == routes + LOGARITHM));
     }
-    poly_measure(*value, z, n);
-    return MESH_OK;
+    return poly_measure(*value, z, n);
 }
 
 static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshValue *const *in,
@@ -120,9 +145,15 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     const MeshMetadata *inputs[] = {&in[0]->meta, route->input_count == 2 ? &in[1]->meta : NULL};
     MeshMetadata meta;
     MeshApiBound bound;
-    POLY_TRY(probe(route, inputs, req, &meta, &bound));
-    POLY_TRY(mesh_api_admit(ctx, bound.work, bound.live_bytes));
-    POLY_TRY(mesh_api_begin_kernel(ctx, bound.work));
+    POLY_TRY(probe_metered(ctx, route, inputs, req, &meta, &bound));
+    if (mesh_api_v2(ctx) && bound.work != SIZE_MAX)
+        bound.work -= 2 * POLY_PROBE_WORK;
+    const bool incremental = mesh_api_incremental(ctx);
+    POLY_TRY(mesh_api_admit(ctx, incremental ? 1 : bound.work, bound.live_bytes));
+    if (!incremental)
+        POLY_TRY(mesh_api_begin_kernel(ctx, bound.work));
+    if (mesh_api_v2(ctx))
+        mesh_api_work_stage(ctx, "dense polynomial arithmetic");
     DensePoly p = {.ctx = ctx, .bits = meta.info.coefficient_bits_upper};
     MeshValue *value = NULL;
     MeshApiStatus status = compute(&p, route, in, &meta, &value);
@@ -131,9 +162,12 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         *out = value;
     else
         mesh_value_release(value);
-    mesh_api_end_kernel(ctx);
+    if (!incremental)
+        mesh_api_end_kernel(ctx);
     return status;
 }
 
 const MeshNativeModule mesh_series_module = {
-    routes, sizeof routes / sizeof routes[0], NULL, probe, run, NULL, NULL, NULL};
+    .routes = routes, .route_count = sizeof routes / sizeof routes[0],
+    .probe = probe, .run = run, .probe_metered = probe_metered,
+};

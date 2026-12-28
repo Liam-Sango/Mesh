@@ -346,3 +346,47 @@ It checks executable hashes, policy coverage, fixture identities, budgets
 and context balances. The two sets of measurements have different scopes.
 Do not add their charges together. A matching shape with unavailable
 operand exports leaves payload identity unverified.
+
+### Incremental work refusal sweep
+
+Use the incremental capture and exactly the same executables and library.
+The sweep validates the capture before starting. Run it separately from
+timing comparisons.
+
+```sh
+python3 benchmarks/registrations/phase_sweep.py build/pins/benchmarks \
+    --baseline build/pins/incremental.json --cover-registrations \
+    --json build/pins/refusals.json
+```
+
+The first pass repeats each selected call with a gate observer. It compares
+the successful trial, operand evidence and both shape identifiers to the
+prepared capture. For a fixed trace, the largest sum of committed work and
+requested headroom must equal the passing threshold from the adjacent
+budget trials. A mismatch fails verification. The observer is private to
+the test executable. No public API changes a context limit after creation.
+
+The default small-case limits are 4,096 charged units and 256 positive root
+work gates. For each eligible case, replay once per gate. Preserve the
+successful prefix and reduce available headroom to one unit short at that
+gate alone. This reaches later gates even when an earlier phase needed more
+capacity. A successful check requires the expected refusal, matching debit
+prefix, unchanged output handle, no added emission, restored live storage,
+balanced reservations and the correct phase and node. An earlier peak may
+exceed the injected limit because the limit changes during this experiment.
+
+With `--cover-registrations`, the driver also selects a representative of
+each registration still missing a fully tested case. It minimizes gate count,
+then charged work, then fixture program name. Each additional run uses that
+case's two limits for that pin and program. Cases that fit those limits are
+all tested. The report keeps supplemental counts separate to avoid counting
+the same prepared inventory twice. A pin without a complete case fails this
+mode. An unsupported representative above 4,096 gates remains uncovered.
+
+The JSON keeps failed gate records, per-case counts, trace digests and the
+registration coverage list. Adjust the limits with `--work-limit` and
+`--gate-limit`. Filter by `--specialist` or `--operation` to investigate.
+The observer sees direct debits, root reservations and definitive admission
+checks. Speculative planner checks, nested proof overruns, setup, teardown
+and unvisited branches need separate tests. An omitted debit creates no gate
+for this observer. Independent source-level tariff review remains necessary.

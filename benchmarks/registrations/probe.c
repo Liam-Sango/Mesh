@@ -204,18 +204,83 @@ static bool same_metadata(const MeshMetadata *a, const MeshMetadata *b)
     return !memcmp(a->layout, b->layout, sizeof a->layout);
 }
 
-static Trial replay(const Fixture *fixture, Caps caps)
+typedef struct {
+    const char *gate, *phase;
+    MeshNodeId node;
+    size_t committed, requested;
+    uint64_t debits;
+} WorkGate;
+
+typedef struct {
+    WorkGate *gates;
+    size_t capacity, count, target, maximum_capacity;
+    bool reached, matched, balanced;
+} PhaseSweep;
+
+static bool same_text(const char *a, const char *b)
+{
+    return a == b || (a && b && !strcmp(a, b));
+}
+
+static bool observe_gate(void *user, const MeshWorkLedger *ledger,
+                         const char *gate, size_t committed, size_t work)
+{
+    PhaseSweep *sweep = user;
+    const size_t index = sweep->count++;
+    const WorkGate event = {gate, ledger->phase, ledger->node, committed, work,
+                            *ledger->debit_fingerprint};
+    const size_t required = committed + work;
+    if (required > sweep->maximum_capacity)
+        sweep->maximum_capacity = required;
+    if (ledger->reserved || ledger->issued_overflow || ledger->released_overflow ||
+        ledger->released > ledger->issued || ledger->issued - ledger->released != ledger->scoped)
+        sweep->balanced = false;
+    if (sweep->target == SIZE_MAX) {
+        if (index < sweep->capacity)
+            sweep->gates[index] = event;
+        return false;
+    }
+    if (index > sweep->target)
+        return false;
+    const WorkGate *expected = &sweep->gates[index];
+    if (!same_text(event.gate, expected->gate) || !same_text(event.phase, expected->phase) ||
+        event.node != expected->node || event.committed != expected->committed ||
+        event.requested != expected->requested || event.debits != expected->debits)
+        sweep->matched = false;
+    if (index != sweep->target)
+        return false;
+    sweep->reached = true;
+    return sweep->matched;
+}
+
+typedef struct {
+    size_t canonical, dense, numeric_vector, unsigned_vector, identity, metadata;
+} Comparison;
+
+static void compare_value(const Fixture *, const MeshValue *, const MeshValue *, Comparison *);
+
+static Trial replay_observed(const Fixture *fixture, Caps caps, PhaseSweep *sweep)
 {
     Allocations allocations;
     reset(fixture, caps, &allocations);
     MeshValue *result = fixture->expected;
     uint64_t trace = UINT64_C(14695981039346656037);
-    if (fixture->ledger)
+    if (fixture->ledger) {
         fixture->ledger->debit_fingerprint = &trace;
+        if (sweep) {
+            fixture->ledger->observe_gate = observe_gate;
+            fixture->ledger->observe_gate_user = sweep;
+        }
+    }
     const MeshApiStatus status = invoke(fixture, &result);
-    if (fixture->ledger)
+    if (fixture->ledger) {
         fixture->ledger->debit_fingerprint = NULL;
+        fixture->ledger->observe_gate = NULL;
+        fixture->ledger->observe_gate_user = NULL;
+    }
     const MeshExecution *exec = fixture->ctx->execution;
+    if (sweep)
+        caps.work = exec->limits.work;
     const MeshWorkDiagnosticV2 work = mesh_context_work_diagnostic_v2(fixture->ctx);
     const Trial trial = {status, mesh_context_usage(fixture->ctx), allocations.calls, caps,
                          fixture->ledger ? work.issued_work : exec->reserved_total,
@@ -230,7 +295,13 @@ static Trial replay(const Fixture *fixture, Caps caps)
     if (status == MESH_OK) {
         if (!result || !same_metadata(&fixture->expected->meta, &result->meta))
             fail(fixture, "trial result metadata");
+        if (sweep) {
+            Comparison comparison = {0};
+            compare_value(fixture, fixture->expected, result, &comparison);
+        }
         mesh_value_release(result);
+    } else if (trial.usage.emitted_bytes) {
+        fail(fixture, "refusal retained an output charge");
     } else if (result != fixture->expected) {
         fail(fixture, "refusal published a value");
     }
@@ -238,9 +309,10 @@ static Trial replay(const Fixture *fixture, Caps caps)
     return trial;
 }
 
-typedef struct {
-    size_t canonical, dense, numeric_vector, unsigned_vector, identity, metadata;
-} Comparison;
+static Trial replay(const Fixture *fixture, Caps caps)
+{
+    return replay_observed(fixture, caps, NULL);
+}
 
 static bool same_integer(const MeshInteger *a, const MeshInteger *b)
 {
@@ -719,6 +791,86 @@ static void print_trial(const char *label, const Trial *trial)
            trial->usage.emitted_bytes, trial->allocations, trial->caps.work, trial->caps.live, trial->caps.output);
 }
 
+static void print_optional_text(const char *text)
+{
+    if (text)
+        print_string(text);
+    else
+        fputs("null", stdout);
+}
+
+static bool balanced_trial(const Trial *trial)
+{
+    const MeshWorkDiagnosticV2 *work = &trial->work;
+    return !work->issued_work_overflow && !work->released_work_overflow &&
+           work->released_work <= work->issued_work &&
+           work->issued_work - work->released_work == work->scoped_work &&
+           work->scoped_work <= trial->usage.charged_work &&
+           trial->usage.charged_work - work->scoped_work == work->direct_work;
+}
+
+static void sweep_phases(const Fixture *fixture, const char *variant, uint64_t shape,
+                         uint64_t width_independent)
+{
+    const size_t gate_limit = cap_setting(fixture, "MESH_BENCH_SWEEP_GATES", 256);
+    const size_t work_limit = cap_setting(fixture, "MESH_BENCH_SWEEP_WORK", 4096);
+    if (!gate_limit || gate_limit > 4096 || !work_limit)
+        fail(fixture, "invalid sweep limits");
+    WorkGate *gates = calloc(gate_limit, sizeof *gates);
+    if (!gates)
+        fail(fixture, "sweep trace allocation");
+    PhaseSweep baseline = {.gates = gates, .capacity = gate_limit, .target = SIZE_MAX, .balanced = true};
+    const Trial normal = replay_observed(fixture, unlimited, &baseline);
+    if (normal.status != MESH_OK)
+        fail(fixture, "unlimited sweep replay");
+    const bool small = baseline.count <= gate_limit && normal.usage.charged_work <= work_limit;
+    fputs("mesh_phase_sweep {\"pin\":", stdout);
+    print_string(fixture->pin);
+    fputs(",\"variant\":", stdout);
+    print_string(variant);
+    printf(",\"shape\":\"%016" PRIx64 "\",\"width_independent_shape\":\"%016" PRIx64
+           "\",\"gate_count\":%zu,\"trace_capacity\":%zu,\"trace_balanced\":%s,"
+           "\"within_gate_limit\":%s,\"within_work_limit\":%s",
+           shape, width_independent, baseline.count, baseline.maximum_capacity,
+           baseline.balanced && balanced_trial(&normal) ? "true" : "false",
+           baseline.count <= gate_limit ? "true" : "false",
+           normal.usage.charged_work <= work_limit ? "true" : "false");
+    print_operands(fixture);
+    print_trial("success", &normal);
+    fputs(",\"boundaries\":[", stdout);
+    size_t passed = 0;
+    for (size_t i = 0; small && i < baseline.count; ++i) {
+        const WorkGate *gate = &gates[i];
+        PhaseSweep attempt = {.gates = gates, .target = i, .matched = true, .balanced = true};
+        const Trial refusal = replay_observed(fixture, unlimited, &attempt);
+        attempt.balanced = attempt.balanced && balanced_trial(&refusal);
+        const bool retained = refusal.usage.charged_work == gate->committed &&
+                              refusal.debit_fingerprint == gate->debits;
+        const bool first = refusal.status == MESH_BUDGET && refusal.work.resource == MESH_RESOURCE_WORK &&
+                           refusal.caps.work == gate->committed + gate->requested - 1 &&
+                           refusal.work.requested == gate->requested &&
+                           refusal.work.remaining == gate->requested - 1 &&
+                           refusal.work.node == gate->node && same_text(refusal.work.phase, gate->phase);
+        const bool passed_gate = attempt.reached && attempt.matched && attempt.balanced && retained && first;
+        passed += passed_gate;
+        printf("%s{\"ordinal\":%zu,\"gate\":", i ? "," : "", i);
+        print_string(gate->gate);
+        fputs(",\"phase\":", stdout);
+        print_optional_text(gate->phase);
+        printf(",\"node\":%" PRIu32 ",\"committed\":%zu,\"required\":%zu,"
+               "\"prefix_debits\":\"%016" PRIx64 "\",\"prefix_matched\":%s,"
+               "\"reached\":%s,\"trace_balanced\":%s,\"retained\":%s,\"first_failure\":%s,\"passed\":%s",
+               gate->node, gate->committed, gate->requested, gate->debits,
+               attempt.matched ? "true" : "false", attempt.reached ? "true" : "false",
+               attempt.balanced ? "true" : "false", retained ? "true" : "false",
+               first ? "true" : "false", passed_gate ? "true" : "false");
+        print_trial("refusal", &refusal);
+        putchar('}');
+    }
+    printf("],\"passed\":%zu}\n", passed);
+    free(gates);
+}
+
 /* Preserve the enclosures that were checked by the independent grid.
  * Scanning a vector is deliberately outside all measurement intervals. */
 static void print_interval(const Fixture *fixture, MeshInterval bounds, size_t *count)
@@ -795,6 +947,17 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
             fail(&fixture, "unknown work policy");
         fixture.policy_work = !strcmp(work_policy, "guaranteed") ? MESH_WORK_GUARANTEED : MESH_WORK_INCREMENTAL;
         fixture.ledger = &ledger;
+    }
+    if (getenv("MESH_BENCH_SWEEP_WORK")) {
+        if (!fixture.ledger || fixture.policy_work != MESH_WORK_INCREMENTAL)
+            fail(&fixture, "phase sweep requires incremental accounting");
+        sweep_phases(&fixture, variant, shape, width_independent);
+        *ctx->execution = fixture.execution;
+        *ctx = fixture.original;
+        if (fesetenv(&environment))
+            fail(&fixture, "cannot restore floating-point environment");
+        errno = saved_errno;
+        return status;
     }
     const Trial success = replay(&fixture, unlimited);
     if (success.status != MESH_OK) {

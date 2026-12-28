@@ -12,8 +12,13 @@ MeshApiStatus mesh_plan_probe_route(MeshContext *ctx, const MeshBuiltinRoute *ro
                                     const MeshMetadata *const *inputs,
                                     const MeshRequest *request, MeshMetadata *meta, MeshApiBound *bound)
 {
-    MeshApiStatus status = route->module ? route->module->probe(route, inputs, request, meta, bound)
-        : mesh_api_probe_builtin_for(ctx, route, inputs, request, meta, bound);
+    MeshApiStatus status;
+    if (!route->module)
+        status = mesh_api_probe_builtin_for(ctx, route, inputs, request, meta, bound);
+    else if (mesh_api_v2(ctx) && route->module->probe_metered)
+        status = route->module->probe_metered(ctx, route, inputs, request, meta, bound);
+    else
+        status = route->module->probe(route, inputs, request, meta, bound);
     if (status == MESH_OK && mesh_api_v2(ctx) && !strcmp(route->specialist_id, "S49"))
         status = mesh_field_v2_bound(route, inputs[0], request, bound);
     if (status != MESH_OK || meta->kind < MESH_KIND_NUM_Z || meta->kind > MESH_KIND_NUM_MINPLUS)
@@ -133,17 +138,24 @@ static bool route_better(const Node *a, const Node *b, bool memory, bool v2)
     return mesh_plan_compare_implementations(a, b) < 0;
 }
 
-static bool eligible_conversion(const MeshContext *ctx, const MeshBuiltinRoute *route, const MeshPolicy *policy)
+static MeshApiStatus eligible_conversion(MeshContext *ctx, const MeshBuiltinRoute *route,
+                                         const MeshPolicy *policy, bool *eligible)
 {
+    *eligible = false;
     if (route->input_count != 1 || (route->dense && (policy->compact_only || !policy->allow_dense)) ||
         !precision_ok(policy->precision, route->guarantee))
-        return false;
-    if (mesh_extension_kind(route->output))
-        return mesh_extension_is_conversion(route);
-    if (mesh_api_v2(ctx) && !mesh_work_registered(route->implementation_id))
-        return false;
-    return !strncmp(route->operation_id, "convert.", 8) ||
-           !strcmp(route->implementation_id, "B11.grid.kronecker.v1");
+        return MESH_OK;
+    if (mesh_extension_kind(route->output)) {
+        *eligible = mesh_extension_is_conversion(route);
+        return MESH_OK;
+    }
+    if (strncmp(route->operation_id, "convert.", 8) &&
+        strcmp(route->implementation_id, "B11.grid.kronecker.v1"))
+        return MESH_OK;
+    if (mesh_api_v2(ctx))
+        return mesh_work_registered(ctx, route->implementation_id, eligible);
+    *eligible = true;
+    return MESH_OK;
 }
 
 static MeshApiStatus load_conversions(RouteSearch *search)
@@ -158,7 +170,11 @@ static MeshApiStatus load_conversions(RouteSearch *search)
         const MeshApiStatus status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 64);
         if (status != MESH_OK)
             return status;
-        if (eligible_conversion(ctx, route, search->policy))
+        bool eligible;
+        MeshApiStatus enrollment = eligible_conversion(ctx, route, search->policy, &eligible);
+        if (enrollment != MESH_OK)
+            return enrollment;
+        if (eligible)
             ++count;
     }
     if (!count)
@@ -178,7 +194,11 @@ static MeshApiStatus load_conversions(RouteSearch *search)
         status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 64);
         if (status != MESH_OK)
             return status;
-        if (!eligible_conversion(ctx, route, search->policy))
+        bool eligible;
+        status = eligible_conversion(ctx, route, search->policy, &eligible);
+        if (status != MESH_OK)
+            return status;
+        if (!eligible)
             continue;
         size_t position = search->conversion_count;
         while (position) {
@@ -246,7 +266,7 @@ static MeshApiStatus consider_formed_route(RouteSearch *search, AggregateBound c
     const bool metadata_ok = mesh_api_check_metadata(search->ctx, &meta) == MESH_OK;
     AggregateBound total;
     const bool representable = metadata_ok &&
-                               combine_aggregate_bound(search->ctx, (AggregateBound){.bound = bound},
+                               combine_aggregate_bound(search->ctx, probed_bound(search->ctx, route, bound),
                                                        conversions, &total);
     if (representable)
         bound = total.bound;
@@ -411,7 +431,7 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
         const MeshMetadata original = path->meta;
         const AggregateBound earlier = {path->bound, path->work_overflow};
         AggregateBound combined;
-        if (!combine_aggregate_bound(search->ctx, earlier, (AggregateBound){.bound = bound}, &combined)) {
+        if (!combine_aggregate_bound(search->ctx, earlier, probed_bound(search->ctx, route, bound), &combined)) {
             if (mesh_api_v2(search->ctx)) {
                 search->budget_refusal = true;
                 search->refused_resource = MESH_RESOURCE_ARITHMETIC_RANGE;
@@ -496,9 +516,11 @@ MeshApiStatus mesh_plan_select_route(MeshPlan *plan, Node *node, Node *nodes, co
                                      const char *pin, const char **why, ConsiderRoute consider, void *state)
 {
     MeshContext *ctx = plan->ctx;
+    const bool v2 = mesh_api_v2(ctx);
     size_t *visits = &plan->candidates;
     const size_t work_limit = ctx->execution->limits.work;
-    mesh_api_work_phase(ctx, (MeshNodeId)(node - nodes), "route_search");
+    if (v2)
+        mesh_api_work_phase(ctx, (MeshNodeId)(node - nodes), "route_search");
     bool reserved = false;
     RouteSearch search = {.ctx = ctx,
                           .policy = policy,
@@ -528,7 +550,7 @@ MeshApiStatus mesh_plan_select_route(MeshPlan *plan, Node *node, Node *nodes, co
         if (pass && (!indirect || pin || !ctx->config.budget.max_conversion_depth ||
                      !strncmp(node->req.operation_id, "convert.", 8)))
             break;
-        if (pass && !consider && search.best.route && !mesh_api_v2(ctx)) {
+        if (pass && !consider && search.best.route && !v2) {
             /* Unpinned multi-operation graphs use the frontier. A partial
              * state there is not a fallback for the whole graph. Here the
              * direct winner has no tails and can stay in the plan while we
@@ -555,7 +577,7 @@ MeshApiStatus mesh_plan_select_route(MeshPlan *plan, Node *node, Node *nodes, co
             /* Built-in slots already match the lookup key. Only appended
              * extension routes require the full selector checks. */
             bool indexed = i < candidates.count;
-            status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : indexed ? (pin ? 40u : 8u) : 3u * 40u);
+            status = mesh_api_charge(ctx, v2 ? 1 : indexed ? (pin ? 40u : 8u) : 3u * 40u);
             if (status != MESH_OK)
                 goto done;
             if (((pin || !indexed) && strcmp(route->operation_id, node->req.operation_id)) ||
@@ -583,10 +605,15 @@ MeshApiStatus mesh_plan_select_route(MeshPlan *plan, Node *node, Node *nodes, co
                 search.limited = true;
                 break;
             }
-            if (mesh_api_v2(ctx) && !mesh_extension_kind(route->output) &&
-                !mesh_work_registered(route->implementation_id)) {
-                search.why = "missing_v2_contract";
-                continue;
+            if (v2 && !mesh_extension_kind(route->output)) {
+                bool enrolled;
+                status = mesh_work_registered(ctx, route->implementation_id, &enrolled);
+                if (status != MESH_OK)
+                    goto done;
+                if (!enrolled) {
+                    search.why = "missing_v2_contract";
+                    continue;
+                }
             }
             if (route->dense && (policy->compact_only || !policy->allow_dense)) {
                 search.why = "explicit_output_disabled";

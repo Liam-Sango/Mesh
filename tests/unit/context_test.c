@@ -1,10 +1,13 @@
 #include "../harness/check.h"
+#include <mesh/formats/vector.h>
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
 
 #ifndef MESH_SHARED
 #include "api/context.h"
+#include "registry/modules.h"
+#include "registry/work_v2.h"
 #endif
 
 static void failed_creation(void)
@@ -176,6 +179,61 @@ static size_t encoded_moments(MeshWorkPolicy work_policy)
     return used;
 }
 
+static void series_work(MeshWorkPolicy policy, bool width_failure)
+{
+    MeshContextConfigV2 config = work_config(SIZE_MAX, policy);
+    MeshContext *ctx = NULL;
+    TEST_STATUS("create series context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+
+    /* At length 256 and 64 bits the whole multiplication bound exceeds
+     * SIZE_MAX on ILP32. The short coefficients keep each operation small. */
+    const uint32_t limb = width_failure ? 2 : 1;
+    const MeshNumberInput coefficients[256] = {
+        {.numerator = {1, 1, &limb}}, {.numerator = {1, 1, &limb}},
+    };
+    const MeshNumericVectorInput input = {
+        MESH_DOMAIN_Q, width_failure ? 1 : 256, NULL, coefficients,
+    };
+    MeshValue *value = NULL;
+    TEST_STATUS("import series", mesh_value_import(ctx, "vector.number@1", &input,
+                                                    sizeof input, &value), MESH_OK);
+    const MeshAttr bits = {"bits", MESH_ATTR_U64, {.u64 = width_failure ? 2 : 64}};
+    const MeshRequest request = {"series.multiply", &bits, 1};
+    const MeshValue *args[] = {value, value};
+    MeshValue *result = value;
+    const bool overflow = SIZE_MAX == UINT32_MAX && policy == MESH_WORK_GUARANTEED;
+    const MeshAccounting before = mesh_context_usage(ctx);
+    const MeshApiStatus expected = width_failure || overflow ? MESH_BUDGET : MESH_OK;
+    TEST_STATUS("multiply series", mesh_call_specialist(ctx, "S77.series.multiply.v1", &request,
+                                                         args, 2, NULL, &result), expected);
+    const MeshWorkDiagnosticV2 work = mesh_context_work_diagnostic_v2(ctx);
+    assert(work.code == expected && !work.reserved_work && !work.broken_proof);
+    if (expected == MESH_BUDGET) {
+        assert(result == value && mesh_context_usage(ctx).live_bytes == before.live_bytes);
+        if (width_failure) {
+            assert(work.resource == MESH_RESOURCE_COEFFICIENT_WIDTH);
+            assert(work.requested == 3 && work.remaining == 2);
+        }
+    } else {
+        assert(result != value && work.charged_delta > 0);
+        test_vector_length("truncated product", result, input.length);
+        const MeshAttr index = {"index", MESH_ATTR_U64, {.u64 = 1}};
+        const MeshRequest entry = {"vector.entry", &index, 1};
+        const MeshValue *entries[] = {result};
+        MeshValue *linear_term = NULL;
+        TEST_STATUS("read product coefficient", mesh_call(ctx, &entry, entries, 1, NULL,
+                                                           &linear_term), MESH_OK);
+        int64_t coefficient;
+        TEST_STATUS("read exact coefficient", mesh_value_get_i64(ctx, linear_term, &coefficient),
+                    MESH_OK);
+        assert(coefficient == 2);
+        mesh_value_release(linear_term);
+        mesh_value_release(result);
+    }
+    mesh_value_release(value);
+    TEST_STATUS("destroy series context", mesh_context_destroy(ctx), MESH_OK);
+}
+
 #ifndef MESH_SHARED
 static void work_state(const MeshContext *ctx, size_t consumed, size_t reserved, size_t available)
 {
@@ -183,6 +241,28 @@ static void work_state(const MeshContext *ctx, size_t consumed, size_t reserved,
     assert(diagnostic.direct_work + diagnostic.scoped_work == consumed);
     assert(diagnostic.reserved_work == reserved && diagnostic.available_work == available);
     assert(consumed + reserved + available == diagnostic.work_limit);
+}
+
+/* Traverse the whole balanced search tree once. Every edge contributes a
+ * six-unit child visit and only a right edge advances the lower index. */
+static void enrollment_tree(size_t begin, size_t end, size_t cost, size_t initial)
+{
+    if (begin == end)
+        return;
+    const size_t root = begin + (end - begin) / 2;
+    for (size_t shortfall = 0; shortfall <= 1; ++shortfall) {
+        MeshContextConfigV2 config = work_config(initial + cost - shortfall, MESH_WORK_INCREMENTAL);
+        MeshContext *ctx = NULL;
+        TEST_STATUS("enrollment context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+        bool enrolled = false;
+        TEST_STATUS("registry work", mesh_work_registered(ctx, work_pins[root], &enrolled),
+                    shortfall ? MESH_BUDGET : MESH_OK);
+        assert(enrolled == !shortfall);
+        work_state(ctx, initial + cost - (shortfall ? 6 : 0), 0, shortfall ? 5 : 0);
+        TEST_STATUS("release enrollment context", mesh_context_destroy(ctx), MESH_OK);
+    }
+    enrollment_tree(begin, root, cost + 6, initial);
+    enrollment_tree(root + 1, end, cost + 7, initial);
 }
 
 static void nested_work(size_t initial_work)
@@ -353,9 +433,14 @@ int main(void)
     const size_t guaranteed = encoded_moments(MESH_WORK_GUARANTEED);
     const size_t incremental = encoded_moments(MESH_WORK_INCREMENTAL);
     assert(guaranteed == incremental);
+    series_work(MESH_WORK_GUARANTEED, false);
+    series_work(MESH_WORK_INCREMENTAL, false);
+    series_work(MESH_WORK_GUARANTEED, true);
+    series_work(MESH_WORK_INCREMENTAL, true);
     (void)guaranteed;
     (void)incremental;
 #ifndef MESH_SHARED
+    enrollment_tree(0, sizeof work_pins / sizeof *work_pins, 6, initial_work);
     nested_work(initial_work);
     destroy_after_overrun();
     diagnostic_overflow(initial_work);

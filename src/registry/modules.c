@@ -199,20 +199,32 @@ typedef struct {
 
 /* Keep enrollment independent of route enumeration. Adding an implementation
  * to the registry alone must never opt it into a work model. */
-bool mesh_work_registered(const char *implementation_id)
+MeshApiStatus mesh_work_registered(MeshContext *ctx, const char *implementation_id, bool *registered)
 {
     size_t lo = 0, hi = sizeof work_pins / sizeof *work_pins;
+    *registered = false;
     while (lo < hi) {
+        /* One visit, three index operations, a table read and one
+         * comparison of registry keys (both bounded at generation). */
+        const MeshApiStatus status = mesh_api_charge(ctx, 6);
+        if (status != MESH_OK)
+            return status;
         const size_t mid = lo + (hi - lo) / 2;
         const int order = strcmp(implementation_id, work_pins[mid]);
-        if (!order)
-            return true;
+        if (!order) {
+            *registered = true;
+            break;
+        }
         if (order < 0)
             hi = mid;
-        else
+        else {
+            const MeshApiStatus advance = mesh_api_charge(ctx, 1);
+            if (advance != MESH_OK)
+                return advance;
             lo = mid + 1;
+        }
     }
-    return false;
+    return MESH_OK;
 }
 
 const MeshBuiltinRoute *mesh_api_route_at(size_t index)
@@ -263,9 +275,17 @@ MeshApiStatus mesh_registry_lookup(MeshContext *ctx, const char *key, bool by_pi
             return status;
     }
     unsigned bucket = 0;
-    for (size_t i = 0; i < 3 && key[i]; ++i) {
-        if (ctx && mesh_api_v2(ctx)) {
-            MeshApiStatus status = mesh_api_charge(ctx, 4);
+    for (size_t i = 0; i < 3; ++i) {
+        if (mesh_api_v2(ctx)) {
+            /* Charge the visit before reading even a short key's terminator. */
+            MeshApiStatus status = mesh_api_charge(ctx, 1);
+            if (status != MESH_OK)
+                return status;
+        }
+        if (!key[i])
+            break;
+        if (mesh_api_v2(ctx)) {
+            MeshApiStatus status = mesh_api_charge(ctx, 3);
             if (status != MESH_OK)
                 return status;
         }

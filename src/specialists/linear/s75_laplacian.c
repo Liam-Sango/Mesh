@@ -347,4 +347,4 @@ static const MeshBuiltinRoute routes[] = {
 };
 
 const MeshNativeModule mesh_laplacian_module = {
-    routes, sizeof routes / sizeof routes[0], import_network, probe, run, NULL, NULL, destroy};
+    routes, sizeof routes / sizeof routes[0], import_network, probe, run, NULL, NULL, destroy, NULL};

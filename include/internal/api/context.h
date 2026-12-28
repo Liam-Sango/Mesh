@@ -35,6 +35,11 @@ typedef struct MeshWorkLedger {
     bool issued_overflow, released_overflow, broken_proof, running;
     /* Optional benchmark trace of the order and sizes of successful debits. */
     uint64_t *debit_fingerprint;
+    /* Called immediately before a positive root work gate in incremental mode.
+     * Returning true supplies exactly one unit less than the requested headroom. */
+    bool (*observe_gate)(void *user, const struct MeshWorkLedger *ledger,
+                         const char *gate, size_t committed, size_t work);
+    void *observe_gate_user;
 } MeshWorkLedger;
 
 struct MeshContext {
@@ -70,7 +75,6 @@ MeshApiStatus mesh_api_alloc(MeshContext *ctx, size_t size, void **out);
 void mesh_api_free(MeshContext *ctx, void *data, size_t bytes);
 MeshApiStatus mesh_api_charge(MeshContext *ctx, size_t work);
 MeshApiStatus mesh_api_charge_opaque(MeshContext *ctx, size_t work);
-bool mesh_work_registered(const char *implementation_id);
 static inline bool mesh_api_v2(const MeshContext *ctx)
 {
     return ctx != NULL && ctx->execution->facade_work_v2;

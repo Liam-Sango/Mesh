@@ -5,6 +5,7 @@
  * corresponding bond ranks. */
 
 #include "specialists/linear/tensor_module.h"
+#include "specialists/linear/tensor_work.h"
 
 bool mesh_tensor_local_bond_pairs(const MeshMetadata *meta, size_t *pairs)
 {
@@ -512,53 +513,95 @@ MeshApiStatus mesh_tensor_run_contract(MeshContext *ctx, const MeshValue *v, con
     if (s != MESH_OK)
         return s;
     size_t n = v->meta.layout[MESH_TRAIN_AXES];
-    for (size_t k = 0; k < n; k++)
-        if (mesh_tensor_ids(v)[k] != mesh_tensor_ids(w)[k] ||
-            mesh_tensor_dims(v)[k] != mesh_tensor_dims(w)[k])
+    if (mesh_api_incremental(ctx))
+        mesh_api_work_stage(ctx, "tensor transfer shape");
+    for (size_t k = 0; k < n; k++) {
+        s = tensor_step(ctx, 2);
+        if (s != MESH_OK)
+            return s;
+        if (mesh_tensor_ids(v)[k] != mesh_tensor_ids(w)[k])
             return MESH_INVALID;
-    s = mesh_api_admit(ctx, b.work, b.live_bytes);
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (mesh_tensor_dims(v)[k] != mesh_tensor_dims(w)[k])
+            return MESH_INVALID;
+    }
+    const bool incremental = mesh_api_incremental(ctx);
+    s = mesh_api_admit(ctx, incremental ? 0 : b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_begin_kernel(ctx, b.work);
-    if (s != MESH_OK)
-        return s;
+    if (!incremental) {
+        s = mesh_api_begin_kernel(ctx, b.work);
+        if (s != MESH_OK)
+            return s;
+    } else {
+        mesh_api_work_stage(ctx, "tensor transfer setup");
+    }
     size_t maxpair, bytes;
     MeshNum *a = NULL, *c = NULL, p = {0}, q = {0}, t = {0};
     MeshDomain d = v->meta.info.domain;
+    s = tensor_step(ctx, 2);
+    if (s != MESH_OK)
+        goto done;
     if (!mesh_api_mul_size(v->meta.layout[MESH_TRAIN_MAX_RANK], w->meta.layout[MESH_TRAIN_MAX_RANK],
                            &maxpair) ||
         !mesh_api_mul_size(maxpair, sizeof(MeshNum), &bytes)) {
         s = MESH_RANGE;
         goto done;
     }
-    s = mesh_api_alloc(ctx, bytes, (void **)&a);
+    s = tensor_zero_scratch(ctx, maxpair, bytes, &a);
     if (s != MESH_OK)
         goto done;
-    memset(a, 0, bytes);
-    s = mesh_api_alloc(ctx, bytes, (void **)&c);
+    s = tensor_zero_scratch(ctx, maxpair, bytes, &c);
     if (s != MESH_OK)
         goto done;
-    memset(c, 0, bytes);
+    s = tensor_step(ctx, 1);
+    if (s != MESH_OK)
+        goto done;
     s = n ? mesh_num_i64(ctx, d, 1, &a[0])
           : mesh_num_mul(ctx, d, &mesh_tensor_cells(v)[0], &mesh_tensor_cells(w)[0], &a[0]);
     if (s != MESH_OK)
         goto done;
+    if (incremental)
+        mesh_api_work_stage(ctx, "tensor transfer cells");
     size_t ov = 0, ow = 0;
     for (size_t k = 0; k < n; k++) {
+        s = tensor_step(ctx, 2);
+        if (s != MESH_OK)
+            goto done;
         size_t lv = (size_t)mesh_tensor_ranks(v)[k], lw = (size_t)mesh_tensor_ranks(w)[k],
                rv = (size_t)mesh_tensor_ranks(v)[k + 1], rw = (size_t)mesh_tensor_ranks(w)[k + 1],
                dim = (size_t)mesh_tensor_dims(v)[k];
-        for (size_t j = 0; j < rv; j++)
+        for (size_t j = 0; j < rv; j++) {
+            s = tensor_step(ctx, 1);
+            if (s != MESH_OK)
+                goto done;
             for (size_t h = 0; h < rw; h++) {
+                s = tensor_step(ctx, 3);
+                if (s != MESH_OK)
+                    goto done;
                 size_t dest = j * rw + h;
                 s = mesh_num_i64(ctx, d, 0, &c[dest]);
                 if (s != MESH_OK)
                     goto done;
-                for (size_t i = 0; i < lv; i++)
-                    for (size_t g = 0; g < lw; g++)
+                for (size_t i = 0; i < lv; i++) {
+                    s = tensor_step(ctx, 1);
+                    if (s != MESH_OK)
+                        goto done;
+                    for (size_t g = 0; g < lw; g++) {
+                        s = tensor_step(ctx, 1);
+                        if (s != MESH_OK)
+                            goto done;
                         for (size_t x = 0; x < dim; x++) {
+                            s = tensor_step(ctx, 11);
+                            if (s != MESH_OK)
+                                goto done;
                             s = mesh_num_mul(ctx, d, &mesh_tensor_cells(v)[ov + (i * dim + x) * rv + j],
                                              &mesh_tensor_cells(w)[ow + (g * dim + x) * rw + h], &p);
+                            if (s != MESH_OK)
+                                goto done;
+                            s = tensor_step(ctx, 2);
                             if (s != MESH_OK)
                                 goto done;
                             s = mesh_num_mul(ctx, d, &a[i * lw + g], &p, &q);
@@ -573,15 +616,30 @@ MeshApiStatus mesh_tensor_run_contract(MeshContext *ctx, const MeshValue *v, con
                             c[dest] = t;
                             t = (MeshNum){0};
                         }
+                    }
+                }
             }
-        for (size_t i = 0; i < lv * lw; i++)
+        }
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            goto done;
+        const size_t used = lv * lw;
+        s = tensor_step(ctx, used);
+        if (s != MESH_OK)
+            goto done;
+        for (size_t i = 0; i < used; i++)
             mesh_num_clear(ctx, &a[i]);
         MeshNum *swap = a;
         a = c;
         c = swap;
+        s = tensor_step(ctx, 6);
+        if (s != MESH_OK)
+            goto done;
         ov += lv * dim * rv;
         ow += lw * dim * rw;
     }
+    if (incremental)
+        mesh_api_work_stage(ctx, "tensor transfer result");
     s = mesh_native_number(ctx, d, &a[0], out);
 done:
     mesh_num_clear(ctx, &p);
@@ -597,11 +655,13 @@ done:
             mesh_num_clear(ctx, &c[i]);
         mesh_api_free(ctx, c, bytes);
     }
-    mesh_api_end_kernel(ctx);
+    if (!incremental)
+        mesh_api_end_kernel(ctx);
     return s;
 }
 
-static MeshApiStatus tt_condition_step_metadata(const MeshMetadata *in, size_t fixed, MeshMetadata *out)
+static MeshApiStatus tt_condition_step_metadata(MeshContext *ctx, const MeshMetadata *in, size_t fixed,
+                                                MeshMetadata *out)
 {
     const size_t n = in->layout[MESH_TRAIN_AXES], cells = in->layout[MESH_TRAIN_CELLS],
                  rank = in->layout[MESH_TRAIN_MAX_RANK], remaining = n - fixed;
@@ -632,7 +692,14 @@ static MeshApiStatus tt_condition_step_metadata(const MeshMetadata *in, size_t f
                 mesh_api_add_size(ends, interior, &local) && local < factors)
                 factors = local;
         }
-        if (!mesh_api_mul_size(bonds, mesh_api_ceil_log2(rank), &path_bits) ||
+        size_t rank_bits = 0;
+        for (size_t width = rank ? rank - 1 : 0; width; width >>= 1) {
+            const MeshApiStatus status = tensor_condition_step(ctx, 3);
+            if (status != MESH_OK)
+                return status;
+            ++rank_bits;
+        }
+        if (!mesh_api_mul_size(bonds, rank_bits, &path_bits) ||
             !mesh_api_mul_size(factors, bits, &bits) || !mesh_api_add_size(bits, path_bits, &bits))
             return MESH_RANGE;
     }
@@ -641,8 +708,9 @@ static MeshApiStatus tt_condition_step_metadata(const MeshMetadata *in, size_t f
                : MESH_RANGE;
 }
 
-MeshApiStatus mesh_tensor_probe_tt_condition(const MeshMetadata *in, const MeshRequest *req,
-                                             MeshMetadata *out, MeshApiBound *bound)
+MeshApiStatus mesh_tensor_probe_condition_metered(MeshContext *ctx, const MeshMetadata *in,
+                                                 const MeshRequest *req, MeshMetadata *out,
+                                                 MeshApiBound *bound)
 {
     const size_t n = in->layout[MESH_TRAIN_AXES], rank = in->layout[MESH_TRAIN_MAX_RANK];
     const MeshAttr *axes, *indices;
@@ -661,7 +729,10 @@ MeshApiStatus mesh_tensor_probe_tt_condition(const MeshMetadata *in, const MeshR
         !mesh_api_add_size(work, 4096, &work))
         return MESH_RANGE;
     for (size_t k = 0; k < fixed; ++k) {
-        MeshApiStatus status = tt_condition_step_metadata(in, k + 1, out);
+        MeshApiStatus status = tensor_condition_step(ctx, 2); /* Step visit and removal count. */
+        if (status != MESH_OK)
+            return status;
+        status = tt_condition_step_metadata(ctx, in, k + 1, out);
         if (status != MESH_OK)
             return status;
         const size_t count = out->layout[MESH_TRAIN_CELLS];
@@ -695,6 +766,12 @@ MeshApiStatus mesh_tensor_probe_tt_condition(const MeshMetadata *in, const MeshR
     if (!mesh_api_add_size(peak, 4096, &bound->live_bytes))
         return MESH_RANGE;
     return MESH_OK;
+}
+
+MeshApiStatus mesh_tensor_probe_tt_condition(const MeshMetadata *in, const MeshRequest *req,
+                                             MeshMetadata *out, MeshApiBound *bound)
+{
+    return mesh_tensor_probe_condition_metered(NULL, in, req, out, bound);
 }
 
 /* Remove one core, absorbing its selected matrix into the next core, or into
@@ -827,12 +904,26 @@ done:
     return s;
 }
 
+/* At most n axis comparisons and fixed duplicate comparisons per index.
+ * Each condition probe visits fixed steps, and each rank width fits size_t. */
+MeshApiStatus mesh_tensor_condition_outer_bound(const MeshMetadata *in, size_t fixed, size_t *work)
+{
+    const size_t n = in->layout[MESH_TRAIN_AXES];
+    size_t scan, duplicates, probes;
+    if (!mesh_api_mul_size(n, fixed, &scan) || !mesh_api_mul_size(scan, 2, &scan) ||
+        !mesh_api_mul_size(fixed, fixed, &duplicates) || !mesh_api_mul_size(duplicates, 2, &duplicates) ||
+        !mesh_api_mul_size(fixed, 2 * (2 + 3 * sizeof(size_t) * CHAR_BIT) + 3, &probes) ||
+        !mesh_api_add_size(scan, duplicates, work) || !mesh_api_add_size(*work, probes, work))
+        return MESH_RANGE;
+    return MESH_OK;
+}
+
 MeshApiStatus mesh_tensor_run_tt_condition(MeshContext *ctx, const MeshValue *v, const MeshRequest *req,
                                            MeshValue **out)
 {
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_tensor_probe_tt_condition(&v->meta, req, &m, &b);
+    MeshApiStatus s = mesh_tensor_probe_condition_metered(ctx, &v->meta, req, &m, &b);
     if (s != MESH_OK)
         return s;
     const MeshAttr *axes = mesh_native_attr(req, "axes", MESH_ATTR_U64_LIST),
@@ -844,19 +935,47 @@ MeshApiStatus mesh_tensor_run_tt_condition(MeshContext *ctx, const MeshValue *v,
             *out = (MeshValue *)v;
         return s;
     }
+    if (mesh_api_v2(ctx))
+        mesh_api_work_stage(ctx, "tensor condition shape");
     for (size_t i = 0; i < fixed; i++) {
+        s = tensor_condition_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
         size_t k = 0;
-        while (k < v->meta.layout[MESH_TRAIN_AXES] && mesh_tensor_ids(v)[k] != axes->as.u64_list.data[i])
-            k++;
-        if (k == v->meta.layout[MESH_TRAIN_AXES] || indices->as.u64_list.data[i] >= mesh_tensor_dims(v)[k])
+        for (; k < v->meta.layout[MESH_TRAIN_AXES]; k++) {
+            s = tensor_condition_step(ctx, 2);
+            if (s != MESH_OK)
+                return s;
+            if (mesh_tensor_ids(v)[k] == axes->as.u64_list.data[i])
+                break;
+        }
+        s = tensor_condition_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (k == v->meta.layout[MESH_TRAIN_AXES])
             return MESH_INVALID;
-        for (size_t j = 0; j < i; j++)
+        s = tensor_condition_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (indices->as.u64_list.data[i] >= mesh_tensor_dims(v)[k])
+            return MESH_INVALID;
+        for (size_t j = 0; j < i; j++) {
+            s = tensor_condition_step(ctx, 2);
+            if (s != MESH_OK)
+                return s;
             if (axes->as.u64_list.data[j] == axes->as.u64_list.data[i])
                 return MESH_INVALID;
+        }
     }
     s = mesh_api_check_metadata(ctx, &m);
     if (s != MESH_OK)
         return s;
+    if (mesh_api_v2(ctx)) {
+        size_t width_work;
+        if (!mesh_api_mul_size(fixed, 3 * sizeof(size_t) * CHAR_BIT, &width_work) ||
+            !mesh_api_add_size(b.work, width_work, &b.work))
+            return MESH_RANGE;
+    }
     s = mesh_api_admit(ctx, b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
@@ -867,11 +986,17 @@ MeshApiStatus mesh_tensor_run_tt_condition(MeshContext *ctx, const MeshValue *v,
     const MeshValue *src = v;
     for (size_t i = 0; i < fixed; i++) {
         size_t k = 0;
-        while (mesh_tensor_ids(src)[k] != axes->as.u64_list.data[i])
+        for (;;) {
+            s = tensor_condition_step(ctx, 2);
+            if (s != MESH_OK)
+                goto done;
+            if (mesh_tensor_ids(src)[k] == axes->as.u64_list.data[i])
+                break;
             k++;
+        }
         MeshMetadata step = m;
         if (i + 1 < fixed) {
-            s = tt_condition_step_metadata(&v->meta, i + 1, &step);
+            s = tt_condition_step_metadata(ctx, &v->meta, i + 1, &step);
             if (s != MESH_OK)
                 goto done;
         }

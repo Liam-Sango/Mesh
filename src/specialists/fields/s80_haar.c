@@ -520,4 +520,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
 }
 
 const MeshNativeModule mesh_haar_module = {
-    routes, sizeof routes / sizeof routes[0], NULL, probe, run, NULL, NULL, destroy};
+    routes, sizeof routes / sizeof routes[0], NULL, probe, run, NULL, NULL, destroy, NULL};

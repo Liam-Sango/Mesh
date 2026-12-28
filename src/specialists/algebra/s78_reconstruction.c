@@ -216,4 +216,4 @@ static const MeshBuiltinRoute routes[] = {
 };
 
 const MeshNativeModule mesh_reconstruction_module = {
-    routes, sizeof routes / sizeof routes[0], NULL, probe, run, NULL, NULL, NULL};
+    routes, sizeof routes / sizeof routes[0], NULL, probe, run, NULL, NULL, NULL, NULL};

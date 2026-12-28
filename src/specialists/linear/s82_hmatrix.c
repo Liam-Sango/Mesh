@@ -338,4 +338,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route,
 }
 
 const MeshNativeModule mesh_hmatrix_module = {
-    routes, sizeof routes / sizeof routes[0], NULL, probe, run, NULL, NULL, destroy};
+    routes, sizeof routes / sizeof routes[0], NULL, probe, run, NULL, NULL, destroy, NULL};

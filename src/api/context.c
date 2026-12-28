@@ -454,6 +454,22 @@ static MeshApiStatus refuse_work(MeshContext *ctx, size_t work, size_t available
     return ledger->failure_code;
 }
 
+static void observe_work_gate(MeshContext *ctx, const char *gate, size_t work)
+{
+    MeshExecution *execution = ctx->execution;
+    const MeshWorkLedger *ledger = execution->facade_ledger;
+    if (!ledger->observe_gate || ledger->scope || !work ||
+        ledger->policy != MESH_WORK_INCREMENTAL) {
+        return;
+    }
+    const size_t committed = execution->usage.work;
+    if (work <= execution->limits.work - committed &&
+        ledger->observe_gate(ledger->observe_gate_user, ledger, gate, committed, work)) {
+        const size_t limit = committed + (work - 1);
+        execution->limits.work = ctx->config.budget.work_units = limit;
+    }
+}
+
 MeshApiStatus mesh_api_charge(MeshContext *ctx, size_t work)
 {
     MeshExecution *execution = ctx->execution;
@@ -464,14 +480,18 @@ MeshApiStatus mesh_api_charge(MeshContext *ctx, size_t work)
     if (ledger->broken_proof) {
         return MESH_INTERNAL;
     }
-    const size_t available = mesh_api_work_available(ctx);
-    if (work > available) {
-        return refuse_work(ctx, work, available);
+    const bool step_required = work && ledger->running &&
+                               ledger->policy == MESH_WORK_INCREMENTAL && !ledger->scope;
+    if (!step_required) {
+        observe_work_gate(ctx, "debit", work);
+        const size_t available = mesh_api_work_available(ctx);
+        if (work > available)
+            return refuse_work(ctx, work, available);
     }
     /* The smallest incremental step is an unconditional debit. A kernel
      * with a larger indivisible scope already owns its required balance. */
     MeshWorkScope step = {0};
-    if (work && ledger->running && ledger->policy == MESH_WORK_INCREMENTAL && !ledger->scope) {
+    if (step_required) {
         const MeshApiStatus status = mesh_api_reserve_work(ctx, &step, work);
         if (status != MESH_OK)
             return status;
@@ -519,6 +539,7 @@ MeshApiStatus mesh_api_reserve_work(MeshContext *ctx, MeshWorkScope *scope, size
     if (ledger->broken_proof) {
         return MESH_INTERNAL;
     }
+    observe_work_gate(ctx, "reserve", work);
     const size_t available = mesh_api_work_available(ctx);
     if (work > available) {
         return refuse_work(ctx, work, available);
@@ -602,6 +623,7 @@ MeshApiStatus mesh_api_admit(MeshContext *ctx, size_t work, size_t extra_bytes)
         execution->facade_ledger->failure_code = MESH_BUDGET;
         return MESH_BUDGET;
     }
+    observe_work_gate(ctx, "admit", work);
     const size_t available_work = mesh_api_work_available(ctx);
     return work > available_work ? refuse_work(ctx, work, available_work) : MESH_OK;
 }

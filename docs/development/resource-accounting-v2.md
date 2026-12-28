@@ -23,7 +23,38 @@ For 455 calls across 137 registrations, the largest reported phase exceeded one 
 
 The public context run covered 1,182 grid calls per policy in 807 contexts. The other 1,555 prepared observations used the original oracle setup. Only 101 observations had exports for every operand. In 920 observations the comparison included at least one metadata-only check. These checks leave gaps in payload verification even where the original fixture has an independent mathematical oracle.
 
-The first four alternating v1 pairs against `f1046f4` flagged 18 repeatable slowdowns, including 11 factor-graph cases. All resource record changes concerned timing deadlines. Follow-up measurements after optimizing mode checks still flagged short legacy calls. Recheck the final binaries across the whole registry before claiming performance parity. Independent event recounts, capacity proofs, exhaustive small-case phase refusals and 32-bit verification remain open.
+The first four alternating v1 pairs against `f1046f4` flagged 18 repeatable slowdowns, including 11 factor-graph cases. All resource record changes concerned timing deadlines. Follow-up measurements after optimizing mode checks still flagged short legacy calls.
+
+### Follow-up on the development branch
+
+The next GCC x86-64 development capture used a modified checkout based on `e2682ac`. Both policies completed the unrestricted prepared inventory. The public context runs covered all three sizes for every registration. The combined and isolated trials used the same limits as the first capture.
+
+| Policy | Constrained successes | Work refusals | Refused with unrestricted charge within limit | Default refusals | High-capacity refusals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guaranteed | 2,029 | 708 | 705 | 139 | 37 |
+| Incremental | 2,225 | 512 | 509 | 105 | 32 |
+
+On the incremental runs, 389 observations across 121 registrations had a phase above one million units. This figure includes indivisible reservations. The corresponding guaranteed runs had 455 across 137 registrations. The difference in observed charges across policies includes differences in metering and cannot quantify a computational speedup.
+
+The follow-up fault experiment exercised 276,850 gates on all 2,016 cases with at most 4,096 charged units and at most 256 gates. A second pass added 23,589 gates on one case for each of the 45 remaining registrations. All 300,439 injected refusals passed. This covers at least one complete observed gate sequence per registration. The 676 other prepared cases had no exhaustive injection run.
+
+An enrollment check uses a balanced binary search over the frozen implementation IDs. For a path with v visited keys and r right edges, the search charges 6v + r units. Every visit pays for the structural iteration, three midpoint operations, a table lookup and a bounded key comparison. Every right edge advances the lower index once. Both subtrees strictly shrink, so a 394-key search visits at most nine keys. The static context test traverses the tree independently and checks every successful lookup at the exact limit and one below. This derivation covers enrollment only.
+
+Native modules can supply a context-aware probe. The planner uses it for both selection and execution. The S49 field adapters also forward the probe to the nested tensor operation. The field bound includes both the execution reprobe and the runtime dispatch scan. S76, S77 and S79 can proceed incrementally when total work overflows and all required storage, indices and individual steps remain representable. Metered native probes reserve `SIZE_MAX` as a marker for unavailable total work under this policy. A representable sum of finite bounds and a fixed extension declaration of `SIZE_MAX` retain their ordinary meaning.
+
+The incremental refusal experiment replays a successful prefix, then supplies one unit too little at a single gate. It checks the refusal, resource diagnostics, cleanup, output atomicity and retained prefix charges. The [benchmark procedure](../performance/benchmarking.md) and `benchmarks/registrations/README.md` describe how to reproduce the measurements. This experiment cannot detect an omitted event. The runtime has both fully split paths and paths with indivisible kernel estimates. Some transfer loops still have different metering coverage between policies. Complete tariff recounts and input-independent proofs of capacity remain outstanding.
+
+The i386 test build uses GCC with `-m32 -msse2 -mfpmath=sse`. A 32-bit work field cannot hold a ceiling above 4,294,967,295 units. The library tests exercise checked overflow and distinguish unrepresentable input attributes from overflow in a derived bound. The i386 Make tests passed. Eight of the 25 public grid programs stopped at a range or budget refusal under each policy. Each run recorded 1,020 successful calls across 378 registrations, with all three sizes completed for 292. A program can stop before attempting later registrations. Treat the missing observations as unverified. Keep those attempts visible in comparisons across word sizes.
+
+Four alternating v1 pairs compared the follow-up checkout with `f1046f4`. All eight captures recorded 2,028 constrained successes and 709 refusals. Only deadline classifications changed in the resource comparison. Of 2,737 pinned timings, 693 stayed within the 15% threshold, 2,041 were inconclusive and three triggered the repeatable slowdown rule. The targeted reruns below used another four alternating pairs on the same binaries. Host contention varied during capture. Preserve both results when assessing readiness.
+
+| Pinned implementation | Case | Full run median change | Targeted median change | Targeted verdict |
+| --- | --- | ---: | ---: | --- |
+| `S17.kronecker.trace.v1` | `f4e397c93a2547a8` | +92.8% | +9.3% | Within threshold |
+| `S18.tt.expectation.v1` | `808717d68deae330` | +44.9% | +0.7% | Within threshold |
+| `S49.field.cp.project.v1` | Small grid | +44.3% | +6.5% | Inconclusive |
+
+No targeted rerun reproduced a repeatable slowdown. The registry-wide performance gate remains open.
 
 ## Purpose and evidence
 

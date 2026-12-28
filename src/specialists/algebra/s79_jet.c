@@ -2,7 +2,7 @@
  * Layout slots hold dimension, order and basis size. Coefficient width
  * also covers numerators lifted to one common denominator for the jet. */
 #include "core/vector.h"
-#include "specialists/process/moments.h"
+#include "specialists/algebra/jet.h"
 #include <string.h>
 
 #define Q MESH_DOMAIN_Q
@@ -22,24 +22,37 @@ static const MeshBuiltinRoute routes[] = {
 };
 #undef JET_ROUTE
 
-static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+static size_t jet_probe_work(enum JetOperation op)
+{
+    /* A representable binomial has min(d,p) < size_t bits, since otherwise
+     * choose(d+p, min(d,p)) >= choose(2*bits, bits) >= 2^bits. At step j
+     * the Euclidean divisor starts at j and strictly decreases. */
+    const size_t bits = sizeof(size_t) * CHAR_BIT;
+    return POLY_PROBE_WORK + (op == BUILD ? 3 + bits * (8 + 2 * bits) : 0);
+}
+
+static MeshApiStatus probe_metered(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                            const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     const enum JetOperation op = (enum JetOperation)(route - routes);
     const MeshMetadata *a = in[0], *b = route->input_count == 2 ? in[1] : NULL;
     size_t d = a->layout[0], p = a->layout[1], n = a->layout[2];
     size_t bits = a->info.coefficient_bits_upper;
+    POLY_TRY(poly_visit(ctx, 1));
     if (op == BUILD) {
-        const MeshAttr *dim = mesh_native_attr(req, "dimensions", MESH_ATTR_U64);
-        const MeshAttr *order = mesh_native_attr(req, "order", MESH_ATTR_U64);
+        if (req->attr_count != 2)
+            return a->info.domain != Q ? MESH_UNSUPPORTED : MESH_INVALID;
+        const MeshAttr *dim, *order;
+        POLY_TRY(poly_attr(ctx, req, "dimensions", &dim));
+        POLY_TRY(poly_attr(ctx, req, "order", &order));
         if (a->info.domain != Q)
             return MESH_UNSUPPORTED;
-        if (!dim || !order || req->attr_count != 2 || !dim->as.u64 ||
+        if (!dim || !order || !dim->as.u64 ||
             dim->as.u64 > SIZE_MAX || order->as.u64 > SIZE_MAX)
             return MESH_INVALID;
         d = (size_t)dim->as.u64;
         p = (size_t)order->as.u64;
-        n = mesh_multi_index_count(d, p);
+        POLY_TRY(jet_count(ctx, d, p, &n));
         if (n == SIZE_MAX)
             return MESH_BUDGET;
         if (n != a->layout[MESH_VECTOR_LENGTH])
@@ -48,8 +61,11 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
          * n-1 other denominators. One-bit denominators are all units. */
         bits = bits > 1 ? moment_mul(bits, n) : 1;
     } else if (op == DERIVATIVE || op == COMPOSE) {
-        const MeshAttr *at = mesh_native_attr(req, op == COMPOSE ? "axis" : "index", MESH_ATTR_U64);
-        if (!at || req->attr_count != 1 || at->as.u64 >= (op == COMPOSE ? d : n))
+        if (req->attr_count != 1)
+            return MESH_INVALID;
+        const MeshAttr *at;
+        POLY_TRY(poly_attr(ctx, req, op == COMPOSE ? "axis" : "index", &at));
+        if (!at || at->as.u64 >= (op == COMPOSE ? d : n))
             return MESH_INVALID;
     } else if (req->attr_count)
         return MESH_INVALID;
@@ -58,11 +74,14 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
 
     size_t ops = n, cells = 3, extra = 0, indexing = 0;
     const size_t other = b ? b->info.coefficient_bits_upper : 0;
-    const size_t log_n = mesh_api_ceil_log2(n);
+    size_t log_n;
+    POLY_TRY(poly_log(ctx, n, &log_n));
     if (op == ADD)
         bits = moment_add(moment_add(bits, other), 1);
     if (op == DERIVATIVE) {
-        bits = moment_add(bits, moment_mul(p, mesh_api_ceil_log2(p ? p : 1)));
+        size_t log_p;
+        POLY_TRY(poly_log(ctx, p ? p : 1, &log_p));
+        bits = moment_add(bits, moment_mul(p, log_p));
         ops = moment_add(1, moment_mul(2, p));
         extra = moment_mul(d, sizeof(uint64_t));
         indexing = moment_mul(n, d);
@@ -86,22 +105,57 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
         extra = moment_mul(moment_mul(moment_add(n, 1), d), sizeof(uint64_t));
         indexing = moment_mul(pairs, moment_mul(d, moment_add(1, p < d ? p : d)));
     }
-    if (bits == SIZE_MAX || extra == SIZE_MAX || indexing == SIZE_MAX || ops == SIZE_MAX)
+    if (bits == SIZE_MAX || extra == SIZE_MAX || indexing == SIZE_MAX ||
+        (ops == SIZE_MAX && !mesh_api_incremental(ctx)))
         return MESH_BUDGET;
     if (op == DERIVATIVE) {
         *out = mesh_native_scalar_metadata(Q, bits);
         if (!out->info.bounds_known)
+            return MESH_BUDGET;
+    } else if (mesh_api_v2(ctx)) {
+        size_t bytes, heap;
+        if (!mesh_api_mul_size(n, sizeof(MeshNum), &bytes) ||
+            !mesh_num_heap_bound(Q, bits, n, &heap))
+            return MESH_BUDGET;
+        *out = mesh_api_metadata(MESH_KIND_JET, bytes, 0, 0);
+        out->layout[0] = d;
+        out->layout[1] = p;
+        out->layout[2] = n;
+        out->info.domain = Q;
+        out->info.terms_upper = n;
+        out->info.coefficient_bits_upper = bits;
+        if (!mesh_api_add_size(out->retained_bytes, heap, &out->retained_bytes))
             return MESH_BUDGET;
     } else {
         MeshApiStatus s = moment_metadata(MESH_KIND_JET, d, p, bits, 0, out);
         if (s != MESH_OK)
             return s;
     }
-    MeshApiStatus s = moment_bound(out, ops, cells, extra, bound);
-    if (s != MESH_OK)
-        return s;
+    if (mesh_api_incremental(ctx)) {
+        /* Separate pricing overflow from the storage checks in moment_bound.
+         * The storage envelope is identical to that function's Q envelope. */
+        size_t unit, scratch, heap;
+        if (!poly_number_bound(ctx, bits, &unit, &scratch) ||
+            !mesh_num_heap_bound(Q, bits, cells, &heap))
+            return MESH_BUDGET;
+        extra = moment_add(extra, moment_add(heap, moment_mul(cells, sizeof(MeshNum))));
+        bound->live_bytes = moment_add(out->retained_bytes, moment_add(extra, moment_mul(2, scratch)));
+        if (bound->live_bytes == SIZE_MAX)
+            return MESH_BUDGET;
+        bound->work = moment_add(moment_mul(unit, ops), moment_mul(4, bound->live_bytes));
+    } else {
+        POLY_TRY(moment_bound(out, ops, cells, extra, bound));
+    }
     bound->work = moment_add(bound->work, moment_mul(32, indexing));
-    return bound->work == SIZE_MAX ? MESH_BUDGET : MESH_OK;
+    if (mesh_api_v2(ctx))
+        bound->work = moment_add(bound->work, 2 * jet_probe_work(op));
+    return bound->work == SIZE_MAX && !mesh_api_incremental(ctx) ? MESH_BUDGET : MESH_OK;
+}
+
+static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+                           const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return probe_metered(NULL, route, in, req, out, bound);
 }
 
 static void destroy(MeshValue *v)
@@ -119,6 +173,7 @@ static MeshApiStatus build(MeshContext *ctx, const MeshValue *v, MeshNum *dst)
     if (s != MESH_OK)
         return s;
     for (size_t i = 0; i < n && s == MESH_OK; ++i) {
+        POLY_TRY(poly_visit(ctx, 2));
         if (ids[i] != i)
             return MESH_INVALID;
         s = mesh_num_copy(ctx, src + i, dst + i);
@@ -126,13 +181,12 @@ static MeshApiStatus build(MeshContext *ctx, const MeshValue *v, MeshNum *dst)
     return s;
 }
 
-#include "specialists/algebra/jet.h"
-
 /* Horner in one variable, with the other variables left in the coefficient
  * ring. Zero constant term ensures discarded monomials stay above order p. */
 static MeshApiStatus compose(MeshContext *ctx, size_t d, size_t p, size_t n, uint64_t *basis,
                              size_t axis, const MeshNum *f, const MeshNum *g, MeshNum *dst)
 {
+    POLY_TRY(poly_visit(ctx, 1));
     if (g[0].numerator.sign)
         return MESH_INVALID;
     void *scratch = NULL;
@@ -140,23 +194,40 @@ static MeshApiStatus compose(MeshContext *ctx, size_t d, size_t p, size_t n, uin
     MeshApiStatus s = mesh_api_alloc(ctx, bytes, &scratch);
     if (s != MESH_OK)
         return s;
-    MeshNum *temp = scratch;
-    memset(temp, 0, bytes);
+    s = poly_pass(ctx, bytes, n, 1);
+    if (s != MESH_OK) {
+        mesh_api_free(ctx, scratch, bytes);
+        return s;
+    }
+    MeshNum *temp = memset(scratch, 0, bytes);
     for (size_t k = p + 1; k && s == MESH_OK;) {
+        s = poly_visit(ctx, 2);
+        if (s != MESH_OK)
+            break;
         --k;
         if (k != p) {
-            s = convolution(ctx, d, n, basis, dst, g, temp, false);
+            s = jet_convolution(ctx, d, n, basis, dst, g, temp, false, true);
+            if (s == MESH_OK)
+                s = poly_pass(ctx, bytes, n, 2);
+            if (s != MESH_OK)
+                break;
             moment_clear(ctx, dst, n);
             memcpy(dst, temp, bytes);
             memset(temp, 0, bytes);
         }
         for (size_t i = 0; i < n && s == MESH_OK; ++i) {
+            s = poly_visit(ctx, 2);
+            if (s != MESH_OK)
+                break;
             uint64_t *alpha = basis + i * d;
             if (alpha[axis] != k)
                 continue;
             alpha[axis] = 0;
-            size_t rank = mesh_multi_index_rank(alpha, d);
+            size_t rank;
+            s = jet_rank(ctx, alpha, d, &rank);
             alpha[axis] = k;
+            if (s != MESH_OK)
+                break;
             MeshNum value = {0};
             s = mesh_num_add(ctx, Q, dst + rank, f + i, &value);
             if (s == MESH_OK) {
@@ -165,6 +236,8 @@ static MeshApiStatus compose(MeshContext *ctx, size_t d, size_t p, size_t n, uin
             }
         }
     }
+    if (s != MESH_OK)
+        moment_clear(ctx, temp, n);
     mesh_api_free(ctx, scratch, bytes);
     return s;
 }
@@ -178,15 +251,25 @@ static MeshApiStatus derivative(MeshContext *ctx, size_t d, size_t index,
     if (s != MESH_OK)
         return s;
     uint64_t *alpha = buffer;
-    memset(alpha, 0, bytes);
-    for (size_t i = 0; i < index; ++i)
-        mesh_multi_index_next(alpha, d);
+    s = poly_pass(ctx, bytes, 0, 1);
+    if (s == MESH_OK)
+        memset(alpha, 0, bytes);
+    for (size_t i = 0; i < index && s == MESH_OK; ++i) {
+        s = poly_visit(ctx, 1);
+        if (s == MESH_OK)
+            s = jet_next(ctx, alpha, d);
+    }
 
     /* alpha! is a product of factorials, not the total-degree factorial. */
     MeshNum value = {0};
-    s = mesh_num_copy(ctx, f + index, &value);
-    for (size_t i = 0; i < d && s == MESH_OK; ++i)
-        for (uint64_t j = 2; j <= alpha[i] && s == MESH_OK; ++j) {
+    if (s == MESH_OK)
+        s = mesh_num_copy(ctx, f + index, &value);
+    for (size_t i = 0; i < d && s == MESH_OK; ++i) {
+        s = poly_visit(ctx, 1);
+        for (uint64_t j = 2; s == MESH_OK && j <= alpha[i]; ++j) {
+            s = poly_visit(ctx, 1);
+            if (s != MESH_OK)
+                break;
             MeshNum factor = {0}, product = {0};
             s = mesh_num_u64(ctx, Q, j, &factor);
             if (s == MESH_OK)
@@ -195,6 +278,7 @@ static MeshApiStatus derivative(MeshContext *ctx, size_t d, size_t index,
             mesh_num_clear(ctx, &value);
             value = product;
         }
+    }
     if (s == MESH_OK)
         s = mesh_native_number(ctx, Q, &value, out);
     mesh_num_clear(ctx, &value);
@@ -214,28 +298,42 @@ static MeshApiStatus compute(MeshContext *ctx, enum JetOperation op, const MeshV
     const size_t d = v->meta.layout[0], p = v->meta.layout[1], n = v->meta.layout[2];
     MeshApiStatus s = MESH_OK;
     if (op == ADD) {
-        for (size_t i = 0; i < n && s == MESH_OK; ++i)
-            s = mesh_num_add(ctx, Q, a + i, b + i, dst + i);
+        for (size_t i = 0; i < n && s == MESH_OK; ++i) {
+            s = poly_visit(ctx, 1);
+            if (s == MESH_OK)
+                s = mesh_num_add(ctx, Q, a + i, b + i, dst + i);
+        }
         return s;
     }
-    if (op == RECIPROCAL && !a[0].numerator.sign)
-        return MESH_INVALID;
+    if (op == RECIPROCAL) {
+        POLY_TRY(poly_visit(ctx, 1));
+        if (!a[0].numerator.sign)
+            return MESH_INVALID;
+    }
     const size_t bytes = (n + 1) * d * sizeof(uint64_t);
     void *buffer = NULL;
     s = mesh_api_alloc(ctx, bytes, &buffer);
     if (s != MESH_OK)
         return s;
     uint64_t *basis = buffer;
-    memset(basis, 0, d * sizeof *basis);
-    for (size_t i = 1; i < n; ++i) {
-        memcpy(basis + i * d, basis + (i - 1) * d, d * sizeof *basis);
-        mesh_multi_index_next(basis + i * d, d);
+    const size_t row_bytes = d * sizeof *basis;
+    s = poly_pass(ctx, row_bytes, 0, 1);
+    if (s == MESH_OK)
+        memset(basis, 0, row_bytes);
+    for (size_t i = 1; i < n && s == MESH_OK; ++i) {
+        s = poly_pass(ctx, row_bytes, 1, 1);
+        if (s == MESH_OK) {
+            memcpy(basis + i * d, basis + (i - 1) * d, row_bytes);
+            s = jet_next(ctx, basis + i * d, d);
+        }
     }
-    if (op == COMPOSE) {
-        const MeshAttr *axis = mesh_native_attr(req, "axis", MESH_ATTR_U64);
-        s = compose(ctx, d, p, n, basis, (size_t)axis->as.u64, a, b, dst);
-    } else
-        s = convolution(ctx, d, n, basis, a, b, dst, op == RECIPROCAL);
+    if (s == MESH_OK && op == COMPOSE) {
+        const MeshAttr *axis;
+        s = poly_attr(ctx, req, "axis", &axis);
+        if (s == MESH_OK)
+            s = compose(ctx, d, p, n, basis, (size_t)axis->as.u64, a, b, dst);
+    } else if (s == MESH_OK)
+        s = jet_convolution(ctx, d, n, basis, a, b, dst, op == RECIPROCAL, true);
     mesh_api_free(ctx, buffer, bytes);
     return s;
 }
@@ -246,18 +344,30 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     const MeshMetadata *meta[] = {&in[0]->meta, route->input_count == 2 ? &in[1]->meta : NULL};
     MeshMetadata result;
     MeshApiBound bound = {0};
-    MeshApiStatus s = probe(route, meta, req, &result, &bound);
-    if (s == MESH_OK)
-        s = moment_begin(ctx, &result, &bound);
-    if (s != MESH_OK)
-        return s;
+    POLY_TRY(probe_metered(ctx, route, meta, req, &result, &bound));
     const enum JetOperation op = (enum JetOperation)(route - routes);
+    if (mesh_api_v2(ctx) && bound.work != SIZE_MAX)
+        bound.work -= 2 * jet_probe_work(op);
+    const bool incremental = mesh_api_incremental(ctx);
+    if (incremental) {
+        POLY_TRY(mesh_api_check_metadata(ctx, &result));
+        POLY_TRY(mesh_api_admit_phase(ctx, bound.work, bound.live_bytes));
+    } else {
+        POLY_TRY(moment_begin(ctx, &result, &bound));
+    }
+    if (mesh_api_v2(ctx))
+        mesh_api_work_stage(ctx, "jet arithmetic");
+    MeshApiStatus s;
     if (op == DERIVATIVE) {
-        const MeshAttr *index = mesh_native_attr(req, "index", MESH_ATTR_U64);
-        s = derivative(ctx, meta[0]->layout[0], (size_t)index->as.u64, in[0]->data.native.payload, out);
+        const MeshAttr *index;
+        s = poly_attr(ctx, req, "index", &index);
+        if (s == MESH_OK)
+            s = derivative(ctx, meta[0]->layout[0], (size_t)index->as.u64, in[0]->data.native.payload, out);
     } else {
         MeshValue *v = NULL;
-        s = mesh_native_new(ctx, &result, result.info.stored_bytes, &v);
+        s = poly_visit(ctx, result.layout[2]); /* destruction visits */
+        if (s == MESH_OK)
+            s = mesh_native_new(ctx, &result, result.info.stored_bytes, &v);
         if (s == MESH_OK)
             s = compute(ctx, op, in, req, v);
         if (s == MESH_OK)
@@ -265,11 +375,12 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         else
             mesh_value_release(v);
     }
-    mesh_api_end_kernel(ctx);
+    if (!incremental)
+        mesh_api_end_kernel(ctx);
     return s;
 }
 
 const MeshNativeModule mesh_jet_module = {
     .routes = routes, .route_count = sizeof routes / sizeof routes[0],
-    .probe = probe, .run = run, .destroy = destroy
+    .probe = probe, .run = run, .destroy = destroy, .probe_metered = probe_metered
 };

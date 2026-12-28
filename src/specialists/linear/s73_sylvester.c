@@ -214,4 +214,4 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
                                              : solve(ctx, inputs, &meta, out);
 }
 
-const MeshNativeModule mesh_sylvester_module = {routes, 2, NULL, probe, run, NULL, NULL, destroy};
+const MeshNativeModule mesh_sylvester_module = {routes, 2, NULL, probe, run, NULL, NULL, destroy, NULL};

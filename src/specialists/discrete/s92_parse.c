@@ -374,5 +374,5 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
 }
 
 const MeshNativeModule mesh_parse_module = {
-    routes, sizeof routes / sizeof *routes, NULL, probe, run, NULL, NULL, NULL
+    routes, sizeof routes / sizeof *routes, NULL, probe, run, NULL, NULL, NULL, NULL
 };

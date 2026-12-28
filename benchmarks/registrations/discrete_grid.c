@@ -215,7 +215,7 @@ static void run_bdd(MeshContext *ctx, size_t scale_index)
 {
     const char *scale = scales[scale_index];
     const size_t n = 4 * (scale_index + 1), rows = (size_t)1 << n;
-    uint64_t ids[MAX_AXES], query[MAX_AXES], point[MAX_AXES];
+    uint64_t ids[MAX_AXES] = {0}, query[MAX_AXES], point[MAX_AXES];
     size_t shape[MAX_AXES];
     for (size_t i = 0; i < n; ++i) {
         ids[i] = 431 - 17 * i;

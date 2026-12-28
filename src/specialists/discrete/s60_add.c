@@ -213,6 +213,14 @@ static MeshApiStatus add_probe(const MeshBuiltinRoute *r, const MeshMetadata *co
     return estimate(r, in, req, out, bound, &p);
 }
 
+/* These temporaries leave scope after cleanup. Inline limbs have no owned
+ * allocation and need no reset. */
+static inline void clear_sum_temporary(MeshContext *c, MeshNum *number)
+{
+    if (number->numerator.heap || number->denominator.heap)
+        mesh_num_clear(c, number);
+}
+
 static MeshApiStatus sum(MeshContext *c, Diagram *d, MeshDomain domain, MeshValue **out)
 {
     void *mem = NULL;
@@ -233,17 +241,17 @@ static MeshApiStatus sum(MeshContext *c, Diagram *d, MeshDomain domain, MeshValu
             s = mesh_num_shift(c, &v[e.high], d->cells[e.high].edge.level - e.level - 1, &high);
         if (s == MESH_OK)
             s = mesh_num_add(c, domain, &low, &high, &v[i]);
-        mesh_num_clear(c, &low);
-        mesh_num_clear(c, &high);
+        clear_sum_temporary(c, &low);
+        clear_sum_temporary(c, &high);
     }
     MeshNum result = {0};
     if (s == MESH_OK)
         s = mesh_num_shift(c, &v[d->root], d->cells[d->root].edge.level, &result);
     if (s == MESH_OK)
         s = mesh_native_number(c, domain, &result, out);
-    mesh_num_clear(c, &result);
+    clear_sum_temporary(c, &result);
     for (size_t i = 0; i < d->used; ++i)
-        mesh_num_clear(c, &v[i]);
+        clear_sum_temporary(c, &v[i]);
     mesh_api_free(c, mem, bytes);
     return s;
 }

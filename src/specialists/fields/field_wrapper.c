@@ -304,7 +304,17 @@ static MeshApiStatus component_route(MeshContext *c, const char *op, MeshKind ki
         if (s != MESH_OK)
             return s;
         const MeshBuiltinRoute *r = &module->routes[i];
-        if (r->input_count == 1 && r->inputs[0] == kind && !strcmp(r->operation_id, op)) {
+        if ((s = visit(c, 1)) != MESH_OK)
+            return s;
+        if (r->input_count != 1)
+            continue;
+        if ((s = visit(c, 1)) != MESH_OK)
+            return s;
+        if (r->inputs[0] != kind)
+            continue;
+        if ((s = visit(c, 1)) != MESH_OK)
+            return s;
+        if (!strcmp(r->operation_id, op)) {
             *target = r;
             return MESH_OK;
         }
@@ -324,14 +334,21 @@ MeshApiStatus mesh_field_v2_bound(const MeshBuiltinRoute *route, const MeshMetad
     if (kind == MESH_KIND_FIELD_CP_TT) {
         extra = (size_t)in->axis_count_high;
         kind = !strcmp(in->info.semantic_kind, "field.tt") ? MESH_KIND_TT : MESH_KIND_CP;
+        /* One scan at execution reprobe and another at dispatch. Each
+         * component row costs a visit and up to three comparisons. */
+        size_t scans;
         if (strcmp(op, "convert.function") &&
-            (!mesh_api_add_size(extra, component_module(op, kind)->route_count, &extra) ||
+            (!mesh_api_mul_size(8, component_module(op, kind)->route_count, &scans) ||
+             !mesh_api_add_size(extra, scans, &extra) ||
              !mesh_api_add_size(extra, 1, &extra)))
             return MESH_RANGE;
     }
     if (!strcmp(op, "field.slice")) {
         const MeshNativeModule *module = kind == MESH_KIND_CP ? &mesh_separated_module : &mesh_tensor_module;
-        if (!mesh_api_add_size(extra, module->route_count, &extra))
+        /* Each scan visits and compares up to two keys per row. */
+        size_t scans;
+        if (!mesh_api_mul_size(6, module->route_count, &scans) ||
+            !mesh_api_add_size(extra, scans, &extra))
             return MESH_RANGE;
     }
     if (kind == MESH_KIND_TT &&
@@ -345,7 +362,8 @@ MeshApiStatus mesh_field_v2_bound(const MeshBuiltinRoute *route, const MeshMetad
     return mesh_api_add_size(bound->work, extra, &bound->work) ? MESH_OK : MESH_RANGE;
 }
 
-MeshApiStatus mesh_field_component_probe(const MeshBuiltinRoute *r, const MeshMetadata *const *in,
+MeshApiStatus mesh_field_component_probe(MeshContext *c, const MeshBuiltinRoute *r,
+                                         const MeshMetadata *const *in,
                                          const MeshRequest *req, MeshMetadata *out, MeshApiBound *b)
 {
     MeshAttr attrs[3];
@@ -360,13 +378,16 @@ MeshApiStatus mesh_field_component_probe(const MeshBuiltinRoute *r, const MeshMe
     if (s != MESH_OK)
         return s;
     const MeshBuiltinRoute *target;
-    s = component_route(NULL, req->operation_id, fm.kind, &target);
+    s = component_route(c, req->operation_id, fm.kind, &target);
     if (s != MESH_OK)
         return s;
     if (r->output != target->output)
         return MESH_UNSUPPORTED;
     const MeshMetadata *inputs[] = {&fm};
-    s = target->module->probe(target, inputs, &sub, out, b);
+    if (mesh_api_v2(c) && target->module->probe_metered)
+        s = target->module->probe_metered(c, target, inputs, &sub, out, b);
+    else
+        s = target->module->probe(target, inputs, &sub, out, b);
     if (s == MESH_OK && !mesh_api_add_size(b->work, (size_t)in[0]->axis_count_high, &b->work))
         return MESH_RANGE;
     return s;
@@ -380,7 +401,7 @@ MeshApiStatus mesh_field_component_run(MeshContext *c, const MeshBuiltinRoute *r
     /* The selected implementation probes and admits the actual component.
      * Keep the aggregate preflight for v1 accounting only. */
     const bool v2 = mesh_api_v2(c);
-    MeshApiStatus s = v2 ? MESH_OK : mesh_field_component_probe(r, im, req, &om, &b);
+    MeshApiStatus s = v2 ? MESH_OK : mesh_field_component_probe(NULL, r, im, req, &om, &b);
     if (s != MESH_OK)
         return s;
     MeshAttr attrs[3];
@@ -389,7 +410,7 @@ MeshApiStatus mesh_field_component_run(MeshContext *c, const MeshBuiltinRoute *r
     s = component_request(req, &sub, attrs, &label);
     if (s != MESH_OK)
         return s;
-    size_t index;
+    size_t index = 0;
     s = component_index(c, field(in[0]), label, &index);
     if (s == MESH_OK && !v2)
         s = mesh_api_admit(c, b.work, b.live_bytes);

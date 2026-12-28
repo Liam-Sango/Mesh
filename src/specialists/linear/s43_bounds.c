@@ -421,4 +421,4 @@ done:
     return s;
 }
 const MeshNativeModule mesh_bounds_module = {
-    routes, sizeof routes / sizeof routes[0], bounds_import, bounds_probe, bounds_run, NULL, NULL, bounds_destroy};
+    routes, sizeof routes / sizeof routes[0], bounds_import, bounds_probe, bounds_run, NULL, NULL, bounds_destroy, NULL};

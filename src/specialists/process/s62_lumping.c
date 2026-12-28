@@ -276,4 +276,4 @@ static const MeshBuiltinRoute routes[] = {
 };
 
 const MeshNativeModule mesh_lumping_module = {routes, sizeof routes / sizeof routes[0], import_partition,
-                                             probe, run, NULL, NULL, destroy_partition};
+                                             probe, run, NULL, NULL, destroy_partition, NULL};

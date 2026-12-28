@@ -294,7 +294,7 @@ const MeshNativeModule mesh_discrete_module = {routes,
                                                run_discrete,
                                                axis_discrete,
                                                NULL,
-                                               destroy_discrete};
+                                               destroy_discrete, NULL};
 
 /* Both affine maps and equation sets have the same packed payload layout. */
 

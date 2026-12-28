@@ -14,7 +14,7 @@ MeshApiStatus mesh_field_wrapper_run(MeshContext *, const MeshBuiltinRoute *, co
                                      const MeshRequest *, MeshValue **);
 MeshApiStatus mesh_field_wrapper_axis(const MeshValue *, const char *, size_t, MeshAxisGroup *);
 void mesh_field_wrapper_destroy(MeshValue *);
-MeshApiStatus mesh_field_component_probe(const MeshBuiltinRoute *, const MeshMetadata *const *,
+MeshApiStatus mesh_field_component_probe(MeshContext *, const MeshBuiltinRoute *, const MeshMetadata *const *,
                                          const MeshRequest *, MeshMetadata *, MeshApiBound *);
 MeshApiStatus mesh_field_component_run(MeshContext *, const MeshBuiltinRoute *, const MeshValue *const *,
                                        const MeshRequest *, MeshValue **);

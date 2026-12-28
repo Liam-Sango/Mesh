@@ -6,6 +6,7 @@
  * coordinates and multiply bond ranks. */
 
 #include "specialists/linear/tensor_module.h"
+#include "specialists/linear/tensor_work.h"
 
 MeshApiStatus mesh_tensor_import_mpo(MeshContext *ctx, const void *p, size_t sz, MeshValue **out)
 {
@@ -466,8 +467,9 @@ done:
     return s;
 }
 
-MeshApiStatus mesh_tensor_probe_contract_applied(const MeshMetadata *const *in, const MeshRequest *req,
-                                                 MeshMetadata *out, MeshApiBound *bound)
+MeshApiStatus mesh_tensor_probe_applied_metered(MeshContext *ctx, const MeshMetadata *const *in,
+                                               const MeshRequest *req, MeshMetadata *out,
+                                               MeshApiBound *bound)
 {
     if (req->attr_count)
         return MESH_INVALID;
@@ -487,8 +489,12 @@ MeshApiStatus mesh_tensor_probe_contract_applied(const MeshMetadata *const *in, 
         /* Each expanded local transfer selects one cell from each operand.
          * The product of the local matrix sizes bounds the coordinate choices. */
         size_t term_bits = 0;
-        for (size_t terms = rank ? rank - 1 : 0; terms; terms >>= 1)
+        for (size_t terms = rank ? rank - 1 : 0; terms; terms >>= 1) {
+            const MeshApiStatus status = tensor_step(ctx, 3); /* Visit, increment and shift. */
+            if (status != MESH_OK)
+                return status;
             ++term_bits;
+        }
         if (!mesh_api_add_size(in[1]->layout[MESH_PRODUCT_STRIDE] - n, term_bits, &bits))
             return MESH_RANGE;
         for (size_t i = 0; i < 3; ++i) {
@@ -508,13 +514,19 @@ MeshApiStatus mesh_tensor_probe_contract_applied(const MeshMetadata *const *in, 
     return MESH_OK;
 }
 
+MeshApiStatus mesh_tensor_probe_contract_applied(const MeshMetadata *const *in, const MeshRequest *req,
+                                                 MeshMetadata *out, MeshApiBound *bound)
+{
+    return mesh_tensor_probe_applied_metered(NULL, in, req, out, bound);
+}
+
 MeshApiStatus mesh_tensor_run_contract_applied(MeshContext *ctx, const MeshValue *const *in,
                                                const MeshRequest *req, MeshValue **out)
 {
     const MeshMetadata *im[] = {&in[0]->meta, &in[1]->meta, &in[2]->meta};
     MeshMetadata m;
     MeshApiBound b;
-    MeshApiStatus s = mesh_tensor_probe_contract_applied(im, req, &m, &b);
+    MeshApiStatus s = mesh_tensor_probe_applied_metered(ctx, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
     size_t n, ur, us, vn, vr, vs;
@@ -528,39 +540,88 @@ MeshApiStatus mesh_tensor_run_contract_applied(MeshContext *ctx, const MeshValue
         return s;
     (void)vn;
     const MeshValue *op = in[1];
-    for (size_t k = 0; k < n; k++)
-        if (ua[k] != mesh_tensor_kron_output_ids(op)[k] || ud[k] != mesh_tensor_kron_rows(op)[k] ||
-            va[k] != mesh_tensor_kron_input_ids(op)[k] || vd[k] != mesh_tensor_kron_columns(op)[k])
+    if (mesh_api_incremental(ctx))
+        mesh_api_work_stage(ctx, "tensor transfer shape");
+    for (size_t k = 0; k < n; k++) {
+        s = tensor_step(ctx, 2);
+        if (s != MESH_OK)
+            return s;
+        if (ua[k] != mesh_tensor_kron_output_ids(op)[k])
             return MESH_INVALID;
-    s = mesh_api_admit(ctx, b.work, b.live_bytes);
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (ud[k] != mesh_tensor_kron_rows(op)[k])
+            return MESH_INVALID;
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (va[k] != mesh_tensor_kron_input_ids(op)[k])
+            return MESH_INVALID;
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (vd[k] != mesh_tensor_kron_columns(op)[k])
+            return MESH_INVALID;
+    }
+    const bool incremental = mesh_api_incremental(ctx);
+    s = mesh_api_admit(ctx, incremental ? 0 : b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_begin_kernel(ctx, b.work);
-    if (s != MESH_OK)
-        return s;
+    if (!incremental) {
+        s = mesh_api_begin_kernel(ctx, b.work);
+        if (s != MESH_OK)
+            return s;
+    } else {
+        mesh_api_work_stage(ctx, "tensor transfer setup");
+    }
     MeshDomain d = in[0]->meta.info.domain;
     MeshNum total = {0}, product = {0}, local = {0}, a = {0}, z = {0}, t = {0};
     s = mesh_num_i64(ctx, d, 0, &total);
     if (s != MESH_OK)
         goto done;
+    if (incremental)
+        mesh_api_work_stage(ctx, "tensor transfer cells");
     size_t kr = op->meta.layout[MESH_PRODUCT_TERMS], ks = op->meta.layout[MESH_PRODUCT_STRIDE];
-    for (size_t i = 0; i < ur; i++)
-        for (size_t j = 0; j < kr; j++)
+    for (size_t i = 0; i < ur; i++) {
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            goto done;
+        for (size_t j = 0; j < kr; j++) {
+            s = tensor_step(ctx, 1);
+            if (s != MESH_OK)
+                goto done;
             for (size_t h = 0; h < vr; h++) {
+                s = tensor_step(ctx, 1);
+                if (s != MESH_OK)
+                    goto done;
                 s = mesh_num_i64(ctx, d, 1, &product);
                 if (s != MESH_OK)
                     goto done;
                 size_t uo = 0, vo = 0, ao = 0;
                 for (size_t k = 0; k < n; k++) {
+                    s = tensor_step(ctx, 1);
+                    if (s != MESH_OK)
+                        goto done;
                     size_t rows = (size_t)mesh_tensor_kron_rows(op)[k],
                            cols = (size_t)mesh_tensor_kron_columns(op)[k];
                     s = mesh_num_i64(ctx, d, 0, &local);
                     if (s != MESH_OK)
                         goto done;
-                    for (size_t x = 0; x < rows; x++)
+                    for (size_t x = 0; x < rows; x++) {
+                        s = tensor_step(ctx, 1);
+                        if (s != MESH_OK)
+                            goto done;
                         for (size_t y = 0; y < cols; y++) {
+                            /* Visit and eight scalar operations for the two input indices. */
+                            s = tensor_step(ctx, 9);
+                            if (s != MESH_OK)
+                                goto done;
                             s = mesh_num_mul(ctx, d, &uf[i * us + uo + x],
                                              &mesh_tensor_kron_cells(op)[j * ks + ao + x * cols + y], &a);
+                            if (s != MESH_OK)
+                                goto done;
+                            s = tensor_step(ctx, 3);
                             if (s != MESH_OK)
                                 goto done;
                             s = mesh_num_mul(ctx, d, &a, &vf[h * vs + vo + y], &z);
@@ -575,6 +636,7 @@ MeshApiStatus mesh_tensor_run_contract_applied(MeshContext *ctx, const MeshValue
                             local = t;
                             t = (MeshNum){0};
                         }
+                    }
                     s = mesh_num_mul(ctx, d, &product, &local, &t);
                     mesh_num_clear(ctx, &local);
                     if (s != MESH_OK)
@@ -582,6 +644,9 @@ MeshApiStatus mesh_tensor_run_contract_applied(MeshContext *ctx, const MeshValue
                     mesh_num_clear(ctx, &product);
                     product = t;
                     t = (MeshNum){0};
+                    s = tensor_step(ctx, 4);
+                    if (s != MESH_OK)
+                        goto done;
                     uo += rows;
                     vo += cols;
                     ao += rows * cols;
@@ -594,6 +659,10 @@ MeshApiStatus mesh_tensor_run_contract_applied(MeshContext *ctx, const MeshValue
                 total = t;
                 t = (MeshNum){0};
             }
+        }
+    }
+    if (incremental)
+        mesh_api_work_stage(ctx, "tensor transfer result");
     s = mesh_native_number(ctx, d, &total, out);
 done:
     mesh_num_clear(ctx, &total);
@@ -602,7 +671,8 @@ done:
     mesh_num_clear(ctx, &a);
     mesh_num_clear(ctx, &z);
     mesh_num_clear(ctx, &t);
-    mesh_api_end_kernel(ctx);
+    if (!incremental)
+        mesh_api_end_kernel(ctx);
     return s;
 }
 
@@ -678,21 +748,47 @@ MeshApiStatus mesh_tensor_run_mpo_transfer(MeshContext *ctx, const MeshValue *co
     if (s != MESH_OK)
         return s;
     size_t n = u->meta.layout[MESH_TRAIN_AXES];
-    for (size_t k = 0; k < n; k++)
-        if (mesh_tensor_ids(u)[k] != mesh_tensor_mpo_output_ids(op)[k] ||
-            mesh_tensor_dims(u)[k] != mesh_tensor_mpo_rows(op)[k] ||
-            mesh_tensor_ids(v)[k] != mesh_tensor_mpo_input_ids(op)[k] ||
-            mesh_tensor_dims(v)[k] != mesh_tensor_mpo_columns(op)[k])
+    if (mesh_api_incremental(ctx))
+        mesh_api_work_stage(ctx, "tensor transfer shape");
+    for (size_t k = 0; k < n; k++) {
+        s = tensor_step(ctx, 2);
+        if (s != MESH_OK)
+            return s;
+        if (mesh_tensor_ids(u)[k] != mesh_tensor_mpo_output_ids(op)[k])
             return MESH_INVALID;
-    s = mesh_api_admit(ctx, b.work, b.live_bytes);
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (mesh_tensor_dims(u)[k] != mesh_tensor_mpo_rows(op)[k])
+            return MESH_INVALID;
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (mesh_tensor_ids(v)[k] != mesh_tensor_mpo_input_ids(op)[k])
+            return MESH_INVALID;
+        s = tensor_step(ctx, 1);
+        if (s != MESH_OK)
+            return s;
+        if (mesh_tensor_dims(v)[k] != mesh_tensor_mpo_columns(op)[k])
+            return MESH_INVALID;
+    }
+    const bool incremental = mesh_api_incremental(ctx);
+    s = mesh_api_admit(ctx, incremental ? 0 : b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    s = mesh_api_begin_kernel(ctx, b.work);
-    if (s != MESH_OK)
-        return s;
+    if (!incremental) {
+        s = mesh_api_begin_kernel(ctx, b.work);
+        if (s != MESH_OK)
+            return s;
+    } else {
+        mesh_api_work_stage(ctx, "tensor transfer setup");
+    }
     size_t rank, bytes;
     MeshNum *a = NULL, *c = NULL, p = {0}, q = {0}, h = {0}, t = {0};
     MeshDomain d = u->meta.info.domain;
+    s = tensor_step(ctx, 3);
+    if (s != MESH_OK)
+        goto done;
     if (!mesh_api_mul_size(u->meta.layout[MESH_TRAIN_MAX_RANK], op->meta.layout[MESH_TRAIN_MAX_RANK],
                            &rank) ||
         !mesh_api_mul_size(rank, v->meta.layout[MESH_TRAIN_MAX_RANK], &rank) ||
@@ -700,35 +796,62 @@ MeshApiStatus mesh_tensor_run_mpo_transfer(MeshContext *ctx, const MeshValue *co
         s = MESH_RANGE;
         goto done;
     }
-    s = mesh_api_alloc(ctx, bytes, (void **)&a);
+    s = tensor_zero_scratch(ctx, rank, bytes, &a);
     if (s != MESH_OK)
         goto done;
-    memset(a, 0, bytes);
-    s = mesh_api_alloc(ctx, bytes, (void **)&c);
+    s = tensor_zero_scratch(ctx, rank, bytes, &c);
     if (s != MESH_OK)
         goto done;
-    memset(c, 0, bytes);
     s = mesh_num_i64(ctx, d, 1, &a[0]);
     if (s != MESH_OK)
         goto done;
+    if (incremental)
+        mesh_api_work_stage(ctx, "tensor transfer cells");
     size_t ou = 0, oo = 0, ov = 0;
     for (size_t k = 0; k < n; k++) {
+        s = tensor_step(ctx, 2);
+        if (s != MESH_OK)
+            goto done;
         size_t lu = (size_t)mesh_tensor_ranks(u)[k], ru = (size_t)mesh_tensor_ranks(u)[k + 1],
                lo = (size_t)mesh_tensor_mpo_ranks(op)[k], ro = (size_t)mesh_tensor_mpo_ranks(op)[k + 1],
                lv = (size_t)mesh_tensor_ranks(v)[k], rv = (size_t)mesh_tensor_ranks(v)[k + 1],
                rows = (size_t)mesh_tensor_mpo_rows(op)[k], cols = (size_t)mesh_tensor_mpo_columns(op)[k];
-        for (size_t ju = 0; ju < ru; ju++)
-            for (size_t jo = 0; jo < ro; jo++)
+        for (size_t ju = 0; ju < ru; ju++) {
+            s = tensor_step(ctx, 1);
+            if (s != MESH_OK)
+                goto done;
+            for (size_t jo = 0; jo < ro; jo++) {
+                s = tensor_step(ctx, 1);
+                if (s != MESH_OK)
+                    goto done;
                 for (size_t jv = 0; jv < rv; jv++) {
+                    s = tensor_step(ctx, 5);
+                    if (s != MESH_OK)
+                        goto done;
                     size_t dest = (ju * ro + jo) * rv + jv;
                     s = mesh_num_i64(ctx, d, 0, &c[dest]);
                     if (s != MESH_OK)
                         goto done;
-                    for (size_t iu = 0; iu < lu; iu++)
-                        for (size_t io = 0; io < lo; io++)
-                            for (size_t iv = 0; iv < lv; iv++)
-                                for (size_t x = 0; x < rows; x++)
+                    for (size_t iu = 0; iu < lu; iu++) {
+                        s = tensor_step(ctx, 1);
+                        if (s != MESH_OK)
+                            goto done;
+                        for (size_t io = 0; io < lo; io++) {
+                            s = tensor_step(ctx, 1);
+                            if (s != MESH_OK)
+                                goto done;
+                            for (size_t iv = 0; iv < lv; iv++) {
+                                s = tensor_step(ctx, 1);
+                                if (s != MESH_OK)
+                                    goto done;
+                                for (size_t x = 0; x < rows; x++) {
+                                    s = tensor_step(ctx, 1);
+                                    if (s != MESH_OK)
+                                        goto done;
                                     for (size_t y = 0; y < cols; y++) {
+                                        s = tensor_step(ctx, 13);
+                                        if (s != MESH_OK)
+                                            goto done;
                                         s = mesh_num_mul(
                                             ctx, d, &mesh_tensor_cells(u)[ou + (iu * rows + x) * ru + ju],
                                             &mesh_tensor_mpo_cells(
@@ -736,10 +859,16 @@ MeshApiStatus mesh_tensor_run_mpo_transfer(MeshContext *ctx, const MeshValue *co
                                             &p);
                                         if (s != MESH_OK)
                                             goto done;
+                                        s = tensor_step(ctx, 5);
+                                        if (s != MESH_OK)
+                                            goto done;
                                         s = mesh_num_mul(
                                             ctx, d, &p, &mesh_tensor_cells(v)[ov + (iv * cols + y) * rv + jv],
                                             &q);
                                         mesh_num_clear(ctx, &p);
+                                        if (s != MESH_OK)
+                                            goto done;
+                                        s = tensor_step(ctx, 4);
                                         if (s != MESH_OK)
                                             goto done;
                                         s = mesh_num_mul(ctx, d, &q, &a[(iu * lo + io) * lv + iv], &h);
@@ -754,16 +883,34 @@ MeshApiStatus mesh_tensor_run_mpo_transfer(MeshContext *ctx, const MeshValue *co
                                         c[dest] = t;
                                         t = (MeshNum){0};
                                     }
+                                }
+                            }
+                        }
+                    }
                 }
-        for (size_t i = 0; i < lu * lo * lv; i++)
+            }
+        }
+        s = tensor_step(ctx, 2);
+        if (s != MESH_OK)
+            goto done;
+        const size_t used = lu * lo * lv;
+        s = tensor_step(ctx, used);
+        if (s != MESH_OK)
+            goto done;
+        for (size_t i = 0; i < used; i++)
             mesh_num_clear(ctx, &a[i]);
         MeshNum *swap = a;
         a = c;
         c = swap;
+        s = tensor_step(ctx, 10);
+        if (s != MESH_OK)
+            goto done;
         ou += lu * rows * ru;
         oo += lo * rows * cols * ro;
         ov += lv * cols * rv;
     }
+    if (incremental)
+        mesh_api_work_stage(ctx, "tensor transfer result");
     s = mesh_native_number(ctx, d, &a[0], out);
 done:
     mesh_num_clear(ctx, &p);
@@ -780,6 +927,7 @@ done:
             mesh_num_clear(ctx, &c[i]);
         mesh_api_free(ctx, c, bytes);
     }
-    mesh_api_end_kernel(ctx);
+    if (!incremental)
+        mesh_api_end_kernel(ctx);
     return s;
 }

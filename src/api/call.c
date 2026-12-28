@@ -52,22 +52,28 @@ static MeshApiStatus mesh_call_specialist_impl(MeshContext *c, const char *pin, 
 MeshApiStatus mesh_call(MeshContext *c, const MeshRequest *r, const MeshValue *const *in, size_t n,
                         const MeshPolicy *pol, MeshValue **out)
 {
-    mesh_api_work_enter(c);
+    const bool v2 = mesh_api_v2(c);
+    if (v2)
+        mesh_api_work_enter(c);
     mesh_api_clear_diagnostic(c);
-    MeshApiStatus status = mesh_api_v2(c) ? mesh_api_charge(c, 1) : MESH_OK;
+    MeshApiStatus status = v2 ? mesh_api_charge(c, 1) : MESH_OK;
     if (status == MESH_OK)
         status = call_impl(c, NULL, r, in, n, pol, out);
-    return mesh_api_work_leave(c, mesh_plan_finish(c, status));
+    status = mesh_plan_finish(c, status);
+    return v2 ? mesh_api_work_leave(c, status) : status;
 }
 
 MeshApiStatus mesh_call_specialist(MeshContext *c, const char *pin, const MeshRequest *r,
                                    const MeshValue *const *in, size_t n, const MeshPolicy *pol,
                                    MeshValue **out)
 {
-    mesh_api_work_enter(c);
+    const bool v2 = mesh_api_v2(c);
+    if (v2)
+        mesh_api_work_enter(c);
     mesh_api_clear_diagnostic(c);
-    MeshApiStatus status = mesh_api_v2(c) ? mesh_api_charge(c, 1) : MESH_OK;
+    MeshApiStatus status = v2 ? mesh_api_charge(c, 1) : MESH_OK;
     if (status == MESH_OK)
         status = mesh_call_specialist_impl(c, pin, r, in, n, pol, out);
-    return mesh_api_work_leave(c, mesh_plan_finish(c, status));
+    status = mesh_plan_finish(c, status);
+    return v2 ? mesh_api_work_leave(c, status) : status;
 }

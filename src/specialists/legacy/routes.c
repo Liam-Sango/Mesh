@@ -424,11 +424,9 @@ static void count_set(MeshValue *v, int64_t c, uint64_t exponent)
 /* Legacy primitives return encoded codes or decoded answers. Build facade children under one result
  * owner so a later conversion failure can unwind the entire tuple. */
 MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, const MeshValue *const *in,
-                                   const MeshRequest *req, MeshValue **out)
+                                   const MeshRequest *req, const MeshMetadata *meta, const MeshApiBound *bound,
+                                   MeshValue **out)
 {
-    MeshMetadata meta;
-    MeshApiBound bound;
-    const MeshMetadata *mi[2] = {&in[0]->meta, NULL};
     MeshApiStatus s;
     MeshStatus cs;
     MeshValue *v = NULL, *a = NULL, *b = NULL, *w = NULL;
@@ -441,23 +439,32 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
     MeshIntegerAgreement ia;
     MeshNonlinearAgreement na;
     MeshDynamicsEventCount da;
-    if (r->input_count == 2)
-        mi[1] = &in[1]->meta;
-    s = mesh_api_probe_builtin_for(ctx, r, mi, req, &meta, &bound);
-    if (s != MESH_OK)
+    const bool v2 = mesh_api_v2(ctx);
+    /* V2 meters the adapter's probe as part of executing the kernel. V1
+     * can reuse the envelope the planner just inferred from these inputs. */
+    MeshMetadata reprobed_meta;
+    MeshApiBound reprobed_bound;
+    if (v2) {
+        const MeshMetadata *mi[2] = {&in[0]->meta, r->input_count == 2 ? &in[1]->meta : NULL};
+        s = mesh_api_probe_builtin_for(ctx, r, mi, req, &reprobed_meta, &reprobed_bound);
+        if (s != MESH_OK)
+            return s;
+        meta = &reprobed_meta;
+        bound = &reprobed_bound;
+    }
+    if ((s = mesh_api_check_metadata(ctx, meta)) != MESH_OK)
         return s;
-    if ((s = mesh_api_check_metadata(ctx, &meta)) != MESH_OK)
+    if ((s = mesh_api_admit_phase(ctx, bound->work, bound->live_bytes)) != MESH_OK)
         return s;
-    if ((s = mesh_api_admit_phase(ctx, bound.work, bound.live_bytes)) != MESH_OK)
+    if ((s = legacy_begin(ctx, bound->work)) != MESH_OK)
         return s;
-    if ((s = legacy_begin(ctx, bound.work)) != MESH_OK)
-        return s;
-    if ((s = mesh_api_new_value(ctx, &meta, &v)) != MESH_OK) {
+    if ((s = mesh_api_new_value(ctx, meta, &v)) != MESH_OK) {
         legacy_finish(ctx);
         return s;
     }
     if (!strcmp(r->operation_id, "convert.modular_affine")) {
-        mesh_api_work_stage(ctx, "legacy affine conversion");
+        if (v2)
+            mesh_api_work_stage(ctx, "legacy affine conversion");
         const unsigned char *data = mesh_code_data(in[0]->data.code);
         MeshIntegerAffine affine;
         s = legacy_work(ctx, mesh_api_byte_work(2 * sizeof(int64_t)));
@@ -499,7 +506,8 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
         dec = &mesh_calculus_decode_derivative;
     }
     if (op) {
-        mesh_api_work_stage(ctx, "legacy encoded kernel");
+        if (v2)
+            mesh_api_work_stage(ctx, "legacy encoded kernel");
         const MeshCode *codes[2] = {in[0]->data.code, r->input_count == 2 ? in[1]->data.code : NULL};
         cs = mesh_apply(ctx->execution, op, codes, r->input_count, &tmp);
         if (cs != MESH_STATUS_OK) {
@@ -508,9 +516,11 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
         }
     }
     if (!dec) {
-        s = legacy_work(ctx, mesh_api_byte_work(sizeof *out));
-        if (s != MESH_OK)
-            goto fail;
+        if (v2) {
+            s = legacy_work(ctx, mesh_api_byte_work(sizeof *out));
+            if (s != MESH_OK)
+                goto fail;
+        }
         v->data.code = tmp;
         tmp = NULL;
         *out = v;
@@ -529,7 +539,8 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
         answer = &da;
         query = &q;
     }
-    mesh_api_work_stage(ctx, "legacy decoding");
+    if (v2)
+        mesh_api_work_stage(ctx, "legacy decoding");
     cs = mesh_decode(ctx->execution, dec, dc, query, answer);
     if (cs != MESH_STATUS_OK) {
         s = mesh_api_from_core(cs);

@@ -61,7 +61,12 @@ class RegistrationTests(unittest.TestCase):
         registry = select()
         enrolled = list(records())
         self.assertEqual([row["implementation"] for row in enrolled], sorted(registry))
+        self.assertEqual({row["dispatch"]["slot"] for row in enrolled}, set(range(394)))
         for row in enrolled:
+            cost = row["enrollment"]
+            self.assertEqual(cost["units"], 6 * cost["visits"] + cost["right_edges"])
+            self.assertLessEqual(cost["visits"], 9)
+            self.assertTrue((ROOT / row["dispatch"]["source"]).is_file())
             pin = row["implementation"]
             self.assertEqual(row["version"], 2)
             self.assertEqual(set(row["policies"]), {"incremental", "guaranteed"})
@@ -78,6 +83,26 @@ class RegistrationTests(unittest.TestCase):
         for invalid in (b[:3], list(reversed(b)), [*b[:3], dict(stamp=9)]):
             with self.assertRaises(ValueError):
                 require_alternating(a, invalid)
+
+    def test_incremental_refusal_sweep(self):
+        pin = "S08.add.sparse.v1"
+        baseline = Path(self.folder.name) / "phase-input.json"
+        output = Path(self.folder.name) / "phase-result.json"
+        subprocess.run([*RUN, "--operation", pin, "--work-policy", "incremental",
+                        "--json", baseline], check=True)
+        command = [sys.executable, str(BENCH / "registrations/phase_sweep.py"), str(DIRECTORY),
+                   "--baseline", str(baseline), "--operation", pin, "--json", str(output)]
+        subprocess.run(command, check=True)
+        sweep = json.loads(output.read_bytes())
+        self.assertTrue(sweep["passed"])
+        counts = sweep["counts"]
+        self.assertGreater(counts["eligible_gates"], 0)
+        self.assertEqual(counts["eligible_gates"], counts["passed_gates"])
+        self.assertEqual(counts["expected"], counts["observed"])
+        damaged = json.loads(baseline.read_bytes())
+        damaged["binaries"]["counts"]["sha256"] = "0" * 64
+        baseline.write_text(json.dumps(damaged))
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
     def test_v2_prepared_replays(self):
         pin = "S08.add.sparse.v1"

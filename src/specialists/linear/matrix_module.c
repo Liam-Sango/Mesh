@@ -172,7 +172,7 @@ static MeshApiStatus matrix_import(MeshContext *ctx, const char *id, const void 
 }
 
 const MeshNativeModule mesh_matrix_module = {
-    routes, sizeof routes / sizeof routes[0], matrix_import, matrix_probe, matrix_run, NULL, NULL, matrix_destroy};
+    routes, sizeof routes / sizeof routes[0], matrix_import, matrix_probe, matrix_run, NULL, NULL, matrix_destroy, NULL};
 
 static MeshApiStatus matrix_probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                            const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)

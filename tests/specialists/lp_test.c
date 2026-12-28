@@ -36,7 +36,7 @@ static void simplex(MeshContext *ctx)
             }
             assert(xy[0] >= 0 && xy[1] >= 0 && xy[0] + xy[1] <= 3);
             assert(a*xy[0] + b*xy[1] == best);
-            char text[8];
+            char text[32];
             snprintf(text, sizeof text, "%d", best);
             expect_scalar(ctx, optimize(ctx, p, c, false, MESH_OK), text);
             mesh_value_release(x);

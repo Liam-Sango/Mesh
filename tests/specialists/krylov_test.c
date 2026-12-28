@@ -171,8 +171,13 @@ static void gmres(MeshContext *ctx)
     attrs[2].as.u64 = 2;
     solve(ctx, GMRES, a, b, attrs, 3, MESH_INVALID, NULL);
     attrs[2].as.u64 = 0;
-    attrs[1].as.u64 = UINT64_MAX;
+    /* A representable cycle count whose work bound overflows size_t. */
+    attrs[1].as.u64 = SIZE_MAX;
     solve(ctx, GMRES, a, b, attrs, 3, MESH_RANGE, NULL);
+#if SIZE_MAX < UINT64_MAX
+    attrs[1].as.u64 = (uint64_t)SIZE_MAX + 1;
+    solve(ctx, GMRES, a, b, attrs, 3, MESH_INVALID, NULL);
+#endif
     attrs[1].as.u64 = 1;
     MeshValue *bad = rhs(ctx, 2, (int[]){1, 0}, (uint64_t[]){1, 2});
     solve(ctx, GMRES, a, bad, attrs, 3, MESH_INVALID, NULL);
@@ -239,14 +244,16 @@ static void budgets(void)
         if (mode == 1)
             cfg.budget.work_units = 1000000;
         if (mode == 2) {
+            /* Keep the work envelope representable on ILP32 while the
+             * 1024-bit cap requires more than 8 KiB of scratch. */
             cfg.budget.work_units = SIZE_MAX;
-            cfg.budget.live_bytes = 65536;
+            cfg.budget.live_bytes = SIZE_MAX == UINT32_MAX ? 8192 : 65536;
         }
         MeshContext *ctx = NULL;
         assert(mesh_context_create(&cfg, &ctx) == MESH_OK);
         const MeshApiStatus expected = mode ? MESH_BUDGET : MESH_OK;
-        MeshAttr c[] = {U("iterations", 2), U("jacobi", 1), U("bits", 16384)};
-        MeshAttr g[] = {U("restart", 2), U("cycles", 1), U("reorthogonalize", 1), U("bits", 16384)};
+        MeshAttr c[] = {U("iterations", 2), U("jacobi", 1), U("bits", SIZE_MAX == UINT32_MAX ? 1024 : 16384)};
+        MeshAttr g[] = {U("restart", 2), U("cycles", 1), U("reorthogonalize", 1), U("bits", SIZE_MAX == UINT32_MAX ? 1024 : 16384)};
         MeshValue *b = rhs(ctx, 2, (int[]){5, 4}, NULL);
         MeshValue *a = system_value(ctx, 2, (int[]){4, 1, 1, 3}, NULL, 1);
         solve(ctx, CG, a, b, c, mode == 2 ? 3 : 2, expected,

@@ -30,6 +30,17 @@ typedef struct {
     bool work_overflow;
 } AggregateBound;
 
+/* A metered native probe can report unknown total work for a split
+ * incremental route. Preserve exact SIZE_MAX declarations from extensions,
+ * legacy probes and representable sums. Live storage must always be finite. */
+static inline AggregateBound probed_bound(const MeshContext *ctx, const MeshBuiltinRoute *route,
+                                         MeshApiBound bound)
+{
+    const bool unknown = bound.work == SIZE_MAX && mesh_api_incremental(ctx) &&
+                         route->module && route->module->probe_metered;
+    return (AggregateBound){bound, unknown};
+}
+
 static inline bool combine_aggregate_bound(const MeshContext *ctx, AggregateBound left,
                                             AggregateBound right, AggregateBound *out)
 {
