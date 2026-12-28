@@ -1,6 +1,5 @@
-/* Two labelled words share the middle histogram. The cyclic action on
- * three bits has four classes, represented by 000, 001, 011 and 111. */
-static void check_symmetry(MeshContext *ctx)
+/* Two labelled words share the middle histogram. */
+static void check_histogram_sum(MeshContext *ctx)
 {
     const uint32_t one = 1, four = 4, nine = 9;
     const MeshNumberInput values[] = {NUMBER(one), NUMBER(four), NUMBER(nine)};
@@ -9,9 +8,14 @@ static void check_symmetry(MeshContext *ctx)
     assert(example_histogram_sum(ctx, &table, NULL, &v) == MESH_OK);
     expect_integer(ctx, v, 18);
     mesh_value_release(v);
+}
 
+/* The cyclic action on three bits has representatives 000, 001, 011 and 111. */
+static void check_group_orbits(MeshContext *ctx)
+{
     const size_t rotations[] = {0,1,2, 1,2,0, 2,0,1};
     const MeshActionInput group = {MESH_ACTION_COLORINGS, 3, 3, rotations, 2};
+    MeshValue *v = NULL;
     assert(example_group_orbits(ctx, &group, NULL, &v) == MESH_OK);
     expect_integer(ctx, v, 4);
     mesh_value_release(v);
@@ -32,10 +36,8 @@ static void check_lumping(MeshContext *ctx)
     mesh_value_release(chain);
 }
 
-/* Drawing two of four objects gives four mixed pairs out of six.
- * For independent 0/2 variables the same affine map yields
- * E[(X+Y)X] = E[X²] + E[X]E[Y] = 3. */
-static void check_moments(MeshContext *ctx)
+/* Drawing two of four objects gives four mixed pairs out of six. */
+static void check_population_factorial(MeshContext *ctx)
 {
     const uint64_t sizes[] = {2,2}, orders[] = {1,1};
     const MeshPopulationInput pop = {2, 2, sizes};
@@ -43,7 +45,14 @@ static void check_moments(MeshContext *ctx)
     assert(example_population_factorial(ctx, &pop, orders, 2, NULL, &v) == MESH_OK);
     expect_fraction(ctx, v, 2, 3);
     mesh_value_release(v);
+}
 
+/* For independent 0/2 variables, E[(X+Y)X] = E[X²] + E[X]E[Y] = 3. */
+static void check_moments_apply(MeshContext *ctx)
+{
+    const uint64_t sizes[] = {2,2}, orders[] = {1,1};
+    const MeshPopulationInput pop = {2, 2, sizes};
+    MeshValue *v = NULL;
     const uint32_t one = 1, two = 2;
     const MeshNumberInput entries[] = {NUMBER(one), NUMBER(one), NUMBER(two),
                                        NUMBER(one), NUMBER(one), NUMBER(two)};

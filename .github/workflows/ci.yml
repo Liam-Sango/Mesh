@@ -67,7 +67,29 @@ jobs:
           cmake --build out --target mesh_registry_dump
           out/mesh_registry_dump > "$RUNNER_TEMP/mesh-registry.txt"
           python3 tools/mesh_registration_checks.py "$RUNNER_TEMP/mesh-registry.txt" \
-            "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles
+            "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles --matrix out/matrix.json
+      - name: Retain test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesh-registration-evidence
+          path: |
+            out/matrix.json
+            ${{ runner.temp }}/mesh-registration-test.txt
+
+  linux-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect library line and branch coverage
+        run: make -j1 test-coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mesh-gcov
+          path: |
+            build/make/coverage/coverage.txt
+            build/make/coverage/coverage
+
 
   make-and-reference:
     runs-on: ubuntu-latest
@@ -77,6 +99,10 @@ jobs:
         run: python3 tools/check_abi.py --cc cc --cxx c++
       - name: Make, test and build the benchmark
         run: make -j2 CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror' test benchmark build/make/tools/mesh_registry_dump
+      - name: Check focused selection including a three-digit specialist
+        run: |
+          make -j1 test-specialist SPECIALIST=S10
+          make -j1 test-specialist SPECIALIST=S100
       - name: Verify generated reference
         run: |
           python3 tools/mesh_registry_docs.py build/make/tools/mesh_registry_dump --check

@@ -12,6 +12,13 @@ cmake --build build/check --parallel 1
 ctest --test-dir build/check -j1 --output-on-failure
 ```
 
+To check one specialist, run `make -j1 test-specialist SPECIALIST=S97`
+or `ctest --test-dir build/check -L '^S97$' --output-on-failure`.
+The selection includes the isolated reference example, focused tests
+and shared workflows. Use `-R '^corpus_S97$'` for the example alone.
+Use `make -j1 test-properties` for seeded numerical checks and
+`make -j1 test-composition` for graph reuse and rollback.
+
 For a planner edit, run `ctest --test-dir build/check -R api_planner_test
 --output-on-failure` during development. For ownership changes, configure a
 separate Debug build with `-DMESH_SANITIZE=ON` on a supported toolchain.
@@ -57,7 +64,10 @@ The checker compares successful pinned fixtures with the compiled registry,
 requires the requested mathematical check receipts and verifies the observed
 input domains, output format, result domain and numerical guarantee against
 `tools/manual_results.json`. Several tests can exercise the same combination.
-The matrix associates checks with their tests. One recorded combination
+Every observed signature needs a native mathematical check independent
+of the generated examples. The checker also rejects losses from the
+reviewed case baseline and checks the specialist labels of the programs
+that exercise each pin. The matrix associates checks with their tests. One recorded combination
 cannot establish coverage of every attribute, shape or arithmetic domain.
 
 For a changed result, check the source, schema, fixture and expected numerical

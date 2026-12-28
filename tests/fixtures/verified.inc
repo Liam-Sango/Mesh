@@ -21,17 +21,26 @@ static void check_qr(MeshContext *ctx)
     mesh_value_release(factor);
 }
 
-/* A = [2 1; 0 2] and M = I/2 give a contraction of 1/2.
- * The proposal (0,1) misses (1,1) by one and has error bound two. */
-static void check_inverse(MeshContext *ctx)
+/* A = [2 1; 0 2] and M = I/2 give a contraction of 1/2. */
+static MeshInverseInput inverse_pair(MeshNumberInput *matrix, MeshNumberInput *inverse)
 {
+    static const uint32_t one = 1, two = 2;
+    static const size_t rows[] = {0, 2, 3}, cols[] = {0, 1, 1}, diag[] = {0, 1, 2};
+    matrix[0] = NUMBER(two);
+    matrix[1] = NUMBER(one);
+    matrix[2] = NUMBER(two);
+    inverse[0] = inverse[1] = NUMBER(one);
+    inverse[0].denominator = inverse[1].denominator = NUMBER(two).numerator;
+    return (MeshInverseInput){{MESH_DOMAIN_Q, 2, 2, 3, rows, cols, 3, 3, matrix, 3},
+                             {MESH_DOMAIN_Q, 2, 2, 2, diag, cols, 3, 2, inverse, 2}};
+}
+
+/* The proposal (0,1) misses (1,1) by one and has error bound two. */
+static void check_inverse_certification(MeshContext *ctx)
+{
+    MeshNumberInput matrix[3], inverse[2];
+    const MeshInverseInput pair = inverse_pair(matrix, inverse);
     const uint32_t one = 1, two = 2, three = 3;
-    const size_t rows[] = {0, 2, 3}, cols[] = {0, 1, 1}, diag[] = {0, 1, 2};
-    const MeshNumberInput a[] = {NUMBER(two), NUMBER(one), NUMBER(two)};
-    MeshNumberInput m[] = {NUMBER(one), NUMBER(one)};
-    m[0].denominator = m[1].denominator = NUMBER(two).numerator;
-    const MeshInverseInput pair = {{MESH_DOMAIN_Q, 2, 2, 3, rows, cols, 3, 3, a, 3},
-                                   {MESH_DOMAIN_Q, 2, 2, 2, diag, cols, 3, 2, m, 2}};
     const MeshNumberInput b[] = {NUMBER(three), NUMBER(two)};
     MeshNumberInput x[2] = {0};
     x[1] = NUMBER(one);
@@ -45,6 +54,16 @@ static void check_inverse(MeshContext *ctx)
         mesh_value_release(v);
     }
     mesh_value_release(report);
+}
+
+static void check_gmres_solve(MeshContext *ctx)
+{
+    MeshNumberInput matrix[3], inverse[2];
+    const MeshInverseInput pair = inverse_pair(matrix, inverse);
+    const uint32_t two = 2, three = 3;
+    const MeshNumberInput b[] = {NUMBER(three), NUMBER(two)};
+    const MeshNumericVectorInput rhs = {MESH_DOMAIN_Q, 2, NULL, b};
+    MeshValue *report = NULL;
     assert(example_gmres(ctx, &pair, &rhs, 2, 1, 1, NULL, &report) == MESH_OK);
     expect_vector_pair(ctx, report, 1, 1);
     MeshValue *error = read_vector_entry(ctx, report, 4);

@@ -50,12 +50,39 @@ $(BUILD_DIR)/tests/corpus: tests/harness/corpus.c $(wildcard tests/fixtures/*) $
 	python3 tools/mesh_registry_docs.py --examples-c $(@D)/mesh_registry_examples.c
 	$(CC) $(CPPFLAGS) -Iinclude -I$(@D) $(CFLAGS) $(FPFLAGS) $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
 
-test: corpus $(TEST_PROGRAMS) $(EXAMPLES) route-index-check
+test: corpus $(TEST_PROGRAMS) $(EXAMPLES) route-index-check $(REGISTRY_DUMP)
+	python3 tools/mesh_test_inventory.py
+	python3 tests/compatibility/public_compatibility_test.py $(REGISTRY_DUMP)
 	python3 tests/integration/inventory_test.py
 	python3 tests/integration/release_snapshot_test.py
 	python3 tools/check_layout.py
 	@set -e; for program in $(TEST_PROGRAMS); do "$$program"; done
 	@set -e; for program in $(EXAMPLES); do "$$program"; done
+
+# Focused runs build only the requested executables. Keep selection out of
+# normal library builds so consumers do not acquire a Python dependency.
+TEST_SUITES := unit specialists integration regression resources properties composition fuzz stress
+.PHONY: test-specialist test-quick test-full test-sanitize test-coverage test-compatibility $(addprefix test-,$(TEST_SUITES))
+ifneq ($(filter test-specialist,$(MAKECMDGOALS)),)
+SELECTED := $(shell python3 tools/mesh_test_inventory.py --select "$(SPECIALIST)")
+ifeq ($(strip $(SELECTED)),)
+$(error Provide a valid SPECIALIST such as S97)
+endif
+endif
+test-specialist: corpus $(addprefix $(BUILD_DIR)/tests/,$(SELECTED))
+	@set -e; for program in $(filter-out corpus,$^); do echo "Running $$program"; "$$program"; done
+
+$(foreach suite,$(TEST_SUITES),$(eval test-$(suite): $(filter $(BUILD_DIR)/tests/$(suite)/%,$(TEST_PROGRAMS))))
+$(addprefix test-,$(TEST_SUITES)):
+	@set -e; for program in $(filter $(BUILD_DIR)/tests/%,$^); do echo "Running $$program"; "$$program"; done
+
+test-integration: test-composition
+test-quick: corpus test-unit
+test-compatibility: $(REGISTRY_DUMP)
+	python3 tests/compatibility/public_compatibility_test.py $<
+
+test-full test-sanitize test-coverage:
+	python3 tools/run_test_profile.py $(@:test-%=%) "$(BUILD_DIR)/$(@:test-%=%)"
 
 install: all
 	$(INSTALL) -d "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/include"
@@ -124,8 +151,8 @@ THREADFLAGS ?=
 else
 THREADFLAGS ?= -pthread
 endif
-$(BUILD_DIR)/tests/integration/portability_test: LDLIBS += $(THREADFLAGS)
-$(OBJ_DIR)/tests/integration/portability_test.o: CPPFLAGS += $(THREADFLAGS)
+$(BUILD_DIR)/tests/integration/portability_test $(BUILD_DIR)/tests/stress/plan_reuse_stress_test: LDLIBS += $(THREADFLAGS)
+$(OBJ_DIR)/tests/integration/portability_test.o $(OBJ_DIR)/tests/stress/plan_reuse_stress_test.o: CPPFLAGS += $(THREADFLAGS)
 
 $(OBJ_DIR)/tests/%.o: tests/%.c
 	@mkdir -p $(@D)

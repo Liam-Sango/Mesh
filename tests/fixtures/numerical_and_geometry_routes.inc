@@ -1,4 +1,4 @@
-static void check_numerical_and_geometry_routes(MeshContext *ctx)
+static void check_newton_interpolation(MeshContext *ctx)
 {
     const MeshNumberInput zero = {0};
     const uint32_t one = 1, two = 2, three = 3, four = 4, nine = 9;
@@ -18,7 +18,10 @@ static void check_numerical_and_geometry_routes(MeshContext *ctx)
     mesh_value_release(answer);
     mesh_value_release(point);
     mesh_value_release(result);
+}
 
+static void check_modular_convolution(MeshContext *ctx)
+{
     const uint32_t modulus = 998244353;
     const uint32_t left[] = {modulus - 1, 2, 3}, right[] = {modulus - 2, 5};
     const MeshModularSignalInput a = {3, left}, b = {2, right};
@@ -27,21 +30,45 @@ static void check_numerical_and_geometry_routes(MeshContext *ctx)
         for (size_t j = 0; j < 2; j++)
             convolution[i + j] = (uint32_t)((convolution[i + j] + (uint64_t)left[i] * right[j]) % modulus);
     }
+    MeshValue *result = NULL;
     assert(example_modular_convolution(ctx, &a, &b, NULL, &result) == MESH_OK);
     MeshBlob array = {0};
     assert(mesh_value_export(ctx, result, "array/u32", NULL, 0, &array) == MESH_OK);
     assert(array.size == sizeof convolution && memcmp(array.data, convolution, sizeof convolution) == 0);
     mesh_blob_release(ctx, &array);
     mesh_value_release(result);
+}
 
+static void check_piecewise_integral(MeshContext *ctx)
+{
+    const MeshNumberInput zero = {0};
+    const uint32_t one = 1, two = 2, three = 3;
+    const MeshNumberInput node[] = {zero, NUMBER(one), NUMBER(two)};
     const MeshPolynomialTermInput c0[] = {{0, NUMBER(one)}, {1, NUMBER(two)}},
                                   c1[] = {{0, NUMBER(three)}};
     const MeshUnivariateInput cells[] = {{MESH_DOMAIN_Q, 2, c0}, {MESH_DOMAIN_Q, 1, c1}};
     const MeshPiecewisePolynomialInput piecewise = {MESH_DOMAIN_Q, 2, node, cells};
+    MeshValue *result = NULL;
     assert(example_piecewise_integral(ctx, &piecewise, &zero, &node[2], NULL, &result) == MESH_OK);
     expect_integer(ctx, result, (1 + 2 / 2) + 3);
     mesh_value_release(result);
+}
 
+static void check_bounds_endpoint(MeshContext *ctx, const MeshValue *box, uint64_t axis, bool upper, int64_t expected)
+{
+    const MeshAttr attrs[] = {
+        {.key = "axis", .kind = MESH_ATTR_U64, .as.u64 = axis},
+        {.key = "upper", .kind = MESH_ATTR_BOOL, .as.boolean = upper}
+    };
+    MeshValue *number = run_pinned(ctx, "S43", "bounds.endpoint", box, attrs, 2);
+    expect_integer(ctx, number, expected);
+    mesh_value_release(number);
+}
+
+static void check_affine_box_hull(MeshContext *ctx)
+{
+    const MeshNumberInput zero = {0};
+    const uint32_t one = 1, two = 2, three = 3;
     const MeshNumberInput negone = {.numerator = {-1, 1, &one}};
     const MeshNumberInput lows[] = {negone, zero}, highs[] = {NUMBER(two), NUMBER(three)};
     const MeshBoxInput bbox = {MESH_DOMAIN_Q, 2, lows, highs};
@@ -58,11 +85,18 @@ static void check_numerical_and_geometry_routes(MeshContext *ctx)
                 hi = out;
         }
     }
+    MeshValue *result = NULL;
     assert(example_affine_box_hull(ctx, &map, &bbox, NULL, &result) == MESH_OK);
     check_bounds_endpoint(ctx, result, 0, false, lo);
     check_bounds_endpoint(ctx, result, 0, true, hi);
     mesh_value_release(result);
+}
 
+static void check_affine3_aabb(MeshContext *ctx)
+{
+    const MeshNumberInput zero = {0};
+    const uint32_t one = 1, two = 2, three = 3;
+    const MeshNumberInput negone = {.numerator = {-1, 1, &one}};
     const MeshNumberInput corner0[] = {zero, zero, zero},
                           corner1[] = {NUMBER(one), NUMBER(two), NUMBER(three)};
     const MeshBoxInput box3 = {MESH_DOMAIN_Q, 3, corner0, corner1};
@@ -80,21 +114,11 @@ static void check_numerical_and_geometry_routes(MeshContext *ctx)
                 range_hi[j] = out[j];
         }
     }
+    MeshValue *result = NULL;
     assert(example_affine3_aabb(ctx, &geometry, &box3, NULL, &result) == MESH_OK);
     for (uint64_t j = 0; j < 3; j++) {
         check_bounds_endpoint(ctx, result, j, false, range_lo[j]);
         check_bounds_endpoint(ctx, result, j, true, range_hi[j]);
     }
     mesh_value_release(result);
-}
-
-static int64_t evaluate_plane(MeshContext *ctx, const MeshValue *model, const char *specialist, uint64_t i, uint64_t j)
-{
-    const uint64_t coordinate[] = {i, j};
-    const MeshAttr attr = {.key = "indices", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {coordinate, 2}};
-    MeshValue *number = run_pinned(ctx, specialist, "function.evaluate", model, &attr, 1);
-    int64_t result;
-    assert(mesh_value_get_i64(ctx, number, &result) == MESH_OK);
-    mesh_value_release(number);
-    return result;
 }

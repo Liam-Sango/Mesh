@@ -1,0 +1,94 @@
+# Test executable and applicable specialist labels. Shared suites run once per invocation.
+adapters_test	S02 S15 S17 S18 S20 S21 S27 S28 S29 S34 S37 S38 S39 S43 S45 S47 S48 S49 S50
+algebra_properties_test	S77 S78
+api_planner_test	S01 S07 S15 S39
+api_resource_test	S01 S02 S03 S04 S05 S06 S07 S08 S09 S12 S13 S14 S16 S18 S19 S20 S21 S22 S23 S28 S29 S32 S34 S37 S38 S39 S42 S43 S46 S49 S50
+api_specialists_test	S01 S02 S03 S04 S05 S06 S07 S08 S12
+arithmetic_test	S01 S08
+axis_limits_test	S15 S16
+bdd_test	S32
+blocks_test	S64 S71
+bounds_test	S43
+calculus_test	S07
+certified_properties_test	S43 S84 S96
+chebyshev_test	S84
+circuit_test	S32 S56 S57
+context_test	core
+continuous_box_integral_test	S26
+contraction_test	S97
+conversion_planner_test	S14 S15 S18 S33
+core_test	core
+count_scaling_test	S01 S08
+dag_test	S31 S35
+diagrams_test	S13 S58 S60
+discrete_properties_test	S56 S57 S58
+discrete_test	S09 S10 S11 S12 S13 S14 S15
+dynamics_test	S06
+expression_test	S45 S46
+extension_test	S01 S02 S15
+factor_graph_test	S33
+field_wrap_test	S49
+fields_test	S15 S18 S42 S43 S44 S49
+floating_point_test	S02
+grid_test	S15 S17 S18 S47 S48 S49
+grouped_scaling_test	S16
+haar_test	S80
+hmatrix_test	S82
+hvp_test	S46 S86
+implicit_pipeline_test	S45 S87 S97
+implicit_test	S87 S97
+inference_test	S33 S51 S52 S53 S54 S55
+integer_logic_test	S01
+integer_recurrence_test	S30
+inverse_test	S74
+jet_test	S45 S79
+krylov_test	S69 S70
+laplacian_test	S75
+linear_algebra_test	S03
+lp_test	S89
+lumping_test	S37 S62
+matrix_test	S20 S21 S22
+matroid_test	S95
+moments_test	S65 S91
+monte_test	S56 S57 S59 S100
+multipoint_test	S40 S76
+non_linear_test	S04
+numeric_test	S25 S28 S40 S41 S50
+parse_test	S92
+pattern_test	S21 S22 S66 S67 S71
+plan_fanout_scaling_test	S01
+plan_reuse_stress_test	S15
+polynomial_pipeline_test	S76 S77
+polynomial_test	S25 S26
+portability_test	S10 S15 S21 S49
+probabilistics_test	S05
+process_test	S30 S31 S35 S37 S38 S39
+projection_test	S83
+proximal_test	S90
+public_input_fuzz_test	S18 S45 S56
+qr_test	S68
+quadratic_test	S88
+quadrature_test	S96
+reachability_test	S36
+reconstruction_test	S78
+reduced_test	S85
+registry_test	core
+ridge_test	S50
+rounding_test	S18 S81
+sampler_test	S59
+schur_test	S71 S72
+separated_test	S08 S15 S16 S34
+series_test	S77
+simulation_test	S27 S29
+subset_test	S94
+support_test	S99
+sylvester_test	S73
+symbolic_test	S15 S23 S24
+symmetry_test	S61 S63
+taylor_test	S98
+tensor_test	S15 S17 S18 S19
+tree_test	S31 S93
+tt_fields_test	S18 S49
+univariate_integral_test	S25
+weighted_test	S30 S31
+workflow_test	S48 S49

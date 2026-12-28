@@ -18,6 +18,12 @@ static MeshApiStatus reference_call(MeshContext *, const char *, const char *, c
 
 #define NUMBER(x) ((MeshNumberInput){.numerator = {1, 1, &(x)}})
 
+typedef void (*Fixture)(MeshContext *);
+typedef struct {
+    const char *id, *pin;
+    Fixture run;
+} CorpusCase;
+
 enum { REFERENCE_OPERANDS = 4 };
 typedef struct {
     const char *specialist, *pin;
@@ -28,7 +34,15 @@ typedef struct {
 static ReferenceReceipt *references;
 static size_t capacity;
 static size_t reference_count;
-static const char *selected_id;
+static const CorpusCase *active_case;
+static bool reference_succeeded;
+
+static void report_reference_status(const char *specialist, const char *pin, const MeshRequest *request,
+                                    const char *mode, const char *expected, MeshApiStatus status)
+{
+    fprintf(stderr, "%s %s %s (%s): expected %s, got %s\n",
+            specialist, pin, request->operation_id, mode, expected, mesh_status_string(status));
+}
 
 /* Exercise the public refusal contract on a valid fixture. Neither a bad
  * argument count nor a foreign context may replace the caller's result. */
@@ -39,11 +53,18 @@ static void check_refusals(MeshContext *ctx, const char *pin, const MeshRequest 
     MeshValue *marker = expected;
     const size_t live = mesh_context_usage(ctx).live_bytes;
     assert(arity > 0);
-    assert(mesh_call_specialist(ctx, pin, request, inputs, arity - 1, policy, &marker) != MESH_OK);
+    MeshApiStatus status = mesh_call_specialist(ctx, pin, request, inputs, arity - 1, policy, &marker);
+    if (status == MESH_OK)
+        report_reference_status(active_case->id, pin, request, "exact pin, missing operand", "refusal", status);
+    assert(status != MESH_OK);
     assert(marker == expected && mesh_context_usage(ctx).live_bytes == live);
     MeshContext *other = NULL;
     assert(mesh_context_create(NULL, &other) == MESH_OK);
-    assert(mesh_call_specialist(other, pin, request, inputs, arity, policy, &marker) == MESH_INVALID);
+    status = mesh_call_specialist(other, pin, request, inputs, arity, policy, &marker);
+    if (status != MESH_INVALID)
+        report_reference_status(active_case->id, pin, request, "exact pin, foreign context",
+                                mesh_status_string(MESH_INVALID), status);
+    assert(status == MESH_INVALID);
     assert(marker == expected);
     assert(mesh_context_destroy(other) == MESH_OK);
 }
@@ -52,15 +73,24 @@ static MeshApiStatus reference_call(MeshContext *ctx, const char *specialist, co
                                    const MeshRequest *request, const MeshValue *const *inputs,
                                    size_t arity, const MeshPolicy *policy, MeshValue **result)
 {
+    const char *mode = use_family ? "family" : "exact pin";
+    if (strcmp(active_case->id, specialist) != 0 || strcmp(active_case->pin, pin) != 0) {
+        fprintf(stderr, "%s %s fixture called %s %s %s (%s)\n",
+                active_case->id, active_case->pin, specialist, pin, request->operation_id, mode);
+        return MESH_INVALID;
+    }
+    const char *selector = use_family ? specialist : pin;
+    const MeshApiStatus status = mesh_call_specialist(ctx, selector, request, inputs, arity, policy, result);
+    if (status != MESH_OK) {
+        report_reference_status(specialist, pin, request, mode, mesh_status_string(MESH_OK), status);
+        return status;
+    }
+    reference_succeeded = true;
     /* Only an exact implementation call may produce a pin receipt. */
     if (use_family)
-        return mesh_call_specialist(ctx, specialist, request, inputs, arity, policy, result);
-    const MeshApiStatus status = mesh_call_specialist(ctx, pin, request, inputs, arity, policy, result);
-    if (status != MESH_OK)
         return status;
 
-    if (!selected_id || !strcmp(selected_id, specialist))
-        check_refusals(ctx, pin, request, inputs, arity, policy, *result);
+    check_refusals(ctx, pin, request, inputs, arity, policy, *result);
 
     ReferenceReceipt receipt = {.specialist = specialist, .pin = pin, .arity = arity};
     MeshValueInfo info;
@@ -231,12 +261,6 @@ static int64_t enumerate_dag(const unsigned weights[][4], const bool *sinks, siz
 #include "../fixtures/contraction.inc"
 #include "../fixtures/taylor.inc"
 
-typedef void (*Fixture)(MeshContext *);
-typedef struct {
-    const char *id, *pin;
-    Fixture run;
-} CorpusCase;
-
 #define CASE(id, pin, run) {id, pin, run},
 static const CorpusCase cases[] = {
 #include "../fixtures/specialists.def"
@@ -247,7 +271,7 @@ int main(int argc, char **argv)
 {
     if (argc > 2)
         return 2;
-    selected_id = argc == 2 ? argv[1] : NULL;
+    const char *selected_id = argc == 2 ? argv[1] : NULL;
     MeshConfig config = mesh_config_default();
     config.budget.work_units = 1000000000;
     size_t checked = 0;
@@ -257,29 +281,20 @@ int main(int argc, char **argv)
         if (selected_id && strcmp(selected_id, test->id))
             continue;
 
-        /* A fixture may verify several related specialists against the same
-         * data. Run it once per selector mode, then verify every pin. */
-        bool ran = false;
-        for (size_t j = 0; !selected_id && j < i; ++j)
-            if (cases[j].run == test->run)
-                ran = true;
-        if (!ran) {
-            for (int pass = 0; pass < 2; ++pass) {
-                use_family = pass == 0;
-                MeshContext *ctx = NULL;
-                assert(mesh_context_create(&config, &ctx) == MESH_OK);
-                test->run(ctx);
-                assert(mesh_context_destroy(ctx) == MESH_OK);
+        active_case = test;
+        for (int pass = 0; pass < 2; ++pass) {
+            use_family = pass == 0;
+            reference_succeeded = false;
+            MeshContext *ctx = NULL;
+            assert(mesh_context_create(&config, &ctx) == MESH_OK);
+            test->run(ctx);
+            assert(mesh_context_destroy(ctx) == MESH_OK);
+            if (!reference_succeeded) {
+                free(references);
+                fprintf(stderr, "%s did not exercise %s (%s)\n", test->id, test->pin,
+                        use_family ? "family" : "exact pin");
+                return 1;
             }
-        }
-        bool found = false;
-        for (size_t j = 0; j < reference_count; ++j)
-            if (!strcmp(references[j].specialist, test->id) && !strcmp(references[j].pin, test->pin))
-                found = true;
-        if (!found) {
-            free(references);
-            fprintf(stderr, "%s did not exercise %s\n", test->id, test->pin);
-            return 1;
         }
         ++checked;
     }

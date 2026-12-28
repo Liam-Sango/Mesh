@@ -234,6 +234,13 @@ def validate_capabilities(entries):
 def catalogue_entries():
     entries = json.loads((ROOT / 'tools/specialists.json').read_text(encoding='utf-8'))
     validate(entries)
+    # The published corpus gives each specialist its own entry point.
+    fixtures = {}
+    for entry in entries:
+        fixture, ident = entry['fixture'], entry['id']
+        if fixture in fixtures:
+            raise ValueError(f'{ident} and {fixtures[fixture]} share reference fixture {fixture}')
+        fixtures[fixture] = ident
     return entries
 
 

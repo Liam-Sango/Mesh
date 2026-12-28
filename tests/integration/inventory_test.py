@@ -1,4 +1,4 @@
-"""Exercise wave membership and contracts without registering fictional kernels."""
+"""Check the published catalogue and keep migration checks for earlier inventory formats."""
 from pathlib import Path
 import sys
 import unittest
@@ -8,7 +8,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 from mesh_inventory import (CAPABILITIES, PRIMARY_INPUTS, WAVE_BY_ID, catalogue_entries, generated_files,
                             reference_inputs, required_ids, validate)
 import mesh_registration_checks as replay
+import mesh_test_inventory as selection
 from mesh_route_index import stable_pivot
+
+
+class PublishedInventoryTest(unittest.TestCase):
+    def test_specialists_have_independent_contracts(self):
+        entries = catalogue_entries()
+        ids = [row["id"] for row in entries]
+        self.assertEqual(ids, [f"S{i:02}" for i in range(1, 101)])
+        self.assertEqual(len({row["fixture"] for row in entries}), len(ids))
+        programs, labels = selection.inventory()
+        for row in entries:
+            test = Path(row["test"]).stem
+            self.assertEqual(programs[test] + ".c", row["test"])
+            self.assertIn(row["id"], labels[test])
+
+    def test_missing_native_evidence_is_rejected(self):
+        pin = "S97.contraction.enclose.v1"
+        registry = {pin: {"specialist": "S97"}}
+        names = {"1": "registry_examples", "2": "contraction_test"}
+        row = {"test": "1", "pin": pin, "inputs": "4,4", "domain": "4",
+               "case": "reference-s97", "checks": "1"}
+        # The example cannot stand in for a native check of the same signature.
+        with self.assertRaisesRegex(ValueError, "without native mathematical"):
+            selection.check_evidence(registry, names, [row], [row], "")
+        with self.assertRaisesRegex(ValueError, "must be selected"):
+            selection.check_evidence(registry, {"2": "context_test"}, [dict(row, test="2")], [], "")
 
 
 class InventoryTest(unittest.TestCase):

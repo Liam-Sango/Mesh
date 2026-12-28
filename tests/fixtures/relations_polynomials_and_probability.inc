@@ -1,14 +1,11 @@
-static void check_relations_polynomials_and_probability(MeshContext *ctx)
+static void check_relation_power(MeshContext *ctx)
 {
-    MeshValue *result = NULL;
-    const uint32_t one = 1, two = 2, three = 3, four = 4, five = 5;
-    const MeshNumberInput zero = {0};
-    const MeshNumberInput negative_one = {.numerator = {-1, 1, &one}};
-
+    const uint32_t one = 1, two = 2, three = 3, four = 4;
     const uint64_t states[] = {10, 20};
     const MeshNumberInput entries[] = {NUMBER(one), NUMBER(two), NUMBER(three), NUMBER(four)};
     const MeshRelationInput relation = {MESH_DOMAIN_NAT, 2, 2, states, states, entries};
     const int matrix[][2] = {{1, 2}, {3, 4}};
+    MeshValue *result = NULL;
     for (unsigned power = 0; power <= 3; power++) {
         assert(example_relation_power(ctx, &relation, power, NULL, &result) == MESH_OK);
         int buffer[2][2] = {{1, 0}, {0, 1}};
@@ -33,14 +30,26 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
         }
         mesh_value_release(result);
     }
+}
 
+static void check_univariate_integral(MeshContext *ctx)
+{
+    const uint32_t one = 1, two = 2;
+    const MeshNumberInput zero = {0};
     const MeshPolynomialTermInput uni_terms[] = {{0, NUMBER(one)}, {1, NUMBER(two)}, {2, NUMBER(one)}};
     const MeshUnivariateInput univariate = {MESH_DOMAIN_Z, 3, uni_terms};
     const MeshNumberInput unit_end = NUMBER(one);
+    MeshValue *result = NULL;
     assert(example_univariate_integral(ctx, &univariate, &zero, &unit_end, NULL, &result) == MESH_OK);
     expect_fraction(ctx, result, 3 + 3 + 1, 3);
     mesh_value_release(result);
+}
 
+static void check_continuous_box_integral(MeshContext *ctx)
+{
+    const uint32_t one = 1;
+    const MeshNumberInput zero = {0};
+    const uint64_t states[] = {10, 20};
     const MeshPolynomialTermInput x_terms[] = {{0, NUMBER(one)}, {1, NUMBER(one)}};
     const MeshPolynomialTermInput y_terms[] = {{0, NUMBER(one)}, {2, NUMBER(one)}};
     const MeshUnivariateInput factors[] = {{MESH_DOMAIN_Q, 2, x_terms}, {MESH_DOMAIN_Q, 2, y_terms}};
@@ -48,14 +57,21 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
     const MeshContinuousCpInput cp = {MESH_DOMAIN_Q, 2, 1, states, factors, 2, lower, upper};
     const MeshNumericVectorInput from = {MESH_DOMAIN_Z, 2, states, lower};
     const MeshNumericVectorInput to = {MESH_DOMAIN_NAT, 2, states, upper};
+    MeshValue *result = NULL;
     assert(example_continuous_box_integral(ctx, &cp, &from, &to, NULL, &result) == MESH_OK);
     expect_fraction(ctx, result, (2 + 1) * (3 + 1), 2 * 3);
     mesh_value_release(result);
+}
 
+static void check_rank_one_response(MeshContext *ctx)
+{
+    const uint32_t one = 1, two = 2, three = 3;
+    const MeshNumberInput negative_one = {.numerator = {-1, 1, &one}};
     const MeshNumberInput base[] = {NUMBER(three), NUMBER(one), NUMBER(two)};
     const MeshNumberInput direction[] = {NUMBER(one), negative_one}, forcing[] = {NUMBER(one), NUMBER(two)};
     const MeshNumberInput weights[] = {NUMBER(one), NUMBER(one)};
     const MeshRankOneFamilyInput family = {MESH_DOMAIN_Q, 2, 2, base, direction, forcing, weights, NUMBER(two)};
+    MeshValue *result = NULL;
     assert(example_rank_one_response(ctx, &family, NULL, &result) == MESH_OK);
     for (uint64_t bits = 0; bits < 4; bits++) {
         const uint64_t config_bits[] = {bits & 1, (bits >> 1) & 1};
@@ -73,13 +89,19 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
         mesh_value_release(vector);
     }
     mesh_value_release(result);
+}
 
+static void check_layered_response(MeshContext *ctx)
+{
+    const uint32_t one = 1, two = 2;
+    const MeshNumberInput zero = {0};
     const uint64_t layers[] = {0, 1, 2};
     const MeshNumberInput demand[] = {zero, zero, NUMBER(one)};
     const MeshNilpotentEdgeInput interactions[] = {
         {0, 1, 0, NUMBER(two)}, {0, 2, 2, NUMBER(one)}, {1, 2, 1, NUMBER(one)}
     };
     const MeshNilpotentFamilyInput layered = {MESH_DOMAIN_Z, 3, 3, 2, layers, demand, interactions, 3};
+    MeshValue *result = NULL;
     assert(example_layered_response(ctx, &layered, NULL, &result) == MESH_OK);
     int64_t sum[3] = {0};
     for (uint64_t bits = 0; bits < 8; bits++) {
@@ -108,7 +130,13 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
     }
     mesh_value_release(expected_vector);
     mesh_value_release(result);
+}
 
+static void check_tropical_minimum(MeshContext *ctx)
+{
+    const uint32_t one = 1, two = 2, three = 3, five = 5;
+    const MeshNumberInput zero = {0};
+    const uint64_t states[] = {10, 20};
     const uint64_t arities[] = {2, 2};
     const MeshNumberInput inf = {.positive_infinity = true};
     const MeshNumberInput costs[] = {NUMBER(three), NUMBER(one), zero, NUMBER(two),
@@ -130,6 +158,7 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
             }
         }
     }
+    MeshValue *result = NULL;
     assert(example_tropical_minimum(ctx, &tropical, NULL, &result) == MESH_OK);
     MeshValue *child = NULL;
     assert(mesh_tuple_get(ctx, result, 0, &child) == MESH_OK);
@@ -146,20 +175,29 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
     mesh_blob_release(ctx, &blob);
     mesh_value_release(child);
     mesh_value_release(result);
+}
 
+static void check_dag_path_total(MeshContext *ctx)
+{
+    const uint32_t one = 1, two = 2, three = 3;
     const MeshNumericDagEdge edges[] = {{0, 1, NUMBER(one)}, {0, 1, NUMBER(two)}, {0, 2, NUMBER(one)},
                                          {1, 3, NUMBER(three)}, {2, 3, NUMBER(two)}};
     const size_t sources[] = {0, 2}, sinks[] = {0, 3};
     const MeshNumericDagInput graph = {MESH_DOMAIN_NAT, 4, 5, 2, 2, edges, sources, sinks};
     const bool is_sink[] = {true, false, false, true};
     const unsigned adjacency[4][4] = {{0, 3, 1, 0}, {0, 0, 0, 3}, {0, 0, 0, 2}, {0, 0, 0, 0}};
+    MeshValue *result = NULL;
     assert(example_dag_path_total(ctx, &graph, NULL, &result) == MESH_OK);
     expect_integer(ctx, result, enumerate_dag(adjacency, is_sink, 0) + enumerate_dag(adjacency, is_sink, 2));
     mesh_value_release(result);
+}
 
+static void check_markov_evolve(MeshContext *ctx)
+{
     const uint64_t pi_n[] = {1, 0}, pi_d[] = {1, 1}, tr_n[] = {2, 2, 1, 3}, tr_d[] = {4, 4, 4, 4};
     const MeshMarkovRationalInput markov = {2, pi_n, pi_d, tr_n, tr_d};
     int64_t probs_unscaled[] = {1, 0}, scale = 1;
+    MeshValue *result = NULL;
     for (uint64_t step = 0; step < 5; step++) {
         assert(example_markov_evolve(ctx, &markov, step, NULL, &result) == MESH_OK);
         for (size_t i = 0; i < 2; i++) {
@@ -173,7 +211,10 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
         probs_unscaled[0] = p0;
         scale *= 4;
     }
+}
 
+static void check_bernoulli_cdf(MeshContext *ctx)
+{
     const MeshBernoulliGroup groups[] = {{3, 1, 2}, {2, 1, 4}};
     const MeshBernoulliPgfInput distribution = {2, groups};
     int64_t cdf_numerator = 0;
@@ -189,10 +230,14 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
         if (successes <= 2)
             cdf_numerator += probability_numerator;
     }
+    MeshValue *result = NULL;
     assert(example_bernoulli_cdf(ctx, &distribution, 2, NULL, &result) == MESH_OK);
     expect_fraction(ctx, result, cdf_numerator, 2 * 2 * 2 * 4 * 4);
     mesh_value_release(result);
+}
 
+static void check_weighted_population_moments(MeshContext *ctx)
+{
     const int64_t rows[] = {1, 3, 4, -2, 2, 5};
     const uint64_t row_weights[] = {2, 3, 1}, repeats[] = {1, 2, 3};
     const MeshStatsInput stats = {2, 3, rows, row_weights, repeats};
@@ -214,6 +259,7 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
                                   (w * actual_rows[k][j] - linear[j]);
         }
     }
+    MeshValue *result = NULL, *child = NULL;
     assert(example_weighted_population_moments(ctx, &stats, NULL, &result) == MESH_OK);
     assert(mesh_tuple_get(ctx, result, 0, &child) == MESH_OK);
     for (size_t i = 0; i < 2; i++) {
@@ -232,29 +278,4 @@ static void check_relations_polynomials_and_probability(MeshContext *ctx)
     }
     mesh_value_release(child);
     mesh_value_release(result);
-}
-
-static void expect_enclosed(MeshContext *ctx, const MeshValue *value, double reference)
-{
-    MeshInterval interval;
-    assert(mesh_value_get_interval(ctx, value, &interval) == MESH_OK);
-    assert(interval.lower <= reference && interval.upper >= reference);
-}
-
-static int64_t tuple_i64(MeshContext *ctx, const MeshValue *tuple, size_t index)
-{
-    MeshValue *item = NULL;
-    int64_t v = 0;
-    assert(mesh_tuple_get(ctx, tuple, index, &item) == MESH_OK);
-    assert(mesh_value_get_i64(ctx, item, &v) == MESH_OK);
-    mesh_value_release(item);
-    return v;
-}
-
-static uint64_t apply_parity_map(const MeshNonlinearMap *map, uint64_t x, uint64_t bits)
-{
-    unsigned context = 0;
-    for (unsigned bit = 0; bit < bits; bit++)
-        context ^= ((x >> bit) & 1u) << (bit % 4);
-    return x ^ map->mask[context];
 }
