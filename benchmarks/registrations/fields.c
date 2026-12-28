@@ -316,9 +316,7 @@ static void reference(const Route *route, const Fixture *f, const Scale *s, cons
     const uint64_t target = f->labels[s->components - 1];
     int64_t *actual = conversion ? NULL : allocate(q->count, sizeof *actual);
     if (!conversion) values(f, q, route, expected, true);
-    const size_t work = conversion ? (route->operation == WRAP ? 1 : s->components) :
-                        q->count * (sums_axis(route->operation) ? f->shape[q->removed] : 1);
-    size_t batch = 1 + 600 / work;
+    size_t batch = 1;
     size_t rep = 0;
     bool calibrated = false;
     uint64_t elapsed[BENCH_TIMING_REPS];
@@ -349,18 +347,31 @@ static void reference(const Route *route, const Fixture *f, const Scale *s, cons
         }
         ++rep;
     }
+    const size_t coefficients = route->form == CP ? f->rank * f->cp_offsets[D] : f->tt_offsets[D];
+    const size_t extent = route->operation == SELECT ? s->components : route->operation == WRAP ?
+        coefficients : sums_axis(route->operation) ? f->shape[q->removed] : q->count;
+    const size_t bytes = conversion ? sizeof selected : q->count * sizeof *actual +
+        D * sizeof(uint64_t) + (route->form == CP ? 0 : f->rank * sizeof(int64_t));
+    GRID_CAPACITY(route->pin, s->name, bytes, {
+        if (conversion) {
+            selected = conventional_label(labels, s->components, f->values[route->form], target, route->operation);
+            BENCH_KEEP(selected);
+        } else {
+            values(f, q, route, actual, false);
+            BENCH_KEEP(*actual);
+        }
+    });
     free(actual);
-
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"%s\",\"method\":\"%s\",\"scope\":\"%s\""
            ",\"shape\":[%" PRIu64 ",%" PRIu64 ",%" PRIu64 "],\"rank\":%zu,\"axis_label\":%" PRIu64
            ",\"axis_extent\":%" PRIu64 ",\"component_count\":%zu,\"tile_starts\":[%" PRIu64 ",%" PRIu64 ",%" PRIu64
            "],\"tile_extents\":[%" PRIu64 ",%" PRIu64 ",%" PRIu64 "],\"query_entries\":%zu"
-           ",\"coefficients\":%zu,\"elapsed_ns\":[",
+           ",\"coefficients\":%zu,\"size\":%zu,\"reference_bytes\":%zu,\"elapsed_ns\":[",
            route->pin, s->name, axis, method, scope, f->shape[0], f->shape[1], f->shape[2], f->rank,
            ids[q->removed], f->shape[q->removed], route->operation == WRAP ? 1 : s->components,
            q->starts[0], q->starts[1], q->starts[2], q->sizes[0], q->sizes[1], q->sizes[2],
            conversion ? 1 : q->count,
-           route->form == CP ? f->rank * f->cp_offsets[D] : f->tt_offsets[D]);
+           coefficients, extent, bytes);
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i) printf("%s%" PRIu64, i ? "," : "", elapsed[i]);
     printf("],\"iterations\":[");
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i) printf("%s%zu", i ? "," : "", batch);

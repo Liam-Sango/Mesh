@@ -11,7 +11,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "benchmarks"
 sys.path.insert(0, str(BENCH))
-from registrations.report import BUDGET, programs, select, validate
+from registrations.analysis import time_comparison
+from registrations.contracts import catalogue
+from registrations.report import BUDGET, GRIDS, GRID_OWNERS, programs, select, validate
 from registrations.sources import check_sources
 from registrations.compare_pins import compare, read_report
 
@@ -32,7 +34,11 @@ class RegistrationTests(unittest.TestCase):
         check_sources()
         self.assertEqual(len(select()), 394)
         self.assertEqual(len(select("core")), 3)
-        self.assertEqual(len(programs(select())), 71)
+        self.assertEqual(len(programs(select())), 90)
+        self.assertEqual(len(GRID_OWNERS), 25)
+        self.assertEqual(set(GRIDS), {row["specialist"] for row in select().values()})
+        self.assertEqual(len(catalogue(select(), GRIDS)), 394)
+        self.assertEqual(len(self.report["analysis"]["profiles"]), 4)
         self.assertEqual(len(select("S01", "map.compose")), 2)
         self.assertEqual(len(self.report["registrations"]), 4)
         self.assertEqual(validate(self.report)["references"], 12)
@@ -46,6 +52,74 @@ class RegistrationTests(unittest.TestCase):
         summary = validate(report)
         self.assertEqual(summary["fixed"][BUDGET], summary["observations"])
         self.assertEqual(summary["references"], 3)
+        grid = report["analysis"]["profiles"]["mesh.vector.contract.v1"]["grid"]
+        for method in ("reference", "mesh"):
+            self.assertIsNone(grid["capacity"][method]["memory_fit"]["largest_fit"])
+            self.assertEqual(grid["capacity"][method]["deadline_fit"]["first_miss"], "small")
+
+    def test_context_and_deadline(self):
+        target = Path(self.folder.name) / "endpoint.json"
+        subprocess.run([*RUN, "--operation", "S14.relation.endpoint.v1",
+                        "--time-cap-ns", "1", "--json", target], check=True)
+        report = json.loads(target.read_bytes())
+        self.assertEqual(validate(report)["references"], 3)
+        profile = report["analysis"]["profiles"]["S14.relation.endpoint.v1"]
+        self.assertEqual(profile["grid"]["kind"], "context")
+        self.assertEqual(report["budget"]["time_ns"], 1)
+        for sample in profile["grid"]["samples"]:
+            for method in ("mesh", "reference"):
+                trial = sample[method]
+                self.assertTrue(trial["memory_fit"])
+                self.assertEqual(trial["deadline_fit"], trial["duration_ns"] <= 1)
+
+    def test_enclosure_coverage(self):
+        target = Path(self.folder.name) / "bounds.json"
+        pin = "S02.moments.v1"
+        subprocess.run([*RUN, "--operation", pin, "--json", target], check=True)
+        report = json.loads(target.read_bytes())
+        validate(report)
+        profile = report["analysis"]["profiles"][pin]
+        for sample in profile["grid"]["samples"]:
+            self.assertEqual(sample["verification"]["interval_count"], 2)
+            self.assertGreaterEqual(sample["verification"]["maximum_width"], 0)
+        record = report["registrations"][pin]["sources"]["probability_grid"]
+        record["observations"][0]["enclosures"][0] = [1, 0]
+        with self.assertRaisesRegex(ValueError, "invalid enclosure data"):
+            validate(report, generating=True)
+
+    def test_uncertainty(self):
+        base = dict(median_ns=120, mad_ns=2, near_clock_floor=False)
+        self.assertEqual(time_comparison(base, base), (1.0, "overlap"))
+        self.assertEqual(time_comparison(base, dict(base, median_ns=240)), (2.0, "mesh"))
+        self.assertEqual(time_comparison(base, dict(base, median_ns=60)), (0.5, "reference"))
+        self.assertEqual(time_comparison(base, dict(base, near_clock_floor=True)), (None, "clock_floor"))
+
+    def test_reject_changed_design_even_when_regenerating_analysis(self):
+        for field in ("method", "scope", "axis", "size", "reference_bytes", "memory_trial",
+                      "phases", "memory_limit", "duplicate", "domain", "guarantee", "admission"):
+            report = copy.deepcopy(self.report)
+            refs = report["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["references"]
+            ref = refs[0]
+            measurement = report["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"][0]
+            if field in ("domain", "guarantee"):
+                measurement["result"][field] ^= 1
+            elif field == "admission":
+                trial = measurement["memory_trial"]
+                trial["executed"] = not trial["executed"]
+            elif field == "phases":
+                report["binaries"]["counts"]["phases"]["imports"][0] = 0
+            elif field == "memory_trial":
+                ref[field]["executed"] = not ref[field]["executed"]
+            elif field == "memory_limit":
+                ref["memory_trial"]["limit"] += 1
+            elif field == "duplicate":
+                refs.append(copy.deepcopy(ref))
+            elif field in ("size", "reference_bytes"):
+                ref[field] += 1
+            else:
+                ref[field] += "_changed"
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                validate(report, generating=True)
 
     def test_corruption(self):
         for key in ("selection", "clock", "source", "domain", "receipts", "timing", "benchmark", "budget",
@@ -105,7 +179,7 @@ class RegistrationTests(unittest.TestCase):
                 validate(report)
 
     def test_reference_batch_calibration(self):
-        for iterations in ([1] * 6 + [2], [131072] * 7):
+        for iterations in ([1] * 6 + [2], [3] * 7, [8192] * 7, [131072] * 7):
             report = copy.deepcopy(self.report)
             ref = report["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["references"][0]
             ref["iterations"] = iterations
@@ -128,6 +202,12 @@ class RegistrationTests(unittest.TestCase):
         base = [capture(1, 10000), capture(2, 10000)]
         after = [capture(3, 10000), capture(4, 10000)]
         self.assertEqual(compare(base, after)["status"], "passed")
+        recycled = copy.deepcopy(after)
+        for key in base[0]["samples"]:
+            if key[-1] == "pinned":
+                recycled[0]["samples"][key] = base[0]["samples"][key]
+        with self.assertRaisesRegex(ValueError, "repeated sample vectors for pinned"):
+            compare(base, recycled)
         slow = [capture(5, 20000), capture(6, 20000)]
         self.assertEqual(compare(base, slow)["status"], "regression")
         slow[0]["report"]["provenance"]["library"] = "a" * 64

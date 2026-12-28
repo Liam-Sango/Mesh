@@ -109,6 +109,7 @@ benchmark inventory and run `python3 benchmarks/registrations/sources.py`
 to refresh the shared Make and CMake fixture list. Run
 `make benchmark-registration-test` and capture all registrations. Check the
 capture against the compiled registry with the inventory tool's
-`--registration-report` option. A new physical scale comparison also needs
-a grid with a checked conventional method and documented timing scope.
+`--registration-report` option. Every implementation needs a comparison design
+in `benchmarks/registrations/comparisons.json`, a checked conventional
+method and three increasing levels with memory admission trials.
 See `benchmarks/registrations/README.md` for the checklist.

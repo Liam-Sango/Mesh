@@ -25,7 +25,7 @@ richer object.
 
 The coverage column describes the strongest quick/full evidence for each
 registration. All 262 rows marked `outstanding` in that column also have
-[isolated call measurements](../registrations/README.md). The same applies
+[isolated calls and three-level comparisons](../registrations/README.md). The same applies
 to the other 132 rows. Pass an unfiltered capture to `--registration-report`
 to verify this separate coverage against the compiled registry and the
 oracle contracts. A pipeline timing cannot stand in for a missing call. For example, S37 is a direct comparison in its own Markov
@@ -80,4 +80,5 @@ Use `--registry FILE` to check a text dump. The validation accepts a
 family-selected benchmark report for the `--report` check. After a fixture
 change, review the pin calls, checked outputs, reference code and resource
 assumptions together. A registry addition needs an ordered row and a
-stated coverage disposition, even when no timed workload uses the new pin.
+stated quick/full coverage disposition. Every new pin also needs a checked
+[comparison design](../registrations/comparisons.json) and three paired cases.

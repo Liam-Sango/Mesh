@@ -11,11 +11,18 @@ disposal on prepared operands. The byte limit applies above baseline
 residency. Result storage and bytes emitted through the API measure different
 costs. Use a workflow capture to include preparation and reuse.
 
-All 394 registrations have individual timings. Only 109 have three explicit
-input scales with separately timed conventional references. Check the
-reference scope for shortcuts and conversion costs. The fixed caps apply to
-Mesh alone in this mode. Repetition throughput on fixed operands cannot
-establish growth with problem size or equal-budget advantage.
+All 394 registrations have three paired levels. The design identifies
+whether mathematical inputs, workload length, context size or fixed-width
+values change. Read the reference scope before interpreting the ratio of
+reference time to Mesh time. Dense equivalents and cached operands can
+change the cost of obtaining the same observation.
+
+For each sample, compare the single-call `memory_fit` and `deadline_fit`
+outcomes. Mesh applies a live byte limit. The conventional implementation
+checks its declared active result and workspace payload. These measurements
+exclude prepared inputs and do not measure process RSS. The completion
+deadline flags late results after the call. Inspect `near_clock_floor`
+and use the repeated timing samples to study a possible performance change.
 
 ## Inspect one case
 

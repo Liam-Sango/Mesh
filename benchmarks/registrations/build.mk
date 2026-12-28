@@ -16,9 +16,9 @@ $(OBJ_DIR)/pin-fixtures/corpus.o: CPPFLAGS += -DMESH_REFERENCE_RECEIPTS
 $(OBJ_DIR)/pin-fixtures/corpus.o: $(PIN_GENERATED)
 
 define pin_fixture
-$(OBJ_DIR)/pin-fixtures/$(basename $(notdir $(1))).o: $(1) benchmarks/registrations/probe.h
+$(OBJ_DIR)/pin-fixtures/$(basename $(notdir $(1))).o: $(1) benchmarks/registrations/probe.h $(if $(filter benchmarks/registrations/%,$(1)),benchmarks/registrations/lifecycle.h)
 	@mkdir -p $$(@D)
-	$$(CC) $$(CPPFLAGS) -Iinclude -Ibenchmarks -I$$(PIN_DIR) $$(CFLAGS) -UNDEBUG $$(FPFLAGS) -include benchmarks/registrations/probe.h -MMD -MP -c $(1) -o $$@
+	$$(CC) $$(CPPFLAGS) -Iinclude -Ibenchmarks -I$$(PIN_DIR) $$(CFLAGS) -UNDEBUG $$(FPFLAGS) -include benchmarks/registrations/probe.h $(if $(filter benchmarks/registrations/%,$(1)),-include benchmarks/registrations/lifecycle.h) -MMD -MP -c $(1) -o $$@
 endef
 $(foreach src,$(PIN_SOURCES),$(eval $(call pin_fixture,$(src))))
 $(PIN_PROGRAMS): $(PIN_DIR)/mesh_pin_%: $(OBJ_DIR)/pin-fixtures/%.o $(PIN_SUPPORT) $(LIBRARY)
@@ -31,7 +31,7 @@ benchmark-pin-build: $(PIN_PROGRAMS)
 	@echo static > "$(PIN_DIR)/mesh_pin_link.txt"
 PIN_FILES += $(PIN_DIR)/mesh_pin_link.txt
 benchmark-registrations: benchmark-pin-build
-	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --registrations $(BENCH_FILTERS) $(BENCH_FLAGS) $(BENCH_CAPS)
+	MESH_BENCH_BUILD="$(CC) $(CFLAGS) $(FPFLAGS)" python3 benchmarks/run.py --binary "$(BENCHMARK)" --registrations $(BENCH_FILTERS) $(BENCH_FLAGS) $(BENCH_CAPS) $(if $(TIME_CAP_NS),--time-cap-ns "$(TIME_CAP_NS)")
 
 .PHONY: benchmark-registration-test benchmark-registration-regression
 benchmark-registration-test: benchmark-pin-build

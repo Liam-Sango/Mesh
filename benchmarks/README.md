@@ -47,8 +47,8 @@ All 100 specialist families are present. The [registration audit](inventory/READ
 distinguishes measured kernels, parts of a pipeline, supporting operations,
 contract checks and gaps in quick/full workloads. For any of the 394
 registrations, use the [isolated suite](registrations/README.md) to time
-the call itself. Six additional grids compare 109 registrations with
-independently timed references at three sizes. In quick/full mode, exact pin or operation filters identify
+the call itself. All 394 registrations have independently timed
+references across three levels. Some vary context or fixed-width data. In quick/full mode, exact pin or operation filters identify
 matching pipelines. An operation selection keeps its complete family alongside
 `selection.rows` for verification. A pipeline measurement cannot isolate the
 time spent in an individual call. An operation without a measured pipeline

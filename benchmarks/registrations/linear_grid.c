@@ -294,9 +294,13 @@ static void report(const Operands *input, const Route *route, const Scale *scale
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
         elapsed[i] = time_batch(input, route->op, batch, expected);
     const char *axis = route->format == VECTOR ? "vector_length" : "matrix_order";
+    Answer limited = {0};
+    GRID_CAPACITY(route->pin, scale->label, sizeof expected->count + expected->count * sizeof *expected->entries,
+                  reference(input, route->op, &limited); BENCH_KEEP(limited));
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"%s\",\"size\":%zu,"
-           "\"method\":\"%s\",\"scope\":\"decoded dense operands to mathematical result\",\"elapsed_ns\":[",
-           route->pin, scale->label, axis, input->n, methods[route->op]);
+           "\"method\":\"%s\",\"scope\":\"decoded dense operands to mathematical result\",\"reference_bytes\":%zu,\"elapsed_ns\":[",
+           route->pin, scale->label, axis, input->n, methods[route->op],
+           sizeof expected->count + expected->count * sizeof *expected->entries);
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
         printf("%s%" PRIu64, i ? "," : "", elapsed[i]);
     fputs("],\"iterations\":[", stdout);

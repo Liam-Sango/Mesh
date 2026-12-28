@@ -19,7 +19,7 @@ make -j1 BUILD_DIR=build/pins CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic' ben
 python3 benchmarks/run.py --registrations --binary build/pins/benchmarks/mesh_benchmark \
   --json build/pins/all.json
 python3 benchmarks/run.py --registrations --binary build/pins/benchmarks/mesh_benchmark \
-  --operation count.add --work-cap 50000 --byte-cap 65536 --output-cap 65536 \
+  --operation count.add --work-cap 50000 --byte-cap 65536 --output-cap 65536 --time-cap-ns 100000 \
   --json build/pins/add.json
 ```
 
@@ -44,7 +44,7 @@ pass the executable path in the active configuration directory. Make also
 offers `benchmark-registrations`, `benchmark-registration-test` and
 `benchmark-registration-regression`. Supply the same compiler and optimization
 settings whenever reusing a build. Use `JSON=...`, `SPECIALIST=...`,
-`OPERATION=...`, `WORK_CAP=...`, `BYTE_CAP=...` and `OUTPUT_CAP=...` as needed.
+`OPERATION=...`, `WORK_CAP=...`, `BYTE_CAP=...`, `OUTPUT_CAP=...` and `TIME_CAP_NS=...` as needed.
 
 ## What the report establishes
 
@@ -58,16 +58,17 @@ representation permits. Read `comparison` for the actual verification scope.
 An opaque result can have a metadata-only replay check. The suite does not
 decode every timed repetition.
 
-A `mesh.registration-benchmark.v1` report includes the following fields.
+A `mesh.registration-benchmark.v2` report includes the following fields.
 
 | Field | Meaning |
 | --- | --- |
 | `selection`, `budget` | Requested owner, operation and per-call caps |
 | `binaries` | Native executable hashes and clock calibration per source |
 | `registrations[pin].registration` | Compiled contract inventory entry, including the separate quick/full role |
-| `registrations[pin].sources` | Oracle receipts, observations and any conventional reference records |
+| `registrations[pin].design` | Checked generator, scale class, axis, sizes, method and scope |
+| `registrations[pin].sources` | Oracle receipts, observations and matched conventional records |
 | `analysis.operations` | Operation name to selected implementations |
-| `analysis.profiles[pin]` | Oracle work range, peak additional storage, fixed-limit outcomes, optional grid curve |
+| `analysis.profiles[pin]` | Oracle work range, peak additional storage, fixed-limit outcomes, paired capacity and timing curve |
 | `provenance` | Runner checkout, environment, invocation and any supplied build identity |
 
 Calibration is always enabled. Timing covers a public call on prepared
@@ -102,33 +103,89 @@ assumed across distinct shapes or domains.
 
 ### Scaling and reference scope
 
-All registrations have isolated timings. The harness retains distinct
-fixture shapes and measures repetition throughput separately. Repeating a
-call changes job count. It does not enlarge a mathematical input. Only
-explicitly labelled grids produce a largest verified scale and first refused
-scale. The largest admitted label is a sampled point, with no extrapolation.
-Inspect the dimensions, ranks, logical sizes, verification scopes and output
-formats before comparing two methods or alternative implementations.
+The 25 grid programs cover all 394 registrations with **1,182 paired cases**.
+The [comparison inventory](comparisons.json) records each method, axis,
+three increasing sizes, scope and generator. Combine this with the
+[registration inventory](../inventory/registrations.json) for the public
+contract, arithmetic guarantee and independent oracle. The runner checks
+both inventories against each capture. Version 2 requires these records
+and separate capacity trials. Recapture version 1 reports before comparison.
 
-| Additional physical grids | Implementations | Reference approach |
+| Grid documentation | Pins | Conventional calculation |
 | --- | ---: | --- |
 | [S08 counts and promotions](counts.md) | 23 | Dense signed limbs and exact fractions |
 | [S49 fields](fields.md) | 21 | Explicit grid and query calculations |
 | [S15 and S18 tensors](tensor_grid.md) | 22 | Row-major dense reductions and transformations |
 | [Core, S20 and S21](linear_grid.md) | 12 | Dense vector and matrix arithmetic |
-| [S23 and S24](spectral_grid.md) | 17 | Cube enumeration, neighbors and independent contrasts |
-| [S32 and S33](discrete_grid.md) | 14 | Exhaustive assignments and independent factor calculations |
+| [S23 and S24](spectral_grid.md) | 17 | Cube enumeration, neighbors and basis transforms |
+| [S32 and S33](discrete_grid.md) | 14 | Assignment and factor calculations |
+| [Six discrete grids](dsc_grids.md) | 81 | State enumeration, graph algorithms, inference and parsing |
+| [Four linear and tensor grids](linx_grids.md) | 64 | Dense systems, matrices, tensor slices and optimization |
+| [Four mathematical grids](mathx_grids.md) | 59 | Polynomial, derivative, arithmetic and enclosure methods |
+| [Five application grids](application_grids.md) | 81 | Models, graphs, probability, signals, spatial and optimization problems |
 
-These grids contribute 327 timed reference cases over 109 pins. Other pins
-use the dimensions available in their independent fixtures. An isolated
-timing without a matched conventional measurement establishes no speedup.
-The reference may materialize a dense equivalent, use a fixture shortcut,
-or start with decoded arrays. Its scope is recorded on the reference row.
-The fixed admission probes constrain Mesh. They do not constrain those
-conventional loops. The family benchmarks provide separate common-budget
-comparisons. A composed job also pays for conversions, preparation, reuse
-and extraction. Use `--workflows` to measure those effects and `--stress`
-and `--numerical` for numerical quality and budget sweeps.
+Each level has one of four interpretations. The `input` class increases
+mathematical input dimensions or representation size. The `workload` class
+increases a query horizon or job length. The `context` class measures
+access to prepared or surrounding data of increasing size. The
+`fixed_width` class changes operand values or active entries in a fixed-size
+representation. A repeated call on the same input is a throughput sample.
+Only use dimensions relevant to the operation when discussing growth.
+
+### Compare budgets
+
+The ordinary `fixed` attempt tests all three Mesh-specific limits together.
+A separate `memory_trial` tests a common additional byte ceiling. Mesh
+executes with its live allocation limit, leaving work and emission unrestricted.
+The reference checks its declared active result and workspace bytes before
+dispatching a fresh computation. It can reuse prepared storage. A refused
+reference records zero elapsed time and is excluded from completion ratios.
+The unrestricted timing batches still run so a small limit cannot hide a
+correctness failure.
+
+`--time-cap-ns` sets the completion deadline for this single call on each
+side. The default is 1,000,000 ns. The clock records late completion without
+interrupting native execution. A star flags one or more single trials near
+the clock floor. Repeat such cases before interpreting the deadline. A
+deadline fit also requires byte admission. Read `grid.capacity` for each
+method's largest observed fit and first miss. The earlier `largest_verified`
+field concerns the combined Mesh limits. These summaries do not extrapolate
+between sizes or assume that admission is monotone.
+
+The memory comparison is a model of active data. Mesh measures allocator
+charges including representation overhead. The C references declare
+active result and scratch storage, excluding unused array capacity,
+compiler temporaries and read-only prepared inputs. Neither number measures
+process RSS. `reference_payload_over_mesh_peak` is null for zero incremental
+Mesh peak. A ratio alone cannot establish a physical memory advantage.
+
+### Interpret timing and preparation
+
+`reference_ns_over_mesh_ns` divides calibrated median times. A value above
+one means the reference took longer on the specified fixture. A question
+mark indicates clock-limited samples. `lower_median` marks overlap within
+three times the sum of the two median absolute deviations. A sampled lead
+change records a reversal at adjacent measured levels, without estimating a
+crossover between them. These are descriptive results. Some comparisons
+produce equivalent dense observations, use special-case formulas or start
+from cached tables. Read the scope and the grid-specific notes before
+drawing conclusions about speed or numerical guarantees.
+
+Enclosed grid outputs retain all checked endpoints in `enclosures`.
+Each sample's `verification` gives the guarantee, interval count and
+maximum width. Width includes variation already present in the inputs.
+It is distinct from actual error and from excess width beyond a reference
+enclosure. Exact results have no interval width.
+
+Each grid executable reports `binaries[grid].phases` as pairs of call
+count and total nanoseconds. The groups cover imports, direct reads
+(exports, tuple extraction, integer and interval access), and unpinned
+routed calls. They include setup and verification shared across the
+executed fixtures. They exclude explicitly pinned helper calls and
+conventional data generation. Filters may still execute other fixtures.
+Do not allocate these aggregate costs to an individual pin. For complete
+preparation and reuse costs use the family and `--workflows` runs. Use
+`--stress` and `--numerical` for the separate numerical quality studies.
 
 ## Maintaining the inventory
 
@@ -136,8 +193,11 @@ Add the registration and an independent test receipt first. Update
 [the inventory](../inventory/README.md) and run
 `python3 benchmarks/registrations/sources.py` to refresh `sources.list`.
 For a new comparative grid add a standalone source named `*_grid.c`, emit
-one reference record per pin and scale and map the supported owners in
-`report.py`. Verify the expected pin count, scopes and dimensions.
+one reference record and one `GRID_CAPACITY` trial per pin and scale,
+map the supported owners in `report.py` and add the intended cases to
+`comparisons.json`. Verify the pin count, scopes, dimensions and
+active storage calculations. Check outputs with an independent method.
+Update the integration inventory counts for new sources.
 Run a fresh complete report and check it against the actual registry.
 
 ```sh

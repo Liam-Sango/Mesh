@@ -262,13 +262,20 @@ static void report(const Case *test, const Answer *expected, const char *axis, s
             else
                 require(equal(&answer.exact, &expected->exact) && answer.order == expected->order &&
                         answer.denominator == expected->denominator, "unstable exact reference");
-            if (rep || elapsed[rep] >= 200000 || batch >= 65536)
+            const size_t next = bench_timing_batch(batch, elapsed[rep]);
+            if (rep || batch == next)
                 break;
-            batch *= 2;
+            batch = next;
         }
     }
+    const size_t bytes = (test->words * sizeof(uint32_t) + sizeof(size_t)) *
+        (test->operation <= CMP || test->operation == INTERVAL ? 2 : 1) +
+        (test->operation == INTERVAL ? sizeof(MeshInterval) : sizeof(uint32_t));
+    Answer limited = {0};
+    GRID_CAPACITY(pin, scale, bytes, reference(test, &limited); BENCH_KEEP(limited));
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"%s\",\"size\":%zu,\"method\":\"%s\","
-           "\"scope\":\"typed operands to mathematical result\",\"elapsed_ns\":[", pin, scale, axis, size, method);
+           "\"scope\":\"typed operands to mathematical result\",\"reference_bytes\":%zu,\"elapsed_ns\":[", pin, scale, axis, size, method,
+           bytes);
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
         printf("%s%" PRIu64, i ? "," : "", elapsed[i]);
     printf("],\"iterations\":[");

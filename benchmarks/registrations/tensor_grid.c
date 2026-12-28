@@ -276,15 +276,24 @@ static void report(const Grid *grid, const Result *expected)
             require(result.size == expected->size && result.divisor == expected->divisor &&
                     !memcmp(result.value, expected->value, result.size * sizeof *result.value),
                     "unstable grid reference");
-            if (rep || elapsed[rep] >= 200000 || batch >= 65536)
+            const size_t next = bench_timing_batch(batch, elapsed[rep]);
+            if (rep || batch == next)
                 break;
-            batch *= 2;
+            batch = next;
         }
     }
+    const size_t bytes = expected->size * sizeof *expected->value + sizeof expected->size +
+        sizeof expected->divisor + (grid->function[0].tt ? 2 * grid->function[0].rank * sizeof(uint64_t) : 0);
+    GRID_CAPACITY(pin, scale, bytes, {
+        Result result;
+        reference(grid, &result);
+        BENCH_KEEP(result);
+    });
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"binary_axes_and_rank\","
            "\"size\":%zu,\"rank\":%zu,\"grid_points\":%zu,\"coefficients\":%zu,"
-           "\"method\":\"row_major_grid\",\"scope\":\"typed coefficients to mathematical result\",\"elapsed_ns\":[",
-           pin, scale, grid->dimensions, grid->function[0].rank, grid->points, grid->function[0].size);
+           "\"method\":\"row_major_grid\",\"scope\":\"typed coefficients to mathematical result\",\"reference_bytes\":%zu,\"elapsed_ns\":[",
+           pin, scale, grid->dimensions, grid->function[0].rank, grid->points, grid->function[0].size,
+           bytes);
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i)
         printf("%s%" PRIu64, i ? "," : "", elapsed[i]);
     printf("],\"iterations\":[");

@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <fenv.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -634,6 +635,32 @@ static void print_trial(const char *label, const Trial *trial)
            trial->usage.emitted_bytes, trial->allocations, trial->caps.work, trial->caps.live, trial->caps.output);
 }
 
+/* Preserve the enclosures that were checked by the independent grid.
+ * Scanning a vector is deliberately outside all measurement intervals. */
+static void print_interval(const Fixture *fixture, MeshInterval bounds, size_t *count)
+{
+    if (!isfinite(bounds.lower) || !isfinite(bounds.upper) || bounds.lower > bounds.upper)
+        fail(fixture, "invalid output enclosure");
+    printf("%s[%.17g,%.17g]", *count ? "," : "", bounds.lower, bounds.upper);
+    ++*count;
+}
+
+static void print_enclosures(const Fixture *fixture, const MeshValue *v, size_t *count)
+{
+    if (v->meta.kind == MESH_KIND_INTERVAL) {
+        print_interval(fixture, v->data.interval, count);
+    } else if (v->meta.kind == MESH_KIND_TUPLE) {
+        for (size_t i = 0; i < v->data.tuple.count; ++i)
+            print_enclosures(fixture, v->data.tuple.items[i], count);
+    } else if (v->meta.kind == MESH_KIND_NUM_VECTOR && v->meta.info.domain == MESH_DOMAIN_INTERVAL) {
+        const size_t n = v->meta.layout[MESH_VECTOR_LENGTH];
+        const uint64_t *ids = v->data.native.payload;
+        const MeshNum *cells = (const MeshNum *)(const void *)(ids + n);
+        for (size_t i = 0; i < n; ++i)
+            print_interval(fixture, cells[i].interval, count);
+    }
+}
+
 MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, const MeshRequest *request,
     const MeshValue *const *inputs, size_t arity, const MeshPolicy *policy, MeshValue **out)
 {
@@ -680,6 +707,23 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
         extra > SIZE_MAX - live ? SIZE_MAX : live + extra,
         cap_setting(&fixture, "MESH_BENCH_OUTPUT_CAP", 64 * 1024),
     };
+    /* Separate the common storage experiment from Mesh-specific work and
+     * emission limits. Only the request itself is on the single-call clock. */
+    Caps memory_caps = unlimited;
+    memory_caps.live = fixed_caps.live;
+    reset(&fixture, memory_caps, NULL);
+    MeshValue *limited = NULL;
+    const uint64_t start = bench_time_ns();
+    const MeshApiStatus admitted = invoke(&fixture, &limited);
+    const uint64_t duration = bench_time_ns() - start;
+    if (admitted == MESH_OK) {
+        if (!limited || !same_metadata(&limited->meta, &fixture.expected->meta))
+            fail(&fixture, "memory-only replay result");
+        mesh_value_release(limited);
+    } else if (admitted != MESH_BUDGET || limited) {
+        fail(&fixture, "memory-only admission");
+    }
+    check_cleanup(&fixture, NULL);
     const Trial fixed = replay(&fixture, fixed_caps);
     if (fixed.status != MESH_OK && fixed.status != MESH_BUDGET)
         fail(&fixture, "fixed budget status");
@@ -720,12 +764,20 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     }
     fputs("],\"result\":", stdout);
     print_info(&fixture.expected->meta);
+    if (*variant && fixture.expected->meta.info.guarantee == MESH_PRECISION_ENCLOSED) {
+        size_t count = 0;
+        fputs(",\"enclosures\":[", stdout);
+        print_enclosures(&fixture, fixture.expected, &count);
+        putchar(']');
+    }
     fputs(",\"work_model\":", stdout);
     print_string(success.usage.work_model);
     printf(",\"baseline_live_bytes\":%zu,\"comparison\":{\"canonical\":%zu,\"dense_i64\":%zu,"
            "\"numeric_vector\":%zu,\"unsigned_vector\":%zu,\"identity\":%zu,\"metadata_only\":%zu}",
            live, comparison.canonical, comparison.dense, comparison.numeric_vector, comparison.unsigned_vector,
            comparison.identity, comparison.metadata);
+    printf(",\"memory_trial\":{\"executed\":%s,\"duration_ns\":%" PRIu64 ",\"limit\":%zu}",
+           admitted == MESH_OK ? "true" : "false", duration, extra);
     print_trial("success", &success);
     print_trial("fixed", &fixed);
     print_trial("work_admission", &work_admission);

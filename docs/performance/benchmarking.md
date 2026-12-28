@@ -19,7 +19,9 @@ python3 benchmarks/run.py --registrations --binary build/pins/mesh_benchmark \
 
 The binary path locates the fixture directory. For one implementation use
 `--operation S08.add.left.v1`. Set `--work-cap`, `--byte-cap` and
-`--output-cap` to probe the same limits across calls. A successful reference
+`--output-cap` to probe the same limits across Mesh calls. Use `--time-cap-ns 100000`
+for a 100 microsecond completion deadline on the separate byte-limited
+trial of each method. A successful reference
 run and a refusal at your chosen limits can coexist. See
 `benchmarks/registrations/README.md` for the grid definitions and paired runs.
 

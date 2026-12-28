@@ -236,6 +236,10 @@ def main():
     try:
         args = parser.parse_args()
         families, routes = load()
+        sys.path.insert(0, str(HERE.parent))
+        from registrations.contracts import catalogue as comparison_catalogue
+        from registrations.report import GRIDS, validate
+        comparison_catalogue({row["implementation"]: row for row in routes}, GRIDS)
         if args.registry:
             verify_registry(args.registry.read_text(encoding="utf-8"), routes)
         if args.registry_dump:
@@ -243,8 +247,6 @@ def main():
         if args.matrix:
             verify_contract_evidence(read_json(args.matrix), routes)
         if args.registration_report:
-            sys.path.insert(0, str(HERE.parent))
-            from registrations.report import validate
             measurements = read_json(args.registration_report)
             require(measurements["selection"] == {"owner": None, "operation": None},
                     "expected all registrations without a selection")

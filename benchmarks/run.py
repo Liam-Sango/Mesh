@@ -120,20 +120,23 @@ def main():
     parser.add_argument("--work-cap", type=int)
     parser.add_argument("--byte-cap", type=int)
     parser.add_argument("--json", type=Path, metavar="FILE")
+    parser.add_argument("--time-cap-ns", type=int, help="registration completion deadline per call")
     parser.add_argument("--output-cap", type=int, help="per-registration emitted bytes")
     args = parser.parse_args()
     if args.mode == "registrations":
         from registrations.report import run
         if args.specialist == "CORE":
             args.specialist = "core"
-        if any(x is not None and x <= 0 for x in (args.byte_cap, args.work_cap, args.output_cap)):
-            parser.error("registration budgets must be positive")
+        if any(x is not None and not 0 < x < 2**64 for x in (args.byte_cap, args.work_cap, args.output_cap, args.time_cap_ns)):
+            parser.error("registration budgets must be positive unsigned 64-bit integers")
         args.precise = True
         try:
             run(args, args.json or args.binary.parent / "registrations.json")
         except (OSError, ArithmeticError, KeyError, TypeError, ValueError) as error:
             parser.error(str(error))
         return
+    if args.time_cap_ns is not None:
+        parser.error("--time-cap-ns requires --registrations")
     if args.output_cap is not None:
         parser.error("--output-cap requires --registrations")
     for cap in (args.work_cap, args.byte_cap):

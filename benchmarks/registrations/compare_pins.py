@@ -46,11 +46,20 @@ def read_report(path):
                 resources[key] = {field: row[field] for field in TRACKED_FIELDS}
                 resources[key]["input_stored_bytes"] = [value["stored_bytes"] for value in row["inputs"]]
                 resources[key]["result_stored_bytes"] = row["result"]["stored_bytes"]
+                resources[key]["enclosures"] = row.get("enclosures")
+                memory = row["memory_trial"]
+                deadline = report["budget"]["time_ns"]
+                resources[key]["mesh_memory_admitted"] = memory["executed"]
+                resources[key]["mesh_deadline_fit"] = memory["executed"] and memory["duration_ns"] <= deadline
                 samples[(*key, "pinned")] = timing(row, clock)
                 ref = refs.get(row["variant"])
                 if ref is not None:
                     fixture["reference"] = {field: value for field, value in ref.items()
-                                            if field not in ("statistics", "elapsed_ns", "iterations")}
+                                            if field not in ("statistics", "elapsed_ns", "iterations", "memory_trial", "reference_bytes")}
+                    resources[key]["reference_bytes"] = ref["reference_bytes"]
+                    trial = ref["memory_trial"]
+                    resources[key]["reference_memory_admitted"] = trial["executed"]
+                    resources[key]["reference_deadline_fit"] = trial["executed"] and trial["duration_ns"] <= deadline
                     samples[(*key, "reference")] = timing(ref, clock)
     return dict(path=str(path), report=report, stamp=stamp, fixtures=fixtures, samples=samples, resources=resources)
 
@@ -85,10 +94,11 @@ def check_pairs(baseline, candidate):
             require(build_identity(capture) == build, f"{path}: {label} cohort mixes build identities")
             require(capture["stamp"] not in stamps, f"{path}: repeated capture timestamp")
             stamps.add(capture["stamp"])
-            raw = digest([(key, timing["elapsed_ns"], timing["iterations"])
-                          for key, timing in sorted(capture["samples"].items())])
-            require(raw not in vectors, f"{path}: repeated sample vectors")
-            vectors.add(raw)
+            for method in ("pinned", "reference"):
+                raw = digest([(key, timing["elapsed_ns"], timing["iterations"])
+                              for key, timing in sorted(capture["samples"].items()) if key[-1] == method])
+                require(raw not in vectors, f"{path}: repeated sample vectors for {method}")
+                vectors.add(raw)
             for field in ("schema", "selection", "budget", "work_model", "platform", "precise"):
                 require(report[field] == native[field], f"{path}: differing registration benchmark {field}")
             for field in (*ENVIRONMENT_FIELDS, "runner_sha256", "python"):

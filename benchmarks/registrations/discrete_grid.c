@@ -84,11 +84,11 @@ static MeshValue *measure(MeshContext *ctx, const Route *route, const char *scal
 }
 
 static void reference_row(const Route *route, const char *scale, const char *axis, const char *method,
-                          size_t n, size_t rows, size_t stored, size_t batch, uint64_t elapsed[7])
+                          size_t n, size_t rows, size_t stored, size_t bytes, size_t batch, uint64_t elapsed[7])
 {
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"%s\",\"method\":\"%s\","
-           "\"scope\":\"%s\",\"axes\":%zu,\"assignments\":%zu,\"stored_entries\":%zu,\"elapsed_ns\":[",
-           route->pin, scale, axis, method, route->scope, n, rows, stored);
+           "\"scope\":\"%s\",\"axes\":%zu,\"assignments\":%zu,\"stored_entries\":%zu,\"size\":%zu,\"reference_bytes\":%zu,\"elapsed_ns\":[",
+           route->pin, scale, axis, method, route->scope, n, rows, stored, n, bytes);
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i) printf("%s%" PRIu64, i ? "," : "", elapsed[i]);
     printf("],\"iterations\":[");
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i) printf("%s%zu", i ? "," : "", batch);
@@ -266,8 +266,13 @@ static void run_bdd(MeshContext *ctx, size_t scale_index)
             if (next != batch) batch = next;
             else ++rep;
         }
+        GRID_CAPACITY(route->pin, scale, sizeof actual + (op <= CONDITION ? rows : 0), {
+            actual = bdd_reference(op, nodes[0], nodes[1], n, selected, fixed, conventional);
+            BENCH_KEEP(actual);
+            BENCH_KEEP(conventional);
+        });
         reference_row(route, scale, "decision_axes", "explicit_assignment_traversal",
-                      n, rows, route->arity * n, batch, elapsed);
+                      n, rows, route->arity * n, sizeof actual + (op <= CONDITION ? rows : 0), batch, elapsed);
         const MeshAttr *attrs = op == CONDITION ? condition : op == BDD_EVAL ? &where : NULL;
         MeshValue *value = measure(ctx, route, scale, attrs, op == CONDITION ? 2 : op == BDD_EVAL, f, g);
         if (op <= CONDITION) {
@@ -470,8 +475,14 @@ static void run_factor(MeshContext *ctx, size_t scale_index)
             else ++rep;
         }
         const Route *route = factor_routes + op;
-        reference_row(route, scale, "chain_edges", "mixed_radix_assignment_products",
-                      n, chain.rows, chain.stored, batch, elapsed);
+        GRID_CAPACITY(route->pin, scale, n * sizeof *point + sizeof actual.marginal +
+                      sizeof actual.mass + sizeof actual.moment + sizeof actual.first +
+                      (op == NORMALIZE ? chain.rows * sizeof *actual.table : 0),
+                      chain_reference(&chain, op, selected, oracle.mass, &actual); BENCH_KEEP(actual));
+        reference_row(route, scale, "chain_axes", "mixed_radix_assignment_products",
+                      n, chain.rows, chain.stored, n * sizeof *point + sizeof actual.marginal +
+                      sizeof actual.mass + sizeof actual.moment + sizeof actual.first +
+                      (op == NORMALIZE ? chain.rows * sizeof *actual.table : 0), batch, elapsed);
         where.as.u64_list.length = n;
         chain_point(&chain, selected, point);
         const MeshValue *input = op == UNIT_EXPECT ? normalized : op == MARGINAL ? partial :

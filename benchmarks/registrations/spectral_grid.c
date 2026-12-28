@@ -69,20 +69,59 @@ static bool scalar(Action a)
 /* Construct f from signed first- and second-order contrasts. Only the inverse
  * uses a centered input.
  * Scale by four so inverse Laplacian and half-noise still have integral values. */
-static int64_t contrast(size_t n, size_t x, bool solve)
+static int64_t contrast(size_t n, size_t x)
 {
-    int64_t y = solve ? 0 : MEAN;
+    int64_t y = MEAN;
     for (size_t i = 0; i < n; ++i) {
         const int64_t a = (x >> i) & 1 ? -1 : 1;
-        y += (solve ? 2 : 4) * a * (int64_t)(i + 1);
-        if (i) y -= (solve ? 1 : 4) * a * (((x >> (i - 1)) & 1) ? -1 : 1);
+        y += 4 * a * (int64_t)(i + 1);
+        if (i) y -= 4 * a * (((x >> (i - 1)) & 1) ? -1 : 1);
     }
     return y;
+}
+
+/* In-place signed butterfly transform. Applying it twice multiplies
+ * a vector by its length. All divisions are exact on the fixture. */
+static void walsh(int64_t *v, size_t length)
+{
+    for (size_t stride = 1; stride < length; stride *= 2)
+        for (size_t j = 0; j < length; ++j) {
+            if (j & stride) continue;
+            const int64_t left = v[j], right = v[j + stride];
+            v[j] = left + right;
+            v[j + stride] = left - right;
+        }
+}
+
+static void subsets(int64_t *v, size_t length, int sign)
+{
+    for (size_t stride = 1; stride < length; stride *= 2)
+        for (size_t j = 0; j < length; ++j)
+            if (j & stride) v[j] += sign * v[j ^ stride];
 }
 
 static void dense(Action a, size_t n, const int64_t *table, int64_t *out)
 {
     const size_t length = (size_t)1 << n;
+    if (a == CONVERT || a == REVERSE || a == CP || a == INVERSE) {
+        memcpy(out, table, length * sizeof *out);
+        if (a == REVERSE) {
+            subsets(out, length, -1);
+        } else if (a != CP) {
+            walsh(out, length);
+            for (size_t j = 0; j < length; ++j) out[j] /= (int64_t)length;
+            if (a == INVERSE) {
+                out[0] = 0;
+                for (size_t j = 1; j < length; ++j) {
+                    int degree = 0;
+                    for (size_t m = j; m; m >>= 1) degree += (int)(m & 1);
+                    out[j] /= 2 * degree;
+                }
+                walsh(out, length);
+            }
+        }
+        return;
+    }
     if (a == POINT || a == WALSH_POINT) {
         out[0] = table[length / 2 + 1];
         return;
@@ -112,9 +151,8 @@ static void dense(Action a, size_t n, const int64_t *table, int64_t *out)
             }
             y /= (int64_t)(length * length);
             break;
-        case INVERSE: y = contrast(n, x, true); break;
         case PULLBACK: y = table[x ^ 1]; break;
-        default: y = contrast(n, x, false); break;
+        default: abort();
         }
         out[x] = y;
     }
@@ -140,22 +178,32 @@ static void reference(const Job *job, const char *scale, size_t n, const int64_t
         }
         const uint64_t delta = bench_time_ns() - start;
         require(!memcmp(actual, expected, length * sizeof *actual), "unstable reference");
-        if (rep < 0 && delta < 50000 && batch < 4096) {
-            batch *= 2;
+        const size_t next = bench_timing_batch(batch, delta);
+        if (rep < 0 && next != batch) {
+            batch = next;
             continue;
         }
         if (rep >= 0) elapsed[rep] = delta;
         ++rep;
     }
+    GRID_CAPACITY(job->pin, scale, length * sizeof *actual,
+                  dense(job->action, n, table, actual); BENCH_KEEP(actual));
     printf("mesh_reference {\"pin\":\"%s\",\"scale\":\"%s\",\"axis\":\"axes\",\"size\":%zu,"
-           "\"method\":\"dense_cube_%s\",\"scope\":\"%s\",\"entries_checked\":%zu,\"elapsed_ns\":[",
+           "\"method\":\"dense_cube_%s\",\"scope\":\"%s\",\"entries_checked\":%zu,\"reference_bytes\":%zu,\"elapsed_ns\":[",
            job->pin, scale, n, job->operation,
-           job->action == INVERSE || job->action == CONVERT || job->action == CP || job->action == REVERSE
-           ? "fixture_contrast_expansion" : "dense_observation", length);
+           job->action == INVERSE ? "dense_walsh_laplacian_solve" :
+           job->action == CONVERT ? "dense_walsh_transform" :
+           job->action == REVERSE ? "dense_subset_inversion" :
+           job->action == CP ? "dense_equivalent_copy" : "dense_observation", length,
+           length * sizeof *actual);
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i) printf("%s%" PRIu64, i ? "," : "", elapsed[i]);
     printf("],\"iterations\":[");
     for (size_t i = 0; i < BENCH_TIMING_REPS; ++i) printf("%s%zu", i ? "," : "", batch);
     puts("]}");
+    if (job->action == CONVERT) walsh(expected, length);
+    if (job->action == REVERSE) subsets(expected, length, 1);
+    if (job->action == CONVERT || job->action == REVERSE)
+        require(!memcmp(expected, table, length * sizeof *expected), "basis round trip failed");
 }
 
 static void grid(size_t n, const char *scale)
@@ -174,7 +222,7 @@ static void grid(size_t n, const char *scale)
     uint32_t words[MAX_POINTS];
     uint64_t masks[MAX_POINTS];
     const size_t length = (size_t)1 << n;
-    for (size_t x = 0; x < length; ++x) table[x] = coefficients[x] = contrast(n, x, false);
+    for (size_t x = 0; x < length; ++x) table[x] = coefficients[x] = contrast(n, x);
     /* Möbius inversion supplies the independent sparse polynomial input. */
     for (size_t i = 0; i < n; ++i) {
         labels[i] = i;

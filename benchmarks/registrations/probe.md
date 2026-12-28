@@ -11,3 +11,10 @@ The probe restores the context configuration, accounting, diagnostic buffers, fl
 Each successful untimed trial checks public result metadata and internal layout, bounds and axis fields. A separate untimed replay compares values with the original output. The observation counts comparisons of canonical exports, exact integer array exports, native numeric and unsigned vectors, immutable aliases, and metadata-only values. Tuple children are checked individually. Numeric vectors compare coordinate IDs, canonical number limbs or interval endpoints. Canonical and integer-array exports use independent capped validation budgets. The oracle executable still performs its original mathematical checks after the replay, including for values where the probe can compare metadata alone.
 
 When invoked directly without environment overrides, the probe defaults to 50,000 work units, 65,536 live bytes above the resident baseline, and 65,536 emitted bytes. The report runner supplies its own limits, recorded in the report. Set the direct probe limits with `MESH_BENCH_WORK_CAP`, `MESH_BENCH_BYTE_CAP`, and `MESH_BENCH_OUTPUT_CAP`. The work and live-byte probes vary one ceiling at a time. They execute native calls at adjacent integer limits and record a successful admission and the lower refusal. Every trial records status, accounting, allocation calls and the limits supplied to the library. Observations are single JSON objects following `mesh_pin ` on stdout. Treat the observations as valid only after the oracle executable exits successfully.
+
+With a grid label the probe also exports the observed interval endpoints
+of enclosed scalar, tuple and numeric vector results. This inspection runs
+after timing. Each `memory_trial` executes independently with only the live
+byte ceiling applied. Its duration covers the public call through return,
+excluding disposal. Compare with the corresponding conventional trial
+using the [capacity interpretation](README.md#compare-budgets).
