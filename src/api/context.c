@@ -458,13 +458,13 @@ static void observe_work_gate(MeshContext *ctx, const char *gate, size_t work)
 {
     MeshExecution *execution = ctx->execution;
     const MeshWorkLedger *ledger = execution->facade_ledger;
-    if (!ledger->observe_gate || ledger->scope || !work ||
-        ledger->policy != MESH_WORK_INCREMENTAL) {
+    if (!ledger->observe_gate || ledger->scope || !work) {
         return;
     }
     const size_t committed = execution->usage.work;
     if (work <= execution->limits.work - committed &&
-        ledger->observe_gate(ledger->observe_gate_user, ledger, gate, committed, work)) {
+        ledger->observe_gate(ledger->observe_gate_user, ledger, gate, committed, work) &&
+        ledger->policy == MESH_WORK_INCREMENTAL) {
         const size_t limit = committed + (work - 1);
         execution->limits.work = ctx->config.budget.work_units = limit;
     }

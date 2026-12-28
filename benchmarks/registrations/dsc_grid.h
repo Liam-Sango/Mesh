@@ -70,21 +70,15 @@ static inline MeshValue *dsc_import(MeshContext *ctx, const char *format, const 
     return value;
 }
 
-#ifdef MESH_BENCH_PROBE
-#undef mesh_call_specialist
-#endif
 static inline MeshValue *dsc_support(MeshContext *ctx, const char *pin, const char *operation,
                                      const MeshAttr *attrs, size_t count,
                                      const MeshValue *const *inputs, size_t arity)
 {
     const MeshRequest request = {operation, attrs, count};
     MeshValue *value = NULL;
-    dsc_ok(ctx, mesh_call_specialist(ctx, pin, &request, inputs, arity, NULL, &value), pin);
+    dsc_ok(ctx, grid_support_value(ctx, pin, &request, inputs, arity, NULL, &value), pin);
     return value;
 }
-#ifdef MESH_BENCH_PROBE
-#define mesh_call_specialist mesh_bench_call_specialist
-#endif
 
 static inline MeshValue *dsc_measure(MeshContext *ctx, const DscRoute *route, size_t scale,
                                      const MeshAttr *attrs, size_t count,

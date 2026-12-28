@@ -120,6 +120,8 @@ static void check_box(MeshContext *ctx, MeshValue *result, const int64_t *expect
 
 static void run_box(Operation op, size_t scale)
 {
+    if (!grid_selected_case(routes[op].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t sizes[] = {2, 4, MAX_AXES};
     const size_t n = sizes[scale];
     const MathxRoute *route = &routes[op];
@@ -195,6 +197,8 @@ static bool rat_le(MathxRat a, MathxRat b)
 
 static void run_cheb(size_t scale)
 {
+    if (!grid_selected_case(routes[CHEBYSHEV].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t sizes[] = {3, 6, MAX_COEFFS};
     const size_t n = sizes[scale];
     ChebProblem input = {.size = n, .point = {1, 4}};
@@ -261,6 +265,8 @@ static void quad_reference(const void *problem, void *answer)
 
 static void run_quad(size_t scale)
 {
+    if (!grid_selected_case(routes[QUADRATURE].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t n = scale + 1, factors = QUAD_TERMS * n;
     QuadProblem input = {.dimensions = n};
     MathxRat headers[4 * MAX_FACTORS], coefficients[6 * MAX_FACTORS];
@@ -340,6 +346,8 @@ static void append_term(MathxRat *terms, size_t *length, size_t n, size_t equati
 
 static void run_root(Operation operation, size_t scale)
 {
+    if (!grid_selected_case(routes[operation].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t n = scale + 2;
     RootProblem input = {.size = n, .point = operation == POINT};
     MathxRat terms[3 * MAX_AXES * (MAX_AXES + 2)], box[MAX_AXES * (MAX_AXES + 2)];
@@ -398,6 +406,8 @@ static void taylor_reference(const void *problem, void *answer)
 
 static void run_taylor(size_t scale)
 {
+    if (!grid_selected_case(routes[TAYLOR].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t steps = (size_t[]){2, 5, 9}[scale];
     const MathxRat initial[] = {{1, 16}, {0, 1}, {0, 1}, {0, 1}, {2, 1}};
     const MathxRat field[] = {{1, 1}, {1, 1}, {0, 1}, {2, 1},

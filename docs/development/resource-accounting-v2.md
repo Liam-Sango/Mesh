@@ -56,6 +56,77 @@ Four alternating v1 pairs compared the follow-up checkout with `f1046f4`. All ei
 
 No targeted rerun reproduced a repeatable slowdown. The registry-wide performance gate remains open.
 
+### Measured policy agreement and remaining proof obligations
+
+The GCC x86-64 follow-up based on `8ed4b00` covered all 394 registrations.
+Each policy completed 2,737 unrestricted prepared observations and all 1,182
+public grid calls. All prepared operands had typed fingerprints. No prepared
+result relied on metadata alone. A sanitizer run of the benchmark probe
+covered the incremental inventory after correcting a grouped-product stride
+error in the verifier. Fingerprints detect differences in encoded fields.
+They do not replace independent mathematical oracles.
+
+The two policies agreed on the prepared charges, ordered debit fingerprints,
+comparison counters and public grid call charges. Constrained refusals
+remained at 708 guaranteed and 512 incremental. On the incremental path
+300,439 injected refusals passed across 2,061 cases, including at least one
+case per implementation. The other 676 cases received adjacent limit checks
+without exhaustive fault injection.
+
+For a fixed execution let each positive root gate require hᵢ after cᵢ units
+have been consumed. At a root gate no reservation is outstanding, so the
+available balance is W − cᵢ. Necessity follows from W ≥ cᵢ + hᵢ at each
+gate. Conversely, if W meets the maximum of these sums, induction over the
+unchanged sequence admits each root gate. Nested draws then depend only on
+their enclosing balances. This argument assumes a fixed path, correctly
+bounded nested work and no other limiting resource. The probe records the
+first maximizing gate and checks successful execution at that allowance
+and the adjacent refusal at one less. Both policies passed all 2,737 checks.
+This establishes the starting requirement for the observed streams only.
+
+On i386 each policy attempted all 1,182 named cases. Of those, 1,163 passed
+through result checking and teardown, 14 refused during dispatch and five
+refused during a subsequent oracle operation. Sixteen refusals involved
+arithmetic range and three involved the tensor fixture work cap of
+1,073,741,823 units. Isolated retries retain the original operands and
+limits. They start fresh contexts and cannot stand in for a successful
+aggregate lifecycle. The 32-bit v2 continuous polynomial sampling probe now
+reports overflow in derived bounds as arithmetic range.
+
+The independent event recount and worst-case capacity review remain open.
+The root-gate calculation cannot expose a missing debit, establish that a
+composite price matches its implementation or prove a bound for unseen
+operands. Keep the proof field pending until those checks are complete.
+
+### Performance disposition for the same checkout
+
+Two v1 comparisons used the same candidate and baseline libraries with
+the earlier fixture objects, four alternating pairs per comparison and a
+15% threshold. The baseline was `f1046f4`. On the first run, 660 timings
+were within threshold, 2,071 were inconclusive and six met the repeatable
+slowdown rule. A second run on another core during lower host load recorded
+986 within threshold, 1,747 inconclusive and four repeatable slowdowns.
+Every resource difference was a deadline classification. Neither run
+establishes parity. The table lists all flagged Mesh cases with median
+changes from separate four-pair reruns of the affected families.
+
+| Run | Implementation | Fixture | Full | Focused | Focused verdict |
+| --- | --- | --- | ---: | ---: | --- |
+| 1 | S36.csr.witness_path.v1 | 908f4d0582cd23eb | +50.5% | +9.5% | Within threshold |
+| 1 | S39.stats.merge.v1 | 9b7ad28f19c34090 | +21.1% | +2.8% | Within threshold |
+| 1 | S61.histogram.min.v1 | 137862774aeee368 | +50.8% | +22.1% | Inconclusive |
+| 1 | S61.histogram.min.v1 | a1e42eed5446a06f | +19.9% | +8.9% | Inconclusive |
+| 1 | S81.rounding.error.v1 | 9a5e9ef251e34887 | +20.3% | +23.7% | Inconclusive |
+| 1 | S95.matroid.graphic_independent.v1 | ca17905bfea863b8 | +18.6% | +10.5% | Within threshold |
+| 2 | S33.factor_graph.evaluate.v1 | 95152ee479ec00f7 | +19.2% | +7.1% | Within threshold |
+| 2 | S52.inference.marginal.v1 | ce8cd1741bc217cd | +27.0% | +15.0% | Inconclusive |
+| 2 | S61.histogram.argmax.v1 | c534b36d40be3772 | +20.7% | −5.5% | Inconclusive |
+| 2 | S61.histogram.max.v1 | b7ee42c50b1733a8 | +20.0% | −8.6% | Inconclusive |
+
+The verdict uses all pairs with their uncertainty margins. A median below
+15% cannot clear an inconclusive comparison. Preserve all original flags
+and inconclusive rows for an isolated-host run before claiming parity.
+
 ## Purpose and evidence
 
 Mesh should run a calculation that fits a caller's remaining resources even when a coarse whole-operation work bound is much larger. Callers must also be able to demand a guaranteed work allowance before starting an operation. These are distinct execution policies.

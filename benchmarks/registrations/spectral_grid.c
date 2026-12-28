@@ -208,6 +208,7 @@ static void reference(const Job *job, const char *scale, size_t n, const int64_t
 
 static void grid(size_t n, const char *scale)
 {
+    if (!grid_selected_scale(scale)) return;
 #ifdef MESH_BENCH_PROBE
     mesh_bench_variant(scale);
 #endif
@@ -270,9 +271,16 @@ static void grid(size_t n, const char *scale)
                             {"lower_denominators", MESH_ATTR_U64_LIST, {.u64_list = {one,n}}},
                             {"upper_numerators", MESH_ATTR_U64_LIST, {.u64_list = {two,n}}},
                             {"upper_denominators", MESH_ATTR_U64_LIST, {.u64_list = {one,n}}}};
+    /* The forward conversion prepares the operand for the Walsh jobs. */
+    bool need_spectrum = false;
+    for (size_t j = 0; j < sizeof jobs / sizeof *jobs; ++j)
+        if (jobs[j].action >= WALSH_POINT && jobs[j].action != INVERSE && grid_selected_pin(jobs[j].pin))
+            need_spectrum = true;
     for (size_t j = 0; j < sizeof jobs / sizeof *jobs; ++j) {
         const Job *job = jobs + j;
         const Action a = job->action;
+        const bool selected = grid_selected_pin(job->pin);
+        if (!selected && !(a == CONVERT && need_spectrum)) continue;
         MeshRequest request = {job->operation, NULL, 0};
         if (a == POINT || a == WALSH_POINT) { request.attrs = &indices; request.attr_count = 1; }
         if (a == EXPECTATION) { request.attrs = probs; request.attr_count = 2; }
@@ -287,6 +295,10 @@ static void grid(size_t n, const char *scale)
         if (status != MESH_OK) {
             fprintf(stderr, "%s: %s %s\n", job->pin, mesh_status_string(status), mesh_context_diagnostic(ctx).message);
             exit(2);
+        }
+        if (!selected) {
+            spectrum = result;
+            continue;
         }
         reference(job, scale, n, table, expected);
         MeshValueInfo info;

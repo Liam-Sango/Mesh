@@ -31,7 +31,9 @@ The default slowdown threshold is 15 percent. Use `--min-slowdown-percent` to ch
 The command exits with 0 for a passing comparison, 1 for a repeatable Mesh slowdown, and 2 when the comparison is inconclusive or the inputs fail validation.
 
 Keep generator definitions, verification methods and fixture inputs identical
-between builds. Shape identifiers omit operand payloads. Comparison version 2
+between builds. Shape identifiers omit operand payloads. For v2 the comparator also matches
+the operand fingerprint scheme and each recorded operand digest. Historical
+null digests leave payload identity unresolved. Comparison version 2
 captures require the checked three-level designs. The comparator rejects
 reuse of either complete timing set independently. Storage and single-call
 admission changes appear under `resource_changes`. A missed deadline does

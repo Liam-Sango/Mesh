@@ -490,6 +490,13 @@ static MeshApiStatus mesh_tuple_get_impl(MeshContext *ctx, const MeshValue *tupl
     if (status != MESH_OK) {
         return mesh_api_fail(ctx, status, UINT32_MAX, NULL, NULL, NULL);
     }
+    if (mesh_api_v2(ctx)) {
+        status = mesh_api_charge(ctx, mesh_api_byte_work(sizeof *out));
+        if (status != MESH_OK) {
+            mesh_value_release(child);
+            return mesh_api_fail(ctx, status, UINT32_MAX, NULL, NULL, NULL);
+        }
+    }
     *out = child;
     return MESH_OK;
 }

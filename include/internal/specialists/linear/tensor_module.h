@@ -100,7 +100,7 @@ MESH_PRIVATE MeshApiStatus mesh_tensor_probe_transform(const MeshBuiltinRoute *r
 MESH_PRIVATE MeshApiStatus mesh_tensor_probe_cp_to_tt(const MeshMetadata *in, const MeshRequest *req,
                                                       MeshMetadata *out, MeshApiBound *bound);
 MESH_PRIVATE bool mesh_tensor_lifted_tt_bits(const MeshMetadata *input, size_t *bits);
-MESH_PRIVATE MeshApiStatus mesh_tensor_probe_contract(const MeshMetadata *const *in, const MeshRequest *req,
+MESH_PRIVATE MeshApiStatus mesh_tensor_probe_contract(MeshContext *ctx, const MeshMetadata *const *in, const MeshRequest *req,
                                                       MeshMetadata *out, MeshApiBound *bound);
 MESH_PRIVATE bool mesh_tensor_is_tt_distribution(const MeshBuiltinRoute *route);
 MESH_PRIVATE bool mesh_tensor_tt_condition_attributes(const MeshRequest *req, size_t n, const MeshAttr **axes,
@@ -139,7 +139,7 @@ MESH_PRIVATE MeshApiStatus mesh_tensor_probe_contract_applied(const MeshMetadata
                                                               MeshApiBound *bound);
 MESH_PRIVATE MeshApiStatus mesh_tensor_run_contract_applied(MeshContext *ctx, const MeshValue *const *in,
                                                             const MeshRequest *req, MeshValue **out);
-MESH_PRIVATE MeshApiStatus mesh_tensor_probe_mpo_transfer(const MeshMetadata *const *in,
+MESH_PRIVATE MeshApiStatus mesh_tensor_probe_mpo_transfer(MeshContext *ctx, const MeshMetadata *const *in,
                                                           const MeshRequest *req, MeshMetadata *out,
                                                           MeshApiBound *bound);
 MESH_PRIVATE MeshApiStatus mesh_tensor_run_mpo_transfer(MeshContext *ctx, const MeshValue *const *in,

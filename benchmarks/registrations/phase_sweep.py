@@ -34,16 +34,25 @@ def verify(row, work_limit, gate_limit, reference):
     gates = row["boundaries"]
     require(type(count) is int and count > 0 and row["trace_capacity"] >= success["work_units"],
             f"{key(row)}: missing gate coverage")
-    require(all(row[field] == reference[field] for field in
+    require(row.get("operand_fingerprint_scheme") == reference.get("operand_fingerprint_scheme") and
+            all(row[field] == reference[field] for field in
                 ("success", "operand_exports", "width_independent_shape")),
             f"{key(row)}: traced replay differs from the prepared baseline")
     require(row["trace_capacity"] == reference["work_admission"]["work_limit"],
             f"{key(row)}: observed capacity differs from adjacent replay")
+    if "capacity_witness" in reference:
+        require(count == reference["capacity_witness"]["gate_count"],
+                f"{key(row)}: root gate count changed")
     small = count <= gate_limit and success["work_units"] <= work_limit
     require(row["within_gate_limit"] == (count <= gate_limit)
             and row["within_work_limit"] == (success["work_units"] <= work_limit),
             f"{key(row)}: inconsistent small-case classification")
     require(len(gates) == (count if small else 0), f"{key(row)}: incomplete gate records")
+    if gates and "capacity_witness" in reference:
+        peak = max(gates, key=lambda g: g["committed"] + g["required"])
+        require(all(peak[k] == reference["capacity_witness"][k]
+                    for k in ("gate", "phase", "node", "committed", "required")),
+                f"{key(row)}: first maximum gate changed")
     balanced = (row["trace_balanced"] and success["status"] == "ok" and not success["saturated"]
                 and success["reserved_units"] - success["released_units"] == success["inner_units"]
                 and success["inner_units"] + success["direct_units"] == success["work_units"])

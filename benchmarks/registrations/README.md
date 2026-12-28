@@ -55,8 +55,8 @@ describes the fixture's correctness checks. Its check count is unrelated
 to the number of timed samples. The original result goes to the independent
 oracle. An additional untimed replay checks the output as far as its
 representation permits. Read `comparison` for the actual verification scope.
-An opaque result can have a metadata-only replay check. The suite does not
-decode every timed repetition.
+The v1 probe permits metadata-only replay for opaque results. The typed
+v2 probe rejects that fallback. Verification takes place outside timed batches.
 
 A `mesh.registration-benchmark.v2` report includes the following fields.
 
@@ -317,9 +317,26 @@ python3 -m benchmarks.registrations.work_contracts --evidence build/pins > build
 The separate lifecycle run repeats each scale grid using the public v2
 creation API. It records cumulative usage across creation,
 imports, calls, observation and teardown. A context may serve multiple
-registrations. Attribute its total to the grid. These totals do not provide
-isolated application costs for each oracle. Failed grid processes remain
-in the report and make the command fail.
+registrations, so attribute cumulative usage to the grid. If a supported
+fixture stops early, the runner repeats each pin and scale in a fresh
+process with the original inputs and required preparation. The report
+retains the aggregate exit and records verified cases, dispatch refusals,
+preparation refusals and oracle observation refusals. Isolated processes
+have their own starting work balance. A refusal can end the fixture before
+explicit context teardown, which is visible in its context counts.
+`observations_complete` requires a verified result or classified refusal for
+each case. The command fails on unverified cases. `complete` requires a
+successful aggregate run with all three calls and balanced context teardown
+for every registration in that fixture.
+
+Use the standalone lifecycle inventory when platform limits prevent the
+full prepared experiment. It requires all 394 registrations, three distinct
+named scales, both policies and consistent call and refusal diagnostics.
+The stricter `--evidence` join requires every public grid call to succeed.
+
+```sh
+python3 -m benchmarks.registrations.work_contracts --lifecycle build/pins/life.json > build/pins/attempts.json
+```
 
 In prepared reports, `work_admission.work_limit` is the adjacent passing
 threshold for the pinned replay. `success.work_units` is consumption.
@@ -330,10 +347,17 @@ Isolated work, memory and output trials preserve the reason for refusal.
 
 A debit fingerprint identifies the sequence of charged amounts in the
 instrumented trials. The timing pass omits this tracing. Equal amounts
-alone cannot prove identical mathematical events. Operand fingerprints
-use canonical text exports where supported. A null entry marks an
-unavailable export. An exported summary can omit payload details. Keep
-the fixture generator and independent oracle with the report.
+alone cannot prove identical mathematical events. Current v2 captures use
+the [typed operand traversal](probe.md). The reader retains historical
+canonical exports, including null entries, for analysis of older builds.
+Different encoding schemes cannot establish matching payloads.
+
+The `capacity_witness` identifies the first root gate maximizing committed
+work plus requested headroom. The runner checks the number of gates, the
+failing phase, node, prefix charge and request against the independently
+rerun one-short refusal and the incremental sweep where available. A gate
+inside an existing reservation draws on its parent. Counting that request
+again as additional root headroom would overstate the starting requirement.
 
 Use `--accounting-review` with `compare_pins.py` for four or more
 chronological pairs with alternating order (AB, BA, AB, BA). The threshold
@@ -343,7 +367,9 @@ floor and unconfirmed slowdowns prevent a conclusive pass.
 The evidence command joins each prepared case to its registration and
 records the three application call deltas from the matching grid program.
 It checks executable hashes, policy coverage, fixture identities, budgets
-and context balances. The two sets of measurements have different scopes.
+and context balances. For typed captures it also requires equal prepared
+debit fingerprints, work totals, comparison counters and grid call charges
+across policies. The two sets of measurements have different scopes.
 Do not add their charges together. A matching shape with unavailable
 operand exports leaves payload identity unverified.
 

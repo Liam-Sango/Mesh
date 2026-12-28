@@ -386,17 +386,11 @@ static void check_format(MeshContext *ctx, const MeshValue *value, const char *f
             !strcmp(info.format_id, format), "unexpected result format or precision");
 }
 
-#ifdef MESH_BENCH_PROBE
-#undef mesh_call_specialist
-#endif
 static MeshApiStatus check_call(MeshContext *ctx, const char *pin, const MeshRequest *request,
                                 const MeshValue *const *inputs, MeshValue **out)
 {
-    return mesh_call_specialist(ctx, pin, request, inputs, 1, NULL, out);
+    return grid_support_value(ctx, pin, request, inputs, 1, NULL, out);
 }
-#ifdef MESH_BENCH_PROBE
-#define mesh_call_specialist mesh_bench_call_specialist
-#endif
 
 static void check_function(MeshContext *ctx, const MeshValue *value, const Fixture *f,
                            const Query *q, Form form, const int64_t *expected)
@@ -496,6 +490,8 @@ static void run_case(MeshContext *ctx, const Fixture *f, const Scale *s, const R
 int main(void)
 {
     for (size_t i = 0; i < sizeof scales / sizeof *scales; ++i) {
+        if (!grid_selected_scale(scales[i].name)) continue;
+        grid_variant(scales[i].name);
         Fixture fixture;
         MeshContext *ctx = NULL;
         MeshConfig config = mesh_config_default();
@@ -503,7 +499,8 @@ int main(void)
         require(mesh_context_create(&config, &ctx) == MESH_OK, "create Mesh context");
         fixture_init(ctx, &fixture, scales + i);
         for (size_t j = 0; j < sizeof routes / sizeof *routes; ++j)
-            run_case(ctx, &fixture, scales + i, routes + j);
+            if (grid_selected_pin(routes[j].pin))
+                run_case(ctx, &fixture, scales + i, routes + j);
         for (size_t k = 0; k < 2; ++k) {
             mesh_value_release(fixture.wrapped[k]);
             mesh_value_release(fixture.values[k]);

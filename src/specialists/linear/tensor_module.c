@@ -379,13 +379,13 @@ static const MeshBuiltinRoute routes[] = {{"S18",
                                            false}};
 #undef ROUTE
 
-static MeshApiStatus tensor_probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+static MeshApiStatus tensor_probe_for(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                            const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
     if (mesh_tensor_is_tt_distribution(route))
         return mesh_tensor_probe_tt_distribution(route, in, req, out, bound);
     if (route->input_count == 3 && route->inputs[0] == MESH_KIND_TT)
-        return mesh_tensor_probe_mpo_transfer(in, req, out, bound);
+        return mesh_tensor_probe_mpo_transfer(ctx, in, req, out, bound);
     if (route->input_count == 3)
         return mesh_tensor_probe_contract_applied(in, req, out, bound);
     if (route->inputs[0] == MESH_KIND_MPO)
@@ -401,7 +401,7 @@ static MeshApiStatus tensor_probe(const MeshBuiltinRoute *route, const MeshMetad
     if (route->output == MESH_KIND_TT)
         return mesh_tensor_probe_transform(route, in, req, out, bound);
     if (route->input_count == 2)
-        return mesh_tensor_probe_contract(in, req, out, bound);
+        return mesh_tensor_probe_contract(ctx, in, req, out, bound);
     const size_t n = in[0]->layout[MESH_TRAIN_AXES], count = in[0]->layout[MESH_TRAIN_CELLS],
                  rank = in[0]->layout[MESH_TRAIN_MAX_RANK];
     size_t bits, visits = count, ops, sw, scratch, heap, twice_rank;
@@ -457,10 +457,23 @@ static MeshApiStatus tensor_probe(const MeshBuiltinRoute *route, const MeshMetad
         !mesh_api_add_size(scratch, selection_bytes, &scratch) ||
         !mesh_api_add_size(scratch, 4096, &bound->live_bytes))
         return MESH_RANGE;
+    /* For each core the right, left and departing-bond visits each
+     * fit within its nonempty cell iteration. Fixed axes also pay for
+     * every shape test and offset step. Selection has its own bound. */
+    if (mesh_api_v2(ctx) &&
+        (!tensor_transfer_work(visits, 9, n, 10, &bound->work) ||
+         !tensor_scratch_work(rank, &bound->work)))
+        return MESH_RANGE;
     *out = mesh_native_scalar_metadata(in[0]->info.domain, bits);
     if (conditioned && !mesh_api_add_size(bound->live_bytes, out->retained_bytes, &bound->live_bytes))
         return MESH_RANGE;
     return MESH_OK;
+}
+
+static MeshApiStatus tensor_probe(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
+                                  const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
+{
+    return tensor_probe_for(NULL, route, in, req, out, bound);
 }
 
 static MeshApiStatus tensor_probe_metered(MeshContext *ctx, const MeshBuiltinRoute *route,
@@ -483,7 +496,7 @@ static MeshApiStatus tensor_probe_metered(MeshContext *ctx, const MeshBuiltinRou
             return MESH_RANGE;
         return MESH_OK;
     }
-    return tensor_probe(route, in, req, out, bound);
+    return tensor_probe_for(ctx, route, in, req, out, bound);
 }
 
 static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route, const MeshValue *const *in,
@@ -520,7 +533,7 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
     const MeshAttr *axes = mesh_native_attr(req, "axes", MESH_ATTR_U64_LIST);
     const MeshAttr *indices = mesh_native_attr(req, "indices", MESH_ATTR_U64_LIST);
     const MeshAttr *ix = axes ? NULL : indices;
-    if (mesh_api_incremental(ctx))
+    if (mesh_api_v2(ctx))
         mesh_api_work_stage(ctx, "tensor transfer shape");
     if (ix) {
         for (size_t i = 0; i < n; i++) {
@@ -531,11 +544,11 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
                 return MESH_INVALID;
         }
     }
-    const bool incremental = mesh_api_incremental(ctx);
-    s = mesh_api_admit(ctx, incremental ? 0 : b.work, b.live_bytes);
+    const bool metered = mesh_api_v2(ctx);
+    s = mesh_api_admit(ctx, metered ? 0 : b.work, b.live_bytes);
     if (s != MESH_OK)
         return s;
-    if (!incremental) {
+    if (!metered) {
         s = mesh_api_begin_kernel(ctx, b.work);
         if (s != MESH_OK)
             return s;
@@ -616,7 +629,7 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
     s = n ? mesh_num_i64(ctx, domain, 1, &a[0]) : mesh_num_copy(ctx, &mesh_tensor_cells(v)[0], &a[0]);
     if (s != MESH_OK)
         goto done;
-    if (incremental)
+    if (metered)
         mesh_api_work_stage(ctx, "tensor transfer cells");
     size_t offset = 0;
     for (size_t k = 0; k < n; k++) {
@@ -689,7 +702,7 @@ static MeshApiStatus tensor_run(MeshContext *ctx, const MeshBuiltinRoute *route,
             goto done;
         offset += left * d * right;
     }
-    if (incremental)
+    if (metered)
         mesh_api_work_stage(ctx, "tensor transfer result");
     s = mesh_native_number(ctx, domain, &a[0], out);
 done:
@@ -706,7 +719,7 @@ done:
             mesh_num_clear(ctx, &c[i]);
         mesh_api_free(ctx, c, bytes);
     }
-    if (!incremental)
+    if (!metered)
         mesh_api_end_kernel(ctx);
     return s;
 }

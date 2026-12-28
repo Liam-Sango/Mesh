@@ -292,17 +292,15 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         status = mesh_api_admit_phase(c, 0, 0);
     if (status != MESH_OK)
         goto done;
-    for (size_t i = 0; i < p->noutputs; ++i) {
-        outputs[i] = staged[i];
-        staged[i] = NULL;
-    }
+    memcpy(outputs, staged, p->noutputs * sizeof *outputs);
     status = MESH_OK;
 done:
-    if (status != MESH_OK)
+    if (status != MESH_OK) {
         c->emitted_bytes = emitted_before;
-    for (size_t i = 0; i < p->noutputs; ++i)
-        if (staged[i])
-            mesh_value_release(staged[i]);
+        for (size_t i = 0; i < p->noutputs; ++i)
+            if (staged[i])
+                mesh_value_release(staged[i]);
+    }
     for (size_t i = 0; i < p->count; ++i)
         if (values[i] && !p->nodes[i].input)
             mesh_value_release(values[i]);
@@ -332,9 +330,6 @@ MeshApiStatus mesh_plan_run(MeshContext *c, const MeshPlan *p, const MeshValue *
         if (v2)
             mesh_api_work_phase(c, UINT32_MAX, "execution_admission");
         status = mesh_api_admit(c, v2 ? 0 : p->work, p->peak);
-        if (status != MESH_OK && v2)
-            mesh_api_resource_failure(c, MESH_RESOURCE_LIVE_MEMORY, p->peak,
-                                      c->config.budget.live_bytes - mesh_context_usage(c).live_bytes);
         if (status == MESH_OK && reserve)
             status = mesh_api_reserve_work(c, &work, p->work);
         if (status == MESH_OK) {

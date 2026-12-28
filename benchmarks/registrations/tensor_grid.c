@@ -317,6 +317,8 @@ static void run(bool tt, Job job, size_t index)
         snprintf(pin, sizeof pin, "B05.cp_to_tt.v1");
     else
         snprintf(pin, sizeof pin, "%s.%s.%s.v1", tt ? "S18" : "S15", tt ? "tt" : "cp", suffix[job]);
+    if (!grid_selected_case(pin, scale)) return;
+    grid_variant(scale);
     Grid grid = {.dimensions = axes, .points = (size_t)1 << axes, .job = job,
                  .fixed_mask = ((size_t)1 << (axes - 1)) | 1, .fixed_value = 1,
                  .controls = index ? 2 : 1};

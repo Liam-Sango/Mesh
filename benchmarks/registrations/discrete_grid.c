@@ -36,6 +36,14 @@ static const Route factor_routes[] = {
 #undef FACTOR
 static const char *const scales[] = {"small", "medium", "large"};
 
+static bool selected_routes(const Route *routes, size_t count)
+{
+    for (size_t i = 0; i < count; ++i)
+        if (grid_selected_pin(routes[i].pin))
+            return true;
+    return false;
+}
+
 static void require(bool condition, const char *message)
 {
     if (!condition) {
@@ -53,20 +61,14 @@ static void ok(MeshContext *ctx, MeshApiStatus status, const char *action)
     }
 }
 
-#ifdef MESH_BENCH_PROBE
-#undef mesh_call_specialist
-#endif
 static MeshValue *support(MeshContext *ctx, const char *pin, const MeshRequest *request,
                           const MeshValue *input)
 {
     const MeshValue *in[] = {input};
     MeshValue *out = NULL;
-    ok(ctx, mesh_call_specialist(ctx, pin, request, in, 1, NULL, &out), pin);
+    ok(ctx, grid_support_value(ctx, pin, request, in, 1, NULL, &out), pin);
     return out;
 }
-#ifdef MESH_BENCH_PROBE
-#define mesh_call_specialist mesh_bench_call_specialist
-#endif
 
 static MeshValue *measure(MeshContext *ctx, const Route *route, const char *scale,
                           const MeshAttr *attrs, size_t count, const MeshValue *a, const MeshValue *b)
@@ -236,6 +238,7 @@ static void run_bdd(MeshContext *ctx, size_t scale_index)
     };
     for (BddOp op = AND; op <= BDD_WITNESS; ++op) {
         const Route *route = bdd_routes + op;
+        if (!grid_selected_pin(route->pin)) continue;
         size_t total = 0, first = rows;
         for (size_t i = 0; i < rows; ++i) {
             const bool a = bdd_formula(n, i, false), b = bdd_formula(n, i, true);
@@ -460,6 +463,14 @@ static void run_factor(MeshContext *ctx, size_t scale_index)
     const MeshRequest eval = {"function.evaluate", &where, 1};
     const MeshRequest sum = {.operation_id = "function.sum"};
     for (FactorOp op = NORMALIZE; op <= FACTOR_WITNESS; ++op) {
+        const Route *route = factor_routes + op;
+        if (!grid_selected_pin(route->pin)) {
+            if (op == NORMALIZE && grid_selected_pin(factor_routes[UNIT_EXPECT].pin)) {
+                const MeshRequest request = {route->operation, NULL, 0};
+                normalized = support(ctx, route->pin, &request, full);
+            }
+            continue;
+        }
         uint64_t elapsed[BENCH_TIMING_REPS];
         size_t batch = 1, rep = 0;
         while (rep < BENCH_TIMING_REPS) {
@@ -474,7 +485,6 @@ static void run_factor(MeshContext *ctx, size_t scale_index)
             if (next != batch) batch = next;
             else ++rep;
         }
-        const Route *route = factor_routes + op;
         GRID_CAPACITY(route->pin, scale, n * sizeof *point + sizeof actual.marginal +
                       sizeof actual.mass + sizeof actual.moment + sizeof actual.first +
                       (op == NORMALIZE ? chain.rows * sizeof *actual.table : 0),
@@ -537,12 +547,16 @@ static void run_factor(MeshContext *ctx, size_t scale_index)
 int main(void)
 {
     for (size_t i = 0; i < sizeof scales / sizeof *scales; ++i) {
+        if (!grid_selected_scale(scales[i])) continue;
+        grid_variant(scales[i]);
         MeshConfig config = mesh_config_default();
         MeshContext *ctx = NULL;
         config.budget.work_units = SIZE_MAX;
         require(mesh_context_create(&config, &ctx) == MESH_OK, "create Mesh context");
-        run_bdd(ctx, i);
-        run_factor(ctx, i);
+        if (selected_routes(bdd_routes, sizeof bdd_routes / sizeof *bdd_routes))
+            run_bdd(ctx, i);
+        if (selected_routes(factor_routes, sizeof factor_routes / sizeof *factor_routes))
+            run_factor(ctx, i);
         ok(ctx, mesh_context_destroy(ctx), "destroy Mesh context");
     }
     return 0;

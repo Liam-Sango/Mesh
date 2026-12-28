@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "benchmarks"
@@ -14,13 +15,79 @@ sys.path.insert(0, str(BENCH))
 from registrations.analysis import time_comparison
 from registrations.resources import audit, projection, work_attribution
 from registrations.contracts import catalogue
+from registrations.lifecycle import measure, summarize_case
 from registrations.report import BUDGET, GRIDS, GRID_OWNERS, programs, select, validate
 from registrations.sources import check_sources
-from registrations.work_contracts import check_grid, records
+from registrations.work_contracts import check_grid, checked_cases, compare_streams, records
 from registrations.compare_pins import compare, read_report, require_alternating
 
 DIRECTORY = Path(sys.argv.pop(1)).resolve()
 RUN = [sys.executable, str(BENCH / "run.py"), "--registrations", "--binary", str(DIRECTORY / "mesh_benchmark")]
+
+
+class LifecycleTests(unittest.TestCase):
+    pin = "S23.boolean.box_integral.v1"
+
+    def refusal(self):
+        return dict(exit_code=1, stderr="", calls={}, creation_work=[1], contexts=[], phases=[{}],
+                    outcomes=[dict(scale="large", stage="pinned", id=self.pin, status=5, resource=10,
+                                   work=9, direct=10, scoped=0, reserved=0, broken_proof=False,
+                                   work_limit=100, available=90, requested=0, remaining=0, phase="route_search")])
+
+    def test_refusals_require_consistent_diagnostics(self):
+        run = self.refusal()
+        self.assertEqual(summarize_case(run, self.pin, "large")["outcome"], "pinned_refused")
+        for change in (dict(stage="read"), dict(stage="destroy"), dict(status=4, resource=0),
+                       dict(status=4, resource=1), dict(reserved=1), dict(broken_proof=True), dict(available=91)):
+            with self.subTest(change=change):
+                run = self.refusal()
+                run["outcomes"][0].update(change)
+                self.assertEqual(summarize_case(run, self.pin, "large")["outcome"], "unverified")
+
+        run = self.refusal()
+        run["exit_code"] = -6
+        self.assertEqual(summarize_case(run, self.pin, "large")["outcome"], "unverified")
+
+    def test_reconcile_isolated_refusals(self):
+        cases = []
+        for scale in ("small", "medium", "large"):
+            run = self.refusal()
+            run["outcomes"][0]["scale"] = scale
+            cases.append(summarize_case(run, self.pin, scale))
+        grid = dict(complete=False, observations_complete=True, hard_failure=False,
+                    cases=cases, missing_cases=[], calls={}, contexts=[])
+        self.assertEqual(checked_cases(grid, [self.pin]), cases)
+        successful = copy.deepcopy(grid)
+        successful["calls"] = {self.pin: [9]}
+        first = successful["cases"][0]
+        first.update(outcome="verified", failure=None, exit_code=0, contexts_destroyed=1)
+        first["pinned"].update(status=0, resource=0)
+        checked_cases(successful, [self.pin])
+        for change in (dict(contexts_destroyed=0), dict(pinned={**first["pinned"], "resource": 1})):
+            altered = copy.deepcopy(successful)
+            altered["cases"][0].update(change)
+            with self.assertRaises(ValueError):
+                checked_cases(altered, [self.pin])
+        for change in (dict(hard_failure=True), dict(cases=cases[:2]),
+                       dict(cases=[cases[0], cases[1], cases[1]]), dict(complete=True)):
+            with self.assertRaises(ValueError):
+                checked_cases({**grid, **change}, [self.pin])
+
+    def test_isolation_preserves_aggregate_oracle_failures_and_signals(self):
+        reruns = [
+            dict(exit_code=0, stderr="", calls={self.pin: [9]}, creation_work=[1],
+                 contexts=[dict(work=10, direct=10, scoped=0)], phases=[{}],
+                 outcomes=[dict(self.refusal()["outcomes"][0], scale=scale, status=0)])
+            for scale in ("small", "medium", "large")
+        ]
+        for exit_code in (-6, 0, 1):
+            with self.subTest(exit_code=exit_code):
+                aggregate = dict(self.refusal(), exit_code=exit_code, outcomes=[])
+                with patch("registrations.lifecycle.capture", side_effect=[aggregate, *reruns]):
+                    result = measure(Path(__file__), [self.pin], "guaranteed", None, isolatable=True)
+                self.assertTrue(result["observations_complete"])
+                self.assertTrue(result["hard_failure"])
+                self.assertFalse(result["complete"])
 
 
 class RegistrationTests(unittest.TestCase):
@@ -56,6 +123,18 @@ class RegistrationTests(unittest.TestCase):
                        dict(creation_work=[]), dict(complete=False)):
             with self.assertRaises(ValueError):
                 check_grid({**grid, **change}, ["pin"], grid["sha256"])
+
+    def test_stream_parity(self):
+        row = dict(source="grid", shape="key", variant="large", charged=5,
+                   comparison={"canonical": 1}, debit_fingerprint="a" * 16)
+        observed = {policy: dict(grid_call_work=[1, 2, 3], prepared=[dict(row)])
+                    for policy in ("guaranteed", "incremental")}
+        compare_streams(observed)
+        for key, change in (("charged", 6), ("debit_fingerprint", "b" * 16), ("variant", "small")):
+            altered = copy.deepcopy(observed)
+            altered["incremental"]["prepared"][0][key] = change
+            with self.assertRaises(ValueError):
+                compare_streams(altered)
 
     def test_v2_enrollment(self):
         registry = select()
@@ -116,11 +195,32 @@ class RegistrationTests(unittest.TestCase):
             self.assertEqual(result["work_model"], "mesh.work.v2")
             self.assertEqual(result["work_policy"], policy)
             self.assertEqual(result["baseline_comparison"]["changes"], [])
+            for field, value in (("gate_count", 0), ("committed", -1), ("required", 0),
+                                 ("gate", "foreign"), ("node", True)):
+                damaged = copy.deepcopy(report)
+                point = damaged["registrations"][pin]["sources"]["counts"]["observations"][0]
+                point["capacity_witness"][field] = value
+                with self.assertRaises(ValueError):
+                    validate(damaged)
+            for field in ("metadata_only", "operand_exports", "phase"):
+                damaged = copy.deepcopy(report)
+                point = damaged["registrations"][pin]["sources"]["counts"]["observations"][0]
+                if field == "metadata_only":
+                    point["comparison"][field] = 1
+                elif field == "phase":
+                    point["capacity_witness"][field] = "different phase"
+                else:
+                    point[field][0] = None
+                with self.assertRaises(ValueError):
+                    validate(damaged)
             # A matching shape may conceal a different input or charge path.
-            for reason in ("operand_exports_changed", "debit_stream_changed"):
+            for reason in ("operand_exports_changed", "debit_stream_changed", "operand_scheme_changed"):
                 changed = copy.deepcopy(report)
                 row = changed["registrations"][pin]["sources"]["counts"]["observations"][0]
-                if reason == "operand_exports_changed":
+                if reason == "operand_scheme_changed":
+                    self.assertEqual(row.pop("operand_fingerprint_scheme"), "mesh.bench.operand.v1")
+                    row["comparison"]["metadata_only"] += row["comparison"].pop("native_payload")
+                elif reason == "operand_exports_changed":
                     row["operand_exports"][0] = "0123456789abcdef"
                 else:
                     for trial in row.values():

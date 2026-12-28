@@ -265,6 +265,8 @@ static MeshValue *network(MeshContext *ctx, DirectData *data)
 static void run(size_t task, size_t scale)
 {
     const DirectRoute *route = &routes[task];
+    if (!grid_selected_case(route->route.pin, lx_scales[scale])) return;
+    grid_variant(lx_scales[scale]);
     const size_t family = route->family, op = route->op;
     const size_t n = family == SPECTRUM ? 2 + scale : 3 + 2 * scale;
     const size_t n2 = n * n;

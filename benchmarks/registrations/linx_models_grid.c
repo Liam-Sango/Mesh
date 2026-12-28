@@ -329,6 +329,8 @@ static void check_built_model(MeshContext *ctx, const MeshValue *result, ModelDa
 
 static void run(size_t op, size_t scale)
 {
+    if (!grid_selected_case(routes[op].pin, lx_scales[scale])) return;
+    grid_variant(lx_scales[scale]);
     const size_t axes = scale + 2;
     const size_t n = op <= ERROR ? (size_t)1 << axes : op == LP_POINT || op == LP_VALUE ? scale + 2 : 4 + 2 * scale;
     const size_t r = scale + 1;

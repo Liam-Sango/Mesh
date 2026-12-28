@@ -1,11 +1,14 @@
 #include "../harness/check.h"
 #include <mesh/formats/vector.h>
+#include <mesh/formats/tensor.h>
+#include <mesh/formats/separated.h>
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
 
 #ifndef MESH_SHARED
 #include "api/context.h"
+#include "api/blob.h"
 #include "registry/modules.h"
 #include "registry/work_v2.h"
 #endif
@@ -171,12 +174,90 @@ static size_t encoded_moments(MeshWorkPolicy work_policy)
     assert(enclosure.lower <= 3.0 && enclosure.upper >= 3.0);
     TEST_STATUS("variance enclosure", mesh_value_get_interval(ctx, variance, &enclosure), MESH_OK);
     assert(enclosure.lower <= 2.0 && enclosure.upper >= 2.0);
+#ifndef MESH_SHARED
+    /* Leave one unit too little for publication after the child is retained. */
+    MeshValue *marker = variance;
+    const size_t before = mesh_context_usage(ctx).charged_work;
+    TEST_STATUS("calibrate tuple access", mesh_tuple_get(ctx, result, 0, &marker), MESH_OK);
+    mesh_value_release(marker);
+    marker = variance;
+    const size_t delta = mesh_context_usage(ctx).charged_work - before;
+    TEST_STATUS("limit tuple access", mesh_api_charge(ctx, mesh_api_work_available(ctx) - delta + 1), MESH_OK);
+    TEST_STATUS("refuse tuple publication", mesh_tuple_get(ctx, result, 0, &marker), MESH_BUDGET);
+    assert(marker == variance);
+    assert(mesh_context_work_diagnostic_v2(ctx).requested == mesh_api_byte_work(sizeof marker));
+#endif
     mesh_value_release(variance);
     mesh_value_release(mean);
     mesh_value_release(result);
     mesh_value_release(input);
     TEST_STATUS("destroy encoded route context", mesh_context_destroy(ctx), MESH_OK);
     return used;
+}
+
+enum { TRANSFER_CASES = 7 };
+
+static void tensor_transfer_work(MeshWorkPolicy policy, size_t used[TRANSFER_CASES])
+{
+    MeshContextConfigV2 config = work_config(SIZE_MAX, policy);
+    MeshContext *ctx = NULL;
+    TEST_STATUS("create tensor transfer context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    const uint64_t ids[] = {11}, dimensions[] = {2}, ranks[] = {1, 1};
+    const int64_t coefficients[] = {2, 3}, identity[] = {1, 0, 0, 1};
+    const MeshTtI64Input tt = {ids, dimensions, ranks, 1, coefficients, 2};
+    const MeshMpoI64Input mpo = {ids, ids, dimensions, dimensions, ranks, 1, identity, 4};
+    MeshValue *train = NULL, *op = NULL;
+    TEST_STATUS("import train", mesh_value_import(ctx, "function.tt@1", &tt, sizeof tt, &train), MESH_OK);
+    TEST_STATUS("import MPO", mesh_value_import(ctx, "linear.mpo@1", &mpo, sizeof mpo, &op), MESH_OK);
+
+    const MeshKroneckerI64Input matrix = {ids, ids, dimensions, dimensions, 1, 1, identity, 4};
+    const MeshCpI64Input vector = {ids, dimensions, 1, 1, coefficients, 2};
+    const MeshCpI64Input empty = {ids, dimensions, 1, 0, NULL, 0};
+    MeshValue *kron = NULL, *cp = NULL, *zero = NULL;
+    TEST_STATUS("import Kronecker matrix", mesh_value_import(ctx, "linear.kronecker_sum@1", &matrix,
+                                                             sizeof matrix, &kron), MESH_OK);
+    TEST_STATUS("import CP", mesh_value_import(ctx, "function.cp@1", &vector, sizeof vector, &cp), MESH_OK);
+    TEST_STATUS("import zero CP", mesh_value_import(ctx, "function.cp@1", &empty, sizeof empty, &zero), MESH_OK);
+
+    const uint64_t coordinate = 1;
+    const MeshAttr index = {"indices", MESH_ATTR_U64_LIST, {.u64_list = {&coordinate, 1}}};
+    const MeshAttr selection[] = {{"axes", MESH_ATTR_U64_LIST, {.u64_list = {ids, 1}}}, index};
+    const struct {
+        const char *pin;
+        MeshRequest request;
+        const MeshValue *args[3];
+        size_t count;
+        int64_t expected;
+    } cases[] = {
+        {"S17.kronecker.contract_applied.v1", {"linear.contract_applied", NULL, 0}, {cp, kron, cp}, 3, 13},
+        /* The outer CP and operator still have work when the right rank is zero. */
+        {"S17.kronecker.contract_applied.v1", {"linear.contract_applied", NULL, 0}, {cp, kron, zero}, 3, 0},
+        {"S18.tt.sum_conditioned.v1", {"function.sum_conditioned", selection, 2}, {train}, 1, 3},
+        {"S18.tt.evaluate.v1", {"function.evaluate", &index, 1}, {train}, 1, 3},
+        {"S18.tt.sum.v1", {.operation_id = "function.sum"}, {train}, 1, 5},
+        {"S18.tt.contract.v1", {.operation_id = "function.contract"}, {train, train}, 2, 13},
+        {"S19.mpo.contract_applied.v1", {.operation_id = "linear.contract_applied"}, {train, op, train}, 3, 13},
+    };
+    _Static_assert(sizeof cases / sizeof *cases == TRANSFER_CASES, "transfer count");
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        MeshValue *out = NULL;
+        TEST_STATUS("run pinned transfer", mesh_call_specialist(ctx, cases[i].pin, &cases[i].request,
+                                                                cases[i].args, cases[i].count, NULL, &out),
+                    MESH_OK);
+        const MeshWorkDiagnosticV2 work = mesh_context_work_diagnostic_v2(ctx);
+        assert(work.charged_delta && !work.reserved_work && !work.broken_proof);
+        used[i] = work.charged_delta;
+        int64_t actual = 0;
+        TEST_STATUS("read transfer result", mesh_value_get_i64(ctx, out, &actual), MESH_OK);
+        assert(actual == cases[i].expected);
+        mesh_value_release(out);
+    }
+    mesh_value_release(kron);
+    mesh_value_release(cp);
+    mesh_value_release(zero);
+    mesh_value_release(op);
+    mesh_value_release(train);
+    TEST_STATUS("destroy transfer context", mesh_context_destroy(ctx), MESH_OK);
 }
 
 static void series_work(MeshWorkPolicy policy, bool width_failure)
@@ -328,6 +409,27 @@ static void nested_work(size_t initial_work)
 /* Reuse a plan with duplicate output positions. Guaranteed execution must
  * refuse before its first event. Incremental execution may reach the last
  * copy, but a short budget must leave both caller slots intact. */
+static void blob_boundary(MeshWorkPolicy policy)
+{
+    MeshContextConfigV2 config = work_config(100000, policy);
+    MeshContext *ctx = NULL;
+    TEST_STATUS("blob context", mesh_context_create_v2(&config, &ctx), MESH_OK);
+    MeshBlob blob = {0};
+    const size_t initial = mesh_api_work_available(ctx);
+    TEST_STATUS("calibrate blob", mesh_api_blob(ctx, "mesh", 4, &blob), MESH_OK);
+    mesh_blob_release(ctx, &blob);
+    const size_t delta = initial - mesh_api_work_available(ctx);
+    const MeshAccounting before = mesh_context_usage(ctx);
+    TEST_STATUS("limit blob", mesh_api_charge(ctx, mesh_api_work_available(ctx) - delta + 1), MESH_OK);
+    blob.size = 17;
+    TEST_STATUS("refuse blob publication", mesh_api_blob(ctx, "mesh", 4, &blob), MESH_BUDGET);
+    assert(!blob.data && !blob._owned && blob.size == 17);
+    assert(mesh_api_work_available(ctx) == mesh_api_byte_work(sizeof blob) - 1);
+    assert(mesh_context_usage(ctx).live_bytes == before.live_bytes);
+    assert(mesh_context_usage(ctx).emitted_bytes == before.emitted_bytes);
+    TEST_STATUS("destroy blob context", mesh_context_destroy(ctx), MESH_OK);
+}
+
 static void publication_boundary(MeshWorkPolicy policy, bool short_budget)
 {
     MeshContextConfigV2 config = work_config(1000000, policy);
@@ -433,6 +535,11 @@ int main(void)
     const size_t guaranteed = encoded_moments(MESH_WORK_GUARANTEED);
     const size_t incremental = encoded_moments(MESH_WORK_INCREMENTAL);
     assert(guaranteed == incremental);
+    size_t tensor_guaranteed[TRANSFER_CASES], tensor_incremental[TRANSFER_CASES];
+    tensor_transfer_work(MESH_WORK_GUARANTEED, tensor_guaranteed);
+    tensor_transfer_work(MESH_WORK_INCREMENTAL, tensor_incremental);
+    for (size_t i = 0; i < sizeof tensor_guaranteed / sizeof *tensor_guaranteed; ++i)
+        assert(tensor_guaranteed[i] == tensor_incremental[i]);
     series_work(MESH_WORK_GUARANTEED, false);
     series_work(MESH_WORK_INCREMENTAL, false);
     series_work(MESH_WORK_GUARANTEED, true);
@@ -444,6 +551,8 @@ int main(void)
     nested_work(initial_work);
     destroy_after_overrun();
     diagnostic_overflow(initial_work);
+    blob_boundary(MESH_WORK_GUARANTEED);
+    blob_boundary(MESH_WORK_INCREMENTAL);
     publication_boundary(MESH_WORK_GUARANTEED, true);
     publication_boundary(MESH_WORK_GUARANTEED, false);
     publication_boundary(MESH_WORK_INCREMENTAL, true);

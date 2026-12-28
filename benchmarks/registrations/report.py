@@ -280,6 +280,27 @@ def validate_trial(t, floor, pin, label, maximum):
         require(t["work_units"] > 0, f"{pin}: missing work charge")
 
 
+def validate_capacity(row):
+    """Check the root event that forces the measured starting allowance."""
+    peak = row.get("capacity_witness")
+    success, admit = row["success"], row["work_admission"]
+    refusal = row["work_refusal"]
+    require(isinstance(peak, dict) and
+            refusal["resource"] == 1 and refusal["remaining"] + 1 == refusal["requested"] and
+            all(peak.get(field) == refusal[name] for field, name in
+                (("node", "node"), ("phase", "phase"), ("committed", "work_units"), ("required", "requested"))) and
+            set(peak) == {"gate", "phase", "node", "gate_count", "committed", "required"} and
+            peak["gate"] in ("debit", "reserve", "admit") and
+            (peak["phase"] is None or isinstance(peak["phase"], str)) and
+            all(unsigned(peak[k]) for k in ("gate_count", "committed", "required", "node")) and
+            peak["node"] < 2**32 and peak["gate_count"] > 0 and peak["required"] > 0 and
+            peak["committed"] <= success["work_units"] and
+            peak["committed"] + peak["required"] == admit["work_limit"] and
+            (peak["gate"] != "debit" or admit["work_limit"] == success["work_units"]) and
+            (peak["gate"] != "reserve" or peak["required"] <= success["peak_reserved"]),
+            f"{row['pin']}: inconsistent root capacity witness")
+
+
 def validate_measurement(row, registration, limits, clock):
     pin = registration["implementation"]
     require(row["pin"] == pin and row["operation"] == registration["operation"] and
@@ -295,8 +316,14 @@ def validate_measurement(row, registration, limits, clock):
                 and unsigned(value["stored_bytes"]) and all(map(unsigned, value["layout"])),
                 f"{pin}: invalid descriptor")
     if row["work_model"] == "mesh.work.v2":
-        require(len(row["operand_exports"]) == len(row["inputs"]) and
-                all(h is None or re.fullmatch("[0-9a-f]{16}", h) for h in row["operand_exports"]),
+        # Older captures contain canonical exports only. Never compare those
+        # digests with the typed traversal as if the encodings were identical.
+        require(("operand_fingerprint_scheme" not in row or
+                 row["operand_fingerprint_scheme"] == "mesh.bench.operand.v1") and
+                isinstance(row["operand_exports"], list) and
+                len(row["operand_exports"]) == len(row["inputs"]) and
+                all(h is None or isinstance(h, str) and re.fullmatch("[0-9a-f]{16}", h)
+                    for h in row["operand_exports"]),
                 f"{pin}: invalid operand export evidence")
     require([v["format"] for v in row["inputs"]] == registration["inputs"].split(","),
             f"{pin}: incorrect operand formats")
@@ -317,7 +344,12 @@ def validate_measurement(row, registration, limits, clock):
     else:
         require("enclosures" not in row, f"{pin}: unexpected enclosure data")
     comparison = row["comparison"]
-    require(set(comparison) == {"canonical", "dense_i64", "identity", "metadata_only", "numeric_vector", "unsigned_vector"} and
+    counters = {"canonical", "dense_i64", "identity", "metadata_only", "numeric_vector", "unsigned_vector"}
+    if "operand_fingerprint_scheme" in row:
+        require(row["work_model"] == "mesh.work.v2" and None not in row["operand_exports"]
+                and comparison.get("metadata_only") == 0, f"{pin}: incomplete typed replay")
+        counters.add("native_payload")
+    require(set(comparison) == counters and
             all(map(unsigned, comparison.values())) and sum(comparison.values()), f"{pin}: missing replay check")
     trial = row["memory_trial"]
     require(type(trial["executed"]) is bool and unsigned(trial["duration_ns"]) and
@@ -334,6 +366,8 @@ def validate_measurement(row, registration, limits, clock):
     if v2:
         require(maximum in (2**32 - 1, 2**64 - 1) and maximum == success["live_limit"] == success["output_limit"],
                 f"{pin}: restricted calibration")
+    if v2 and ("capacity_witness" in row or "operand_fingerprint_scheme" in row):
+        validate_capacity(row)
     for key in BASE_TRIALS:
         require(key in row, f"{pin}: missing {key} trial")
         validate_trial(row[key], floor, pin, key, maximum)

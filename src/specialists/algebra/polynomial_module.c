@@ -83,6 +83,22 @@ static MeshApiStatus polynomial_probe(const MeshBuiltinRoute *route, const MeshM
                : mesh_polynomial_probe_continuous(route, in, request, out, bound);
 }
 
+#if SIZE_MAX == UINT32_MAX
+static MeshApiStatus polynomial_probe_v2(MeshContext *ctx, const MeshBuiltinRoute *route,
+                                         const MeshMetadata *const *in, const MeshRequest *request,
+                                         MeshMetadata *out, MeshApiBound *bound)
+{
+    (void)ctx;
+    const MeshApiStatus status = polynomial_probe(route, in, request, out, bound);
+    /* Sampling a continuous CP model only computes checked bounds in the
+     * probe. Its legacy budget status means a bound exceeded size_t. */
+    if (status == MESH_BUDGET && route->inputs[0] == MESH_KIND_CONTINUOUS_CP &&
+        route->output != MESH_KIND_CONTINUOUS_CP)
+        return MESH_RANGE;
+    return status;
+}
+#endif
+
 static MeshApiStatus polynomial_run(MeshContext *ctx, const MeshBuiltinRoute *route,
                                     const MeshValue *const *in, const MeshRequest *request, MeshValue **out)
 {
@@ -104,6 +120,9 @@ const MeshNativeModule mesh_polynomial_module = {
     .route_count = sizeof routes / sizeof routes[0],
     .import = polynomial_import_value,
     .probe = polynomial_probe,
+#if SIZE_MAX == UINT32_MAX
+    .probe_metered = polynomial_probe_v2,
+#endif
     .run = polynomial_run,
     .axis = axis_continuous,
     .destroy = polynomial_destroy,

@@ -66,6 +66,7 @@ def read_report(path, *, compare_widths=False):
                 fixture = {field: row[field] for field in SHAPE_FIELDS}
                 if "operand_exports" in row:
                     fixture["operand_exports"] = row["operand_exports"]
+                    fixture["operand_fingerprint_scheme"] = row.get("operand_fingerprint_scheme")
                 fixture["inputs"] = [value_shape(value) for value in row["inputs"]]
                 fixture["result"] = value_shape(row["result"])
                 fixture["receipts"] = sorted(map(digest, data["receipts"]))

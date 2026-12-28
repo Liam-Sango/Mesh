@@ -134,7 +134,9 @@ def comparison(rows, baseline, candidate_budget):
         # thresholds measure the same operands and sequence of debits.
         for key in sorted(common):
             left, right = old[key], new[key]
-            if left["operand_exports"] != right["operand_exports"]:
+            if left["operand_fingerprint_scheme"] != right["operand_fingerprint_scheme"]:
+                reason = "operand_scheme_changed"
+            elif left["operand_exports"] != right["operand_exports"]:
                 reason = "operand_exports_changed"
             elif left["debit_fingerprint"] != right["debit_fingerprint"]:
                 reason = "debit_stream_changed"
@@ -228,6 +230,7 @@ def audit(report, baseline=None):
                 if report.get("work_policy"):
                     fixture["debit_fingerprint"] = success["debit_fingerprint"]
                     fixture["operand_exports"] = row["operand_exports"]
+                    fixture["operand_fingerprint_scheme"] = row.get("operand_fingerprint_scheme")
                     fixture["refusals"] = {
                         label: dict(resource=RESOURCES[row[label]["resource"]],
                                     **{k: row[label][k] for k in ("requested", "remaining", "phase", "node",

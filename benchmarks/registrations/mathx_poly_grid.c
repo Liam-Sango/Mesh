@@ -158,6 +158,8 @@ static void uni_reference(const void *problem, void *answer)
 
 static void run_univariate(Operation op, size_t scale)
 {
+    if (!grid_selected_case(routes[op].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t n = (size_t[]){3, 5, MAX_UNI}[scale];
     const bool enclosed = op == UNI_EVAL_INTERVAL || op == UNI_INTEGRAL_INTERVAL;
     const bool both_polynomials = op == UNI_ADD || op == UNI_MULTIPLY;
@@ -301,6 +303,8 @@ static void check_cp(MeshContext *ctx, MeshValue *out, const int64_t *expected, 
 
 static void run_cp(Operation op, size_t scale)
 {
+    if (!grid_selected_case(routes[op].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t rank = (size_t[]){2, 4, MAX_RANK}[scale];
     const bool polynomial = op == CP_ADD || op == CP_MULTIPLY || op == CP_PARTIAL;
     const size_t width = scale + 2, product = op == CP_MULTIPLY ? 2 * width - 1 : width;
@@ -395,6 +399,8 @@ static MeshValue *newton_input(MeshContext *ctx, const NewtonProblem *data, Mesh
 
 static void run_newton(Operation op, size_t scale)
 {
+    if (!grid_selected_case(routes[op].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t n = (size_t[]){3, 5, MAX_NODES}[scale];
     const bool enclosed = op == NEWTON_INTERVAL, fit = op == NEWTON_FIT, monomial = op == NEWTON_MONOMIAL;
     NewtonProblem input = {.operation = op, .size = n, .point = {1, 2}};
@@ -503,6 +509,8 @@ static void check_piecewise(MeshContext *ctx, MeshValue *out, const MathxRat *co
 
 static void run_piecewise(Operation op, size_t scale)
 {
+    if (!grid_selected_case(routes[op].pin, mathx_scales[scale])) return;
+    grid_variant(mathx_scales[scale]);
     const size_t n = (size_t[]){3, 6, MAX_CELLS}[scale];
     const bool enclosed = op == PIECE_EVAL_INTERVAL || op == PIECE_INTEGRAL_INTERVAL;
     const bool integrates = op == PIECE_INTEGRAL || op == PIECE_INTEGRAL_INTERVAL;

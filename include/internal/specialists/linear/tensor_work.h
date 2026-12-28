@@ -9,7 +9,7 @@
  * gate their own entries, setup and arithmetic before committing work. */
 static inline MeshApiStatus tensor_step(MeshContext *ctx, size_t work)
 {
-    return mesh_api_incremental(ctx) ? mesh_api_charge(ctx, work) : MESH_OK;
+    return mesh_api_v2(ctx) ? mesh_api_charge(ctx, work) : MESH_OK;
 }
 
 static inline MeshApiStatus tensor_condition_step(MeshContext *ctx, size_t work)
@@ -27,7 +27,7 @@ static inline MeshApiStatus tensor_zero_scratch(MeshContext *ctx, size_t count, 
     /* Pay for initialization and the final cleanup traversal before any
      * slot is initialized. Refusing this gate needs only a raw free. */
     const size_t clear_work = mesh_api_byte_work(bytes);
-    if (mesh_api_incremental(ctx))
+    if (mesh_api_v2(ctx))
         status = count <= SIZE_MAX - clear_work
                      ? mesh_api_charge(ctx, count + clear_work)
                      : MESH_RANGE;
@@ -38,6 +38,26 @@ static inline MeshApiStatus tensor_zero_scratch(MeshContext *ctx, size_t count, 
     memset(cells, 0, bytes);
     *out = cells;
     return MESH_OK;
+}
+
+/* Two arrays have independent clear passes and ownership traversals. */
+static inline bool tensor_scratch_work(size_t cells, size_t *work)
+{
+    size_t bytes, per_array, both;
+    return mesh_api_mul_size(cells, sizeof(MeshNum), &bytes) &&
+           mesh_api_add_size(cells, mesh_api_byte_work(bytes), &per_array) &&
+           mesh_api_mul_size(per_array, 2, &both) &&
+           mesh_api_add_size(*work, both, work);
+}
+
+static inline bool tensor_transfer_work(size_t visits, size_t visit_work, size_t axes,
+                                        size_t axis_work, size_t *work)
+{
+    size_t cells, outer;
+    return mesh_api_mul_size(visits, visit_work, &cells) &&
+           mesh_api_mul_size(axes, axis_work, &outer) &&
+           mesh_api_add_size(*work, cells, work) &&
+           mesh_api_add_size(*work, outer, work);
 }
 
 MeshApiStatus mesh_tensor_condition_outer_bound(const MeshMetadata *in, size_t fixed, size_t *work);

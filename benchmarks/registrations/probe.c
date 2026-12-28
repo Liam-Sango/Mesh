@@ -34,6 +34,7 @@ typedef struct {
     MeshWorkPolicy policy_work;
     size_t references[MESH_API_INPUTS];
     size_t expected_references;
+    uint64_t operand_fingerprints[MESH_API_INPUTS];
 } Fixture;
 
 typedef struct {
@@ -213,6 +214,7 @@ typedef struct {
 
 typedef struct {
     WorkGate *gates;
+    WorkGate peak;
     size_t capacity, count, target, maximum_capacity;
     bool reached, matched, balanced;
 } PhaseSweep;
@@ -230,8 +232,10 @@ static bool observe_gate(void *user, const MeshWorkLedger *ledger,
     const WorkGate event = {gate, ledger->phase, ledger->node, committed, work,
                             *ledger->debit_fingerprint};
     const size_t required = committed + work;
-    if (required > sweep->maximum_capacity)
+    if (required > sweep->maximum_capacity) {
         sweep->maximum_capacity = required;
+        sweep->peak = event;
+    }
     if (ledger->reserved || ledger->issued_overflow || ledger->released_overflow ||
         ledger->released > ledger->issued || ledger->issued - ledger->released != ledger->scoped)
         sweep->balanced = false;
@@ -254,8 +258,10 @@ static bool observe_gate(void *user, const MeshWorkLedger *ledger,
 }
 
 typedef struct {
-    size_t canonical, dense, numeric_vector, unsigned_vector, identity, metadata;
+    size_t canonical, dense, numeric_vector, unsigned_vector, identity, metadata, native_payload;
 } Comparison;
+
+static bool fingerprint_value(const MeshValue *, uint64_t *);
 
 static void compare_value(const Fixture *, const MeshValue *, const MeshValue *, Comparison *);
 
@@ -411,7 +417,18 @@ static void compare_value(const Fixture *fixture, const MeshValue *expected, con
             ++comparison->dense;
         return;
     }
-    ++comparison->metadata;
+    if (fixture->ledger) {
+        uint64_t a, b;
+        if (!fingerprint_value(expected, &a) || !fingerprint_value(actual, &b)) {
+            fprintf(stderr, "missing result payload traversal for %s\n", expected->meta.info.format_id);
+            fail(fixture, "verification result payload");
+        }
+        if (a != b)
+            fail(fixture, "verification native payload");
+        ++comparison->native_payload;
+    } else {
+        ++comparison->metadata;
+    }
 }
 
 static Comparison verify_repetition(const Fixture *fixture)
@@ -514,33 +531,30 @@ static uint64_t hash_text(uint64_t hash, const char *text)
     return hash_number(hash, text != NULL);
 }
 
-/* Use only named representations. Hashing the native storage would
- * include padding and process-local addresses. Preserve missing evidence. */
+
+static uint64_t operand_fingerprint(const Fixture *fixture, const MeshValue *value)
+{
+    uint64_t hash;
+    if (!fingerprint_value(value, &hash)) {
+        fprintf(stderr, "missing operand payload traversal for %s\n", value->meta.info.format_id);
+        fail(fixture, "operand payload");
+    }
+    return hash;
+}
+
+static void check_operands(const Fixture *fixture)
+{
+    for (size_t i = 0; i < fixture->arity; ++i)
+        if (operand_fingerprint(fixture, fixture->inputs[i]) != fixture->operand_fingerprints[i])
+            fail(fixture, "operand payload changed during replay");
+}
+
 static void print_operands(const Fixture *fixture)
 {
-    MeshContext *ctx = fixture->ctx;
-    reset(fixture, unlimited, NULL);
-    fputs(",\"operand_exports\":[", stdout);
-    for (size_t i = 0; i < fixture->arity; ++i) {
-        if (i)
-            putchar(',');
-        MeshBlob blob = {0};
-        reset_verification_budget(ctx);
-        const MeshApiStatus status = mesh_value_export(ctx, fixture->inputs[i], "text/canonical",
-                                                      NULL, 0, &blob);
-        if (status != MESH_OK) {
-            fputs("null", stdout);
-            continue;
-        }
-        uint64_t hash = UINT64_C(14695981039346656037);
-        const unsigned char *bytes = blob.data;
-        for (size_t j = 0; j < blob.size; ++j)
-            hash = (hash ^ bytes[j]) * UINT64_C(1099511628211);
-        printf("\"%016" PRIx64 "\"", hash);
-        mesh_blob_release(ctx, &blob);
-    }
+    fputs(",\"operand_fingerprint_scheme\":\"mesh.bench.operand.v1\",\"operand_exports\":[", stdout);
+    for (size_t i = 0; i < fixture->arity; ++i)
+        printf("%s\"%016" PRIx64 "\"", i ? "," : "", fixture->operand_fingerprints[i]);
     putchar(']');
-    check_cleanup(fixture, NULL);
 }
 
 static uint64_t hash_numbers(uint64_t hash, const size_t *values, size_t count)
@@ -596,6 +610,8 @@ static uint64_t hash_float(uint64_t hash, double value)
     snprintf(number, sizeof number, "%a", value);
     return hash_text(hash, number);
 }
+
+#include "probe_payload.h"
 
 static uint64_t hash_policy(uint64_t hash, const MeshPolicy *policy)
 {
@@ -948,10 +964,14 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
         fixture.policy_work = !strcmp(work_policy, "guaranteed") ? MESH_WORK_GUARANTEED : MESH_WORK_INCREMENTAL;
         fixture.ledger = &ledger;
     }
+    if (fixture.ledger)
+        for (size_t i = 0; i < fixture.arity; ++i)
+            fixture.operand_fingerprints[i] = operand_fingerprint(&fixture, fixture.inputs[i]);
     if (getenv("MESH_BENCH_SWEEP_WORK")) {
         if (!fixture.ledger || fixture.policy_work != MESH_WORK_INCREMENTAL)
             fail(&fixture, "phase sweep requires incremental accounting");
         sweep_phases(&fixture, variant, shape, width_independent);
+        check_operands(&fixture);
         *ctx->execution = fixture.execution;
         *ctx = fixture.original;
         if (fesetenv(&environment))
@@ -959,7 +979,11 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
         errno = saved_errno;
         return status;
     }
-    const Trial success = replay(&fixture, unlimited);
+    /* The maximum prefix cost plus root headroom is necessary for this
+     * stream. Test that limit and its predecessor against actual execution.
+     * No binary search or global monotonicity assumption is needed for v2. */
+    PhaseSweep trace = {.target = SIZE_MAX, .balanced = true};
+    const Trial success = replay_observed(&fixture, unlimited, fixture.ledger ? &trace : NULL);
     if (success.status != MESH_OK) {
         fprintf(stderr, "status=%d resource=%d phase=%s requested=%zu available=%zu charged=%zu\n",
                 success.status, success.work.resource, success.work.phase ? success.work.phase : "-",
@@ -1008,7 +1032,17 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     if (fixed.status != MESH_OK && fixed.status != MESH_BUDGET)
         fail(&fixture, "fixed budget status");
     Trial work_admission, work_refusal, byte_admission, byte_refusal;
-    boundary(&fixture, true, success.usage.charged_work, &work_admission, &work_refusal);
+    if (fixture.ledger) {
+        if (!trace.balanced || !trace.count || trace.maximum_capacity < success.usage.charged_work)
+            fail(&fixture, "missing root capacity witness");
+        work_admission = cap_trial(&fixture, true, trace.maximum_capacity);
+        work_refusal = cap_trial(&fixture, true, trace.maximum_capacity - 1);
+        if (work_admission.status != MESH_OK || work_refusal.status != MESH_BUDGET ||
+            work_admission.debit_fingerprint != success.debit_fingerprint)
+            fail(&fixture, "capacity witness does not reproduce the pinned stream");
+    } else {
+        boundary(&fixture, true, success.usage.charged_work, &work_admission, &work_refusal);
+    }
     boundary(&fixture, false, success.usage.peak_bytes, &byte_admission, &byte_refusal);
 
     size_t count = 1;
@@ -1026,6 +1060,8 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     const uint64_t throughput_four = measure_throughput ? batch(&fixture, 4) : 0;
     const uint64_t throughput_sixteen = measure_throughput ? batch(&fixture, 16) : 0;
 
+    if (fixture.ledger)
+        check_operands(&fixture);
     fputs("mesh_pin {\"pin\":", stdout);
     print_string(pin);
     if (fixture.ledger)
@@ -1057,11 +1093,21 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     if (fixture.ledger) {
         fputs(",\"work_policy\":", stdout);
         print_string(work_policy);
+        printf(",\"capacity_witness\":{\"gate_count\":%zu,\"committed\":%zu,"
+               "\"required\":%zu,\"node\":%" PRIu32 ",\"gate\":",
+               trace.count, trace.peak.committed, trace.peak.requested, trace.peak.node);
+        print_string(trace.peak.gate);
+        fputs(",\"phase\":", stdout);
+        print_optional_text(trace.peak.phase);
+        putchar('}');
     }
     printf(",\"baseline_live_bytes\":%zu,\"comparison\":{\"canonical\":%zu,\"dense_i64\":%zu,"
-           "\"numeric_vector\":%zu,\"unsigned_vector\":%zu,\"identity\":%zu,\"metadata_only\":%zu}",
+           "\"numeric_vector\":%zu,\"unsigned_vector\":%zu,\"identity\":%zu,\"metadata_only\":%zu",
            live, comparison.canonical, comparison.dense, comparison.numeric_vector, comparison.unsigned_vector,
            comparison.identity, comparison.metadata);
+    if (fixture.ledger)
+        printf(",\"native_payload\":%zu", comparison.native_payload);
+    putchar('}');
     printf(",\"memory_trial\":{\"executed\":%s,\"duration_ns\":%" PRIu64 ",\"limit\":%zu}",
            admitted == MESH_OK ? "true" : "false", duration, extra);
     print_trial("success", &success);

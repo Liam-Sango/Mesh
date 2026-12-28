@@ -408,7 +408,7 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
             size_t pending;
             if (!mesh_api_add_size(plan->count, plan->noutputs, &pending) ||
                 !mesh_api_add_size(pending, plan->noutputs, &pending) ||
-                (incremental && !mesh_api_add_size(pending, plan->count, &pending)) ||
+                !mesh_api_add_size(pending, plan->count, &pending) ||
                 !mesh_api_add_size(pending, incremental ? 1 : work, &work))
                 continue;
         }
@@ -438,13 +438,11 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
     plan->peak = best->score.peak;
     for (size_t i = 0; i < plan->count; ++i) {
         const Node *selected = &best->nodes[i];
-        if (incremental) {
-            status = mesh_plan_v2_charge(ctx, 1);
-            if (status != MESH_OK)
-                goto done;
-            if (selected->used && !selected->input)
-                (void)mesh_plan_sum_node_work(plan, selected);
-        }
+        status = mesh_plan_v2_charge(ctx, 1);
+        if (status != MESH_OK)
+            goto done;
+        if (incremental && selected->used && !selected->input)
+            (void)mesh_plan_sum_node_work(plan, selected);
         /* Candidates borrow request storage while competing. Preserve the original owner or copy the
          * chosen rewrite before releasing the temporary fusion list. */
         MeshRequest owned = plan->nodes[i].req;

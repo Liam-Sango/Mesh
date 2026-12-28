@@ -35,8 +35,8 @@ typedef struct MeshWorkLedger {
     bool issued_overflow, released_overflow, broken_proof, running;
     /* Optional benchmark trace of the order and sizes of successful debits. */
     uint64_t *debit_fingerprint;
-    /* Called immediately before a positive root work gate in incremental mode.
-     * Returning true supplies exactly one unit less than the requested headroom. */
+    /* Observe positive root gates under either policy. Only incremental
+     * fault injection may reduce headroom by returning true. */
     bool (*observe_gate)(void *user, const struct MeshWorkLedger *ledger,
                          const char *gate, size_t committed, size_t work);
     void *observe_gate_user;

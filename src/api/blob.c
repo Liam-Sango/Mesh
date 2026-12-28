@@ -50,6 +50,13 @@ MeshApiStatus mesh_api_make_blob(MeshContext *ctx, const void *data, size_t byte
     if (text) {
         blob->data[bytes] = '\0';
     }
+    if (v2) {
+        status = mesh_api_charge(ctx, mesh_api_byte_work(sizeof *out));
+        if (status != MESH_OK) {
+            mesh_api_free(ctx, storage, allocation_bytes);
+            return status;
+        }
+    }
     ctx->emitted_bytes += bytes;
     ++ctx->handles;
     *out = (MeshBlob){ .data = blob->data, .size = bytes, ._owned = blob };
