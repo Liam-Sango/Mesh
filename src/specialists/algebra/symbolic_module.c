@@ -78,9 +78,13 @@ void mesh_symbolic_finalize(MeshValue *v)
 
 static MeshApiStatus symbolic_bound(MeshMetadata *m, MeshApiBound *b)
 {
-    size_t limbs = m->info.coefficient_bits_upper / 32 + 4, heap;
-    if (!mesh_api_mul_size(limbs, 16, &limbs) ||
-        !mesh_api_mul_size(limbs, m->layout[MESH_SYMBOLIC_TERMS], &heap) ||
+    /* The payload already contains a MeshNum for every candidate. Finalized
+     * coefficients use inline limbs through 64 bits. Reserve extra storage
+     * only for their compacted heaps, even before equal supports coalesce.
+     * The caller separately budgets arithmetic scratch at the raw width. */
+    size_t heap;
+    if (!mesh_num_heap_bound(m->info.domain, m->info.coefficient_bits_upper,
+                             m->layout[MESH_SYMBOLIC_TERMS], &heap) ||
         !mesh_api_add_size(m->info.stored_bytes, heap, &m->info.stored_bytes) ||
         !mesh_api_add_size(m->retained_bytes, heap, &m->retained_bytes) ||
         !mesh_api_add_size(b->live_bytes, heap, &b->live_bytes))
@@ -605,6 +609,11 @@ static MeshApiStatus probe_pullback(const MeshMetadata *const *in, const MeshReq
         !mesh_api_add_size(bytes, scratch, &b->live_bytes) ||
         !mesh_api_add_size(b->live_bytes, 4096, &b->live_bytes))
         return MESH_RANGE;
+    /* Non-product transforms copy one packed support beside the output. */
+    size_t mask;
+    if (!mesh_api_mul_size(words, sizeof(uint64_t), &mask) ||
+        !mesh_api_add_size(b->live_bytes, mask, &b->live_bytes))
+        return MESH_RANGE;
     *out = mesh_api_metadata(MESH_KIND_WALSH, bytes, n, n);
     out->layout[MESH_SYMBOLIC_AXES] = n;
     out->layout[MESH_SYMBOLIC_TERMS] = t;
@@ -843,6 +852,11 @@ static MeshApiStatus probe_polynomial(const MeshBuiltinRoute *r, const MeshMetad
                !mesh_api_add_size(b->live_bytes, 4096, &b->live_bytes)) {
         return MESH_RANGE;
     }
+    /* Non-product transforms copy one packed support beside the output. */
+    size_t mask;
+    if (!mult && (!mesh_api_mul_size(words, sizeof(uint64_t), &mask) ||
+                  !mesh_api_add_size(b->live_bytes, mask, &b->live_bytes)))
+        return MESH_RANGE;
     *out = mesh_api_metadata(r->output, bytes, n, n);
     out->layout[MESH_SYMBOLIC_AXES] = n;
     out->layout[MESH_SYMBOLIC_TERMS] = cap;

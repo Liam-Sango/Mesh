@@ -5,6 +5,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from statistics import median
+import re
 import sys
 
 if __package__ in (None, ""):
@@ -13,7 +14,7 @@ if __package__ in (None, ""):
 from compare import CLOCK_FIELDS, ENVIRONMENT_FIELDS, FLOOR_MULTIPLE, MAD_MULTIPLE
 from compare import finite_number, observation_ratio, summarize
 from inventory.catalogue import read_json, require
-from registrations.report import validate
+from registrations.report import unsigned, validate
 from reporting.contracts import digest
 from reporting.evidence import publish
 
@@ -27,7 +28,31 @@ def value_shape(value):
     return {field: item for field, item in value.items() if field != "stored_bytes"}
 
 
-def read_report(path):
+def width_keys(rows):
+    """Choose the least ambiguous key without relying on observation order."""
+    groups = Counter()
+    operands = Counter()
+    for row in rows:
+        shape = row.get("width_independent_shape")
+        require(isinstance(shape, str) and re.fullmatch("[0-9a-f]{16}", shape),
+                f"{row['pin']}: recapture with width-independent shape support")
+        groups[shape] += 1
+        operands[shape, tuple(v["coefficient_bits_upper"] for v in row["inputs"])] += 1
+    keys = {}
+    for row in rows:
+        shape = row["width_independent_shape"]
+        widths = tuple(v["coefficient_bits_upper"] for v in row["inputs"])
+        if groups[shape] == 1:
+            keys[row["shape"]] = (shape, True)
+        elif operands[shape, widths] == 1:
+            # The operand widths uniquely distinguish this fixture. Retain
+            # them while allowing a tighter result from the same inputs.
+            keys[row["shape"]] = (digest([shape, widths])[:16], False)
+        # Any remaining ambiguity requires the original full identity.
+    return keys
+
+
+def read_report(path, *, compare_widths=False):
     report = read_json(path)
     validate(report)
     stamp = datetime.fromisoformat(report["provenance"]["utc"])
@@ -36,14 +61,29 @@ def read_report(path):
         for source, data in record["sources"].items():
             clock = report["binaries"][source]["clock"]
             refs = {ref["scale"]: ref for ref in data["references"]}
+            alternate = width_keys(data["observations"]) if compare_widths else {}
             for row in data["observations"]:
                 key = (pin, source, row["shape"])
                 fixture = {field: row[field] for field in SHAPE_FIELDS}
                 fixture["inputs"] = [value_shape(value) for value in row["inputs"]]
                 fixture["result"] = value_shape(row["result"])
                 fixture["receipts"] = sorted(map(digest, data["receipts"]))
+                if row["shape"] in alternate:
+                    shape, omit_inputs = alternate[row["shape"]]
+                    key = (pin, source, shape)
+                    fixture["shape"] = shape
+                    fixture["result"].pop("coefficient_bits_upper")
+                    if omit_inputs:
+                        for value in fixture["inputs"]:
+                            value.pop("coefficient_bits_upper")
+                require(key not in fixtures, f"ambiguous comparison identity for {key}")
                 fixtures[key] = fixture
                 resources[key] = {field: row[field] for field in TRACKED_FIELDS}
+                resources[key]["input_widths"] = [v["coefficient_bits_upper"] for v in row["inputs"]]
+                resources[key]["result_width"] = row["result"]["coefficient_bits_upper"]
+                resources[key]["full_shape"] = row["shape"]
+                require(all(map(unsigned, [*resources[key]["input_widths"], resources[key]["result_width"]])),
+                        f"{pin}: invalid coefficient width")
                 resources[key]["input_stored_bytes"] = [value["stored_bytes"] for value in row["inputs"]]
                 resources[key]["result_stored_bytes"] = row["result"]["stored_bytes"]
                 resources[key]["enclosures"] = row.get("enclosures")
@@ -61,7 +101,7 @@ def read_report(path):
                     resources[key]["reference_memory_admitted"] = trial["executed"]
                     resources[key]["reference_deadline_fit"] = trial["executed"] and trial["duration_ns"] <= deadline
                     samples[(*key, "reference")] = timing(ref, clock)
-    return dict(path=str(path), report=report, stamp=stamp, fixtures=fixtures, samples=samples, resources=resources)
+    return dict(path=str(path), compare_widths=compare_widths, report=report, stamp=stamp, fixtures=fixtures, samples=samples, resources=resources)
 
 
 def timing(row, clock):
@@ -91,6 +131,17 @@ def check_pairs(baseline, candidate):
         build = build_identity(cohort[0])
         for capture in cohort:
             path, report = capture["path"], capture["report"]
+            require(capture["compare_widths"] == first["compare_widths"], "mixed shape matching modes")
+            for key, resource in capture["resources"].items():
+                expected = cohort[0]["resources"].get(key)
+                fields = ("full_shape", "input_widths", "result_width")
+                require(expected and all(resource[k] == expected[k] for k in fields),
+                        f"{path}: unstable shape within {label} for {key}")
+                original = first["resources"].get(key)
+                if original:
+                    changed = any(original[k] != resource[k] for k in fields[1:])
+                    require(changed == (original["full_shape"] != resource["full_shape"]),
+                            f"{path}: unexplained shape difference for {key}")
             require(build_identity(capture) == build, f"{path}: {label} cohort mixes build identities")
             require(capture["stamp"] not in stamps, f"{path}: repeated capture timestamp")
             stamps.add(capture["stamp"])
@@ -124,7 +175,10 @@ def compare_metric(key, pairs, threshold):
     status = ("repeatable_slowdown" if supported == len(pairs) else "near_clock_floor" if usable < len(pairs)
               else "unconfirmed_slowdown" if any(ratio > threshold for ratio in ratios) else "within_threshold")
     fixture = pairs[0][0]["fixtures"][(pin, source, shape)]
+    baseline, candidate = pairs[0]
     return dict(pin=pin, source=source, shape=shape, variant=fixture["variant"], metric=metric,
+                baseline_shape=baseline["resources"][key[:3]]["full_shape"],
+                candidate_shape=candidate["resources"][key[:3]]["full_shape"],
                 specialist=pin, row=fixture["variant"] or shape, reference=metric == "reference",
                 reference_identity=fixture.get("reference") if metric == "reference" else None, status=status,
                 median_ratio=median(ratios) if ratios else None, supporting_pairs=supported,
@@ -162,6 +216,7 @@ def compare(baseline, candidate, slowdown_percent=15):
     status = ("regression" if mesh["repeatable_slowdown"] else "passed"
               if mesh["within_threshold"] or mesh["unconfirmed_slowdown"] else "inconclusive")
     return dict(schema="mesh.registration-benchmark-comparison.v1", status=status, mode="registration",
+                compare_widths=baseline[0]["compare_widths"],
                 selection=baseline[0]["report"]["selection"], budget=baseline[0]["report"]["budget"],
                 minimum_slowdown_percent=slowdown_percent, clock_floor_multiple=FLOOR_MULTIPLE,
                 mad_multiple=MAD_MULTIPLE, pairs=[dict(baseline=identity(old), candidate=identity(new))
@@ -174,6 +229,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", nargs="+", type=Path, required=True)
     parser.add_argument("--candidate", nargs="+", type=Path, required=True)
+    parser.add_argument("--compare-widths", action="store_true",
+                        help="track changes to input and result coefficient widths as resource differences")
     parser.add_argument("--min-slowdown-percent", type=float, default=15)
     parser.add_argument("--json", type=Path, default=Path("registration-comparison.json"), metavar="FILE")
     args = parser.parse_args()
@@ -184,7 +241,7 @@ def main():
         captures = []
         for path in paths:
             try:
-                captures.append(read_report(path))
+                captures.append(read_report(path, compare_widths=args.compare_widths))
             except (ArithmeticError, AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
                 raise ValueError(f"{path}: {error}") from error
         split = len(args.baseline)

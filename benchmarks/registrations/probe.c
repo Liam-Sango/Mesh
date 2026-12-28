@@ -509,7 +509,8 @@ void mesh_bench_variant(const char *label)
     active_variant = label;
 }
 
-static bool observe(const Fixture *fixture, const char *variant, uint64_t *shape, uint64_t *attribute_shape)
+static bool observe(const Fixture *fixture, const char *variant, uint64_t *shape,
+                    uint64_t *width_independent, uint64_t *attribute_shape)
 {
     const uint64_t seed = UINT64_C(14695981039346656037);
     const uint64_t pin = hash_text(seed, fixture->pin);
@@ -520,11 +521,19 @@ static bool observe(const Fixture *fixture, const char *variant, uint64_t *shape
     *shape = hash_number(hash_text(hash_text(pin, variant), fixture->request->operation_id), attrs);
     *shape = hash_policy(*shape, fixture->policy);
     uint64_t domains = hash_number(seed, fixture->expected->meta.info.domain);
+    /* An inferred width can also appear on a downstream operand. Keep
+     * the full identity alongside a second hash excluding just widths. */
+    MeshMetadata result = fixture->expected->meta;
+    result.info.coefficient_bits_upper = 0;
+    *width_independent = hash_metadata(hash_number(*shape, fixture->arity), &result);
     *shape = hash_metadata(hash_number(*shape, fixture->arity), &fixture->expected->meta);
     for (size_t i = 0; i < fixture->arity; ++i) {
         const MeshMetadata *operand = &fixture->inputs[i]->meta;
         domains = hash_number(domains, operand->info.domain);
         *shape = hash_metadata(*shape, operand);
+        result = *operand;
+        result.info.coefficient_bits_upper = 0;
+        *width_independent = hash_metadata(*width_independent, &result);
     }
     for (size_t i = 0; i < MAX_PINS; ++i) {
         Seen *seen = &observations[i];
@@ -680,11 +689,11 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     fenv_t environment;
     if (fegetenv(&environment))
         fail(&fixture, "cannot save floating-point environment");
-    uint64_t shape, attributes;
+    uint64_t shape, width_independent, attributes;
     const char *variant = active_variant ? active_variant : getenv("MESH_BENCH_VARIANT");
     if (!variant)
         variant = "";
-    if (!observe(&fixture, variant, &shape, &attributes)) {
+    if (!observe(&fixture, variant, &shape, &width_independent, &attributes)) {
         if (fesetenv(&environment))
             fail(&fixture, "cannot restore floating-point environment");
         errno = saved_errno;
@@ -755,6 +764,7 @@ MeshApiStatus mesh_bench_call_specialist(MeshContext *ctx, const char *pin, cons
     print_string(request->operation_id);
     fputs(",\"variant\":", stdout);
     print_string(variant);
+    printf(",\"width_independent_shape\":\"%016" PRIx64 "\"", width_independent);
     printf(",\"shape\":\"%016" PRIx64 "\",\"attribute_shape\":\"%016" PRIx64
            "\",\"attribute_count\":%zu,\"inputs\":[", shape, attributes, request->attr_count);
     for (size_t i = 0; i < arity; ++i) {

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BENCH = ROOT / "benchmarks"
 sys.path.insert(0, str(BENCH))
 from registrations.analysis import time_comparison
+from registrations.resources import audit
 from registrations.contracts import catalogue
 from registrations.report import BUDGET, GRIDS, GRID_OWNERS, programs, select, validate
 from registrations.sources import check_sources
@@ -44,6 +45,82 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(validate(self.report)["references"], 12)
         self.assertEqual(self.report["analysis"]["scaled_pins"], 4)
 
+    def test_resource_audit(self):
+        result = audit(self.report)
+        self.assertEqual(result["registrations"], 4)
+        self.assertEqual(result["fixtures"], validate(self.report)["observations"])
+        self.assertEqual(result["summary"]["grid"]["fits"], 12)
+        self.assertEqual({row["kind"] for row in result["rows"]}, {"oracle", "grid"})
+        gaps = [row["gap_bytes"] for row in result["rows"]]
+        self.assertEqual(gaps, sorted(gaps, reverse=True))
+        for row in result["rows"]:
+            self.assertEqual(row["gap_bytes"], row["admitted_extra_bytes"] - row["peak_extra_bytes"])
+        for label in ("work_admission", "byte_admission", "fixed"):
+            corrupted = copy.deepcopy(self.report)
+            row = corrupted["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"][0]
+            self.assertEqual(row[label]["status"], "ok")
+            row[label]["alloc_calls"] += 1
+            with self.assertRaisesRegex(ValueError, "replay changed resource usage"):
+                audit(corrupted)
+
+    def test_structured_admission(self):
+        # Exercise both classes of fixture. The widest Walsh expansion is
+        # in the symbolic oracle, outside the three-size comparison grid.
+        for owner, pins in (("S18", ("S18.tt.multiply.v1", "S18.tt.condition.v1")),
+                            ("S21", ("S21.csr.compose.v1", "S21.csr.apply.v1")),
+                            ("S24", ("B08.walsh.boolean.v1",))):
+            with self.subTest(owner=owner):
+                path = Path(self.folder.name) / f"{owner}.json"
+                subprocess.run([*RUN, "--specialist", owner, "--byte-cap", str(1 << 20),
+                                "--json", path], check=True)
+                result = audit(json.loads(path.read_bytes()))
+                for pin in pins:
+                    cases = [r for r in result["rows"] if r["pin"] == pin]
+                    self.assertEqual(sum(r["kind"] == "grid" for r in cases), 3)
+                    self.assertTrue(any(r["kind"] == "oracle" for r in cases))
+                    self.assertEqual([r for r in cases if r["memory"] != "fits"], [])
+
+    def test_admission_only_refusal(self):
+        # Replay at a measured peak that falls short of its admission bound.
+        path = Path(self.folder.name) / "fitting-peak.json"
+        row = next(r for r in audit(self.report)["rows"] if r["gap_bytes"] and r["kind"] == "grid")
+        subprocess.run([*RUN, "--operation", row["pin"], "--byte-cap", str(row["peak_extra_bytes"]),
+                        "--json", path], check=True)
+        repeated = audit(json.loads(path.read_bytes()))
+        point = next(r for r in repeated["rows"] if r["shape"] == row["shape"] and r["kind"] == "grid")
+        self.assertEqual(point["memory"], "admission_only_refusal")
+
+    def test_width_comparison(self):
+        # Identical alternate fingerprints and input widths require full hashes.
+        report = copy.deepcopy(self.report)
+        rows = report["registrations"]["S08.add.sparse.v1"]["sources"]["counts"]["observations"]
+        rows[1]["width_independent_shape"] = rows[0]["width_independent_shape"]
+        for a, b in zip(rows[0]["inputs"], rows[1]["inputs"]):
+            b["coefficient_bits_upper"] = a["coefficient_bits_upper"]
+        path = Path(self.folder.name) / "widths.json"
+        path.write_text(json.dumps(report))
+        paired = read_report(path, compare_widths=True)
+        for row in rows[:2]:
+            self.assertIn((row["pin"], "counts", row["shape"]), paired["fixtures"])
+        key = (rows[2]["pin"], "counts", rows[2]["width_independent_shape"])
+        self.assertIn(key, paired["fixtures"])
+        self.assertEqual(paired["resources"][key]["result_width"], rows[2]["result"]["coefficient_bits_upper"])
+        self.assertNotIn("coefficient_bits_upper", paired["fixtures"][key]["result"])
+        rows[1]["inputs"][0]["coefficient_bits_upper"] += 1
+        path.write_text(json.dumps(report))
+        distinct = read_report(path, compare_widths=True)
+        group = [fixture for (pin, source, _), fixture in distinct["fixtures"].items()
+                 if pin == rows[0]["pin"] and source == "counts" and fixture["variant"] != rows[2]["variant"]]
+        self.assertEqual(len(group), 2)
+        for fixture in group:
+            self.assertIn("coefficient_bits_upper", fixture["inputs"][0])
+            self.assertNotIn("coefficient_bits_upper", fixture["result"])
+        rows[0].pop("width_independent_shape")
+        path.write_text(json.dumps(report))
+        read_report(path)
+        with self.assertRaisesRegex(ValueError, "recapture"):
+            read_report(path, compare_widths=True)
+
     def test_isolated_cap_and_core(self):
         target = Path(self.folder.name) / "core.json"
         subprocess.run([*RUN, "--specialist", "core", "--operation", "mesh.vector.contract.v1",
@@ -51,6 +128,7 @@ class RegistrationTests(unittest.TestCase):
         report = json.loads(target.read_bytes())
         summary = validate(report)
         self.assertEqual(summary["fixed"][BUDGET], summary["observations"])
+        self.assertEqual(audit(report)["summary"]["grid"]["peak_exceeds_cap"], 3)
         self.assertEqual(summary["references"], 3)
         grid = report["analysis"]["profiles"]["mesh.vector.contract.v1"]["grid"]
         for method in ("reference", "mesh"):
@@ -213,6 +291,23 @@ class RegistrationTests(unittest.TestCase):
         slow[0]["report"]["provenance"]["library"] = "a" * 64
         with self.assertRaisesRegex(ValueError, "mixes build identities"):
             compare(base, slow)
+
+        original = read_report(self.path, compare_widths=True)
+        base = [capture(1, 10000), capture(2, 10000)]
+        after = [capture(3, 10000), capture(4, 10000)]
+        key = next(key for key in original["resources"] if key[1] == "counts")
+        for item in after:
+            item["resources"][key]["full_shape"] = "1234567890abcdef"
+        with self.assertRaisesRegex(ValueError, "unexplained shape"):
+            compare(base, after)
+        for item in after:
+            item["resources"][key]["input_widths"][0] += 1
+        result = compare(base, after)
+        self.assertEqual(len(result["resource_changes"]), 2)
+        self.assertIn("input_widths", result["resource_changes"][0]["fields"])
+        after[1]["resources"][key]["result_width"] += 1
+        with self.assertRaisesRegex(ValueError, "unstable shape"):
+            compare(base, after)
 
     def test_capture_reuse(self):
         capture = read_report(self.path)

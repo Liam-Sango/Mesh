@@ -53,9 +53,13 @@ MeshApiStatus mesh_tensor_probe_transform(const MeshBuiltinRoute *route, const M
         bits = 1;
     else if (domain == MESH_DOMAIN_INTERVAL)
         bits = 64;
-    else if (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, in[1]->info.coefficient_bits_upper,
+    else if (!mul && n > 1) {
+        /* A block sum copies coefficients and fills the gaps with zeros. */
+        const size_t left = in[0]->info.coefficient_bits_upper, right = in[1]->info.coefficient_bits_upper;
+        bits = left > right ? left : right;
+    } else if (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, in[1]->info.coefficient_bits_upper,
                                 &bits) ||
-             (!(domain == MESH_DOMAIN_Q && mul) && !mesh_api_add_size(bits, 64, &bits)))
+             (!mul && !mesh_api_add_size(bits, 64, &bits)))
         return MESH_RANGE;
     rank = 1;
     if (n > 1 && (mul ? !mesh_api_mul_size(in[0]->layout[MESH_TRAIN_MAX_RANK],
@@ -65,20 +69,36 @@ MeshApiStatus mesh_tensor_probe_transform(const MeshBuiltinRoute *route, const M
         return MESH_RANGE;
     if (n <= 1)
         count = in[0]->layout[MESH_TRAIN_CELLS];
-    else if (mul) {
-        if (domain == MESH_DOMAIN_Q)
-            count = paired_cell_visits(in[0], in[1]);
-        else if (!mesh_api_mul_size(in[0]->layout[MESH_TRAIN_CELLS], in[1]->layout[MESH_TRAIN_CELLS], &count))
+    else if (mul)
+        count = paired_cell_visits(in[0], in[1]);
+    else {
+        const size_t left = in[0]->layout[MESH_TRAIN_CELLS], right = in[1]->layout[MESH_TRAIN_CELLS];
+        if (!mesh_api_add_size(left, right, &count))
             return MESH_RANGE;
-    } else if (!mesh_api_add_size(in[0]->layout[MESH_TRAIN_CELLS], in[1]->layout[MESH_TRAIN_CELLS], &count) ||
-               !mesh_api_mul_size(count, 2, &count))
-        return MESH_RANGE;
+        if (n > 2) {
+            /* Interior block diagonals also store both zero off-diagonal
+             * blocks. Opposing rank profiles can make those blocks larger
+             * than both inputs together. Each cross term is bounded by
+             * either input's cells times the other input's largest bond. */
+            size_t lr = SIZE_MAX, rl = SIZE_MAX;
+            (void)mesh_api_mul_size(left, in[1]->layout[MESH_TRAIN_MAX_RANK], &lr);
+            (void)mesh_api_mul_size(right, in[0]->layout[MESH_TRAIN_MAX_RANK], &rl);
+            /* Per coordinate the product of the cross sizes equals the
+             * product of the diagonal sizes. The smaller cross size is
+             * at most their geometric mean, hence at most half their sum. */
+            const size_t larger = lr < rl ? lr : rl;
+            const size_t smaller = larger < count / 2 ? larger : count / 2;
+            if (!mesh_api_add_size(count, larger, &count) || !mesh_api_add_size(count, smaller, &count))
+                return MESH_RANGE;
+        }
+    }
     if (!mesh_api_mul_size(n, 3, &bytes) || !mesh_api_add_size(bytes, 1, &bytes) ||
         !mesh_api_mul_size(bytes, sizeof(uint64_t), &bytes) ||
         !mesh_api_mul_size(count, sizeof(MeshNum), &tmp) || !mesh_api_add_size(bytes, tmp, &bytes) ||
-        !mesh_num_bound(in[0]->info.domain, bits, &sw, &scratch) || !mesh_api_mul_size(count, sw, &work) ||
+        !mesh_num_bound(domain, bits, &sw, &scratch) || !mesh_api_mul_size(count, sw, &work) ||
+        !mesh_api_add_size(work, bytes, &work) || !mesh_api_add_size(work, count, &work) ||
         !mesh_api_add_size(work, 4096, &bound->work) ||
-        !mesh_num_heap_bound(in[0]->info.domain, bits, count, &heap))
+        !mesh_num_heap_bound(domain, bits, count, &heap))
         return MESH_RANGE;
     *out = mesh_api_metadata(MESH_KIND_TT, bytes, n, n);
     out->layout[MESH_TRAIN_AXES] = n;
@@ -212,21 +232,21 @@ MeshApiStatus mesh_tensor_probe_contract(const MeshMetadata *const *in, const Me
     const size_t left_rank = in[0]->layout[MESH_TRAIN_MAX_RANK],
                  right_rank = in[1]->layout[MESH_TRAIN_MAX_RANK];
     const size_t visits = paired_cell_visits(in[0], in[1]);
-    size_t ops, bits, growth, sw, scratch, pair, heap, twice;
+    size_t ops, bits, sw, scratch, pair, heap, twice;
     const MeshDomain domain = in[0]->info.domain;
-    if (!mesh_api_mul_size(visits, 8, &ops))
+    /* Two products and an accumulation per visit, plus at most one
+     * destination initialization. Boolean steps need no limb arithmetic. */
+    if (!mesh_api_mul_size(visits, domain == MESH_DOMAIN_BOOL ? 4 : 8, &ops))
         return MESH_RANGE;
     if (domain == MESH_DOMAIN_BOOL || domain == MESH_DOMAIN_INTERVAL) {
         bits = domain == MESH_DOMAIN_BOOL ? 1 : 64;
-    } else if (domain == MESH_DOMAIN_Q) {
+    } else {
+        /* Matching coordinates select a subset of all pairs of paths.
+         * A nonempty transfer seeds its first boundary with one. */
         if (!tt_product_bits(in[0], in[1], &bits))
             return MESH_RANGE;
-    } else if (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, in[1]->info.coefficient_bits_upper,
-                                  &bits) ||
-               !mesh_api_add_size(bits, 64, &bits) ||
-               !mesh_api_add_size(in[0]->layout[MESH_TRAIN_AXES], 1, &growth) ||
-               !mesh_api_mul_size(bits, growth, &bits)) {
-        return MESH_RANGE;
+        if (!bits && in[0]->layout[MESH_TRAIN_AXES])
+            bits = 1;
     }
     if (!mesh_api_mul_size(left_rank, right_rank, &pair) || !mesh_api_mul_size(pair, 2, &twice) ||
         !mesh_num_bound(in[0]->info.domain, bits, &sw, &scratch) ||
@@ -579,57 +599,98 @@ done:
     return s;
 }
 
+static MeshApiStatus tt_condition_step_metadata(const MeshMetadata *in, size_t fixed, MeshMetadata *out)
+{
+    const size_t n = in->layout[MESH_TRAIN_AXES], cells = in->layout[MESH_TRAIN_CELLS],
+                 rank = in->layout[MESH_TRAIN_MAX_RANK], remaining = n - fixed;
+    const MeshDomain domain = in->info.domain;
+    size_t count = 1, bits = in->info.coefficient_bits_upper;
+    if (remaining) {
+        /* A surviving core can gain a left bond of rank at most rank. Its
+         * right bond keeps its original size or becomes the unit boundary.
+         * A sole survivor has two unit boundaries. */
+        if (cells < n || !mesh_api_mul_size(cells - fixed, remaining > 1 ? rank : 1, &count))
+            return MESH_RANGE;
+    }
+
+    /* Each cell contracts a consecutive block of original cores. The last
+     * removal, when present, only selects a scalar from the sole core. */
+    const size_t bonds = remaining ? fixed : fixed - 1;
+    if (bonds && domain != MESH_DOMAIN_BOOL && domain != MESH_DOMAIN_INTERVAL) {
+        size_t factors = bonds + 1, path_bits;
+        if (domain == MESH_DOMAIN_Q) {
+            /* Lift every path to the product of the participating cells'
+             * denominators. The two end cores contribute at most rank cells
+             * each, and every interior core at most rank squared cells. */
+            size_t ends, interior, local;
+            factors = cells;
+            if (mesh_api_mul_size(rank, 2, &ends) &&
+                mesh_api_mul_size(bonds - 1, rank, &interior) &&
+                mesh_api_mul_size(interior, rank, &interior) &&
+                mesh_api_add_size(ends, interior, &local) && local < factors)
+                factors = local;
+        }
+        if (!mesh_api_mul_size(bonds, mesh_api_ceil_log2(rank), &path_bits) ||
+            !mesh_api_mul_size(factors, bits, &bits) || !mesh_api_add_size(bits, path_bits, &bits))
+            return MESH_RANGE;
+    }
+    return mesh_tensor_tt_metadata(domain, remaining, count, remaining > 1 ? rank : 1, bits, out) == MESH_OK
+               ? MESH_OK
+               : MESH_RANGE;
+}
+
 MeshApiStatus mesh_tensor_probe_tt_condition(const MeshMetadata *in, const MeshRequest *req,
                                              MeshMetadata *out, MeshApiBound *bound)
 {
-    size_t n = in->layout[MESH_TRAIN_AXES];
+    const size_t n = in->layout[MESH_TRAIN_AXES], rank = in->layout[MESH_TRAIN_MAX_RANK];
     const MeshAttr *axes, *indices;
     if (!mesh_tensor_tt_condition_attributes(req, n, &axes, &indices))
         return MESH_INVALID;
-    size_t fixed = axes->as.u64_list.length, count = in->layout[MESH_TRAIN_CELLS],
-           rank = in->layout[MESH_TRAIN_MAX_RANK], bits = in->info.coefficient_bits_upper, bytes, tmp, sw,
-           scratch, heap, work;
+    const size_t fixed = axes->as.u64_list.length;
     if (!fixed) {
         *out = *in;
         *bound = (MeshApiBound){.work = 1};
         return MESH_OK;
     }
+
     const MeshDomain domain = in->info.domain;
-    for (size_t k = 0; k < fixed; k++) {
-        if (!mesh_api_mul_size(count, rank, &count))
-            return MESH_RANGE;
-        if (domain == MESH_DOMAIN_BOOL)
-            bits = 1;
-        else if (domain == MESH_DOMAIN_INTERVAL)
-            bits = 64;
-        else if (!mesh_api_add_size(bits, in->info.coefficient_bits_upper, &bits) ||
-                 !mesh_api_add_size(bits, 64, &bits) ||
-                 (domain == MESH_DOMAIN_Q && !mesh_api_mul_size(bits, rank, &bits)))
-            return MESH_RANGE;
-    }
-    n -= fixed;
-    if (!mesh_api_mul_size(n, 3, &bytes) || !mesh_api_add_size(bytes, 1, &bytes) ||
-        !mesh_api_mul_size(bytes, sizeof(uint64_t), &bytes) ||
-        !mesh_api_mul_size(count, sizeof(MeshNum), &tmp) || !mesh_api_add_size(bytes, tmp, &bytes) ||
-        !mesh_num_bound(in->info.domain, bits, &sw, &scratch) || !mesh_api_mul_size(count, rank, &work) ||
-        !mesh_api_mul_size(work, fixed, &work) || !mesh_api_mul_size(work, sw, &work) ||
-        !mesh_api_add_size(work, 4096, &bound->work) ||
-        !mesh_num_heap_bound(in->info.domain, bits, count, &heap))
+    size_t work, peak = 0, previous_retained = 0, previous_bits = in->info.coefficient_bits_upper;
+    if (!mesh_api_mul_size(n, fixed, &work) || !mesh_api_mul_size(work, 3, &work) ||
+        !mesh_api_add_size(work, 4096, &work))
         return MESH_RANGE;
-    *out = mesh_api_metadata(MESH_KIND_TT, bytes, n, n);
-    out->layout[MESH_TRAIN_AXES] = n;
-    out->layout[MESH_TRAIN_CELLS] = count;
-    out->layout[MESH_TRAIN_MAX_RANK] = rank;
-    out->info.domain = in->info.domain;
-    out->info.guarantee = in->info.guarantee;
-    out->info.rank_upper = rank;
-    out->info.coefficient_bits_upper = bits;
-    if (!mesh_api_add_size(out->retained_bytes, heap, &out->retained_bytes) ||
-        !mesh_api_mul_size(out->retained_bytes, 2, &tmp) ||
-        !mesh_api_add_size(tmp, scratch, &bound->live_bytes) ||
-        !mesh_api_mul_size(fixed, 3 * sizeof(uint64_t), &tmp) ||
-        !mesh_api_add_size(bound->live_bytes, tmp, &bound->live_bytes) ||
-        !mesh_api_add_size(bound->live_bytes, 4096, &bound->live_bytes))
+    for (size_t k = 0; k < fixed; ++k) {
+        MeshApiStatus status = tt_condition_step_metadata(in, k + 1, out);
+        if (status != MESH_OK)
+            return status;
+        const size_t count = out->layout[MESH_TRAIN_CELLS];
+        size_t ops = 1, bits = out->info.coefficient_bits_upper, sw, scratch, live, product_heap = 0;
+        if (k + 1 < n) {
+            size_t product_bits = bits;
+            if (!mesh_api_mul_size(rank, 2, &ops) || !mesh_api_add_size(ops, 1, &ops))
+                return MESH_RANGE;
+            if (domain == MESH_DOMAIN_Q) {
+                /* The unreduced sum may multiply both denominators. */
+                if (!mesh_api_mul_size(previous_bits, 2, &product_bits) ||
+                    !mesh_api_add_size(bits, product_bits, &bits) || !mesh_api_add_size(bits, 1, &bits))
+                    return MESH_RANGE;
+            }
+            /* The current product stays live while the accumulator is added. */
+            if (!mesh_num_heap_bound(domain, product_bits, 1, &product_heap))
+                return MESH_RANGE;
+        }
+        if (!mesh_num_bound(domain, bits, &sw, &scratch) || !mesh_api_mul_size(count, ops, &ops) ||
+            !mesh_api_mul_size(ops, sw, &ops) || !mesh_api_add_size(work, ops, &work) ||
+            !mesh_api_add_size(work, out->info.stored_bytes, &work) || !mesh_api_add_size(work, count, &work) ||
+            !mesh_api_add_size(previous_retained, out->retained_bytes, &live) ||
+            !mesh_api_add_size(live, scratch, &live) || !mesh_api_add_size(live, product_heap, &live))
+            return MESH_RANGE;
+        if (live > peak)
+            peak = live;
+        previous_retained = out->retained_bytes;
+        previous_bits = out->info.coefficient_bits_upper;
+    }
+    bound->work = work;
+    if (!mesh_api_add_size(peak, 4096, &bound->live_bytes))
         return MESH_RANGE;
     return MESH_OK;
 }
@@ -808,20 +869,9 @@ MeshApiStatus mesh_tensor_run_tt_condition(MeshContext *ctx, const MeshValue *v,
             k++;
         MeshMetadata step = m;
         if (i + 1 < fixed) {
-            size_t nn = src->meta.layout[MESH_TRAIN_AXES] - 1, bytes, tmp;
-            step = src->meta;
-            step.layout[MESH_TRAIN_AXES] = nn;
-            step.group_count = nn;
-            step.info.logical_axis_count = nn;
-            step.layout[MESH_TRAIN_CELLS] = m.layout[MESH_TRAIN_CELLS];
-            if (!mesh_api_mul_size(nn, 3, &bytes) || !mesh_api_add_size(bytes, 1, &bytes) ||
-                !mesh_api_mul_size(bytes, sizeof(uint64_t), &bytes) ||
-                !mesh_api_mul_size(m.layout[MESH_TRAIN_CELLS], sizeof(MeshNum), &tmp) ||
-                !mesh_api_add_size(bytes, tmp, &bytes)) {
-                s = MESH_RANGE;
+            s = tt_condition_step_metadata(&v->meta, i + 1, &step);
+            if (s != MESH_OK)
                 goto done;
-            }
-            step.info.stored_bytes = bytes;
         }
         s = tt_remove_axis(ctx, src, k, indices->as.u64_list.data[i], &step, &next);
         if (s != MESH_OK)
@@ -867,7 +917,7 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
         return MESH_INVALID;
     MeshDomain result = d == MESH_DOMAIN_INTERVAL ? MESH_DOMAIN_INTERVAL : MESH_DOMAIN_Q;
     size_t n = in[0]->layout[MESH_TRAIN_AXES], c = in[0]->layout[MESH_TRAIN_CELLS],
-           oc = expectation ? in[1]->layout[MESH_TRAIN_CELLS] : 1, rank = in[0]->layout[MESH_TRAIN_MAX_RANK],
+           rank = in[0]->layout[MESH_TRAIN_MAX_RANK],
            orank = expectation ? in[1]->layout[MESH_TRAIN_MAX_RANK] : 1, bits = 64, ops, sw, scratch, heap,
            tmp;
     if (result == MESH_DOMAIN_Q) {
@@ -877,9 +927,15 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(const MeshBuiltinRoute *route, c
             !mesh_api_add_size(mass_bits, numerator_bits, &bits))
             return MESH_RANGE;
     }
+    if (n && !bits)
+        bits = 1; /* Initial transfer boundary. */
     const size_t scan = reuse_mass && d == MESH_DOMAIN_INTERVAL ? 0 : c;
-    if (!mesh_api_mul_size(c, oc, &ops) || !mesh_api_mul_size(ops, 16, &ops) ||
-        !mesh_api_add_size(ops, scan, &ops) || !mesh_api_add_size(ops, 1, &ops) ||
+    /* Each paired transfer visits shared coordinates. Its visit bound also
+     * dominates the single-train mass pass, for which only one rank pair
+     * per left-train cell is needed. */
+    const size_t visits = expectation ? paired_cell_visits(in[0], in[1]) : c;
+    if (!mesh_api_mul_size(visits, 16, &ops) || !mesh_api_add_size(ops, scan, &ops) ||
+        !mesh_api_add_size(ops, 1, &ops) ||
         !mesh_num_bound(result, bits, &sw, &scratch) || !mesh_api_mul_size(ops, sw, &bound->work) ||
         !mesh_api_add_size(bound->work, 4096, &bound->work) || !mesh_api_mul_size(rank, orank, &tmp) ||
         !mesh_api_mul_size(tmp, 2, &tmp) || !mesh_api_add_size(tmp, 12, &tmp) ||

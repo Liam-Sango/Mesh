@@ -101,6 +101,60 @@ boundary for the sampled inputs. A planner may conservatively admit less
 than would fit based on the measured charge. No monotonic cost model is
 assumed across distinct shapes or domains.
 
+### Audit resource admission
+
+Run the audit against a saved registration capture. Omit filters at capture
+time to include every registration. Use the inventory check below to verify
+that the capture is complete.
+
+```sh
+python3 benchmarks/registrations/resources.py build/pins/all.json \
+  --json build/pins/resources.json --require-fit
+```
+
+The audit validates the capture and checks that successful byte-boundary,
+work-boundary and combined-budget replays reproduce the original allocation,
+live, peak, emission and charged-work counters. It lists every observation
+in descending order of the difference between the admission threshold and
+the observed peak. Both byte counts exclude the prepared input residency.
+A zero incremental peak leaves the ratio undefined. Use the pin, source and
+shape together to locate the same observation in the full report.
+
+| Memory outcome | Interpretation |
+| --- | --- |
+| `fits` | The memory-only trial executed under the selected incremental cap. |
+| `admission_only_refusal` | The unrestricted peak fits, but the call needed a higher limit for admission. |
+| `peak_exceeds_cap` | The unrestricted call's tracked peak already exceeds the cap. |
+
+`--require-fit` writes the audit and exits with status 1 on either refusal
+for the selected fixtures. Omit it when studying deliberately small limits.
+`fixed_status` reflects the separate combined work, memory and emission trial.
+An admission gap can include planner costs and conservative bounds for
+different operands with the same metadata. Inspect absolute gaps alongside
+ratios. Small scalar outputs can have large ratios even with modest scratch.
+
+To interpret large gaps, start with the terms used by the relevant probe.
+The following estimates can exceed the storage required by a particular
+realization. A small observed allocation alone does not justify reducing
+a bound.
+
+| Registrations | What to inspect |
+| --- | --- |
+| S14 relation powers | The allowance for several full relation buffers during repeated squaring. |
+| S18 conditioning and S49 slices | Maximum bond ranks and consecutive intermediate trains. The actual rank profile can be uneven. |
+| S18 unit-mass expectation | Denominator growth across rational cores, including the two transfer vectors. |
+| S19 composition and S49 projection | Per-coordinate visit bounds, retained bonds and workspace for contracting gaps. |
+| S33 factor graph reductions | Maximum bucket size, factor slots and fixed workspace. Normalization and expectation reserve space for multiple reduction stages. |
+| S50 ridge and loss | Conservative common workspace for rank-sized matrices and exact arithmetic, including the loss-only path. |
+| S87 implicit derivatives | Denominator clearing, Jacobian minors and intermediate elimination widths. |
+
+For a tighter estimate, establish which buffers coexist, which entries can
+contribute to a single coefficient and how large unreduced arithmetic can
+become. Verify the revised estimator with both pinned calls and reusable
+plans, including cancellation, empty inputs and failure at the adjacent
+budget. Keep worst-case shapes in the corpus even when typical usage falls
+well below the estimate.
+
 ### Scaling and reference scope
 
 The 25 grid programs cover all 394 registrations with **1,182 paired cases**.

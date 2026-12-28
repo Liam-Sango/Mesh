@@ -428,6 +428,8 @@ static MeshApiStatus tensor_probe(const MeshBuiltinRoute *route, const MeshMetad
     } else if (conditioned || domain == MESH_DOMAIN_Q) {
         if (!mesh_tensor_tt_effective_bits(in[0], &bits))
             return MESH_RANGE;
+        if (n && !bits)
+            bits = 1; /* Initial transfer boundary. */
     } else if (!mesh_api_add_size(n, 2, &growth) ||
                !mesh_api_add_size(in[0]->info.coefficient_bits_upper, 64, &bits) ||
                !mesh_api_mul_size(bits, growth, &bits)) {

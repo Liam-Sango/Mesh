@@ -28,6 +28,21 @@ At each boundary, compare `charged_work` and `emitted_bytes` from two
 `peak_bytes` is the highest live storage seen since context creation.
 Subtracting peaks does not measure a phase’s temporary storage.
 
+## Admission and observed memory
+
+A pinned call still builds a plan. The planner estimates temporary storage
+and retained results before running each kernel. It checks the maximum
+overlapping storage against the space left after resident inputs and plan
+objects. During execution Mesh checks each allocation against the context
+limit. A successful run may use less than its admission estimate.
+
+For example, sparse matrix composition can reserve slots for entries that
+cancel. A tensor contraction may use much smaller integers than its bound
+allows. To investigate a refusal, compare otherwise identical requests
+in fresh contexts and vary one limit at a time. Keep the input representation
+and requested output unchanged. A low observed peak on one input cannot
+establish a safe bound for every input of that shape.
+
 ## What a failed run leaves behind
 
 A failed `mesh_plan_run` leaves caller output slots unchanged. The same rule

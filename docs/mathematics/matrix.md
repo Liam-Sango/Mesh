@@ -26,6 +26,21 @@ Its conservative search bound can reject products whose actual fill is small.
 `linear.csc@1` accepts sorted column-compressed data and converts it by the
 same bounded transpose into canonical CSR.
 
+For an `N × K` matrix with `a` entries and a `K × M` matrix with `b` entries,
+at most `r = min(N, a)` rows and `c = min(M, b)` columns can contribute.
+Composition reserves up to `r c` positions and visits at most
+`min(a c, b r)` compatible products. The work bound includes linear
+searches within a row, zero removal and insertion sorting.
+
+Strictly increasing column indices limit each dot product to
+`t = min(K, a, b)` contributions. For positive `t` and input magnitude
+widths `p` and `q`, the integer sum needs at most
+`p + q + ceil(log₂ t)` bits. For rational inputs the corresponding bound
+is `t (p + q) + ceil(log₂ t)` because each contribution can supply a
+distinct denominator. A zero contribution count needs no products.
+Application to a vector uses the same width calculation with at most
+`min(K, a)` contributions per row.
+
 CSR and CSC admission charges row boundaries, index validation and index
 copies. Transpose reserves the row offsets, index and coefficient payload
 initialization, its two counting and scatter passes, the temporary column

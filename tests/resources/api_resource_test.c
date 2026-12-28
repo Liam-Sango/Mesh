@@ -11,6 +11,7 @@
 #include <mesh/formats/structured_fields.h>
 #include <mesh/formats/structured_numeric.h>
 #include <mesh/formats/tensor.h>
+#include <mesh/formats/vector.h>
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -422,9 +423,12 @@ static size_t check_certificates(void)
 #include "api_resource/bridges.inc"
 #include "api_resource/matrix.inc"
 #include "api_resource/bdd_and_graph.inc"
+#include "api_resource/structured_budgets.inc"
 
 int main(void)
 {
+    const size_t train_allocations = check_tt_operation_budgets();
+    check_csr_compose_budget();
     graph_growth();
     const size_t allocation_count = run_case(0);
     for (size_t i = 1; i <= allocation_count; ++i) {
@@ -473,7 +477,7 @@ int main(void)
                bounded_output_allocations + system_allocations + legacy_allocations + pgf_allocations +
                piecewise_allocations + bounds_allocations + relation_allocations + tropical_allocations +
                control_allocations + product_allocations + markov_allocations + pgf_extra_allocations + stats_allocations +
-               grouped_allocations,
+               grouped_allocations + train_allocations,
            discrete_bridge_allocations, tensor_bridge_allocations, scalar_promotion_allocations,
            bounded_output_allocations, legacy_allocations, system_allocations, pgf_allocations + pgf_extra_allocations,
            piecewise_allocations, bounds_allocations, relation_allocations, tropical_allocations,

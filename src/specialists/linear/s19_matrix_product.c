@@ -626,15 +626,22 @@ MeshApiStatus mesh_tensor_probe_mpo_transfer(const MeshMetadata *const *in, cons
         mesh_api_mul_size(in[1]->layout[MESH_TRAIN_CELLS], left_pairs, &candidate) &&
         mesh_api_mul_size(candidate, right_pairs, &candidate) && candidate < visits)
         visits = candidate;
+    /* A visit performs three multiplications and one addition. At most
+     * one destination is initialized per visit. Retain the larger allowance
+     * for reduction of rational intermediates. */
+    const size_t steps = in[0]->info.domain == MESH_DOMAIN_Q ? 8 : 5;
     if (!mesh_api_mul_size(in[0]->layout[MESH_TRAIN_MAX_RANK], in[1]->layout[MESH_TRAIN_MAX_RANK], &rank) ||
         !mesh_api_mul_size(rank, in[2]->layout[MESH_TRAIN_MAX_RANK], &rank) ||
-        !mesh_api_mul_size(visits, 8, &ops))
+        !mesh_api_mul_size(visits, steps, &ops))
         return MESH_RANGE;
     if (in[0]->info.domain != MESH_DOMAIN_INTERVAL) {
         size_t op_bits;
         if (!mesh_tensor_tt_reduction_bits(in[0], in[2], &bits) ||
             !mesh_tensor_lifted_tt_bits(in[1], &op_bits) || !mesh_api_add_size(bits, op_bits, &bits))
             return MESH_RANGE;
+        /* Even a zero operator starts with a unit boundary. */
+        if (!bits)
+            bits = 1;
     }
     if (!mesh_num_bound(in[0]->info.domain, bits, &sw, &scratch) || !mesh_api_add_size(ops, 1, &ops) ||
         !mesh_api_mul_size(ops, sw, &bound->work) || !mesh_api_add_size(bound->work, 4096, &bound->work) ||

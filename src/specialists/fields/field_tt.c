@@ -90,8 +90,16 @@ static MeshApiStatus field_tt_probe(const MeshBuiltinRoute *route, const MeshMet
     if (!mesh_api_mul_size(rank, rank, &square) ||
         (d != MESH_DOMAIN_INTERVAL && !mesh_tensor_tt_reduction_bits(tt, NULL, &bits)))
         return MESH_BUDGET;
+    /* Projection seeds a gap or scalar transfer with one. Point and tile
+     * queries do the same for each requested row of a nonempty train. */
+    if (n && query.rows && !bits)
+        bits = 1;
     if (query.operation == PROJECT) {
-        if (!mesh_api_mul_size(length, square, &count) || !mesh_api_mul_size(count, square, &ops))
+        /* A retained core absorbs the gap on its left. Its right bond
+         * survives or becomes one at the trailing boundary. Thus only
+         * the left bond can grow, by at most rank. The two dense gap
+         * matrices are accounted for separately in scratch below. */
+        if (!mesh_api_mul_size(length, rank, &count) || !mesh_api_mul_size(count, square, &ops))
             return MESH_BUDGET;
         if (!query.kept)
             count = 1;
@@ -103,13 +111,18 @@ static MeshApiStatus field_tt_probe(const MeshBuiltinRoute *route, const MeshMet
     }
     if (status != MESH_OK)
         return status;
-    if (!mesh_api_mul_size(square, 2, &scratch) || !mesh_api_add_size(scratch, length, &scratch) ||
+    /* Each requested axis starts a fresh search through the axis IDs. */
+    size_t searches;
+    if (!mesh_api_mul_size(n, n - query.kept, &searches) ||
+        !mesh_api_mul_size(square, 2, &scratch) || !mesh_api_add_size(scratch, length, &scratch) ||
         !mesh_api_add_size(scratch, 3 * rank, &scratch) || !mesh_num_heap_bound(d, bits, scratch, &heap) ||
         !mesh_api_mul_size(scratch, sizeof(MeshNum), &scratch) ||
         !mesh_api_add_size(scratch, heap, &scratch) || !mesh_api_mul_size(n, 9 * sizeof(uint64_t), &temp) ||
         !mesh_api_add_size(scratch, temp, &scratch) || !mesh_num_bound(d, bits, &step, &temp) ||
-        !mesh_api_add_size(ops, length + n + 1, &ops) || !mesh_api_mul_size(ops, 8, &ops) ||
+        !mesh_api_add_size(ops, length, &ops) || !mesh_api_add_size(ops, n, &ops) ||
+        !mesh_api_add_size(ops, 1, &ops) || !mesh_api_mul_size(ops, 8, &ops) ||
         !mesh_api_mul_size(ops, step, &bound->work) ||
+        !mesh_api_add_size(bound->work, searches, &bound->work) ||
         !mesh_api_add_size(bound->work, scratch, &bound->work) ||
         !mesh_api_add_size(bound->work, out->retained_bytes, &bound->work) ||
         !mesh_api_add_size(bound->work, 1024, &bound->work) || !mesh_api_mul_size(temp, 8, &temp) ||

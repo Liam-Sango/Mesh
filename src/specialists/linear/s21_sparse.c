@@ -118,6 +118,79 @@ fail:
     return s;
 }
 
+/* Strictly ordered columns allow one contribution per shared index.
+ * Integers need carry bits for the sum. For Q, the product of the term
+ * denominators also bounds unreduced cross-products of partial sums. */
+static bool csr_dot_bits(const MeshMetadata *a, const MeshMetadata *b, size_t terms, size_t *bits)
+{
+    const MeshDomain d = a->info.domain;
+    *bits = mesh_matrix_fixed_coefficient_bits(d);
+    if (*bits)
+        return true;
+    if (!terms) {
+        *bits = 1;
+        return true;
+    }
+    return mesh_api_add_size(a->info.coefficient_bits_upper, b->info.coefficient_bits_upper, bits) &&
+           (d != MESH_DOMAIN_Q || mesh_api_mul_size(*bits, terms, bits)) &&
+           mesh_api_add_size(*bits, mesh_api_ceil_log2(terms), bits);
+}
+
+static MeshApiStatus csr_probe_compose(const MeshMetadata *a, const MeshMetadata *b, MeshMetadata *out,
+                                       MeshApiBound *bound)
+{
+    const MeshDomain d = a->info.domain;
+    const size_t rows = a->layout[MESH_MATRIX_ROWS], inner = a->layout[MESH_MATRIX_COLUMNS],
+                 columns = b->layout[MESH_MATRIX_COLUMNS], left = a->layout[MESH_CSR_NNZ],
+                 right = b->layout[MESH_CSR_NNZ];
+    const size_t active_rows = rows < left ? rows : left;
+    const size_t active_columns = columns < right ? columns : right;
+    /* A left entry meets at most one right entry in each active column,
+     * and a right entry meets at most one left entry in each active row.
+     * Each output position is in the Cartesian product of these supports. */
+    size_t cap, by_left = SIZE_MAX, by_right = SIZE_MAX;
+    (void)mesh_api_mul_size(left, active_columns, &by_left);
+    (void)mesh_api_mul_size(right, active_rows, &by_right);
+    const size_t products = by_left < by_right ? by_left : by_right;
+    if (products == SIZE_MAX || !mesh_api_mul_size(active_rows, active_columns, &cap))
+        return MESH_BUDGET;
+
+    size_t terms = inner < left ? inner : left;
+    if (right < terms)
+        terms = right;
+    size_t bits;
+    if (!csr_dot_bits(a, b, terms, &bits))
+        return MESH_RANGE;
+    MeshApiStatus s = csr_metadata(d, rows, columns, cap, bits, out);
+    if (s != MESH_OK)
+        return s;
+
+    size_t scalar, scratch, heap, per_product, swaps, work = 4096;
+    /* Each product scans at most one row's accumulator, then multiplies
+     * and adds. A row of k survivors has at most k*(k-1)/2 sort swaps.
+     * Across rows their count is bounded by cap*(active_columns/2). */
+    if (!mesh_num_bound(d, bits, &scalar, &scratch) || !mesh_api_mul_size(scalar, 2, &per_product) ||
+        !mesh_api_add_size(per_product, 32, &per_product) ||
+        !mesh_matrix_matrix_add_work(active_columns, 8, &per_product) ||
+        !mesh_api_mul_size(cap, active_columns / 2, &swaps) ||
+        !mesh_api_add_size(work, out->info.stored_bytes, &work) ||
+        !mesh_matrix_matrix_add_work(rows, 32, &work) ||
+        !mesh_matrix_matrix_add_work(left, 32, &work) ||
+        !mesh_matrix_matrix_add_work(products, per_product, &work) ||
+        !mesh_matrix_matrix_add_work(cap, 4 * sizeof(MeshNum) + 64, &work) ||
+        !mesh_matrix_matrix_add_work(swaps, 3 * (sizeof(MeshNum) + sizeof(size_t)) + 16, &work))
+        return MESH_RANGE;
+    /* The old accumulator can coexist with a product and its replacement.
+     * Include both scalars in addition to the numeric scratch for temporary
+     * limb allocations, including padding before compaction. */
+    if (!mesh_num_heap_bound(d, bits, 2, &heap) || !mesh_api_add_size(scratch, heap, &scratch) ||
+        !mesh_api_add_size(out->retained_bytes, scratch, &bound->live_bytes) ||
+        !mesh_api_add_size(bound->live_bytes, 4096, &bound->live_bytes))
+        return MESH_RANGE;
+    bound->work = work;
+    return MESH_OK;
+}
+
 MeshApiStatus mesh_matrix_probe_csr(const MeshBuiltinRoute *route, const MeshMetadata *const *in,
                                     const MeshRequest *req, MeshMetadata *out, MeshApiBound *bound)
 {
@@ -128,28 +201,7 @@ MeshApiStatus mesh_matrix_probe_csr(const MeshBuiltinRoute *route, const MeshMet
     if (!strcmp(route->operation_id, "linear.compose")) {
         if (req->attr_count || in[1]->layout[MESH_MATRIX_ROWS] != m || in[1]->info.domain != d)
             return MESH_INVALID;
-        size_t cap, products, dense, work;
-        if (!mesh_api_mul_size(nnz, in[1]->layout[MESH_CSR_NNZ], &products) ||
-            !mesh_api_mul_size(n, in[1]->layout[MESH_MATRIX_COLUMNS], &dense))
-            return MESH_BUDGET;
-        cap = products < dense ? products : dense;
-        if (!bits && (!mesh_api_add_size(in[0]->info.coefficient_bits_upper,
-                                         in[1]->info.coefficient_bits_upper, &bits) ||
-                      !mesh_api_add_size(bits, 2, &bits) || !mesh_api_add_size(products, 1, &work) ||
-                      !mesh_api_mul_size(bits, work, &bits)))
-            return MESH_RANGE;
-        MeshApiStatus s = csr_metadata(d, n, in[1]->layout[MESH_MATRIX_COLUMNS], cap, bits, out);
-        if (s != MESH_OK)
-            return s;
-        if (!mesh_num_bound(d, bits, &sw, &ss) || !mesh_api_add_size(cap, 1, &work) ||
-            !mesh_api_mul_size(work, work, &work) || !mesh_api_add_size(products, 1, &products) ||
-            !mesh_api_mul_size(work, products, &work) || !mesh_api_mul_size(work, sw, &bound->work) ||
-            !mesh_api_mul_size(bound->work, 4, &bound->work) ||
-            !mesh_api_add_size(bound->work, 4096, &bound->work) ||
-            !mesh_api_add_size(out->retained_bytes, ss, &bound->live_bytes) ||
-            !mesh_api_add_size(bound->live_bytes, 4096, &bound->live_bytes))
-            return MESH_RANGE;
-        return MESH_OK;
+        return csr_probe_compose(in[0], in[1], out, bound);
     }
     if (!strcmp(route->operation_id, "linear.add")) {
         if (req->attr_count || in[1]->layout[MESH_MATRIX_ROWS] != n ||
@@ -199,10 +251,7 @@ MeshApiStatus mesh_matrix_probe_csr(const MeshBuiltinRoute *route, const MeshMet
     }
     if (req->attr_count || in[1]->layout[MESH_VECTOR_LENGTH] != m || in[1]->info.domain != d)
         return MESH_INVALID;
-    if (!mesh_api_add_size(nnz, 1, &ops) ||
-        (!bits &&
-         (!mesh_api_add_size(in[0]->info.coefficient_bits_upper, in[1]->info.coefficient_bits_upper, &bits) ||
-          !mesh_api_add_size(bits, 2, &bits) || !mesh_api_mul_size(bits, ops, &bits))))
+    if (!mesh_api_add_size(nnz, 1, &ops) || !csr_dot_bits(in[0], in[1], m < nnz ? m : nnz, &bits))
         return MESH_RANGE;
     MeshApiStatus s = mesh_vector_metadata(d, n, bits, out);
     if (s != MESH_OK)

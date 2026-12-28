@@ -53,6 +53,15 @@ cores. Multiplication uses the Kronecker product of matching local slices.
 A zero- or one-axis result has no internal bonds and each boundary rank is
 one. Boolean TT operations use a one-bit coefficient bound. Materialized TT transforms and
 conditioning store the actual core sizes and publish their computed widths.
+
+For a product, the same local pair count used by contraction bounds the
+number of output cells. For a block sum with at least two axes, coefficients
+are copied or set to zero. Interior cores store both off-diagonal blocks
+even when their entries vanish. With opposing rank profiles these blocks
+can exceed the combined size of the diagonal blocks. For example, unit
+arities with ranks `[1,5,1,1]` and `[1,1,5,1]` give two 11-cell inputs
+and a 48-cell sum.
+
 The CP-to-TT bridge uses a first row, diagonal middle cores and a last column;
 the bond index forces each original term to remain aligned across the chain.
 Rank zero CP maps to a rank-one zero TT. Zero-axis CP maps its scalar sum to
@@ -111,6 +120,16 @@ denominator, and the product of their core sizes bounds the number of paths.
 Each MPO cell fixes the two physical coordinates shared with the trains,
 so the work bound only needs to allow the remaining local bond pairs from
 each train.
+
+For conditioning, let `C` be the input cell count and `R` the largest
+bond rank. After removing `k` axes, at most `C − k` original cells belong
+to surviving cores. A retained core can acquire a larger left bond. Its
+right bond stays unchanged or becomes one. This gives an upper bound of
+`(C − k) R` cells for multiple survivors, `C − k` for one and one cell
+for the scalar. The probe budgets the previous and next intermediate
+together at each step, plus arithmetic scratch. The original train is
+already resident. Rational bounds include the denominators of participating
+cells and temporary cross-products.
 
 F02 can contract an enclosed MPO action directly with an enclosed TT
 observer when the MPO and input train also have the enclosed guarantee.
