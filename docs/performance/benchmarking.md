@@ -109,6 +109,13 @@ slowdown across selected fixtures. Its diagnostic plan cannot establish
 preservation. Keep the raw reports, rejection logs, native controls and
 resource reviews with the final decision.
 
+Qualification first tests statistical inference and runs paired physical
+controls across five workload classes. The source guide
+`benchmarks/registrations/physical-controls.md` defines the power target,
+sample sizes and acceptance criteria. A control failure blocks standard
+and release measurements. It leaves the performance of the selected
+library builds unresolved.
+
 For long campaigns, choose a group size before collecting data and retain
 the complete evidence directory. Repeat the qualification command with
 `--resume` (Make `RESUME=1`) to verify the checkpoint and continue. The

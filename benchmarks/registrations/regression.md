@@ -25,7 +25,7 @@ make BUILD_DIR=build/candidate benchmark-qualify \
 ```
 
 The baseline needs its own `mesh_benchmark`, pin executables and link record.
-The candidate target builds these and `mesh_benchmark_controls`. With CMake
+The candidate target builds these and `mesh_benchmark_paired_control` on Linux. With CMake
 enable `MESH_BUILD_BENCHMARKS`, build the benchmark, `mesh_pin_benchmarks`
 and `mesh_reliability_checks`, then use the Python command with the actual
 paths. For a focused trial, for example, run
@@ -97,7 +97,8 @@ runner. Supply exact implementation IDs once each, without other selectors.
 
 Each campaign uses a new directory. To continue a stopped campaign, repeat
 the same command with `--resume`. The following example gives each invocation
-a separate ten-minute scheduling budget.
+a separate ten-minute scheduling budget for new work. Replay of completed
+attempts precedes that budget.
 
 ```sh
 make BUILD_DIR=build/candidate benchmark-qualify \
@@ -152,7 +153,7 @@ by the 250 ms sampling resolution. The following observations reject timing.
 * Missing required load data, malformed intervals or incomplete coverage.
 
 These are conservative operating limits subject to experimental review.
-The native control uses its entire arm for sibling monitoring. Five
+Paired physical controls monitor their measured batch windows. Five
 additional workloads check arithmetic, floating point, memory copy,
 allocation and pointer chasing before and after each arm. See
 [isolation.py](isolation.py) for drift thresholds.
@@ -165,19 +166,37 @@ and 86,400 seconds for starting new pairs. Override with `--retries`,
 `--timeout` and `--seconds`. A started pair may finish after the budget.
 A completed benchmark failure or inconsistent evidence invalidates the run.
 
-The synthetic check exercises noisy simulated pairs. The native control
-uses 64 alternating pairs per factor and a separately compiled dependent
-integer loop. Expected outcomes for 0%, 5% and 10% extra work are preserved,
-15% inconclusive, and 20%, 30% and 50% regression. Added work does not
-guarantee identical elapsed-time ratios. A control mismatch blocks a pass.
-Only interrupted controls without a verdict may retry. A completed control
-failure stops a standard or release campaign before timing. Diagnostic runs
-retain the failure and continue. Run `make benchmark-controls JSON=build/controls-01.json` for a standalone
-experiment. Only the campaign wraps this experiment in host monitoring.
+### Recovery after repeated interference
+
+A group that exhausts its environmental retries can split into two balanced
+subgroups for the outstanding pairs. Each pin inherits its accepted pairs and
+continues AB/BA alternation from that count. Only the rejected or missing
+measurements are repeated. Each child has the same retry allowance. At most
+two levels of splitting are permitted. Setting `--retries 0` disables this
+recovery. A group with at least four pins only splits when each child retains
+at least four pins, preserving the 12-point reference drift check. Smaller
+initial selections can still split down to one pin. Expiry of the scheduling
+budget pauses the original sequence and never justifies a split.
+
+Read the `recovery` tree for inherited, collected, rejected and outstanding
+counts. The accepted count in a group summary is the minimum across its
+descendants. Each fixture uses its own history. An unresolved fixture can
+advance only according to the fixed sampling plan. Splitting never changes
+the error budget, the sample target or the data used by an already completed
+fixture.
+
+### Controls before measurement
+
+The [control protocol](physical-controls.md) defines the statistical power
+target, physical workload matrix, fixed decision rules and host evidence.
+Standard and release collection require all three checks to pass. A diagnostic
+can continue after completed control failures, with an explicit failed gate.
+A control-only check can finish with `controls_passed` without claiming a
+registration result. Use a new evidence directory for version 3 campaigns.
 
 ## Interpret the evidence
 
-Read `plan.json`, `report.json`, the native report and host record, then
+Read `plan.json`, `report.json`, the per-cell control receipts and host records, then
 the per-attempt arm logs, reports, telemetry and `pair.json`. Interrupted
 arms may have no report. Verify the policy counts, missing observations,
 rejection reasons and control results before interpreting intervals.
@@ -194,6 +213,8 @@ rationale. Each key binds policy, pin, source, shape, field and both values.
 Review cannot waive output mismatches or inconsistent counters. Single-call
 deadline changes are listed separately and do not establish a throughput
 regression.
+
+For an example with exact reviewed transitions, see the [S44 accounting review](s44-review.md).
 
 ## Measure sibling interference
 

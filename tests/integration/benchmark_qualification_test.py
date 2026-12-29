@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks"))
-from registrations import controls, qualification as q
+from registrations import controls, control_campaign as cc, qualification as q
 from registrations.decisions import decision, overall, transitions
 
 PIN = "S08.compare.left.v1"
@@ -151,10 +151,11 @@ class Campaign(unittest.TestCase):
 
     def test_controls_only_retry_interruption(self):
         self.args.retries = 3
-        with patch.object(q, "native_attempt", side_effect=[
-                dict(passed=False, retryable=True), dict(passed=False)]) as attempt:
-            result = q.native_check(self.args)
-        self.assertFalse(result["passed"])
+        self.args.journal = q.Journal(self.args.output, {}, False)
+        with patch.object(cc, "attempt", side_effect=[
+                dict(status="rejected"), dict(status="failed")]) as attempt:
+            result = cc.measure(self.args, "arithmetic", 120)
+        self.assertEqual(result["status"], "failed")
         self.assertEqual(attempt.call_count, 2)
 
     def test_interrupted_partner(self):
@@ -180,13 +181,14 @@ class Campaign(unittest.TestCase):
         self.args.build = "cc"
         self.args.timeout = 2
         self.args.cpu_ceiling = 70
+        self.args.control_sha256 = "known"
         q.publish(self.args.output / "native.json", {})
-        with patch.object(q, "run_guarded", return_value=dict(valid=True, reasons=[])) as guard:
-            result = q.native_attempt(self.args, self.args.output)
-        self.assertTrue(guard.call_args.kwargs["whole_arm_sibling"])
-        self.assertFalse(result["passed"])
-        self.assertIn("invalid_evidence", result["reasons"])
-        self.assertIn("sha256", result)
+        host = dict(valid=True, reasons=[], returncode=0, cpu=0)
+        with patch.object(cc, "run_guarded", return_value=host) as guard, \
+                patch.object(cc, "fingerprint", return_value="known"), patch.object(cc, "check_host"), \
+                self.assertRaisesRegex(ValueError, "physical control capture"):
+            cc.attempt(self.args, self.args.output, "new", "arithmetic", 120, "standard")
+        self.assertIn("MESH_BENCH_WINDOWS", guard.call_args.args[1])
 
     def test_linux_required_before_directory_creation(self):
         self.args.output /= "evidence"
@@ -204,7 +206,7 @@ class Campaign(unittest.TestCase):
             path.touch()
             setattr(self.args, side, path)
             setattr(self.args, side + "_revision", None)
-        (root / "candidate" / "mesh_benchmark_controls").touch()
+        (root / "candidate" / q.BINARY).touch()
         self.args.__dict__.update(cpu=0, models=q.MODELS, cpu_ceiling=70, timeout=10,
                                   seconds=120, build="cc", reviews=None, operation=None)
 
@@ -311,7 +313,7 @@ class Campaign(unittest.TestCase):
             path.touch()
             setattr(args, side, path)
             setattr(args, side + "_revision", None)
-        (root / "candidate" / "mesh_benchmark_controls").touch()
+        (root / "candidate" / q.BINARY).touch()
         args.__dict__.update(cpu=0, models=["v1"], cpu_ceiling=70, timeout=10, operation=None,
                              seconds=10, build="cc", reviews=None, output=root / "evidence")
         with patch.object(q, "select_cpu", return_value=0), patch.object(q, "execute", return_value=2):

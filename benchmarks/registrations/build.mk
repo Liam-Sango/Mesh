@@ -68,6 +68,15 @@ $(BR_CONTROL): $(BR_CONTROL_OBJ) $(OBJ_DIR)/benchmarks/harness/timing.o
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
 
+# One persistent native process for every paired physical control look.
+BR_PAIRED := $(PIN_DIR)/mesh_benchmark_paired_control
+BR_PAIRED_OBJ := $(OBJ_DIR)/benchmarks/registrations/paired_control.o
+PIN_FILES += $(BR_PAIRED) $(BR_PAIRED_OBJ) $(BR_PAIRED_OBJ:.o=.d)
+-include $(BR_PAIRED_OBJ:.o=.d)
+$(BR_PAIRED): $(BR_PAIRED_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) -lm
+
 # Controlled SMT experiments are opt-in and never part of the library.
 BR_LOAD := $(PIN_DIR)/mesh_benchmark_interference
 BR_LOAD_OBJ := $(OBJ_DIR)/benchmarks/registrations/interference_workload.o
@@ -85,15 +94,24 @@ benchmark-interference: $(BR_LOAD)
 benchmark-controls: $(BR_CONTROL)
 	python3 benchmarks/registrations/controls.py --binary "$<" --json "$(if $(JSON),$(JSON),$(BUILD_DIR)/controls.json)"
 
-benchmark-reliability-test: $(BR_CONTROL)
+BR_NATIVE_CHECK := $(if $(filter Linux,$(shell uname -s)),$(BR_PAIRED))
+benchmark-reliability-test: $(BR_CONTROL) $(BR_NATIVE_CHECK)
+	python3 tests/integration/benchmark_physical_test.py
+ifneq ($(BR_NATIVE_CHECK),)
+	python3 tests/integration/benchmark_physical_native_test.py "$(BR_NATIVE_CHECK)"
+endif
+	python3 tests/integration/benchmark_control_campaign_test.py
+	python3 tests/integration/benchmark_recovery_test.py
 	python3 tests/integration/benchmark_interference_test.py
 	python3 tests/integration/benchmark_inference_test.py
 	python3 tests/integration/benchmark_isolation_test.py
 	python3 tests/integration/benchmark_qualification_test.py "$(BR_CONTROL)"
 
-benchmark-qualify: benchmark-pin-build $(BENCHMARK) $(BR_CONTROL)
+benchmark-qualify: benchmark-pin-build $(BENCHMARK) $(BR_PAIRED)
 	@test -n "$(BASELINE)" && test -n "$(EVIDENCE)" || { echo "Set BASELINE to a mesh_benchmark path and EVIDENCE to a new directory"; exit 2; }
-	python3 benchmarks/registrations/qualification.py --baseline "$(BASELINE)" --candidate "$(BENCHMARK)" --build "$(CC) $(CFLAGS) $(FPFLAGS)" --output "$(EVIDENCE)" $(if $(filter 1,$(RESUME)),--resume) $(if $(GROUP_SIZE),--group-size "$(GROUP_SIZE)") $(if $(SECONDS_LIMIT),--seconds "$(SECONDS_LIMIT)") $(if $(PLAN),--plan "$(PLAN)") $(if $(OPERATION),--operation "$(OPERATION)")
+	python3 benchmarks/registrations/qualification.py --baseline "$(BASELINE)" --candidate "$(BENCHMARK)" --build "$(CC) $(CFLAGS) $(FPFLAGS)" --output "$(EVIDENCE)" \
+	    $(if $(REVIEWS),--reviews "$(REVIEWS)") $(if $(filter 1,$(CONTROLS_ONLY)),--controls-only) \
+	    $(if $(filter 1,$(RESUME)),--resume) $(if $(GROUP_SIZE),--group-size "$(GROUP_SIZE)") $(if $(SECONDS_LIMIT),--seconds "$(SECONDS_LIMIT)") $(if $(PLAN),--plan "$(PLAN)") $(if $(OPERATION),--operation "$(OPERATION)")
 
 # Compare grouped replays with an existing full audit, outside qualification.
 .PHONY: benchmark-group-audit

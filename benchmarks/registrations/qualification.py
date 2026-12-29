@@ -8,16 +8,16 @@ from collections import Counter, defaultdict
 from math import sqrt
 from pathlib import Path
 import sys
-import time
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from compare import CLOCK_FIELDS, ENVIRONMENT_FIELDS
 from inventory.catalogue import read_json, require
-from registrations.checkpoint import Journal, identity, locked_directory
+from registrations.checkpoint import Journal, identity, locked_directory, remaining
 from registrations.compare_pins import check_pairs, read_report, resource_changes
-from registrations.controls import validate as validate_controls
+from registrations.control_campaign import BINARY, design, native_check
+from registrations.physical import power_table
 from registrations.decisions import DEADLINES, decision, overall, read_reviews, transitions
 from registrations.inference import controls
 from registrations.isolation import read_timed_windows, run_guarded, pair_reasons, select_cpu
@@ -35,12 +35,15 @@ PLANS = {
 }
 MODELS = ("v1", "guaranteed", "incremental")
 SIDES = ("baseline", "candidate")
+RECOVERY_DEPTH = 2
+REFERENCES_PER_PIN = 3
+MIN_REFERENCE_SAMPLES = 12
 
 
 def fixture_counts(pins):
     inventory = read_json(HERE / "oracle_counts.json")
     require(set(inventory) == set(select()), "oracle inventory differs from registrations")
-    return {pin: inventory[pin] + 3 for pin in pins}
+    return {pin: inventory[pin] + REFERENCES_PER_PIN for pin in pins}
 
 
 def check_inventory(capture, expected):
@@ -48,7 +51,7 @@ def check_inventory(capture, expected):
     require(Counter(k[0] for k in keys) == expected, "missing or extra prepared observations")
     require(all("payload" in row for row in keys.values()), "recapture with typed result fingerprints")
     refs = Counter(k[0] for k in capture["samples"] if k[-1] == "reference")
-    require(refs == {pin: 3 for pin in expected}, "missing reference grid")
+    require(refs == {pin: REFERENCES_PER_PIN for pin in expected}, "missing reference grid")
 
 
 class Evidence:
@@ -154,11 +157,6 @@ def reference_center(values):
     return ordered[mid] if len(ordered) % 2 else sqrt(ordered[mid - 1] * ordered[mid])
 
 
-def remaining(args):
-    # Replaying a long archive must never silently truncate its earlier decisions.
-    return (getattr(args, "journal", None) and args.journal.replaying()) or time.monotonic() < args.end
-
-
 def saved_arm(folder, side, state):
     path = folder / (side + "-host.json")
     if not path.exists() and state == "interrupted":
@@ -230,7 +228,7 @@ def record_pair(args, evidence, folder, order, expected, policy, profile, pin, s
         # Independent reference times serve as a common-mode alarm only.
         # Never divide the measured Mesh times by reference performance.
         refs = [v for k, v in ratios.items() if k[-1] == "reference" and v is not None]
-        if len(refs) >= 12:
+        if len(refs) >= MIN_REFERENCE_SAMPLES:
             center = receipt["reference_ratio"] = reference_center(refs)
             if center < 0.8 or center > 1.25:
                 receipt["reasons"].append("reference_drift")
@@ -257,30 +255,61 @@ def record_pair(args, evidence, folder, order, expected, policy, profile, pin, s
 
 def collect(args, evidence, policy, stage, profile, target, pin, expected, summary):
     ratios = defaultdict(list)
-    accepted = 0
-    # Repeat a rejected order to keep the accepted sequence balanced.
-    for attempt in range(target + args.retries):
-        if accepted == target or not remaining(args):
-            break
-        group = digest(list(expected))[:16]
-        folder = args.output / f"{policy}-{stage}-{group}-{attempt:03d}"
-        if hasattr(args, "journal"):
-            args.attempt_state = args.journal.begin(folder)
-        else:
-            folder.mkdir()
-        order = SIDES if accepted % 2 == 0 else SIDES[::-1]
-        values = record_pair(args, evidence, folder, order, expected, policy, profile, pin, summary)
-        if hasattr(args, "journal"):
-            args.journal.finish(folder)
-        if values is not None:
+
+    def visit(pins, inventory, inherited, depth):
+        group = digest(list(inventory))[:16]
+        accepted, rejected = inherited, 0
+        while accepted < target and rejected <= args.retries and remaining(args):
+            attempt = accepted - inherited + rejected
+            folder = args.output / f"{policy}-{stage}-{group}-{attempt:03d}"
+            if hasattr(args, "journal"):
+                args.attempt_state = args.journal.begin(folder)
+            else:
+                folder.mkdir()
+            # Each pin retains its accepted prefix even as its group changes.
+            order = SIDES if accepted % 2 == 0 else SIDES[::-1]
+            values = record_pair(args, evidence, folder, order, inventory, policy, profile, pins, summary)
+            if hasattr(args, "journal"):
+                args.journal.finish(folder)
+            if values is None:
+                rejected += 1
+                continue
             for key, value in values.items():
                 ratios[key].append(value)
             accepted += 1
-    return ratios, accepted
+
+        segment = dict(group=group, pins=list(inventory), inherited=inherited, collected=accepted - inherited,
+                       accepted=accepted, rejected=rejected)
+        # A split must retain enough reference cases for the existing drift
+        # alarm whenever the parent has enough scheduled reference cases.
+        half = len(inventory) // 2
+        reference_grid = len(inventory) * REFERENCES_PER_PIN >= MIN_REFERENCE_SAMPLES
+        can_split = half and (not reference_grid or half * REFERENCES_PER_PIN >= MIN_REFERENCE_SAMPLES)
+        if accepted == target:
+            segment["status"] = "complete"
+        elif rejected <= args.retries:
+            segment["status"] = "slice_budget"
+        elif args.retries and depth < RECOVERY_DEPTH and can_split:
+            # Rejection exhaustion alone drives the split. Never inspect any
+            # Mesh ratio to choose a subgroup or to extend a sample.
+            segment["status"] = "split"
+            segment["subgroups"] = [visit(subgroup, {name: inventory[name] for name in subgroup},
+                                         accepted, depth + 1)
+                                    for subgroup in groups(inventory, (len(inventory) + 1) // 2)]
+            segment["accepted"] = min(child["accepted"] for child in segment["subgroups"])
+        else:
+            segment["status"] = "retries_exhausted"
+        return segment
+
+    segment = visit(pin, expected, 0, 0)
+    if segment["status"] != "complete":
+        summary.setdefault("recovery", []).append(dict(policy=policy, stage=stage, profile=profile,
+                                                        target=target, **segment))
+    return ratios, segment["accepted"]
 
 
 def groups(pending, size):
-    """Keep related implementations together and avoid tiny tail groups."""
+    """Partition sorted implementation IDs into balanced groups."""
     pins = sorted(pending)
     count = (len(pins) + size - 1) // size
     for i in range(count):
@@ -300,6 +329,8 @@ def assess_policy(args, policy, evidence, summary):
                 break
             expected = {name: args.counts[name] for name in pin}
             ratios, accepted = collect(args, evidence, policy, stage, profile, target, pin, expected, summary)
+            # Recovery may complete some pins ahead of others. Inference uses
+            # each fixture's own sample; the look count is the group minimum.
             summary["looks"].append(dict(policy=policy, pins=pin, profile=profile, target=target,
                                          accepted=accepted, fixtures=sum(expected.values())))
             for key, values in ratios.items():
@@ -322,68 +353,9 @@ def assess_policy(args, policy, evidence, summary):
     return dict(counts=dict(counts), missing=missing, fixtures=list(results.values()))
 
 
-def native_attempt(args, folder):
-    """Run the same executable in both arms, with a known step-count ratio."""
-    binary = args.candidate.with_name("mesh_benchmark_controls")
-    output = folder / "native.json"
-    command = [sys.executable, str(HERE / "controls.py"), "--binary", str(binary), "--json", str(output)]
-    path = folder / "native-host.json"
-    if getattr(args, "attempt_state", "new") == "new":
-        record = run_guarded(command, native_environment(MESH_BENCH_BUILD=args.build), args.cpu,
-                             folder / "native.log", cpu_ceiling=args.cpu_ceiling, timeout=args.timeout,
-                             whole_arm_sibling=True)
-        if output.is_file():
-            record["sha256"] = fingerprint(output)
-        publish(path, record)
-    else:
-        record = saved_arm(folder, "native", args.attempt_state)
-    if not output.is_file():
-        require(not record.get("sha256") and record.get("returncode") != 0 and not record["valid"],
-                "missing completed native controls")
-        return dict(passed=False, reasons=record["reasons"],
-                    retryable=not record["valid"] and "capture_exit" not in record["reasons"])
-    result = dict(passed=False, reasons=list(record["reasons"]))
-    try:
-        result["sha256"] = fingerprint(output)
-        require(result["sha256"] == record.get("sha256"), "native report changed after capture")
-        report = read_json(output)
-        validate_controls(report, binary, 64)
-        provenance = report["provenance"]
-        require(provenance["affinity"] == [args.cpu] and provenance["build"] == args.build,
-                "native control environment mismatch")
-        require(provenance["binary_sha256"] == args.control_sha256,
-                "native control binary differs from campaign plan")
-        result["passed"] = record["valid"] and report["matches_expectations"]
-        if not report["matches_expectations"]:
-            result["reasons"].append("unexpected_control_verdict")
-    except (OSError, ValueError, KeyError, TypeError, ArithmeticError) as error:
-        result["reasons"].append("invalid_evidence")
-        result["error"] = str(error)
-    return result
-
-
-def native_check(args):
-    """Retry interruptions only. Never resample a completed control verdict."""
-    attempts = []
-    for index in range(args.retries + 1):
-        if not remaining(args):
-            break
-        folder = args.output / f"controls-{index:03d}"
-        if hasattr(args, "journal"):
-            args.attempt_state = args.journal.begin(folder)
-        else:
-            folder.mkdir()
-        record = native_attempt(args, folder)
-        if hasattr(args, "journal"):
-            args.journal.finish(folder)
-        attempts.append(dict(directory=folder.name, **record))
-        if not record.get("retryable"):
-            break
-    return dict(passed=bool(attempts and attempts[-1]["passed"]), attempts=attempts)
-
-
 def qualify(args):
     args.resume = getattr(args, "resume", False)
+    args.controls_only = getattr(args, "controls_only", False)
     args.group_size = getattr(args, "group_size", 32)
     with locked_directory(args.output, args.resume):
         return campaign(args)
@@ -394,12 +366,12 @@ def campaign(args):
         path = getattr(args, side).resolve()
         require(path.is_file(), f"missing {side} benchmark binary")
         setattr(args, side, path)
-    require(args.candidate.with_name("mesh_benchmark_controls").is_file(), "build the native controls first")
+    require(args.candidate.with_name(BINARY).is_file(), "build the native controls first")
     # The runner resolves the pin executables relative to the supplied path.
     same = args.baseline.parent.samefile(args.candidate.parent)
     require(not same or args.baseline_revision == args.candidate_revision,
             "one pin directory cannot represent two source revisions")
-    require(not same or args.plan == "diagnostic", "use distinct pin directories for qualification")
+    require(not same or args.controls_only or args.plan == "diagnostic", "use distinct pin directories for qualification")
     pins = select(operation=args.operation)
     if args.operation:
         require(list(pins) == [args.operation], "specify an exact implementation ID")
@@ -417,7 +389,8 @@ def campaign(args):
     plan = dict(same_pin_directory=same, models=args.models, plan=args.plan, looks=PLANS[args.plan], family_size=args.family,
                 threshold=1.15, family_alpha=0.05, cpu=args.cpu, cpu_ceiling=args.cpu_ceiling,
                 retries=args.retries, group_size=args.group_size, timeout=args.timeout, build=args.build,
-                identity=identity(args), selection=selection,
+                identity=identity(args), selection=selection, physical=design(args.plan),
+                controls_only=args.controls_only, recovery_depth=RECOVERY_DEPTH if args.retries else 0,
                 baseline=str(args.baseline), candidate=str(args.candidate), operation=args.operation,
                 baseline_revision=args.baseline_revision, candidate_revision=args.candidate_revision,
                 reviews=args.approvals, expected=args.counts)
@@ -427,27 +400,44 @@ def campaign(args):
         publish(plan_path, plan)
     args.journal = Journal(args.output, plan, args.resume)
     args.control_sha256 = plan["identity"]["builds"]["candidate"][str(
-        args.candidate.with_name("mesh_benchmark_controls"))]
+        args.candidate.with_name(BINARY))]
     try:
         return execute(args, plan)
-    except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
+    except (OSError, ValueError, KeyError, TypeError, ArithmeticError) as error:
         args.journal.fail()
+        path = args.output / "report.json"
+        if path.is_file():
+            invalid = read_json(path)
+            invalid.update(status="invalid_evidence", error=str(error))
+            publish(path, invalid)
         raise
 
 
 def execute(args, plan):
-    summary = dict(schema="mesh.qualification.v2", slice_seconds=args.seconds, plan=plan, attempts=[], looks=[], policies={},
+    summary = dict(schema="mesh.qualification.v3", slice_seconds=args.seconds, plan=plan, attempts=[], looks=[], policies={},
                    deterministic_changes={}, deadline_changes=[], status="incomplete")
     destination = args.output / "report.json"
     publish(destination, summary)
-    args.end = time.monotonic() + args.seconds
-    summary["native_controls"] = native_check(args)
+    args.end = None
+    # Publish statistical checks even when the physical gate blocks collection.
+    summary["controls"] = controls()
+    summary["control_power"] = power_table()
     publish(destination, summary)
-    if not summary["native_controls"]["passed"] and args.plan != "diagnostic":
-        summary["status"] = "invalid_controls"
+    summary["native_controls"] = native_check(args)
+    physical = summary["native_controls"]
+    eligible = summary["controls"]["passed"] and summary["control_power"]["target_met"] and physical["passed"]
+    pending = physical.get("counts", {}).get("pending", 0)
+    summary["measurement_gate"] = dict(synthetic=summary["controls"]["passed"],
+                                       power=summary["control_power"]["target_met"],
+                                       physical=physical["passed"], pending=pending)
+    print("Control outcomes", physical.get("counts"), destination, flush=True)
+    if pending or args.controls_only or (not eligible and args.plan != "diagnostic"):
+        require(not args.journal.replaying(), "unused control checkpoint entries")
+        summary["status"] = "incomplete" if pending else "controls_passed" if eligible else "invalid_controls"
+        summary["unmeasured"] = args.family
         publish(destination, summary)
-        print("Native controls did not qualify this host.", destination)
-        return 2
+        return 0 if summary["status"] == "controls_passed" else 2
+    publish(destination, summary)
     evidence = Evidence(plan)
     totals = Counter()
     for policy in args.models:
@@ -459,10 +449,8 @@ def execute(args, plan):
         print(policy, result["counts"], "missing", result["missing"], flush=True)
         publish(destination, summary)
     require(not args.journal.replaying(), "unused attempt in checkpoint")
-    summary["controls"] = controls()
     summary["status"] = overall(totals, summary["deterministic_changes"])
-    if summary["status"] == "passed" and not (
-            summary["controls"]["passed"] and summary["native_controls"]["passed"]):
+    if summary["status"] == "passed" and not eligible:
         summary["status"] = "invalid_controls"
     publish(destination, summary)
     print("Assessment", summary["status"], destination)
@@ -478,6 +466,8 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="new evidence directory")
     parser.add_argument("--plan", choices=PLANS, default="standard")
     parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS))
+    parser.add_argument("--controls-only", action="store_true",
+                        help="evaluate statistical and physical controls without collecting registrations")
     parser.add_argument("--operation", help="exact implementation ID for a focused review")
     parser.add_argument("--reviews", type=Path)
     parser.add_argument("--group-size", type=int, default=32, help="maximum registrations per pair")

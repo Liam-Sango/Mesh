@@ -3,10 +3,20 @@ from contextlib import contextmanager
 from pathlib import Path
 import platform
 import sys
+import time
 
 from inventory.catalogue import read_json, require
 from reporting.contracts import digest
 from reporting.evidence import fingerprint, publish
+
+
+def remaining(args):
+    """Start the slice at the first new attempt, after validating saved evidence."""
+    if getattr(args, "journal", None) and args.journal.replaying():
+        return True
+    if args.end is None:
+        args.end = time.monotonic() + args.seconds
+    return time.monotonic() < args.end
 
 
 @contextmanager
@@ -35,7 +45,7 @@ def identity(args):
         parent = program.parent
         files = [program, *parent.glob("mesh_pin_*")]
         if side == "candidate":
-            files.append(parent / "mesh_benchmark_controls")
+            files.append(parent / "mesh_benchmark_paired_control")
         link = parent / "mesh_pin_link.txt"
         target = link.read_text().strip() if link.exists() else None
         if target and target != "static":
