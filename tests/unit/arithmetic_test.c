@@ -44,7 +44,10 @@ static void check_text(MeshContext *ctx, const MeshValue *v, const char *expecte
 {
     MeshBlob text = {0};
     assert(mesh_value_export(ctx, v, "text/canonical", NULL, 0, &text) == MESH_OK);
-    assert(!strcmp(text.data, expected));
+    assert(text.size == strlen(expected));
+    assert(!memcmp(text.data, expected, text.size));
+    /* The trailing zero occupies storage outside the charged payload. */
+    assert(((const char *)text.data)[text.size] == '\0');
     mesh_blob_release(ctx, &text);
 }
 

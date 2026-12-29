@@ -1,0 +1,17 @@
+name: Change proposal
+description: Suggest a capability, integration improvement, or documentation change.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: Task
+      description: Explain what you are trying to do and where the current API or manual gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe the result you need. For a new operation, include a small input, the expected output, and any required guarantee.
+    validations:
+      required: true

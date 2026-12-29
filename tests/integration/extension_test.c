@@ -1084,6 +1084,24 @@ static void test_minimal_callback(MeshFormatRegistration format, const MeshConte
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
+/* A built-in selector can have a different name from its stored result. */
+static void check_reserved_selectors(MeshContext *ctx, MeshFormatRegistration format,
+                                     const MeshCallbackContractV2 *contract)
+{
+    static const char *const reserved[] = {
+        "function.cp@1", "function.dense_constant_certified@1", "function.dense_product_certified@1",
+        "linear.csc@1", "linear.dense_diagonal_certified@1"
+    };
+    const size_t live = mesh_context_usage(ctx).live_bytes;
+    for (size_t i = 0; i < sizeof reserved / sizeof reserved[0]; ++i) {
+        format.format_id = reserved[i];
+        MeshApiStatus status = contract ? mesh_register_format_v2(ctx, &format, contract)
+                                        : mesh_register_format(ctx, &format);
+        assert(status == MESH_INVALID);
+        assert(mesh_context_usage(ctx).live_bytes == live);
+    }
+}
+
 static void test_v2_callbacks(MeshFormatRegistration format, MeshOperationRegistration op)
 {
     const MeshCallbackContractV2 fixed = {2, MESH_PROBE_FIXED_V2, 17};
@@ -1149,6 +1167,7 @@ static void test_v2_callbacks(MeshFormatRegistration format, MeshOperationRegist
         const MeshNodeId roots[] = {slot, root, root};
         assert(mesh_graph_set_outputs(graph, roots, 3) == MESH_OK);
         assert(mesh_plan_compile(ctx, graph, args, 1, NULL, &plan) == MESH_OK);
+        check_reserved_selectors(ctx, format, &fixed);
         const MeshAccounting prepared = mesh_context_usage(ctx);
         MeshValue *outputs[] = {NULL, value, NULL};
         for (mode = 2; mode <= 4; ++mode) {
@@ -1323,6 +1342,7 @@ int main(void)
     assert(mesh_graph_set_outputs(graph, &node, 1) == MESH_OK);
     const MeshValue *args[] = {input};
     assert(mesh_plan_compile(ctx, graph, args, 1, NULL, &plan) == MESH_OK);
+    check_reserved_selectors(ctx, format, NULL);
     assert(mesh_plan_run(ctx, plan, args, 1, &result, 1) == MESH_OK);
     MeshBlob blob = {0};
     assert(mesh_value_export(ctx, result, "application/octet-stream", NULL, 0, &blob) == MESH_OK);

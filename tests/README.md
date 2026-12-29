@@ -115,7 +115,7 @@ flags="-std=c11 -O1 -m32 -msse2 -mfpmath=sse -malign-double"
 flags="$flags -fsanitize=alignment -fsanitize-undefined-trap-on-error"
 for name in factor_graph dag circuit; do
     program="$dir/tests/specialists/${name}_test"
-    make -j1 CC=gcc BUILD_DIR="$dir" CFLAGS="$flags" "$program"
+    make -j1 CC=gcc BUILD_DIR="$dir" LDFLAGS=-m32 CFLAGS="$flags" "$program"
     "$program"
 done
 ```

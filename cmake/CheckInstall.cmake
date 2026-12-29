@@ -56,7 +56,7 @@ endif()
 
 file(MAKE_DIRECTORY "${source}")
 file(WRITE "${source}/CMakeLists.txt" [=[
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 project(MeshInstalledConsumer LANGUAGES C)
 include(CTest)
 # A system package must never mask a broken installation.
@@ -69,12 +69,6 @@ if(IS_ABSOLUTE "${relative_config}" OR relative_config MATCHES "^[.][.](/|$)")
     message(FATAL_ERROR "Mesh resolved outside the test installation: ${actual_config}")
 endif()
 ]=])
-# Build from the clean install itself. Files from an earlier copy of the
-# examples must not mask a missing source, header or build rule.
-file(APPEND "${source}/CMakeLists.txt" [=[
-add_subdirectory("${installed_examples}" examples)
-]=])
-
 configure_file("${mesh_source}/tests/integration/adapters_test.c" "${source}/adapter_contracts.c" COPYONLY)
 file(APPEND "${source}/CMakeLists.txt" [=[
 add_executable(adapter_contracts adapter_contracts.c)
@@ -101,9 +95,13 @@ if(mesh_cxx_compiler)
     list(APPEND compilers "-DCMAKE_CXX_COMPILER=${mesh_cxx_compiler}")
     configure_file("${mesh_source}/tests/integration/headers_test.cpp" "${source}/public_headers.cpp" COPYONLY)
     configure_file("${mesh_source}/tests/integration/public_symbols.inc" "${source}/public_symbols.inc" COPYONLY)
+    foreach(file public_layout.c public_layout.h)
+        configure_file("${mesh_source}/tests/integration/${file}" "${source}/${file}" COPYONLY)
+    endforeach()
     file(APPEND "${source}/CMakeLists.txt" [=[
 enable_language(CXX)
-add_executable(public_headers public_headers.cpp)
+add_executable(public_headers public_headers.cpp public_layout.c)
+target_compile_features(public_headers PRIVATE c_std_11)
 target_compile_features(public_headers PRIVATE cxx_std_17)
 target_link_libraries(public_headers PRIVATE Mesh::mesh)
 add_test(NAME installed_cpp_headers COMMAND public_headers)
@@ -119,7 +117,7 @@ if(mesh_toolset)
 endif()
 run("${CMAKE_COMMAND}" -S "${source}" -B "${build}" ${generator}
     ${compilers} "-DCMAKE_BUILD_TYPE=${mesh_config}"
-    "-Dtest_prefix=${prefix}" "-Dinstalled_examples=${document_root}/examples"
+    "-Dtest_prefix=${prefix}" -DBUILD_TESTING=ON
     -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
     -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF)
 run("${CMAKE_COMMAND}" --build "${build}" ${config})
@@ -131,4 +129,15 @@ set(test_config)
 if(mesh_config)
     set(test_config -C "${mesh_config}")
 endif()
-run("${mesh_ctest}" --test-dir "${build}" ${test_config} --output-on-failure)
+run("${mesh_ctest}" --test-dir "${build}" ${test_config} --output-on-failure --no-tests=error)
+
+
+# Exercise the standalone project from the installation, including its own
+# find_package call. The first consumer resolved this exact configuration.
+set(client_build "${test_root}/examples-build")
+run("${CMAKE_COMMAND}" -S "${document_root}/examples" -B "${client_build}" ${generator}
+    "-DCMAKE_C_COMPILER=${mesh_compiler}" "-DCMAKE_BUILD_TYPE=${mesh_config}"
+    "-DMesh_DIR=${prefix}/${mesh_libdir}/cmake/Mesh" -DBUILD_TESTING=ON
+    -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF)
+run("${CMAKE_COMMAND}" --build "${client_build}" ${config})
+run("${mesh_ctest}" --test-dir "${client_build}" ${test_config} --output-on-failure --no-tests=error)

@@ -260,7 +260,7 @@ if(BUILD_TESTING)
     check_language(CXX)
     if(CMAKE_CXX_COMPILER)
         enable_language(CXX)
-        add_executable(mesh_headers_test tests/integration/headers_test.cpp)
+        add_executable(mesh_headers_test tests/integration/headers_test.cpp tests/integration/public_layout.c)
         target_compile_features(mesh_headers_test PRIVATE cxx_std_17)
         target_link_libraries(mesh_headers_test PRIVATE Mesh::mesh)
         add_test(NAME public_cpp_headers COMMAND mesh_headers_test)
@@ -274,6 +274,7 @@ if(BUILD_TESTING)
             "-Dmesh_compiler=${CMAKE_C_COMPILER}" "-Dmesh_bindir=${CMAKE_INSTALL_BINDIR}"
             "-Dmesh_cxx_compiler=${CMAKE_CXX_COMPILER}"
             "-Dmesh_includedir=${CMAKE_INSTALL_INCLUDEDIR}"
+            "-Dmesh_libdir=${CMAKE_INSTALL_LIBDIR}"
             "-Dmesh_docdir=${CMAKE_INSTALL_DOCDIR}"
             "-Dmesh_python=${Python3_EXECUTABLE}"
             "-Dmesh_registry_examples=${registry_example_source}"
@@ -296,7 +297,8 @@ install(EXPORT MeshTargets NAMESPACE Mesh:: DESTINATION "${mesh_config_dir}")
 install(FILES "${PROJECT_BINARY_DIR}/MeshConfig.cmake" "${PROJECT_BINARY_DIR}/MeshConfigVersion.cmake"
     DESTINATION "${mesh_config_dir}")
 install(DIRECTORY include/mesh DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-install(FILES LICENSE README.md RELEASE_NOTES.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+install(FILES LICENSE README.md RELEASE_NOTES.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
+    DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 install(DIRECTORY docs/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs"
     FILES_MATCHING PATTERN "*.md")
 # Deliver sources even when the build omits clients. Never copy local builds

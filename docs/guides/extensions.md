@@ -45,6 +45,8 @@ payload. Validate mathematical bounds as part of the extension contract.
 
 ## Registration lifetime
 
+Choose a unique format ID. Built-in [import selectors](../reference/formats/imports.md) are reserved even when they produce a differently named stored value. For example, `linear.csc@1` imports into `linear.csr@1`. Both names are reserved.
+
 Registration copies identifiers of 1 to 39 bytes. Use ASCII letters, digits, periods, underscores, hyphens and @ signs. Keep callback code callable until the context is destroyed. The context borrows callback `user`, signature and documentation pointers, so keep those objects valid until context destruction. A context supports up to 64 custom formats and 128 custom operations. Registration is local to that context, and a successful registration invalidates existing plans in that context. Recompile those plans before reuse.
 
 The current extension metadata supports one optional contiguous domain axis group and `tag0` through `tag3` unsigned metadata values that fit `size_t`. Register a unary operation as `MESH_REG_CONVERSION` with an operation ID beginning with `convert.` to let the router insert it between compatible custom formats. Its probe must accept an empty attribute list for automatic insertion. Extension operations currently accept and return custom formats. The extension author is responsible for callback correctness, validation and the declared numerical guarantee.

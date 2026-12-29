@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   c11:
     strategy:
@@ -38,26 +42,52 @@ jobs:
             shared: 'ON'
             warnings: 'OFF'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Configure
-        run: cmake -S . -B out -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DMESH_WARNINGS_AS_ERRORS=${{ matrix.warnings }} -DMESH_BUILD_BENCHMARKS=ON
+        run: cmake -S . -B out -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DBUILD_TESTING=ON -DMESH_BUILD_EXAMPLES=ON -DMESH_WARNINGS_AS_ERRORS=${{ matrix.warnings }} -DMESH_BUILD_BENCHMARKS=ON
       - name: Build
-        run: cmake --build out --config ${{ matrix.config }} --parallel
-      - name: Test and verify the installed package
+        run: cmake --build out --config ${{ matrix.config }} --parallel 2
+      - name: Test the library, examples and clean installation
         run: ctest --test-dir out -C ${{ matrix.config }} --output-on-failure
+
+  embedded-consumer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            shared: 'OFF'
+            python: python3
+          - os: windows-latest
+            shared: 'ON'
+            python: python
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and run a host that embeds Mesh
+        run: ${{ matrix.python }} tests/integration/embedded_consumer_test.py --shared ${{ matrix.shared }}
 
   linux-sanitizers:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Configure
         run: cmake -S . -B out -DCMAKE_BUILD_TYPE=Debug -DMESH_SANITIZE=ON -DMESH_CHECK_REGISTRATIONS=ON -DMESH_WARNINGS_AS_ERRORS=ON -DCMAKE_C_FLAGS=-fno-pie -DCMAKE_CXX_FLAGS=-fno-pie -DCMAKE_EXE_LINKER_FLAGS=-no-pie
       - name: Build
-        run: cmake --build out --parallel
+        run: cmake --build out --parallel 2
       - name: Verify registrations, typed imports and exports
         run: |
           if ! ctest --test-dir out -V > "$RUNNER_TEMP/mesh-registration-test.txt" 2>&1; then
@@ -73,67 +103,89 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: mesh-registration-evidence
+          retention-days: 7
           path: |
             out/matrix.json
             ${{ runner.temp }}/mesh-registration-test.txt
 
-  linux-coverage:
+  linux-32-bit:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Collect library line and branch coverage
-        run: make -j1 test-coverage
-      - uses: actions/upload-artifact@v4
         with:
-          name: mesh-gcov
-          path: |
-            build/make/coverage/coverage.txt
-            build/make/coverage/coverage
-
+          persist-credentials: false
+      - name: Install the x86 multilib toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib
+      - name: Run portability and strict-alignment checks on i386
+        run: |
+          dir=build/strict32
+          flags="-std=c11 -O1 -m32 -msse2 -mfpmath=sse -malign-double"
+          flags="$flags -fsanitize=alignment -fsanitize-undefined-trap-on-error"
+          programs=(
+            "$dir/tests/integration/portability_test"
+            "$dir/tests/specialists/factor_graph_test"
+            "$dir/tests/specialists/dag_test"
+            "$dir/tests/specialists/circuit_test"
+          )
+          make -j2 CC=gcc BUILD_DIR="$dir" LDFLAGS=-m32 CFLAGS="$flags" "${programs[@]}"
+          for program in "${programs[@]}"; do
+            "$program"
+          done
 
   make-and-reference:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      MESH_CFLAGS: -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Compile each public header independently
         run: python3 tools/check_abi.py --cc cc --cxx c++
       - name: Make, test and build the benchmark
-        run: make -j2 CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror' test benchmark build/make/tools/mesh_registry_dump
+        run: make -j2 CFLAGS="$MESH_CFLAGS" test benchmark
       - name: Check focused selection including a three-digit specialist
         run: |
-          make -j1 test-specialist SPECIALIST=S10
-          make -j1 test-specialist SPECIALIST=S100
-      - name: Verify generated reference
+          make -j1 CFLAGS="$MESH_CFLAGS" test-specialist SPECIALIST=S10
+          make -j1 CFLAGS="$MESH_CFLAGS" test-specialist SPECIALIST=S100
+      - name: Test the standalone examples from a fresh Make installation
         run: |
-          python3 tools/mesh_registry_docs.py build/make/tools/mesh_registry_dump --check
-          python3 tools/mesh_api_docs.py --check
-          python3 tools/mesh_api_docs.py --check-installed .
+          prefix="$RUNNER_TEMP/mesh make install"
+          make -j2 CFLAGS="$MESH_CFLAGS" "PREFIX=$prefix" install
+          make -j2 -C "$prefix/share/doc/Mesh/examples" CFLAGS="$MESH_CFLAGS" "PREFIX=$prefix" check
+      - name: Install the manual renderer
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mesh-docs"
+          "$RUNNER_TEMP/mesh-docs/bin/python" -m pip install -r tools/manual/requirements.txt
+      - name: Build and verify the offline manual
+        run: |
+          PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH" make -j1 CFLAGS="$MESH_CFLAGS" docs
+          test -s build/make/docs/html/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mesh-html-manual
+          retention-days: 7
+          path: build/make/docs/html
+      - name: Run the generated reference examples
+        run: |
           python3 tools/mesh_registry_docs.py --examples-c "$RUNNER_TEMP/mesh_registry_examples.c"
           cc -std=c11 -O2 -Iinclude -I"$RUNNER_TEMP" -Wall -Wextra -Wpedantic -Werror \
             tests/harness/corpus.c build/make/lib/libmesh.a -lm -o "$RUNNER_TEMP/mesh-registry-examples"
           "$RUNNER_TEMP/mesh-registry-examples"
-      - name: Run comparative benchmark oracles
+      - name: Validate a quick benchmark report against the registry
         run: |
-          build/make/benchmarks/mesh_benchmark > "$RUNNER_TEMP/mesh-benchmark.txt"
-          make -j1 CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror' benchmark-test benchmark-registration-test
-          make -j1 CFLAGS='-std=c11 -O2 -Wall -Wextra -Wpedantic -Werror' benchmark-registrations JSON="$RUNNER_TEMP/registrations.json"
-          python3 benchmarks/inventory/catalogue.py --registry-dump build/make/tools/mesh_registry_dump --registration-report "$RUNNER_TEMP/registrations.json"
-          python3 benchmarks/run.py --quick --precise --json "$RUNNER_TEMP/quick.json"
+          make -j1 CFLAGS="$MESH_CFLAGS" benchmark-test
+          python3 benchmarks/run.py --quick --json "$RUNNER_TEMP/quick.json"
           python3 benchmarks/inventory/catalogue.py --registry-dump build/make/tools/mesh_registry_dump --report "$RUNNER_TEMP/quick.json"
-          python3 benchmarks/run.py --capacity --work-cap 10000 --byte-cap 8192 --json "$RUNNER_TEMP/capacity.json"
-          python3 benchmarks/run.py --validated-scale --json "$RUNNER_TEMP/numerical.json"
-          python3 benchmarks/run.py --workflows --json "$RUNNER_TEMP/workflows.json"
-          python3 benchmarks/run.py --stress --json "$RUNNER_TEMP/stress.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: benchmark-evidence
-          path: |
-            ${{ runner.temp }}/registrations.json
-            ${{ runner.temp }}/quick.json
-            ${{ runner.temp }}/capacity.json
-            ${{ runner.temp }}/numerical.json
-            ${{ runner.temp }}/workflows.json
-            ${{ runner.temp }}/stress.json
+          name: mesh-quick-benchmark
+          retention-days: 7
+          path: ${{ runner.temp }}/quick.json
       - name: Analyze allocator, planner and polynomial entry points
         run: |
           for source in api/context registry/extension planner/compile planner/execute planner/request specialists/algebra/s25_univariate specialists/fields/s42_piecewise; do

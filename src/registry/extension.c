@@ -188,7 +188,16 @@ static MeshApiStatus register_format(MeshContext *ctx, const MeshFormatRegistrat
         !identifier(ctx, registration->format_id, &status) || !identifier(ctx, registration->semantic_kind, &status) ||
         !registration->import_probe || !registration->import_run || !registration->validate)
         return registration_result(ctx, status == MESH_OK ? MESH_INVALID : status);
-    status = contract ? MESH_OK : mesh_api_charge(ctx, ID_CAPACITY * (MESH_KIND_LIMIT + EXTENSION_FORMATS + 2));
+    /* These selectors import into a different stored format. Scanning only
+     * stored kinds would let an extension claim a name already handled by
+     * the built-in importer, which always runs before extension callbacks. */
+    static const char *const import_only[] = {
+        "function.dense_constant_certified@1", "function.dense_product_certified@1",
+        "linear.csc@1", "linear.dense_diagonal_certified@1"
+    };
+    const size_t selector_count = sizeof import_only / sizeof import_only[0];
+    status = contract ? MESH_OK : mesh_api_charge(ctx, ID_CAPACITY *
+                                                   (MESH_KIND_LIMIT + EXTENSION_FORMATS + 2 + selector_count));
     if (status != MESH_OK)
         return registration_result(ctx, status);
     for (MeshKind kind = 0; kind < MESH_KIND_LIMIT; ++kind) {
@@ -198,6 +207,12 @@ static MeshApiStatus register_format(MeshContext *ctx, const MeshFormatRegistrat
         if (contract && builtin.info.format_id && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
             return registration_result(ctx, status);
         if (builtin.info.format_id && !strcmp(builtin.info.format_id, registration->format_id))
+            return registration_result(ctx, MESH_INVALID);
+    }
+    for (size_t i = 0; i < selector_count; ++i) {
+        if (contract && (status = mesh_api_charge(ctx, 1)) != MESH_OK)
+            return registration_result(ctx, status);
+        if (!strcmp(import_only[i], registration->format_id))
             return registration_result(ctx, MESH_INVALID);
     }
     if (find_format(ctx, registration->format_id, &status) || status != MESH_OK)

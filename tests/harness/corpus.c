@@ -202,9 +202,12 @@ static void expect_fraction(MeshContext *ctx, const MeshValue *value, int64_t nu
         snprintf(canonical, sizeof canonical, "%" PRId64 "/%" PRId64, numerator, denominator);
     MeshBlob result = {0};
     assert(mesh_value_export(ctx, value, "text/canonical", NULL, 0, &result) == MESH_OK);
-    if (strcmp(result.data, canonical) != 0)
-        fprintf(stderr, "Expected %s, received %s\n", canonical, (const char *)result.data);
-    assert(strcmp(result.data, canonical) == 0);
+    if (result.size != strlen(canonical) || memcmp(result.data, canonical, result.size)) {
+        fprintf(stderr, "Expected %s, received ", canonical);
+        fwrite(result.data, 1, result.size, stderr);
+        fputc('\n', stderr);
+        abort();
+    }
     mesh_blob_release(ctx, &result);
 }
 

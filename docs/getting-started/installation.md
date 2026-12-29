@@ -38,3 +38,5 @@ For a multi-configuration generator, select `--config Release` when building and
 CMake installs the C headers, exported `Mesh::mesh` target, example sources and Markdown manual. [Build an offline HTML edition](../development/documentation.md) separately.
 
 [Run the first calculation](first-calculation.md) · [Link an existing project](integration.md)
+
+Check [platforms and toolchains](platforms.md) for the verification scope and floating-point requirements.

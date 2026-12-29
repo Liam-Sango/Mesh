@@ -1,0 +1,98 @@
+name: Mesh exhaustive verification
+
+on:
+  schedule:
+    - cron: '27 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Collect library line and branch coverage
+        run: make -j1 test-coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mesh-gcov
+          retention-days: 14
+          path: |
+            build/make/coverage/coverage.txt
+            build/make/coverage/coverage
+
+  benchmark-oracles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MESH_CFLAGS: -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the comparative benchmark and check registration tooling
+        run: |
+          make -j2 CFLAGS="$MESH_CFLAGS" benchmark build/make/tools/mesh_registry_dump
+          make -j1 CFLAGS="$MESH_CFLAGS" benchmark-test benchmark-registration-test
+      - name: Run complete benchmark campaigns and check report coverage
+        run: |
+          evidence="$RUNNER_TEMP/mesh-benchmarks"
+          mkdir "$evidence"
+          registry=build/make/tools/mesh_registry_dump
+          build/make/benchmarks/mesh_benchmark > "$evidence/suite.txt"
+          make -j1 CFLAGS="$MESH_CFLAGS" benchmark-registrations JSON="$evidence/registrations.json"
+          python3 benchmarks/run.py --quick --precise --json "$evidence/quick.json"
+          python3 benchmarks/inventory/catalogue.py --registry-dump "$registry" --report "$evidence/quick.json"
+          python3 benchmarks/run.py --full --json "$evidence/full.json"
+          python3 benchmarks/inventory/catalogue.py --registry-dump "$registry" \
+            --report "$evidence/full.json" --registration-report "$evidence/registrations.json"
+          python3 benchmarks/run.py --capacity --work-cap 10000 --byte-cap 8192 --json "$evidence/capacity.json"
+          python3 benchmarks/run.py --validated-scale --json "$evidence/numerical.json"
+          python3 benchmarks/run.py --workflows --json "$evidence/workflows.json"
+          python3 benchmarks/run.py --stress --json "$evidence/stress.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesh-benchmark-evidence
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/mesh-benchmarks
+
+  private-release:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the manual renderer
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mesh-docs"
+          "$RUNNER_TEMP/mesh-docs/bin/python" -m pip install -r tools/manual/requirements.txt
+      - name: Verify the release from a clean checkout
+        run: |
+          test -z "$(git status --porcelain)"
+          export PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH"
+          python3 tools/verify_release.py --full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesh-private-release-evidence
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            build/prerelease/*.json
+            build/prerelease/*.txt
+            build/prerelease/Mesh-*/*.json
+            build/prerelease/Mesh-*/*.txt
+            build/prerelease/Mesh-*/measurements.md

@@ -49,7 +49,7 @@ twice consumes the output allowance twice.
 
 ## Export a buffer
 
-Initialize `MeshBlob blob = {0}`. After a successful export, read exactly `blob.size` bytes, then call `mesh_blob_release(ctx, &blob)`. Do not depend on a terminator. An export consumes output budget even after its storage is released.
+Initialize `MeshBlob blob = {0}`. After a successful export, read exactly `blob.size` bytes, then call `mesh_blob_release(ctx, &blob)`. Canonical text, plan explanations and registry descriptions have a trailing zero outside that length. Binary arrays and extension payloads carry no such guarantee. Use the byte length for generic consumers and comparisons. An export consumes output budget even after its storage is released.
 
 For native binary64 output, pass `array/row-major-f64` to `mesh_value_export` with the string attribute `rounding` set to `nearest-even`. Numeric vectors export in stored position order. CP exports also require `offset` and `length` as `u64` attributes and use row-major indexing. A nonempty CP slice must fit through its last included index, `offset + (length - 1)`. For both integer and floating exports, a one-element slice may start at `UINT64_MAX` when the shape contains that coordinate. Each exact value is rounded once. The export requires finite binary64 and the supported round-to-nearest environment. Non-point intervals return `MESH_GUARANTEE`, and values whose rounded result would overflow return `MESH_RANGE`.
 

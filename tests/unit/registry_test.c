@@ -21,6 +21,7 @@ static void check_registry(void)
     assert(mesh_registry_specialist_id(ctx, count) == NULL);
     MeshBlob description = {0};
     assert(mesh_registry_describe(ctx, "S01", &description) == MESH_OK);
+    assert(((const char *)description.data)[description.size] == '\0');
     assert(strstr(description.data, "map.compose") != NULL);
     assert(strstr(description.data, "map.compare") != NULL);
     assert(mesh_context_destroy(ctx) == MESH_INVALID);

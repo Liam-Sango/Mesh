@@ -1,4 +1,9 @@
-# Mesh 1.0.0 (private prerelease)
+# Mesh 1.0.0-rc.1
+
+This is a private prerelease candidate. The C headers, linked library,
+and CMake package retain version `1.0.0`. Record the candidate label and
+source revision when reporting results. The [private rights notice](LICENSE)
+applies. See the [changelog](CHANGELOG.md) for a short summary.
 
 Mesh is an embeddable C11 library for computation with structured mathematical
 inputs. The default context exposes 100 specialists, including the seven
@@ -113,6 +118,14 @@ and reuse the bounded solver for half-space inputs with finite bounds.
 
 ## Changes for embedding
 
+- Custom formats can no longer register the built-in import selectors
+  `linear.csc@1`, `linear.dense_diagonal_certified@1`,
+  `function.dense_constant_certified@1` and `function.dense_product_certified@1`.
+  Previously registration could succeed even though the built-in importer
+  handled the request first. Use a distinct ID. The extra name checks
+  charge 160 additional work units for ordinary v1 format registration
+  and four for a successful v2 registration. Built-in calls are unchanged.
+
 - The library is the only installed runtime target. The former demo executable
   has been removed. The [runnable C examples](examples/README.md) now cover all 100 specialist families. The [index](docs/tutorials/examples.md) links each task to its source and result check.
 - Make places its archive at `build/make/lib/libmesh.a` by default. Consumers
@@ -131,11 +144,20 @@ and reuse the bounded solver for half-space inputs with finite bounds.
 `MESH_API_VERSION` identifies the C registration and configuration ABI.
 `MESH_VERSION_STRING` identifies the headers, and `mesh_version()` identifies
 the linked library. Versioned native format IDs identify typed input schemas
-independently of the library version. Within a major release, public symbols
-and published schema layouts retain their existing meaning. A breaking API
-or ABI change requires a major version change. Private functions, internal
-structs, in-memory handles, and raw native payload bytes have implementation-
-or host-dependent layouts. Shared libraries use ABI major version 1.
+independently of the library version. Shared libraries use ABI major version 1.
+
+Private prerelease candidates may revise interfaces and behavior before a
+stable release. Pin the revision you integrate and recheck numerical results,
+resource ceilings, and installed consumers when updating. Experimental APIs
+such as `mesh_context_create_v2` may change as their contracts mature. Private
+functions, internal structs, in-memory handles, and raw native payload bytes
+have implementation- or host-dependent layouts.
+
+Within a stable major release, public symbols and published schema layouts
+retain their existing meaning. A breaking stable API or ABI change requires
+a new major version. Record deprecations in release notes and in the affected
+public reference. Identify the affected symbol or selector, its replacement
+where available, and any migration steps.
 
 ## Boundary and resource changes
 
@@ -164,8 +186,6 @@ input sizes or policies. The [historical resource sweep](docs/benchmark-results.
 describes an earlier build. No suite-wide performance preservation or speedup
 claim is made for this prerelease. See [qualification](docs/performance/qualification.md)
 for what such a comparison requires.
-
-The [private rights notice](LICENSE) applies until an open-source license is selected.
 
 The shared library exports the documented public functions and descriptors.
 Applications that previously linked private helpers need to switch to public

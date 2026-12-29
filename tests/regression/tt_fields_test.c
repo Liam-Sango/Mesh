@@ -59,6 +59,7 @@ static FieldWorkTrial cp_plan_work(const MeshRequest *request, size_t cap)
             const MeshAccounting compiled = mesh_context_usage(ctx);
             MeshBlob explain = {0};
             assert(mesh_plan_explain(ctx, plan, &explain) == MESH_OK);
+            assert(((const char *)explain.data)[explain.size] == '\0');
             const char *text = strstr(explain.data, "work_upper=");
             size_t advertised = 0;
             assert(text && sscanf(text, "work_upper=%zu", &advertised) == 1);

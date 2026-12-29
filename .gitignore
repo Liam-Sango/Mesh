@@ -1,5 +1,7 @@
 # Out-of-tree builds, local installs and private release archives
 /build/
+/examples/build/
+/examples/cmake-build-*/
 /out/
 /cmake-build-*/
 /install/
@@ -11,6 +13,10 @@
 /CTestConfiguration.ini
 /Testing/
 /cmake_install.cmake
+/CMakeUserPresets.json
+/build.ninja
+/.ninja_deps
+/.ninja_log
 /install_manifest*.txt
 /compile_commands.json
 *.o
@@ -26,6 +32,7 @@
 *.pdb
 *.gcda
 *.gcno
+*.gcov
 *.profraw
 *.profdata
 
@@ -43,3 +50,15 @@ __pycache__/
 *~
 .DS_Store
 Thumbs.db
+
+# Private settings and local verification output
+.env
+.env.*
+!.env.example
+/asan.log*
+/ubsan.log*
+/lsan.log*
+/Mesh-*.zip
+/Mesh-*.zip.sha256
+/gmon.out
+/perf.data*

@@ -45,7 +45,7 @@ static inline MeshApiStatus example_expect_text(MeshContext *ctx, const MeshValu
 {
     MeshBlob text = {0};
     MeshApiStatus status = mesh_value_export(ctx, value, "text/canonical", NULL, 0, &text);
-    /* A blob's public length is in bytes, with no terminator required. */
+    /* Compare exactly the payload bytes. The text terminator is outside size. */
     if (status == MESH_OK &&
         (text.size != strlen(expected) || memcmp(text.data, expected, text.size) != 0)) {
         fprintf(stderr, "Expected %s, observed ", expected);

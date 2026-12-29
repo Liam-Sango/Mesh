@@ -138,3 +138,50 @@ After successful verification, `build/prerelease/` contains the private source
 and offline manual ZIP files, SHA-256 checksums, replay log, coverage matrix,
 registry and benchmark JSON. Review the contents before sharing. The command
 does not contact a remote or publish anything.
+
+### Identify the candidate
+
+Each successful run creates its own directory under `build/prerelease/`
+named after the release candidate, the first twelve commit digits and a
+unique run ID. Use that directory as a unit. Old files at the top level
+may describe earlier implementations. Check the full commit in
+`manifest.json` against `git rev-parse HEAD`. Compare every recorded
+SHA-256 and byte count to the corresponding file before using the bundle.
+The manifest records the host, build settings, tools, verified inventories,
+test results and limitations. The checksums detect mismatches. They do
+not authenticate the author.
+
+The verifier exercises the extracted source, installed projects and
+benchmark correctness. Run the sanitizer and coverage profiles separately
+on the same commit. Keep raw logs private because they can contain local
+paths and machine details. Check that benchmark configuration, input
+encoding, guarantee and resource ceilings match any published claim.
+A successful bundle does not qualify performance across revisions.
+
+### Check a host project
+
+From the source root, run these with CMake and Python available.
+
+```sh
+python3 tests/integration/embedded_consumer_test.py --shared OFF
+python3 tests/integration/embedded_consumer_test.py --shared ON
+```
+
+The host uses `add_subdirectory`, links a real application and verifies that
+Mesh leaves the host's tests and installation independent. The separate
+`installed_consumer` test builds the standalone client project from an
+installation, plus adapter, registry and C++ checks where available.
+
+### Decide whether to distribute
+
+1. Freeze the candidate on a clean commit. Review the branch history,
+   author and committer addresses, rights notice and intended visibility.
+   Keep generated archives, local evidence, credentials and machine settings
+   outside the tracked tree.
+2. Check the declared toolchains against the [platform matrix](../getting-started/platforms.md).
+   Confirm every applicable build, test and numerical replay. Record
+   unsupported configurations separately. Review uncovered error paths.
+3. Compare the compiled registry and exports with the [compatibility policy](../../RELEASE_NOTES.md#version-and-compatibility).
+   Validate the complete manual, runnable catalogue and the packaged sources.
+4. Review unresolved findings and the exact artifacts with an independent
+   reviewer. Keep publishing and tagging separate from verification.

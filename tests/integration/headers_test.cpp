@@ -9,9 +9,18 @@ template<class T> static bool linked(T *symbol)
 }
 
 #include "public_symbols.inc"
+#include "public_layout.h"
 
 int main()
 {
+    std::size_t length = 0;
+    const auto *layout = mesh_test_c_layout(&length);
+    if (length != sizeof local_layout / sizeof local_layout[0])
+        return 1;
+    for (std::size_t i = 0; i < length; ++i)
+        if (layout[i] != local_layout[i])
+            return 1;
+
     MeshContext *context = nullptr;
     if (!check_public_symbols() || mesh_context_create(nullptr, &context) != MESH_OK)
         return 1;

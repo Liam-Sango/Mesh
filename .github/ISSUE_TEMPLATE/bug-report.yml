@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a correctness, build, integration, or performance problem in Mesh.
+body:
+  - type: markdown
+    attributes:
+      value: Follow the private reporting process in `SECURITY.md` for a suspected vulnerability.
+  - type: input
+    id: revision
+    attributes:
+      label: Mesh revision and environment
+      description: Include the commit or candidate, operating system, architecture, compiler, and build options.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Supply a small C example or exact commands. Include any operation or implementation ID and relevant formats, guarantees, or limits.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+      description: Include the status, diagnostic, or failing check. For performance reports include the case, scale, seed, and measured boundary.
+    validations:
+      required: true
