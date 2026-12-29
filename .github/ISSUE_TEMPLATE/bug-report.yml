@@ -3,7 +3,7 @@ description: Report a correctness, build, integration, or performance problem in
 body:
   - type: markdown
     attributes:
-      value: Follow the private reporting process in `SECURITY.md` for a suspected vulnerability.
+      value: Follow the [security policy](https://github.com/Liam-Sango/Mesh/blob/HEAD/SECURITY.md) for a suspected vulnerability. Keep security details out of public issues.
   - type: input
     id: revision
     attributes:

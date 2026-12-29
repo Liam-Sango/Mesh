@@ -1,6 +1,6 @@
-# Mesh 1.0.0-rc.1
+# Mesh v1.0.0-rc.1
 
-This is a private prerelease candidate. The C headers, linked library,
+This is a prerelease candidate. The C headers, linked library,
 and CMake package retain version `1.0.0`. Record the candidate label and
 source revision when reporting results. The [MIT License](LICENSE)
 applies. See the [changelog](CHANGELOG.md) for a short summary.
@@ -74,7 +74,7 @@ aggregation, checked Markov quotients, permutation-group orbit counts,
 finite-population observations and affine moment transfer. A quotient can
 feed S37. The population constructor can supply the entire raw basis for
 S91, including correlations. These use the existing import and call APIs.
-Specialist IDs follow the paper and can have gaps. Enumerate the registry
+Treat specialist IDs as identifiers. Enumerate the registry
 with `mesh_registry_specialist_id` instead of deriving IDs from the count.
 
 ## Exact linear systems
@@ -146,7 +146,7 @@ and reuse the bounded solver for half-space inputs with finite bounds.
 the linked library. Versioned native format IDs identify typed input schemas
 independently of the library version. Shared libraries use ABI major version 1.
 
-Private prerelease candidates may revise interfaces and behavior before a
+Prerelease candidates may revise interfaces and behavior before a
 stable release. Pin the revision you integrate and recheck numerical results,
 resource ceilings, and installed consumers when updating. Experimental APIs
 such as `mesh_context_create_v2` may change as their contracts mature. Private
@@ -176,6 +176,11 @@ where available, and any migration steps.
   Release verification packages a committed Git snapshot.
 
 ## Verification scope
+
+At source revision `3ce1694`, all 11 jobs in the build and verification
+workflow passed. The run covered Linux, macOS and Windows and applies to
+that revision. See the [CI run](https://github.com/Liam-Sango/Mesh/actions/runs/52490545953)
+and the [platform matrix](docs/getting-started/platforms.md).
 
 The [test guide](docs/development/testing.md) describes consumer checks,
 registration replay and the independent mathematical fixtures. Follow the

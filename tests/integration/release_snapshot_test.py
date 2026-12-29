@@ -6,12 +6,14 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+import stage_release
 import verify_release
 import release_benchmarks
 
@@ -78,7 +80,9 @@ class SnapshotTest(unittest.TestCase):
         clients = ['Makefile', 'CMakeLists.txt', 'README.md', 'catalogue.tsv',
                    'common/example.h', 'integration/application.c',
                    'integration/vector_adapter.c', 'integration/vector_adapter.h']
-        governance = ['SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SUPPORT.md', 'CITATION.cff']
+        governance = ['SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SUPPORT.md', 'CITATION.cff',
+                      'CODE_OF_CONDUCT.md', 'AUTHORS.md', 'CONTRIBUTORS.md', 'packaging/conan/conanfile.py',
+                      'packaging/vcpkg/ports/mesh/vcpkg.json', 'packaging/vcpkg/ports/mesh/portfile.cmake']
         for name in [*governance, *(f'examples/{name}' for name in clients)]:
             self.write(name, b'distribution input')
         self.write('.gitattributes', b'*.md text eol=lf\n')
@@ -88,6 +92,8 @@ class SnapshotTest(unittest.TestCase):
         with patch.dict(os.environ, GIT_DIR=str(self.work / 'other'), GIT_INDEX_FILE='other-index'):
             selected, archive = verify_release.source_package(self.root, self.work)
         self.assertEqual(selected, commit)
+        with self.assertRaises(ValueError):
+            verify_release.checkout_git(self.root / 'examples')
         source = verify_release.SOURCE
         with ZipFile(archive) as package:
             expected = [f'{source}/{name}' for name in ['README.md', '.gitattributes', *governance]]
@@ -103,6 +109,47 @@ class SnapshotTest(unittest.TestCase):
         self.write('README.md', b'committed')
         with self.assertRaises(ValueError):
             verify_release.source_package(self.root, self.work)
+
+    def test_public_staging_excludes_logs_and_rejects_mixed_revisions(self):
+        commit = '1' * 40
+        manifest = {
+            'versions': {'candidate': verify_release.VERSION}, 'distribution': 'prerelease',
+            'verification': {'profile': 'full', 'status': 'passed'},
+            'source': {'commit': commit, 'tracked_tree_clean': True}, 'artifacts': {},
+            'build': {'internal': 'sensitive-path'},
+        }
+        self.write('replay.txt', b'local logs')
+        binaries = [self.root / name for name in stage_release.BINARIES]
+        for name in [*stage_release.SOURCES, *stage_release.BINARIES]:
+            self.write(name, name.encode())
+            digest = sha256(name.encode()).hexdigest()
+            self.write(name + '.sha256', f'{digest}  {name}\n'.encode())
+            if name in stage_release.BINARIES:
+                self.write(name + '.commit', commit.encode())
+            else:
+                manifest['artifacts'][name] = {'sha256': digest}
+        self.write('manifest.json', json.dumps(manifest).encode())
+        dest = self.work / 'staged'
+        with self.assertRaises(ValueError):
+            stage_release.stage(self.root, dest, binaries[:-1], commit)
+        self.write(binaries[0].name + '.commit', b'wrong')
+        with self.assertRaises(ValueError):
+            stage_release.stage(self.root, dest, binaries, commit)
+        self.write(binaries[0].name + '.commit', commit.encode())
+        self.write(binaries[0].name, b'changed')
+        with self.assertRaises(ValueError):
+            stage_release.stage(self.root, dest, binaries, commit)
+        self.assertFalse(dest.exists())
+        self.write(binaries[0].name, binaries[0].name.encode())
+        stage_release.stage(self.root, dest, binaries, commit)
+        self.assertCountEqual([p.name for p in dest.iterdir()],
+                              [*stage_release.SOURCES, *stage_release.BINARIES, 'manifest.json', 'SHA256SUMS'])
+        self.assertNotIn('sensitive-path', (dest / 'manifest.json').read_text())
+        expected = [f'{sha256(p.read_bytes()).hexdigest()}  {p.name}'
+                    for p in sorted(dest.iterdir()) if p.name != 'SHA256SUMS']
+        self.assertEqual((dest / 'SHA256SUMS').read_text().splitlines(), expected)
+        with self.assertRaises(FileExistsError):
+            stage_release.stage(self.root, dest, binaries, commit)
 
     def test_bundles_only_publish_current_verified_evidence(self):
         self.write('include/mesh/mesh.h', b'#define MESH_VERSION_STRING "1.0.0"\n'
@@ -161,13 +208,23 @@ class SnapshotTest(unittest.TestCase):
                 self.assertEqual('registration_benchmarks' in verification['counts'], full)
                 artifacts = manifest['artifacts']
                 self.assertCountEqual((path.name for path in bundle.iterdir()), [*artifacts, 'manifest.json'])
+                self.assertEqual(manifest['distribution'], 'prerelease')
+                downloads = [f'{verify_release.SOURCE}.zip', f'{verify_release.SOURCE}.tar.gz',
+                             f'{verify_release.MANUAL}.zip']
+                self.assertEqual((bundle / 'SHA256SUMS').read_text().splitlines(),
+                                 [f'{artifacts[name]["sha256"]}  {name}' for name in downloads])
+                with ZipFile(bundle / downloads[0]) as source, tarfile.open(bundle / downloads[1]) as tar:
+                    self.assertEqual(tar.getnames(), source.namelist())
+                    for entry in tar:
+                        self.assertEqual(tar.extractfile(entry).read(), source.read(entry.name))
+                        self.assertEqual(entry.mtime, 0)
                 self.assertIn('measurements.md', artifacts)
                 self.assertNotIn('unused.json', artifacts)
                 for name, artifact in artifacts.items():
                     payload = (bundle / name).read_bytes()
                     self.assertEqual(sha256(payload).hexdigest(), artifact['sha256'])
                     self.assertEqual(len(payload), artifact['bytes'])
-                    if name.endswith('.zip'):
+                    if name.endswith(('.zip', '.tar.gz')):
                         self.assertEqual((bundle / (name + '.sha256')).read_text(encoding='ascii'),
                                          f'{artifact["sha256"]}  {name}\n')
 

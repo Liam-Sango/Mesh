@@ -1,0 +1,114 @@
+name: Mesh release artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesh-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MESH_CANDIDATE: 1.0.0-rc.1
+
+jobs:
+  verify:
+    name: Verify the committed release snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install the manual renderer
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mesh-docs"
+          "$RUNNER_TEMP/mesh-docs/bin/python" -m pip install -r tools/manual/requirements.txt
+      - name: Run full release verification
+        run: |
+          export PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH"
+          python3 tools/verify_release.py --full
+      - name: Check the release bundle
+        run: |
+          cd build/prerelease/Mesh-"$MESH_CANDIDATE"-*
+          for suffix in source.zip source.tar.gz manual.zip; do
+            archive="Mesh-$MESH_CANDIDATE-$suffix"
+            test -s "$archive"
+            sha256sum -c "$archive.sha256"
+          done
+          test -s manifest.json
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mesh-${{ env.MESH_CANDIDATE }}-source-and-manual
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/Mesh-${{ env.MESH_CANDIDATE }}-source.zip*
+            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/Mesh-${{ env.MESH_CANDIDATE }}-source.tar.gz*
+            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/Mesh-${{ env.MESH_CANDIDATE }}-manual.zip*
+            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/SHA256SUMS
+            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/manifest.json
+
+  package:
+    name: Verify static package for ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: X64
+            platform: linux-x86_64
+            generator: TGZ
+            extension: tar.gz
+          - runner: macos-15
+            arch: ARM64
+            platform: macos-arm64
+            generator: TGZ
+            extension: tar.gz
+          - runner: windows-2025
+            arch: X64
+            platform: windows-x64
+            generator: ZIP
+            extension: zip
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      PACKAGE_PLATFORM: ${{ matrix.platform }}
+      PACKAGE_ARCH: ${{ matrix.arch }}
+      PACKAGE_GENERATOR: ${{ matrix.generator }}
+      PACKAGE_EXTENSION: ${{ matrix.extension }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Configure and build the static library
+        run: |
+          test "$RUNNER_ARCH" = "$PACKAGE_ARCH"
+          cmake -S . -B out -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF -DMESH_BUILD_EXAMPLES=OFF
+          cmake --build out --config Release --parallel 2
+      - name: Package and test the extracted installation
+        run: |
+          package_name="Mesh-$MESH_CANDIDATE-$PACKAGE_PLATFORM"
+          cpack --config out/CPackConfig.cmake -G "$PACKAGE_GENERATOR" -C Release \
+            -B packages -D "CPACK_PACKAGE_FILE_NAME=$package_name"
+          archive="$package_name.$PACKAGE_EXTENSION"
+          python tools/check_package.py "packages/$archive" --config Release
+          cd packages
+          echo "$GITHUB_SHA" > "$archive.commit"
+          cmake -E sha256sum "$archive" > "$archive.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mesh-${{ env.MESH_CANDIDATE }}-${{ matrix.platform }}
+          retention-days: 14
+          if-no-files-found: error
+          path: packages/Mesh-${{ env.MESH_CANDIDATE }}-${{ matrix.platform }}.${{ matrix.extension }}*

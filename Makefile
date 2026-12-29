@@ -33,6 +33,7 @@ REGISTRY_DUMP := $(BUILD_DIR)/tools/mesh_registry_dump
 ROUTE_DUMP := $(BUILD_DIR)/tools/mesh_route_dump
 DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BENCHMARK_OBJECTS:.o=.d) $(REGISTRY_DUMP).d $(ROUTE_DUMP).d
 LIBRARY := $(LIB_DIR)/libmesh.a
+PKG_CONFIG_FILE := $(LIB_DIR)/mesh.pc
 
 # Check development commands before compiling. Library builds and installs
 # remain usable on machines without Python.
@@ -105,12 +106,20 @@ test-compatibility: $(REGISTRY_DUMP)
 test-full test-sanitize test-coverage:
 	python3 tools/run_test_profile.py $(@:test-%=%) "$(BUILD_DIR)/$(@:test-%=%)"
 
-install: all
-	$(INSTALL) -d "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/include"
+$(PKG_CONFIG_FILE): cmake/mesh.pc.in Makefile CMakeLists.txt
+	@mkdir -p "$(@D)"
+	sed -e 's|@mesh_pc_prefix@|../..|' -e 's|@mesh_pc_libdir@|lib|' \
+	    -e 's|@mesh_pc_includedir@|include|' -e 's|@mesh_pc_libs@| -lm|' \
+	    -e 's|@mesh_pc_cflags@||' \
+	    -e 's|@mesh_pc_version@|$(shell awk '/^project/ {print $$3}' CMakeLists.txt)|' "$<" > "$@"
+
+install: all $(PKG_CONFIG_FILE)
+	$(INSTALL) -d "$(DESTDIR)$(PREFIX)/lib/pkgconfig" "$(DESTDIR)$(PREFIX)/include"
 	$(INSTALL) -d "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)"
 	$(INSTALL) -d "$(DESTDIR)$(DOC_INSTALL_DIR)"
 	$(INSTALL) -m 644 LICENSE "$(DESTDIR)$(DOC_INSTALL_DIR)/"
 	$(INSTALL) -m 644 $(LIBRARY) "$(DESTDIR)$(PREFIX)/lib/libmesh.a"
+	$(INSTALL) -m 644 "$(PKG_CONFIG_FILE)" "$(DESTDIR)$(PREFIX)/lib/pkgconfig/mesh.pc"
 	cp -R include/mesh "$(DESTDIR)$(PREFIX)/include/"
 	@set -e; for file in $(EXAMPLE_SOURCES) integration/vector_adapter.c integration/vector_adapter.h common/example.h README.md catalogue.tsv CMakeLists.txt Makefile; do \
 	    $(INSTALL) -d "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)/$$(dirname "$$file")"; \
@@ -212,6 +221,7 @@ $(OBJ_DIR)/%.o: src/%.c
 include benchmarks/registrations/build.mk
 
 clean:
+	$(RM) "$(PKG_CONFIG_FILE)"
 	$(RM) $(PIN_FILES) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(BENCHMARK_OBJECTS) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
 
 -include $(DEP_FILES)

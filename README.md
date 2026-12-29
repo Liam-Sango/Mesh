@@ -1,5 +1,9 @@
 # Mesh
 
+[![Build and verification](https://github.com/Liam-Sango/Mesh/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Liam-Sango/Mesh/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Candidate v1.0.0-rc.1](https://img.shields.io/badge/candidate-v1.0.0--rc.1-orange)](RELEASE_NOTES.md)
+
 Mesh is an embeddable C11 library for computation on data with known
 mathematical structure. Supply factors, sparse terms, repeated groups, or
 another supported representation. Ask for an operator action, a statistic,
@@ -12,9 +16,50 @@ The [field example](examples/workflows/large_field.c) represents an
 field, projects one axis, and reads four output cells. A dense array of
 64-bit cells for the same input would occupy 1 TiB.
 
-**Private prerelease · 1.0.0-rc.1 candidate.** See the
-[release notes](RELEASE_NOTES.md), [changelog](CHANGELOG.md), and
-[MIT License](LICENSE).
+**v1.0.0-rc.1 prerelease candidate.** The C library, headers and CMake
+package report version `1.0.0`. See the [release notes](RELEASE_NOTES.md),
+[changelog](CHANGELOG.md) and [MIT License](LICENSE).
+
+## Three calculations to try
+
+The examples check their answers and return a nonzero exit code on failure.
+Build these three from the source root with GNU Make.
+
+```sh
+make -j1 build/make/examples/workflows/large_field \
+         build/make/examples/workflows/constraint_search \
+         build/make/examples/discrete/event_horizons
+./build/make/examples/workflows/large_field
+./build/make/examples/workflows/constraint_search
+./build/make/examples/discrete/event_horizons
+```
+
+| Input structure | What Mesh computes | Why the representation matters |
+| --- | --- | --- |
+| [A rank-one 3D field](examples/workflows/large_field.c) | A checked 2 × 2 tile after filtering and projection | Three one-dimensional factors describe 137,438,953,472 cells. The example prints the peak bytes charged by Mesh. |
+| [128 binary variables](examples/workflows/constraint_search.c) | Exactly 2¹²⁷ solutions and a witness checked against the equation | One constraint fixes one bit. The other 127 stay free, so the count fits in a symbolic term. |
+| [Eight transition contexts](examples/discrete/event_horizons.c) | First-hit counts at zero, one and three steps | Each context represents `2^1000000` states. A single summary answers all three queries. Seven contexts hit by step three. |
+
+The field calculation combines [tensor operations](docs/specialists/S18.md),
+[filtering](docs/specialists/S48.md) and [projection](docs/specialists/S49.md).
+[Follow the calculation](docs/tutorials/fields.md) or explore the
+[68 checked examples](docs/tutorials/examples.md).
+
+## How Mesh runs a calculation
+
+```text
+Structured inputs      Precision and resource limits
+        │                          │
+        └──────────┐    ┌──────────┘
+                   ▼    ▼
+             Operation or graph
+                      │
+              Select specialists
+                      │
+             Execute a checked plan
+                      │
+              Result or diagnostic
+```
 
 ## When to use Mesh
 
@@ -26,9 +71,10 @@ matrix entry would lose that storage advantage.
 | If your application needs to… | Start with |
 | --- | --- |
 | Apply a rank-one matrix under a 4 MiB budget | [Low-rank application](examples/workflows/low_rank_apply.c) |
-| Compare two ways to count feasible assignments | [Constraint search](examples/workflows/constraint_search.c) |
-| Evaluate a loss and check its gradient | [Expression differentiation](examples/workflows/expression_loss.c) |
-| Fit ridge weights and feed them into a loss calculation | [Ridge regression](examples/workflows/ridge_fit.c) |
+| Filter and project a factored 3D field, then read a 2 × 2 tile | [Large field](examples/workflows/large_field.c) |
+| Count feasible bit assignments and check a witness against parity constraints | [Constraint search](examples/workflows/constraint_search.c) |
+| Check a reduced two-step linear trajectory against the full model and an error bound | [Reduced dynamics](examples/reduction/trajectory_defect.c) |
+| Compose a rational ridge solve with loss evaluation using the returned weights | [Ridge regression](examples/workflows/ridge_fit.c) |
 | Run the same calculation on compatible replacement inputs | [Reusable graph](examples/execution/reusable_graph.c) |
 
 If you start with arbitrary dense data, account for the cost of obtaining
@@ -37,7 +83,7 @@ arrays. If you need every output entry, include that cost too.
 
 ## Build requirements
 
-A C11 compiler and Make or CMake 3.20 or later are enough to build the
+A C11 compiler and GNU Make or CMake 3.20 or later are enough to build the
 library. The installed C library has no Python dependency. Use Python
 3.10 or later for the full test suite, benchmarks, and documentation tools.
 The [offline manual](docs/development/documentation.md) also needs a Markdown
@@ -101,6 +147,11 @@ through the data and handle lifetimes. Run `make -j1 test` with Python 3.10 or l
 check the library and [runnable examples](examples/README.md).
 
 ## Install with CMake
+
+For [relocatable archives, pkg-config, vcpkg and Conan](docs/getting-started/installation.md)
+or [embedding with FetchContent](docs/getting-started/integration.md), see the
+installation and integration guides. The package manager recipes build this
+checkout locally.
 
 CMake 3.20 or later builds a static library by default. Use
 `-DBUILD_SHARED_LIBS=ON` for a shared library or `-DBUILD_TESTING=OFF` for
@@ -174,4 +225,5 @@ internal accounting measure. Measure elapsed time separately.
 - [Library manual](docs/index.md) and [C API](docs/reference/api/index.md)
 - [Precision](docs/guides/precision.md), [resource limits](docs/guides/resource-budgets.md), and [failure recovery](docs/guides/error-recovery.md)
 - [Runnable examples by task](docs/tutorials/examples.md) and [benchmarks](docs/performance/benchmarking.md)
-- [Contributor guide](CONTRIBUTING.md), [developer manual](docs/development/index.md), and [security reporting](SECURITY.md)
+- [Support](SUPPORT.md), [contributor guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security reporting](SECURITY.md)
+- [Citation metadata](CITATION.cff), [authors](AUTHORS.md) and [contributors](CONTRIBUTORS.md)

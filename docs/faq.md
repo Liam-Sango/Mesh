@@ -36,7 +36,14 @@ Call `mesh_plan_explain` on the plan you run. Read the returned blob by byte len
 
 Mesh uses the [MIT License](../LICENSE). Include the copyright and
 permission notices when distributing copies or substantial portions of the
-software. The repository remains private during prerelease testing.
+software. The [release notes](../RELEASE_NOTES.md) describe prerelease
+compatibility.
+
+## Where can I get help or report a problem?
+
+Use the [support guide](../SUPPORT.md) to find help with builds, API use and
+correctness questions. For suspected vulnerabilities, use the private
+reporting process in the [security policy](../SECURITY.md).
 
 ## Why are there more implementations than specialist families?
 

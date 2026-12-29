@@ -17,17 +17,19 @@ native tests, but the generated corpus and Python checks are unavailable.
 
 ## Candidate verification scope
 
-| Target | Evidence for this candidate | Scope |
-| --- | --- | --- |
-| Linux x86-64, GCC | Local verification | Static and shared libraries, C11 and C++17 consumers, installed examples, registration replay and diagnostic builds |
-| Linux i386, GCC with SSE2 | Local static Make run | Native 32-bit C tests and examples. Benchmark capacity, shared libraries and C++ consumers on i386 require separate checks. |
-| macOS, Apple toolchain | CI configured, confirmation pending | Static and shared CMake builds and installed consumers |
-| Windows, MSVC | CI configured, confirmation pending | Static and DLL builds, including import definitions and installed consumers |
+All 11 jobs passed for source revision `3ce1694`. The table describes
+coverage from that revision. [Build and verification run](https://github.com/Liam-Sango/Mesh/actions/runs/52490545953)
 
-A configured job describes intended coverage. Record the actual compiler,
-target, build flags and test outcome for each commit you distribute. This
-table does not establish support for other architectures, arbitrary compiler
-flags or arbitrary floating-point environments.
+| Target | Checks in that run |
+| --- | --- |
+| Linux x86-64, GCC | Static and shared CMake builds, installed and embedded consumers, Make, registration replay and sanitizers |
+| Linux i386, GCC with SSE2 | Focused static portability and strict-alignment tests |
+| macOS, Apple toolchain | Static and shared CMake builds and installed consumers |
+| Windows, MSVC | Static and DLL CMake builds, installed consumers and an embedded DLL consumer |
+
+Record the compiler, target, build flags and test outcome for each revision
+you distribute. Verify other architectures, compiler flags and floating-point
+environments on the target you intend to use.
 
 ## Check your environment
 

@@ -36,6 +36,8 @@ for assumptions, derivations and counterexamples.
 | Least squares, iteration bounds or network queries | Check a solution or query a grounded factor | [Verified systems](mathematics/verified-systems.md) |
 | Polynomial batches, series, derivatives or dyadic samples | Reuse a tree, truncate by order or read an ancestor path | [Transforms](mathematics/transforms.md) |
 | A structured system or grid | Response bounds or a stencil action | [Simulation](tutorials/simulation.md) |
+| A sparse linear update and a reduced basis | A lifted trajectory with an error bound | [Reduced dynamics example](../examples/reduction/trajectory_defect.c) |
+| A factored design and target values | Rational ridge weights fed directly into loss evaluation | [Ridge composition example](../examples/workflows/ridge_fit.c) |
 | A low-rank design or expression graph | Loss or derivatives | [Learning](tutorials/learning.md) |
 
 See the [tutorial directory](tutorials/index.md) for example programs and independent checks. For other problems, [choose a representation](guides/choosing-representations.md) or browse [all 100 specialists](specialists/index.md). Start with [the computational model](concepts/structured-computation.md) if the input is currently dense.
@@ -61,4 +63,4 @@ imported with `linear.csc@1` is stored as `linear.csr@1`.
 
 [Mathematics](mathematics/index.md) · [Cost model](concepts/computational-complexity.md) · [Limitations](concepts/limitations.md) · [Extension callbacks](guides/extensions.md) · [Performance](performance/index.md) · [Development](development/index.md) · [Glossary](glossary.md) · [FAQ](faq.md)
 
-Private prerelease. See the [release notes](../RELEASE_NOTES.md) and [MIT License](../LICENSE).
+The prerelease candidate is v1.0.0-rc.1. See the [release notes](../RELEASE_NOTES.md), [MIT License](../LICENSE) and [support guide](../SUPPORT.md).

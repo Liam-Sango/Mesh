@@ -28,6 +28,8 @@ target_link_libraries(consumer PRIVATE Mesh::mesh)
 
 Configure the consumer with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/mesh-prefix`, then build it with `cmake --build build`. Native builds without sanitizers include the `installed_consumer` test. It builds the entire [C example catalogue](../tutorials/examples.md) against the installed package and adds the C++17 public-header consumer when a C++ compiler is available.
 
+The same `find_package` and `target_link_libraries` calls work with the vcpkg and Conan toolchains. [Set up a binary archive or a local package manager recipe](installation.md).
+
 ## Embed a source checkout
 
 If Mesh is vendored under `external/Mesh`, link the same target directly.
@@ -39,13 +41,24 @@ add_subdirectory(external/Mesh EXCLUDE_FROM_ALL)
 target_link_libraries(my_app PRIVATE Mesh::mesh)
 ```
 
-For a plain Make integration, `make install PREFIX="$PWD/build/prefix"`
-installs the archive, public headers, notice and example sources. A Unix
-application can compile directly against that prefix.
+CMake FetchContent can also attach a local checkout. Set the source directory to your checkout or to the root of an extracted Mesh source archive.
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(Mesh SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/Mesh")
+FetchContent_MakeAvailable(Mesh)
+target_link_libraries(my_app PRIVATE Mesh::mesh)
+```
+
+## Link with pkg-config
+
+Both CMake installation and `make install PREFIX="$PWD/build/prefix"` provide the `mesh` module. Add its directory to `PKG_CONFIG_PATH`. For a CMake multiarch installation, use the actual library directory that contains `pkgconfig/mesh.pc`.
 
 ```sh
-cc -std=c11 -Ibuild/prefix/include examples/integration/application.c examples/integration/vector_adapter.c \
-    build/prefix/lib/libmesh.a -lm -o build/application
+export PKG_CONFIG_PATH="$PWD/build/prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+cc -std=c11 $(pkg-config --cflags mesh) \
+    examples/integration/application.c examples/integration/vector_adapter.c \
+    $(pkg-config --libs mesh) -o build/application
 ./build/application
 ```
 

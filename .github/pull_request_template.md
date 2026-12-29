@@ -1,6 +1,6 @@
 ## Change
 
-<!-- Describe the user-visible behavior and why it changes. Link a related issue if available. -->
+<!-- Describe the user-visible behavior and why it changes. Link a related issue if available. Use the private process in SECURITY.md for suspected vulnerabilities. -->
 
 ## Compatibility
 

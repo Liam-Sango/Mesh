@@ -23,9 +23,9 @@ The [historical resource snapshot](../benchmark-results.md) records one
 unoptimized family sweep. Generate a fresh report when making a decision
 about your workload or build.
 
-## Read a private candidate report
+## Read a candidate report
 
-The [release verifier](../development/testing.md#verify-a-private-release-locally)
+The [release verifier](../development/testing.md#verify-a-release-candidate-locally)
 writes `measurements.md` next to the full data in `benchmark.json`. It takes
 all seed 1 sizes for separated functions, low-rank matrices, decision
 diagrams, separable filtering, inference validation, Sylvester solves and

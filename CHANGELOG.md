@@ -1,8 +1,11 @@
 # Changelog
 
-## 1.0.0-rc.1 (private prerelease candidate)
+## v1.0.0-rc.1 (prerelease candidate)
 
-- Mesh is now distributed under the [MIT License](LICENSE).
+- Mesh source and documentation use the [MIT License](LICENSE).
+- Static packages include relocatable CMake and pkg-config metadata.
+  Local vcpkg and Conan recipes build the source checkout. The
+  [installation guide](docs/getting-started/installation.md) covers both.
 - Both extension registration APIs now reject format IDs reserved for built-in input conversions. Check custom IDs and allow for the additional registration checks under tight work limits.
 - The C11 library exposes 100 specialists and 394 implementations across
   252 operation names. New specialist families cover factor inference,

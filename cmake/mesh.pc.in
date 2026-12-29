@@ -1,0 +1,9 @@
+prefix=${pcfiledir}/@mesh_pc_prefix@
+libdir=${prefix}/@mesh_pc_libdir@
+includedir=${prefix}/@mesh_pc_includedir@
+
+Name: Mesh
+Description: Mesh C11 numerical library
+Version: @mesh_pc_version@
+Libs: -L${libdir} -lmesh@mesh_pc_libs@
+Cflags: -I${includedir}@mesh_pc_cflags@

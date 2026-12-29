@@ -111,6 +111,11 @@ def render(md, source, queue, index):
         for child in token.children or []:
             if child.type in ("text", "code_inline"):
                 parts.append(child.content)
+            # Keep badge links usable offline without fetching remote images.
+            if child.type == "image" and urlsplit(child.attrGet("src")).netloc:
+                child.type = "text"
+                child.tag = ""
+                child.attrs.clear()
             if child.type != "link_open":
                 continue
             link = urlsplit(child.attrGet("href"))
@@ -144,7 +149,7 @@ def render(md, source, queue, index):
 <header><button id="menu" aria-controls="chapters" aria-expanded="false">Menu</button>
 <a class="brand" href="{prefix}index.html">Mesh <small>C11 library</small></a>
 <div class="search"><input id="query" type="search" aria-label="Search the manual" placeholder="Search functions, formats, tasks…    /" autocomplete="off">
-<div id="results" aria-live="polite" hidden></div></div><span class="release">Private prerelease</span></header>
+<div id="results" aria-live="polite" hidden></div></div><span class="release">v1.0.0-rc.1 prerelease</span></header>
 <div class="layout"><nav aria-label="Chapters" id="chapters">{''.join(nav)}</nav>
 <main id="content"><div class="trail">{escape(trail)}</div>{body}
 <footer><a href="{prefix}index.html">Manual home</a><a href="#content">Back to top ↑</a></footer></main>{sidebar}</div></body></html>'''

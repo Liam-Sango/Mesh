@@ -119,7 +119,7 @@ a prepared-call throughput decision. The [benchmark guide](../performance/index.
 describes the evidence available for family workloads, prepared calls and
 application lifecycles.
 
-## Verify a private release locally
+## Verify a release candidate locally
 
 From a clean Mesh Git checkout, run `python3 tools/verify_release.py --full`
 on Linux with Python 3.10 or later, Git, GNU Make, CMake 3.20 or later,
@@ -134,8 +134,8 @@ link all public symbols, and test the shared CMake Release build and installed
 package. The shared build also replays registrations with independent checks.
 The export test compares the actual shared library against the public headers.
 
-After successful verification, `build/prerelease/` contains the private source
-and offline manual ZIP files, SHA-256 checksums, replay log, coverage matrix,
+After successful verification, `build/prerelease/` contains a source ZIP and matching
+tarball, offline manual ZIP, SHA-256 checksums, replay log, coverage matrix,
 registry and benchmark JSON. Review the contents before sharing. The command
 does not contact a remote or publish anything.
 

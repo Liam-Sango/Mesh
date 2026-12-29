@@ -11,6 +11,7 @@ The installed API is the set of public declarations under `include/mesh/`. The p
 | Change a charge, capacity bound or reservation phase | [Accounting review checklist](implementing-specialists.md#review-an-accounting-change) and [v2 specification](resource-accounting-v2.md) |
 | Check failure behavior and consumer builds | [Testing](testing.md) |
 | Regenerate or audit the manual | [Documentation workflow](documentation.md) |
+| Prepare a public prerelease and publish the manual | [First public prerelease](launch.md) |
 | Compare against a conventional implementation | [Performance and benchmarks](../performance/index.md) |
 | Qualify the timing of a change across builds | [Guarded qualification](../performance/qualification.md) |
 

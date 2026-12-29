@@ -1,0 +1,15 @@
+name: Usage question
+description: Ask for help with installing, integrating, or using Mesh.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: Include the relevant guide, command or API and the point where you need help.
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Mesh revision and environment
+      description: Include the source revision, operating system, compiler and build options when relevant.

@@ -1,19 +1,21 @@
 # Contributing to Mesh
 
-Mesh is a private prerelease. The [MIT License](LICENSE) applies to the
-source and documentation. Use the private project channels where you have
-access, and follow the [security policy](SECURITY.md) for a suspected
-vulnerability.
+The [MIT License](LICENSE) applies to Mesh source and documentation. By
+submitting a contribution, you agree to license it under the same terms.
+See the [code of conduct](CODE_OF_CONDUCT.md) for participation and the
+[security policy](SECURITY.md) for suspected vulnerabilities.
 
 ## Report an issue
 
+Search existing reports and open an issue with the appropriate template.
 Include the Mesh revision, compiler and version, platform, build flags,
 and static or shared linkage. Attach a small C example or exact commands
 and describe the expected and observed behavior. For an operation or
 planner issue, include the operation or implementation ID, input format,
 requested guarantee, relevant limits, and returned status or diagnostic.
 For performance reports, include the case, scale, seed, and measured
-boundary. See the [benchmark methodology](docs/performance/methodology.md).
+boundary. See [GitHub Issues](https://github.com/Liam-Sango/Mesh/issues)
+and the [benchmark methodology](docs/performance/methodology.md).
 
 ## Prepare a change
 
@@ -31,7 +33,8 @@ boundary. See the [benchmark methodology](docs/performance/methodology.md).
 
 ## Verify locally
 
-From a source checkout with Make, a C11 compiler, and Python 3.10 or later:
+Run these commands from a source checkout with Make, a C11 compiler and
+Python 3.10 or later.
 
 ```sh
 make -j1 test-quick

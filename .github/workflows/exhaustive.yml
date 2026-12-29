@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: ignore
           path: ${{ runner.temp }}/mesh-benchmarks
 
-  private-release:
+  release-verification:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: mesh-private-release-evidence
+          name: mesh-release-evidence
           retention-days: 14
           if-no-files-found: ignore
           path: |

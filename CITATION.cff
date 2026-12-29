@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use Mesh in your work, please cite this software and record the source revision."
+type: software
+title: Mesh
+authors:
+  - given-names: Liam
+    family-names: Sango
+version: 1.0.0-rc.1
+license: MIT
+repository-code: https://github.com/Liam-Sango/Mesh

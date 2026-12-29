@@ -1,15 +1,15 @@
 # Reporting a security issue
 
-Mesh is a private prerelease. Send suspected vulnerabilities through the
-repository's private vulnerability reporting feature if it is enabled.
-Otherwise contact the maintainer through the private channel that provided
-your access. Use that channel to coordinate disclosure and any fix.
+Please report suspected vulnerabilities privately. Use GitHub's **Report a
+vulnerability** form when it is available. If it is unavailable, contact the
+maintainer privately if you already have a private channel. Otherwise open
+an issue asking only for a private contact method. Keep the title and body
+free of vulnerability details. [Private reporting form](https://github.com/Liam-Sango/Mesh/security/advisories/new) · [GitHub Issues](https://github.com/Liam-Sango/Mesh/issues)
 
-Include the exact source revision and build configuration, affected API or
-operation, expected security boundary, and observed impact. Share a minimal
-reproducer and relevant diagnostics privately, with credentials and
-sensitive data removed. Reserve ordinary issues and pull requests for
-changes that can be discussed with everyone who can see the repository.
+Once you have a private channel, include the source revision, platform,
+build settings, affected API or operation, security impact and a minimal
+reproducer. Remove credentials and sensitive data. Use the same private
+channel to coordinate disclosure.
 
-See the [release notes](RELEASE_NOTES.md) for the current candidate and
-compatibility scope.
+Mesh is a prerelease. Pin the revision you use and check the
+[release notes](RELEASE_NOTES.md) for candidate and compatibility details.

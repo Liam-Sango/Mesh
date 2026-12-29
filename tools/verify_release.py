@@ -1,17 +1,20 @@
-"""Build and test a clean private source distribution locally. Never publish it."""
+"""Build and test a clean source distribution locally. Never publish it."""
 import argparse
 from datetime import datetime, timezone
 from hashlib import sha256
 from io import BytesIO
+import gzip
 import json
 import os
 from pathlib import Path
 import platform
 import re
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -30,6 +33,9 @@ MANUAL = f'Mesh-{VERSION}-manual'
 PATTERNS = (
     '.clang-format', '.gitattributes', '.gitignore', 'README.md', 'LICENSE', 'Makefile', 'RELEASE_NOTES.md',
     'SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SUPPORT.md', 'CITATION.cff',
+    'AUTHORS.md', 'CONTRIBUTORS.md', 'CODE_OF_CONDUCT.md',
+    'packaging/conan/conanfile.py', 'packaging/vcpkg/ports/mesh/vcpkg.json',
+    'packaging/vcpkg/ports/mesh/portfile.cmake',
     'CMakeLists.txt', 'cmake/*.cmake', 'cmake/*.in', 'cmake/*.sources',
     'include/**/*.h', 'src/**/*.c', 'docs/**/*.md', 'examples/*/*.c',
     'examples/common/example.h', 'examples/integration/vector_adapter.h',
@@ -82,8 +88,30 @@ def archive(directory, root, name, files):
     return path
 
 
-def source_package(root, work):
-    """Pin a commit before selecting files. Never glob the live checkout."""
+def source_tarball(package):
+    """Use the already verified ZIP as the single source of names and contents."""
+    path = package.with_suffix('.tar.gz')
+    with ZipFile(package) as source, path.open('wb') as output:
+        # Exclude local timestamps, owners and paths from the public archive.
+        with gzip.GzipFile(filename='', fileobj=output, mode='wb', mtime=0) as compressed:
+            with tarfile.open(mode='w|', fileobj=compressed) as target:
+                for entry in source.infolist():
+                    info = tarfile.TarInfo(entry.filename)
+                    info.size = entry.file_size
+                    with source.open(entry) as stream:
+                        target.addfile(info, stream)
+    with ZipFile(package) as source, tarfile.open(path, 'r:gz') as target:
+        if target.getnames() != source.namelist():
+            raise ValueError('Source archive inventories disagree')
+        for entry in target:
+            if not entry.isfile() or target.extractfile(entry).read() != source.read(entry.name):
+                raise ValueError(f'Tarball mismatch: {entry.name}')
+    path.with_name(path.name + '.sha256').write_text(f'{checksum(path)}  {path.name}\n', encoding='ascii')
+    return path
+
+
+def checkout_git(root):
+    """Bind release commands to the intended repository root."""
     # Hooks and parent build systems may export a different checkout or
     # staging area. Read both HEAD and the index from the requested root.
     env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
@@ -94,9 +122,15 @@ def source_package(root, work):
 
     if git('rev-parse', '--show-prefix').strip():
         raise ValueError('Run release verification from a Mesh repository')
+    return git
+
+
+def source_package(root, work):
+    """Pin a commit before selecting files. Never glob the live checkout."""
+    git = checkout_git(root)
     commit = git('rev-parse', '--verify', 'HEAD^{commit}').decode('ascii').strip()
     if git('diff', '--cached', '--name-only', '-z', commit, '--') or git('diff', '--name-only', '-z', '--'):
-        raise ValueError('Commit tracked changes before building a private release')
+        raise ValueError('Commit tracked changes before building a release candidate')
     print('Source commit', commit, flush=True)
     snapshot = work / 'snapshot'
     with ZipFile(BytesIO(git('archive', '--format=zip', commit))) as tree:
@@ -136,6 +170,10 @@ def verify(source, work, full, commit, failure_prefix):
     # Exercise the standalone Makefile against only the delivered static package.
     prefix = work / 'make-prefix'
     run(*STATIC_MAKE, f'PREFIX={prefix}', 'install')
+    if shutil.which('pkg-config'):
+        from check_package import check_pkg_config
+        shutil.copyfile(work / 'dot.c', work / 'main.c')
+        check_pkg_config(prefix, work)
     run('make', '-j1', '-C', prefix / 'share/doc/Mesh/examples', f'PREFIX={prefix}', 'check')
     run('cc', '-std=c11', '-Iinclude', '-c', 'tests/integration/public_layout.c', '-o', work / 'layout.o')
     run('c++', '-std=c++17', '-O2', '-Iinclude', 'tests/integration/headers_test.cpp',
@@ -286,7 +324,11 @@ def evidence_counts(source, work, full):
 
 
 def publish_bundle(source, work, dest, release_name, commit, versions, package, manual, full):
-    artifacts = [package, manual, work / (package.name + '.sha256'), work / (manual.name + '.sha256'),
+    tarball = source_tarball(package)
+    downloads = (package, tarball, manual)
+    sums = work / 'SHA256SUMS'
+    sums.write_text(''.join(f'{checksum(path)}  {path.name}\n' for path in downloads), encoding='ascii')
+    artifacts = [*downloads, sums, *(work / (path.name + '.sha256') for path in downloads),
                  *(work / name for name in ('registry.txt', 'replay.txt', 'matrix.json', 'benchmark.json', 'measurements.md'))]
     if full:
         artifacts.append(work / 'registrations.json')
@@ -294,10 +336,11 @@ def publish_bundle(source, work, dest, release_name, commit, versions, package, 
     for path in (package, manual):
         with ZipFile(path) as zip_file:
             evidence[path.name]['files'] = len(zip_file.infolist())
+    evidence[tarball.name]['files'] = evidence[package.name]['files']
     manifest = {
         'schema_version': 1,
         'release': release_name,
-        'distribution': 'private prerelease',
+        'distribution': 'prerelease',
         'versions': versions,
         'source': {'commit': commit, 'tracked_tree_clean': True, 'scope': 'committed distribution allowlist'},
         'created_utc': datetime.now(timezone.utc).isoformat(),
@@ -358,7 +401,7 @@ def main():
         html = work / 'html'
         manual = archive(work, html, MANUAL, (p for p in html.rglob('*') if p.is_file()))
         bundle = publish_bundle(source, work, dest, release_name, commit, versions, package, manual, args.full)
-    print('Verified private release in', bundle)
+    print('Verified release candidate in', bundle)
 
 
 if __name__ == '__main__':
