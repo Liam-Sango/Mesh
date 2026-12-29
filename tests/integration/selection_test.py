@@ -16,6 +16,8 @@ def verify(graph, build_examples):
     for name, path in programs.items():
         if path.split("/")[0] not in labels.get(name, set()):
             raise ValueError(f"Missing CTest suite for {name}")
+        if ("core" in owners[name]) != ("core" in labels[name]):
+            raise ValueError(f"Core selection mismatch for {name}")
     if build_examples:
         for name, (_, ids) in example_inventory().items():
             if not {"examples", "integration"} <= labels.get(name, set()):
