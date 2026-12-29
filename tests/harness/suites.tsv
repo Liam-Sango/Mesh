@@ -13,7 +13,7 @@ calculus_test	S07
 certified_properties_test	S43 S84 S96
 chebyshev_test	S84
 circuit_test	S32 S56 S57
-context_test	core
+context_test	core S02 S17 S18 S19 S77
 continuous_box_integral_test	S26
 contraction_test	S97
 conversion_planner_test	S14 S15 S18 S33
@@ -77,7 +77,7 @@ ridge_test	S50
 rounding_test	S18 S81
 sampler_test	S59
 schur_test	S71 S72
-separated_test	S08 S15 S16 S34
+separated_test	S08 S15 S16 S18 S34
 series_test	S77
 simulation_test	S27 S29
 subset_test	S94
