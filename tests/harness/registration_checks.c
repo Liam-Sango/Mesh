@@ -82,6 +82,11 @@ static MeshAllocator begin_trial(const Fixture *fixture, TrialAllocator *allocat
     ctx->config.budget.live_bytes = live;
     execution->limits = (MeshLimits){work, live};
     execution->usage.work = 0;
+    if (execution->facade_work_v2) {
+        /* Each trial has its own zero-based counters and no caller probes. */
+        MeshWorkLedger *ledger = execution->facade_ledger;
+        *ledger = (MeshWorkLedger){.owner = ctx, .policy = ledger->policy};
+    }
     execution->reserved_total = execution->undebited_total = 0;
     execution->usage.peak_bytes = fixture->live;
     ctx->emitted_bytes = fixture->emitted;
@@ -93,6 +98,11 @@ static Trial end_trial(const Fixture *fixture, MeshAllocator original_allocator,
 {
     MeshContext *ctx = fixture->ctx;
     const MeshAccounting usage = mesh_context_usage(ctx);
+    if (ctx->execution->facade_work_v2) {
+        const MeshWorkLedger *ledger = ctx->execution->facade_ledger;
+        if (ledger->scope || ledger->reserved || ledger->operation_depth)
+            fail(fixture, "unclosed work scope", allocator->fail_on, status);
+    }
     const size_t expected_output = status == MESH_OK ? fixture->emitted_on_success : fixture->emitted;
     if (usage.live_bytes != fixture->live || usage.emitted_bytes != expected_output ||
         ctx->handles != fixture->handles || allocator->outstanding || ctx->execution->work_reserved ||
@@ -312,6 +322,31 @@ static bool first_fixture(const char *pin, MeshDomain domain, const unsigned cha
     return true;
 }
 
+/* Replays overwrite both diagnostic text buffers and accounting state.
+ * Preserve the successful operation, including the separate v2 ledger,
+ * so callers see exactly its diagnostics after the fault trials finish. */
+typedef struct {
+    MeshContext context;
+    MeshExecution execution;
+    MeshWorkLedger ledger;
+} ReplaySnapshot;
+
+static ReplaySnapshot snapshot_operation(const MeshContext *ctx)
+{
+    ReplaySnapshot saved = {.context = *ctx, .execution = *ctx->execution};
+    if (saved.execution.facade_work_v2)
+        saved.ledger = *saved.execution.facade_ledger;
+    return saved;
+}
+
+static void restore_operation(MeshContext *ctx, const ReplaySnapshot *saved)
+{
+    *ctx = saved->context;
+    *ctx->execution = saved->execution;
+    if (saved->execution.facade_work_v2)
+        *ctx->execution->facade_ledger = saved->ledger;
+}
+
 /* Replays borrow the immutable inputs to the oracle fixture. Restore its
  * allocator, limits and accounting only after checking that the replays have
  * released all new memory and references. The library itself is uninstrumented. */
@@ -350,15 +385,12 @@ MeshApiStatus mesh_test_call_specialist(MeshContext *ctx, const char *pin, const
         fail(&fixture, "foreign input fixture", 0, status);
 
     MeshExecution *execution = ctx->execution;
-    const MeshConfig original_config = ctx->config;
-    const MeshLimits original_limits = execution->limits;
-    const MeshUsage original_usage = execution->usage;
-    const MeshDiagnostic original_diagnostic = ctx->diagnostic;
+    const ReplaySnapshot saved = snapshot_operation(ctx);
     if (execution->allocator != &ctx->config.allocator || execution->work_reserved)
         fail(&fixture, "invalid replay baseline", 0, status);
     fixture.marker = *out;
     fixture.handles = ctx->handles;
-    fixture.live = original_usage.live_bytes;
+    fixture.live = saved.execution.usage.live_bytes;
     fixture.emitted_on_success = ctx->emitted_bytes;
 
     const Trial baseline = replay(&fixture, SIZE_MAX, SIZE_MAX, 0);
@@ -375,11 +407,7 @@ MeshApiStatus mesh_test_call_specialist(MeshContext *ctx, const char *pin, const
     const size_t work = boundary(&fixture, capped, true, baseline.usage.charged_work);
     const size_t live = boundary(&fixture, capped, false, baseline.usage.peak_bytes);
 
-    ctx->config = original_config;
-    execution->limits = original_limits;
-    execution->usage = original_usage;
-    ctx->emitted_bytes = fixture.emitted_on_success;
-    ctx->diagnostic = original_diagnostic;
+    restore_operation(ctx, &saved);
     mesh_value_release(foreign);
     if (mesh_context_destroy(other) != MESH_OK)
         fail(&fixture, "foreign context cleanup", 0, status);
@@ -490,14 +518,11 @@ MeshApiStatus mesh_test_value_import(MeshContext *ctx, const char *selector, con
         return status;
 
     MeshExecution *execution = ctx->execution;
-    const MeshConfig original_config = ctx->config;
-    const MeshLimits original_limits = execution->limits;
-    const MeshUsage original_usage = execution->usage;
-    const MeshDiagnostic original_diagnostic = ctx->diagnostic;
+    const ReplaySnapshot saved = snapshot_operation(ctx);
     if (execution->allocator != &ctx->config.allocator || execution->work_reserved)
         fail(&fixture, "invalid import baseline", 0, status);
     fixture.handles = ctx->handles;
-    fixture.live = original_usage.live_bytes;
+    fixture.live = saved.execution.usage.live_bytes;
     fixture.emitted = ctx->emitted_bytes;
     fixture.emitted_on_success = fixture.emitted;
 
@@ -526,10 +551,7 @@ MeshApiStatus mesh_test_value_import(MeshContext *ctx, const char *selector, con
         fail(&fixture, "modified borrowed descriptor", size, status);
     free(descriptor);
 
-    ctx->config = original_config;
-    execution->limits = original_limits;
-    execution->usage = original_usage;
-    ctx->diagnostic = original_diagnostic;
+    restore_operation(ctx, &saved);
     printf("import_check %s format=%s domain=%d size=%zu guards=%zu faults=%zu work=%zu live_extra=%zu\n",
            selector, info->format_id, (int)info->domain, size, verified_guards, baseline.allocations, work,
            live - fixture.live);
@@ -631,15 +653,12 @@ MeshApiStatus mesh_test_value_export(MeshContext *ctx, const MeshValue *value, c
         return status;
 
     MeshExecution *execution = ctx->execution;
-    const MeshConfig original_config = ctx->config;
-    const MeshLimits original_limits = execution->limits;
-    const MeshUsage original_usage = execution->usage;
-    const MeshDiagnostic original_diagnostic = ctx->diagnostic;
+    const ReplaySnapshot saved = snapshot_operation(ctx);
     if (execution->allocator != &ctx->config.allocator || execution->work_reserved ||
         ctx->emitted_bytes < emitted || ctx->emitted_bytes - emitted != out->size)
         fail(fixture, "invalid export baseline", 0, status);
     fixture->handles = ctx->handles;
-    fixture->live = original_usage.live_bytes;
+    fixture->live = saved.execution.usage.live_bytes;
     fixture->emitted_on_success = ctx->emitted_bytes;
     export.expected = *out;
     export.references = value->references;
@@ -661,11 +680,7 @@ MeshApiStatus mesh_test_value_export(MeshContext *ctx, const MeshValue *value, c
         previous_work = fault.usage.charged_work;
     }
 
-    ctx->config = original_config;
-    execution->limits = original_limits;
-    execution->usage = original_usage;
-    ctx->emitted_bytes = fixture->emitted_on_success;
-    ctx->diagnostic = original_diagnostic;
+    restore_operation(ctx, &saved);
     printf("export_check %s target=%s domain=%d bytes=%zu guards=3 faults=%zu edge=%d\n",
            info->format_id, target, (int)info->domain, out->size, fitting.allocations, out->size != 0);
     return status;
