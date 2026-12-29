@@ -10,7 +10,6 @@
 typedef struct {
     MeshContext *context;
     size_t allocation_bytes;
-    unsigned char data[];
 } OwnedBlob;
 
 MeshApiStatus mesh_api_blob(MeshContext *ctx, const char *text, size_t bytes, MeshBlob *out);

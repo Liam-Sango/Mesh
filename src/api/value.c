@@ -9,6 +9,7 @@
 #include "core/execution.h"
 #include "core/interval.h"
 
+#include <assert.h>
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -257,6 +258,10 @@ MeshApiStatus mesh_api_new_value(MeshContext *ctx, const MeshMetadata *meta, Mes
     }
     MeshValue *value = storage;
     *value = (MeshValue){ .context = ctx, .references = 1, .meta = *meta };
+    if (meta->kind == MESH_KIND_TUPLE)
+        value->data.tuple.count = 0;
+    else if (meta->kind == MESH_KIND_COUNT)
+        value->data.count.count = 0;
     ++ctx->handles;
     *out = value;
     return MESH_OK;
@@ -270,18 +275,15 @@ static MeshApiStatus mesh_value_import_impl(MeshContext *ctx, const char *format
     }
     mesh_api_clear_diagnostic(ctx);
     MeshApiStatus status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 256);
-    MeshValue *result = NULL;
     if (status == MESH_OK) {
         /* Only an unsupported descriptor permits another importer to try. Preserve malformed-input,
          * allocation and budget errors from the first matching handler. */
-        status = mesh_api_import_builtin(ctx, format_id, input, size, &result);
+        status = mesh_api_import_builtin(ctx, format_id, input, size, out);
         if (status == MESH_UNSUPPORTED)
-            status = mesh_native_import(ctx, format_id, input, size, &result);
+            status = mesh_native_import(ctx, format_id, input, size, out);
         if (status == MESH_UNSUPPORTED)
-            status = mesh_extension_import(ctx, format_id, input, size, &result);
+            status = mesh_extension_import(ctx, format_id, input, size, out);
     }
-    if (status == MESH_OK)
-        *out = result;
     return status == MESH_OK ? status : mesh_api_fail(ctx, status, UINT32_MAX, NULL, NULL, NULL);
 }
 
@@ -299,7 +301,11 @@ MeshApiStatus mesh_value_retain(MeshValue *value)
 
 void mesh_value_release(MeshValue *value)
 {
-    if (value == NULL || --value->references != 0) {
+    if (value == NULL) {
+        return;
+    }
+    assert(value->references != 0);
+    if (--value->references != 0) {
         return;
     }
     MeshContext *ctx = value->context;
@@ -309,15 +315,18 @@ void mesh_value_release(MeshValue *value)
         for (size_t i = 0; i < value->data.tuple.count; ++i) {
             mesh_value_release(value->data.tuple.items[i]);
         }
-    }
-    const MeshNativeModule *module = mesh_native_owner(value->meta.kind);
-    if (module && value->data.native.payload) {
-        if (module->destroy) module->destroy(value);
-        mesh_api_free(ctx, value->data.native.payload, value->data.native.bytes);
     } else if (mesh_extension_kind(value->meta.kind)) {
         mesh_api_free(ctx, value->data.native.payload, value->data.native.bytes);
+    } else {
+        const MeshNativeModule *module = mesh_native_owner(value->meta.kind);
+        if (module && value->data.native.payload) {
+            if (module->destroy)
+                module->destroy(value);
+            mesh_api_free(ctx, value->data.native.payload, value->data.native.bytes);
+        }
     }
     mesh_api_free(ctx, value, sizeof *value);
+    assert(ctx->handles != 0);
     --ctx->handles;
 }
 
@@ -624,7 +633,8 @@ static MeshApiStatus export_text(MeshContext *ctx, const MeshValue *value, MeshB
 static MeshApiStatus mesh_value_export_impl(MeshContext *ctx, const MeshValue *value,
                                 const char *target, const MeshAttr *attrs, size_t attr_count, MeshBlob *out)
 {
-    if (ctx == NULL || value == NULL || value->context != ctx || target == NULL || out == NULL || (attr_count && !attrs)) {
+    if (ctx == NULL || value == NULL || value->context != ctx || target == NULL || out == NULL ||
+        (attr_count && !attrs) || attr_count > SIZE_MAX / sizeof *attrs) {
         return mesh_api_fail(ctx, MESH_INVALID, UINT32_MAX, NULL, NULL, NULL);
     }
     mesh_api_clear_diagnostic(ctx);
@@ -680,9 +690,16 @@ static MeshApiStatus mesh_value_export_impl(MeshContext *ctx, const MeshValue *v
 MeshApiStatus mesh_value_import(MeshContext *ctx, const char *format_id,
                                 const void *input, size_t size, MeshValue **out)
 {
+    MeshValue *result = NULL;
     mesh_api_work_enter(ctx);
     mesh_api_work_phase(ctx, UINT32_MAX, "value import");
-    return mesh_api_work_leave(ctx, mesh_value_import_impl(ctx, format_id, input, size, out));
+    MeshApiStatus status = mesh_value_import_impl(ctx, format_id, input, size, out ? &result : NULL);
+    status = mesh_api_work_leave(ctx, status);
+    if (status == MESH_OK)
+        *out = result;
+    else
+        mesh_value_release(result);
+    return status;
 }
 
 MeshApiStatus mesh_value_get_i64(MeshContext *ctx, const MeshValue *value, int64_t *out)
@@ -709,7 +726,17 @@ MeshApiStatus mesh_tuple_get(MeshContext *ctx, const MeshValue *tuple, size_t in
 MeshApiStatus mesh_value_export(MeshContext *ctx, const MeshValue *value,
                                 const char *target, const MeshAttr *attrs, size_t attr_count, MeshBlob *out)
 {
+    MeshBlob result = {0};
+    const size_t emitted_before = ctx ? ctx->emitted_bytes : 0;
     mesh_api_work_enter(ctx);
     mesh_api_work_phase(ctx, UINT32_MAX, "value export");
-    return mesh_api_work_leave(ctx, mesh_value_export_impl(ctx, value, target, attrs, attr_count, out));
+    MeshApiStatus status = mesh_value_export_impl(ctx, value, target, attrs, attr_count, out ? &result : NULL);
+    status = mesh_api_work_leave(ctx, status);
+    if (status == MESH_OK) {
+        *out = result;
+    } else if (result._owned) {
+        mesh_blob_release(ctx, &result);
+        ctx->emitted_bytes = emitted_before;
+    }
+    return status;
 }

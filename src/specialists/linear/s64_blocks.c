@@ -119,7 +119,7 @@ MeshApiStatus mesh_blocks_import(MeshContext *ctx, const char *id, const void *r
     MeshNum *tmp = NULL;
     s = mesh_api_charge(ctx, bytes);
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, bytes, (void **)&tmp);
+        tmp = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s == MESH_OK) {
         memset(tmp, 0, bytes);
         s = transform(value, p->u, view.u);
@@ -142,7 +142,8 @@ MeshApiStatus mesh_blocks_vector(MeshContext *ctx, const MeshValue *value, bool 
     MeshExactView view = mesh_exact_view(value);
     size_t n = value->meta.layout[EXACT_N], bytes = 2 * n * sizeof(MeshNum);
     MeshNum *tmp;
-    MeshApiStatus s = mesh_api_alloc(ctx, bytes, (void **)&tmp);
+    MeshApiStatus s;
+    tmp = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         return s;
     memset(tmp, 0, bytes);

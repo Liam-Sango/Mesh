@@ -410,7 +410,7 @@ static MeshApiStatus csr_transpose(MeshContext *ctx, const MeshValue *const *in,
         if (!mesh_api_mul_size(cols, sizeof(size_t), &bytes))
             s = MESH_RANGE;
         else
-            s = mesh_api_alloc(ctx, bytes, (void **)&next);
+            next = mesh_api_alloc_storage(ctx, bytes, &s);
     }
     if (s == MESH_OK) {
         for (size_t j = 0; j < nnz; j++)

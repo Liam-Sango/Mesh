@@ -1,5 +1,4 @@
-/* Typed convenience calls build borrowed descriptors and requests. Keep local arrays alive
- * through dispatch and release temporary handles on every exit. */
+/* Build borrowed descriptors and requests. Keep local arrays alive through dispatch. */
 #include <mesh/mesh.h>
 #include <mesh/adapters/int.h>
 #include <mesh/adapters/vector.h>
@@ -11,38 +10,27 @@
 #include <mesh/adapters/simulation.h>
 #include <mesh/adapters/learning.h>
 
-/* Publish handles only after the underlying operation succeeds. */
-static MeshApiStatus adapters_import_value(MeshContext *c, const char *id, const void *in, size_t size,
-                                  MeshValue **out)
+/* Reject missing adapter arguments before dispatch can charge work or update diagnostics. */
+static MeshApiStatus import_value(MeshContext *ctx, const char *format, const void *input,
+                                  size_t size, MeshValue **out)
 {
-    MeshValue *value = NULL;
-    MeshApiStatus s;
-    if (!c || !in || !out)
+    if (!ctx || !input || !out)
         return MESH_INVALID;
-    s = mesh_value_import(c, id, in, size, &value);
-    if (s == MESH_OK)
-        *out = value;
-    else
-        mesh_value_release(value);
-    return s;
+    return mesh_value_import(ctx, format, input, size, out);
 }
-static MeshApiStatus call_request(MeshContext *c, const MeshRequest *request, const MeshValue *const *in,
-                                  size_t n, const MeshPolicy *p, MeshValue **out)
+
+static MeshApiStatus call_request(MeshContext *ctx, const MeshRequest *request, const MeshValue *const *inputs,
+                                  size_t count, const MeshPolicy *policy, MeshValue **out)
 {
-    MeshValue *value = NULL;
-    MeshApiStatus s;
-    if (!c || !out)
+    if (!ctx || !out)
         return MESH_INVALID;
-    for (size_t i = 0; i < n; ++i)
-        if (!in[i])
+    for (size_t i = 0; i < count; ++i) {
+        if (!inputs[i])
             return MESH_INVALID;
-    s = mesh_call(c, request, in, n, p, &value);
-    if (s == MESH_OK)
-        *out = value;
-    else
-        mesh_value_release(value);
-    return s;
+    }
+    return mesh_call(ctx, request, inputs, count, policy, out);
 }
+
 static MeshApiStatus call_value(MeshContext *c, const char *op, const MeshValue *const *in, size_t n,
                                 const MeshPolicy *p, MeshValue **out)
 {
@@ -70,7 +58,7 @@ static MeshApiStatus call_u64_list(MeshContext *ctx, const char *op, const char 
 
 MeshApiStatus mesh_int_constraints(MeshContext *c, const MeshConstraintsInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "bool.constraints@1", in, sizeof *in, out);
+    return import_value(c, "bool.constraints@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_int_count(MeshContext *c, const MeshValue *v0, const MeshPolicy *p, MeshValue **out)
 {
@@ -84,12 +72,12 @@ MeshApiStatus mesh_int_witness(MeshContext *c, const MeshValue *v0, const MeshPo
 }
 MeshApiStatus mesh_int_affine(MeshContext *ctx, const MeshIntegerAffine *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "legacy.integer_affine@1", input, sizeof *input, out);
+    return import_value(ctx, "legacy.integer_affine@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_int_modular_affine(MeshContext *ctx, const MeshModularAffineInput *input,
                                       MeshValue **out)
 {
-    return adapters_import_value(ctx, "map.modular_affine@1", input, sizeof *input, out);
+    return import_value(ctx, "map.modular_affine@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_int_compose(MeshContext *ctx, const MeshValue *outer, const MeshValue *inner,
                                const MeshPolicy *policy, MeshValue **out)
@@ -111,7 +99,7 @@ MeshApiStatus mesh_int_compare_modular(MeshContext *ctx, const MeshValue *left, 
 }
 MeshApiStatus mesh_int_dyadic_count(MeshContext *ctx, const MeshDyadicCountInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "count.dyadic_sparse@1", input, sizeof *input, out);
+    return import_value(ctx, "count.dyadic_sparse@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_int_compare_counts(MeshContext *ctx, const MeshValue *left, const MeshValue *right,
                                       const MeshPolicy *policy, MeshValue **out)
@@ -121,7 +109,7 @@ MeshApiStatus mesh_int_compare_counts(MeshContext *ctx, const MeshValue *left, c
 }
 MeshApiStatus mesh_int_binary_affine(MeshContext *ctx, const MeshAffineGF2Input *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "bool.affine@1", input, sizeof *input, out);
+    return import_value(ctx, "bool.affine@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_int_evaluate_bits(MeshContext *ctx, const MeshValue *map, const uint64_t *input,
                                      size_t count, const MeshPolicy *policy, MeshValue **out)
@@ -130,11 +118,11 @@ MeshApiStatus mesh_int_evaluate_bits(MeshContext *ctx, const MeshValue *map, con
 }
 MeshApiStatus mesh_vector_dense(MeshContext *c, const MeshNumericVectorInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "vector.number@1", in, sizeof *in, out);
+    return import_value(c, "vector.number@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_vector_factors(MeshContext *c, const MeshCpI64Input *in, MeshValue **out)
 {
-    return adapters_import_value(c, "function.cp@1/i64-input", in, sizeof *in, out);
+    return import_value(c, "function.cp@1/i64-input", in, sizeof *in, out);
 }
 MeshApiStatus mesh_vector_dot(MeshContext *c, const MeshValue *v0, const MeshValue *v1, const MeshPolicy *p,
                               MeshValue **out)
@@ -167,15 +155,15 @@ MeshApiStatus mesh_vector_condition(MeshContext *c, const MeshValue *vector, con
 }
 MeshApiStatus mesh_tensor_cp(MeshContext *c, const MeshCpInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "function.cp@1", in, sizeof *in, out);
+    return import_value(c, "function.cp@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_tensor_tt(MeshContext *c, const MeshTtInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "function.tt@1", in, sizeof *in, out);
+    return import_value(c, "function.tt@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_tensor_mpo(MeshContext *c, const MeshMpoInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "linear.mpo@1", in, sizeof *in, out);
+    return import_value(c, "linear.mpo@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_tensor_contract(MeshContext *c, const MeshValue *v0, const MeshValue *v1,
                                    const MeshPolicy *p, MeshValue **out)
@@ -195,7 +183,7 @@ MeshApiStatus mesh_tensor_slice(MeshContext *c, const MeshValue *tensor, const u
 }
 MeshApiStatus mesh_probability_groups(MeshContext *c, const MeshGroupedBernoulliInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "legacy.fp_groups@1", in, sizeof *in, out);
+    return import_value(c, "legacy.fp_groups@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_probability_moments(MeshContext *c, const MeshValue *v0, const MeshPolicy *p,
                                        MeshValue **out)
@@ -205,12 +193,12 @@ MeshApiStatus mesh_probability_moments(MeshContext *c, const MeshValue *v0, cons
 }
 MeshApiStatus mesh_probability_factors(MeshContext *ctx, const MeshFactorGraphInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "factor.graph@1", input, sizeof *input, out);
+    return import_value(ctx, "factor.graph@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_factor_observable(MeshContext *ctx, const MeshFactorGraphInput *input,
                                                  MeshValue **out)
 {
-    return adapters_import_value(ctx, "factor.graph@1/observable-input", input, sizeof *input, out);
+    return import_value(ctx, "factor.graph@1/observable-input", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_total(MeshContext *ctx, const MeshValue *weights, const MeshPolicy *policy,
                                      MeshValue **out)
@@ -239,11 +227,11 @@ MeshApiStatus mesh_probability_expectation(MeshContext *ctx, const MeshValue *we
 }
 MeshApiStatus mesh_probability_markov(MeshContext *ctx, const MeshMarkovRationalInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "distribution.markov@1", input, sizeof *input, out);
+    return import_value(ctx, "distribution.markov@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_markov_enclosed(MeshContext *ctx, const MeshMarkovRationalInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "distribution.markov@1/enclosed-input", input, sizeof *input, out);
+    return import_value(ctx, "distribution.markov@1/enclosed-input", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_markov_evolve(MeshContext *ctx, const MeshValue *chain, uint64_t steps,
                                              const MeshPolicy *policy, MeshValue **out)
@@ -276,11 +264,11 @@ MeshApiStatus mesh_probability_markov_expectation(MeshContext *ctx, const MeshVa
 }
 MeshApiStatus mesh_probability_pgf(MeshContext *ctx, const MeshBernoulliPgfInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "distribution.bernoulli_pgf@1", input, sizeof *input, out);
+    return import_value(ctx, "distribution.bernoulli_pgf@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_pgf_interval(MeshContext *ctx, const MeshBernoulliIntervalPgfInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "distribution.bernoulli_pgf@1/interval-input", input, sizeof *input, out);
+    return import_value(ctx, "distribution.bernoulli_pgf@1/interval-input", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_pgf_prefix_pmf(MeshContext *ctx, const MeshValue *pgf, uint64_t k,
                                               const MeshPolicy *policy, MeshValue **out)
@@ -296,12 +284,12 @@ MeshApiStatus mesh_probability_pgf_cdf_prefix(MeshContext *ctx, const MeshValue 
 }
 MeshApiStatus mesh_probability_weighted_summary(MeshContext *ctx, const MeshStatsInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "stats.weighted_summary@1", input, sizeof *input, out);
+    return import_value(ctx, "stats.weighted_summary@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_weighted_summary_numeric(MeshContext *ctx, const MeshNumericStatsInput *input,
                                                         MeshValue **out)
 {
-    return adapters_import_value(ctx, "stats.weighted_summary@1/numeric-input", input, sizeof *input, out);
+    return import_value(ctx, "stats.weighted_summary@1/numeric-input", input, sizeof *input, out);
 }
 MeshApiStatus mesh_probability_merge_summaries(MeshContext *ctx, const MeshValue *left, const MeshValue *right,
                                                const MeshPolicy *policy, MeshValue **out)
@@ -311,7 +299,7 @@ MeshApiStatus mesh_probability_merge_summaries(MeshContext *ctx, const MeshValue
 }
 MeshApiStatus mesh_symbolic_polynomial(MeshContext *c, const MeshUnivariateInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "polynomial.univariate@1", in, sizeof *in, out);
+    return import_value(c, "polynomial.univariate@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_symbolic_derivative(MeshContext *c, const MeshValue *v0, const MeshPolicy *p,
                                        MeshValue **out)
@@ -328,11 +316,11 @@ MeshApiStatus mesh_symbolic_evaluate(MeshContext *c, const MeshValue *v0, const 
 MeshApiStatus mesh_symbolic_boolean_polynomial(MeshContext *ctx, const MeshSymbolicInput *input,
                                                MeshValue **out)
 {
-    return adapters_import_value(ctx, "polynomial.boolean_sparse@1", input, sizeof *input, out);
+    return import_value(ctx, "polynomial.boolean_sparse@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_symbolic_walsh(MeshContext *ctx, const MeshSymbolicInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "function.walsh@1", input, sizeof *input, out);
+    return import_value(ctx, "function.walsh@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_symbolic_evaluate_bits(MeshContext *ctx, const MeshValue *function,
                                           const uint64_t *indices, size_t count, const MeshPolicy *policy,
@@ -361,11 +349,11 @@ MeshApiStatus mesh_symbolic_definite_integral(MeshContext *ctx, const MeshValue 
 }
 MeshApiStatus mesh_graph_adjacency(MeshContext *c, const MeshGraphCsrInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "graph.csr@1", in, sizeof *in, out);
+    return import_value(c, "graph.csr@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_graph_dag(MeshContext *ctx, const MeshNumericDagInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "graph.dag@1/numeric-input", input, sizeof *input, out);
+    return import_value(ctx, "graph.dag@1/numeric-input", input, sizeof *input, out);
 }
 MeshApiStatus mesh_graph_path_total(MeshContext *ctx, const MeshValue *dag, const MeshPolicy *policy,
                                     MeshValue **out)
@@ -376,7 +364,7 @@ MeshApiStatus mesh_graph_path_total(MeshContext *ctx, const MeshValue *dag, cons
 MeshApiStatus mesh_graph_automaton(MeshContext *ctx, const MeshWeightedAutomatonInput *input,
                                    MeshValue **out)
 {
-    return adapters_import_value(ctx, "automata.weighted@1/numeric-input", input, sizeof *input, out);
+    return import_value(ctx, "automata.weighted@1/numeric-input", input, sizeof *input, out);
 }
 MeshApiStatus mesh_graph_evaluate_word(MeshContext *ctx, const MeshValue *automaton, const uint64_t *word,
                                        size_t count, const MeshPolicy *policy, MeshValue **out)
@@ -391,11 +379,11 @@ MeshApiStatus mesh_graph_total_length(MeshContext *ctx, const MeshValue *automat
 }
 MeshApiStatus mesh_fields_kernel(MeshContext *c, const MeshGridKernelInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "signal.separable_kernel@1", in, sizeof *in, out);
+    return import_value(c, "signal.separable_kernel@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_fields_field(MeshContext *c, const MeshSeparableFieldInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "field.separable_discrete@1", in, sizeof *in, out);
+    return import_value(c, "field.separable_discrete@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_fields_filter(MeshContext *c, const MeshValue *v0, const MeshValue *v1,
                                  const MeshPolicy *p, MeshValue **out)
@@ -410,11 +398,11 @@ MeshApiStatus mesh_fields_sum(MeshContext *c, const MeshValue *v0, const MeshPol
 }
 MeshApiStatus mesh_fields_box(MeshContext *ctx, const MeshBoxInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "bounds.box@1", input, sizeof *input, out);
+    return import_value(ctx, "bounds.box@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_fields_affine3(MeshContext *ctx, const MeshAffine3Input *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "geometry.affine3@1", input, sizeof *input, out);
+    return import_value(ctx, "geometry.affine3@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_fields_transform_box(MeshContext *ctx, const MeshValue *transform, const MeshValue *box,
                                         const MeshPolicy *policy, MeshValue **out)
@@ -425,7 +413,7 @@ MeshApiStatus mesh_fields_transform_box(MeshContext *ctx, const MeshValue *trans
 MeshApiStatus mesh_fields_piecewise(MeshContext *ctx, const MeshPiecewisePolynomialInput *input,
                                     MeshValue **out)
 {
-    return adapters_import_value(ctx, "field.piecewise_polynomial@1", input, sizeof *input, out);
+    return import_value(ctx, "field.piecewise_polynomial@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_fields_evaluate_piecewise(MeshContext *ctx, const MeshValue *field,
                                              const MeshValue *coordinate, const MeshPolicy *policy,
@@ -436,7 +424,7 @@ MeshApiStatus mesh_fields_evaluate_piecewise(MeshContext *ctx, const MeshValue *
 }
 MeshApiStatus mesh_simulation_family(MeshContext *c, const MeshRankOneFamilyInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "system.rank1_family@1", in, sizeof *in, out);
+    return import_value(c, "system.rank1_family@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_simulation_solve(MeshContext *c, const MeshValue *v0, const MeshPolicy *p,
                                     MeshValue **out)
@@ -452,7 +440,7 @@ MeshApiStatus mesh_simulation_observe(MeshContext *c, const MeshValue *v0, const
 }
 MeshApiStatus mesh_simulation_stencil(MeshContext *ctx, const MeshGridKernelInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "linear.grid_stencil@1", input, sizeof *input, out);
+    return import_value(ctx, "linear.grid_stencil@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_simulation_apply(MeshContext *ctx, const MeshValue *operator_value,
                                     const MeshValue *vector, const MeshPolicy *policy, MeshValue **out)
@@ -490,7 +478,7 @@ MeshApiStatus mesh_simulation_extrema(MeshContext *ctx, const MeshValue *observa
 }
 MeshApiStatus mesh_simulation_woodbury(MeshContext *ctx, const MeshWoodburyInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "system.woodbury@1", input, sizeof *input, out);
+    return import_value(ctx, "system.woodbury@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_simulation_solve_updated(MeshContext *ctx, const MeshValue *system,
                                             const MeshPolicy *policy, MeshValue **out)
@@ -500,7 +488,7 @@ MeshApiStatus mesh_simulation_solve_updated(MeshContext *ctx, const MeshValue *s
 }
 MeshApiStatus mesh_simulation_layered(MeshContext *ctx, const MeshNilpotentFamilyInput *input, MeshValue **out)
 {
-    return adapters_import_value(ctx, "system.nilpotent_family@1", input, sizeof *input, out);
+    return import_value(ctx, "system.nilpotent_family@1", input, sizeof *input, out);
 }
 MeshApiStatus mesh_simulation_layered_at(MeshContext *ctx, const MeshValue *response,
                                          const uint64_t *indices, size_t count,
@@ -520,7 +508,7 @@ MeshApiStatus mesh_simulation_layered_expectation(MeshContext *ctx, const MeshVa
 }
 MeshApiStatus mesh_learning_low_rank(MeshContext *c, const MeshLowRankInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "linear.low_rank@1", in, sizeof *in, out);
+    return import_value(c, "linear.low_rank@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_learning_apply(MeshContext *c, const MeshValue *operator_value, const MeshValue *vector,
                                   const MeshPolicy *p, MeshValue **out)
@@ -529,7 +517,7 @@ MeshApiStatus mesh_learning_apply(MeshContext *c, const MeshValue *operator_valu
 }
 MeshApiStatus mesh_learning_expression(MeshContext *c, const MeshExpressionInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "expression.dag@1", in, sizeof *in, out);
+    return import_value(c, "expression.dag@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_learning_evaluate(MeshContext *c, const MeshValue *expression, const MeshValue *point,
                                      const MeshPolicy *p, MeshValue **out)
@@ -558,7 +546,7 @@ MeshApiStatus mesh_learning_vjp(MeshContext *c, const MeshValue *expression, con
 }
 MeshApiStatus mesh_learning_ridge(MeshContext *c, const MeshRidgeDesignInput *in, MeshValue **out)
 {
-    return adapters_import_value(c, "linear.design_low_rank@1", in, sizeof *in, out);
+    return import_value(c, "linear.design_low_rank@1", in, sizeof *in, out);
 }
 MeshApiStatus mesh_learning_solve(MeshContext *c, const MeshValue *v0, const MeshPolicy *p, MeshValue **out)
 {
@@ -574,53 +562,23 @@ MeshApiStatus mesh_learning_loss(MeshContext *c, const MeshValue *v0, const Mesh
 MeshApiStatus mesh_graph_reachable(MeshContext *c, const MeshValue *graph, uint64_t source,
                                    const MeshPolicy *p, MeshValue **out)
 {
-    MeshValue *value = NULL;
-    MeshAttr a = {.key = "source", .kind = MESH_ATTR_U64, .as.u64 = source};
-    MeshRequest req = {.operation_id = "graph.reachability", .attrs = &a, .attr_count = 1};
     const MeshValue *args[] = {graph};
-    MeshApiStatus s;
-    if (!c || !graph || !out)
-        return MESH_INVALID;
-    s = mesh_call(c, &req, args, 1, p, &value);
-    if (s == MESH_OK)
-        *out = value;
-    else
-        mesh_value_release(value);
-    return s;
+    return call_u64(c, "graph.reachability", "source", source, args, 1, p, out);
 }
 
 MeshApiStatus mesh_fields_project(MeshContext *c, const MeshValue *field, const uint64_t *axes, size_t n,
                                   const MeshPolicy *p, MeshValue **out)
 {
-    MeshAttr attr = {.key = "axes", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {axes, n}};
-    MeshRequest req = {"field.project", &attr, 1};
-    const MeshValue *args[] = {field};
-    MeshValue *value = NULL;
-    MeshApiStatus s;
-    if (!c || !field || !out || (n && !axes))
-        return MESH_INVALID;
-    s = mesh_call(c, &req, args, 1, p, &value);
-    if (s == MESH_OK)
-        *out = value;
-    else
-        mesh_value_release(value);
-    return s;
+    return call_u64_list(c, "field.project", "axes", axes, n, field, p, out);
 }
 MeshApiStatus mesh_fields_tile(MeshContext *c, const MeshValue *field, const uint64_t *starts,
                                const uint64_t *sizes, size_t n, const MeshPolicy *p, MeshValue **out)
 {
-    MeshAttr attrs[] = {{.key = "starts", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {starts, n}},
-                        {.key = "sizes", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {sizes, n}}};
-    MeshRequest req = {"field.materialize_tile", attrs, 2};
-    const MeshValue *args[] = {field};
-    MeshValue *value = NULL;
-    MeshApiStatus s;
-    if (!c || !field || !out || (n && (!starts || !sizes)))
+    if (n && (!starts || !sizes))
         return MESH_INVALID;
-    s = mesh_call(c, &req, args, 1, p, &value);
-    if (s == MESH_OK)
-        *out = value;
-    else
-        mesh_value_release(value);
-    return s;
+    const MeshAttr attrs[] = {{.key = "starts", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {starts, n}},
+                              {.key = "sizes", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {sizes, n}}};
+    const MeshRequest req = {"field.materialize_tile", attrs, 2};
+    const MeshValue *args[] = {field};
+    return call_request(c, &req, args, 1, p, out);
 }

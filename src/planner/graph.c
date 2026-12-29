@@ -21,7 +21,7 @@ static MeshApiStatus grow_node(MeshGraph *g, GraphNode node, MeshNodeId *out)
         size_t capacity = g->capacity ? g->capacity : 1;
         if (g->capacity)
             capacity = capacity > limit / 2 ? limit : capacity * 2;
-        GraphNode *nodes = mesh_plan_alloc(g->ctx, capacity * sizeof *nodes, &status);
+        GraphNode *nodes = mesh_api_alloc_storage(g->ctx, capacity * sizeof *nodes, &status);
         if (!nodes)
             return status;
         if (g->count) {
@@ -41,7 +41,7 @@ static MeshApiStatus mesh_graph_create_impl(MeshContext *c, MeshGraph **out)
     if (!c || !out)
         return MESH_INVALID;
     MeshApiStatus alloc_status;
-    MeshGraph *g = mesh_plan_alloc(c, sizeof *g, &alloc_status);
+    MeshGraph *g = mesh_api_alloc_storage(c, sizeof *g, &alloc_status);
     if (!g)
         return alloc_status;
     *g = (MeshGraph){.ctx = c};
@@ -95,7 +95,7 @@ static MeshApiStatus mesh_graph_set_outputs_impl(MeshGraph *g, const MeshNodeId 
         if (out[i] >= g->count)
             return MESH_INVALID;
     }
-    MeshNodeId *p = mesh_plan_alloc(g->ctx, n * sizeof *p, &alloc_status);
+    MeshNodeId *p = mesh_api_alloc_storage(g->ctx, n * sizeof *p, &alloc_status);
     if (!p)
         return alloc_status;
     alloc_status = mesh_plan_v2_charge(g->ctx, mesh_api_byte_work(n * sizeof *p));

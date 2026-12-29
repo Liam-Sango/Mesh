@@ -301,7 +301,7 @@ MeshApiStatus mesh_schur_run(MeshContext *ctx, const MeshBuiltinRoute *route, co
             s = MESH_INVALID;
     MeshNum *buf = NULL, *answer = NULL;
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, w.bytes, (void **)&buf);
+        buf = mesh_api_alloc_storage(ctx, w.bytes, &s);
     if (s == MESH_OK) {
         memset(buf, 0, w.bytes);
         s = eliminate(ctx, in[0], f, &w, buf, &answer);

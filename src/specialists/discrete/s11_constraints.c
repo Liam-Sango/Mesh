@@ -84,7 +84,8 @@ MeshApiStatus mesh_discrete_copy_packed_rows(MeshContext *ctx, LinearView x, boo
         return MESH_RANGE;
     uint64_t *rows = NULL;
     if (*bytes) {
-        const MeshApiStatus s = mesh_api_alloc(ctx, *bytes, (void **)&rows);
+        MeshApiStatus s;
+        rows = mesh_api_alloc_storage(ctx, *bytes, &s);
         if (s != MESH_OK)
             return s;
     }

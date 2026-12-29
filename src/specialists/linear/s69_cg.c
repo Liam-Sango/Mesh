@@ -39,8 +39,14 @@ MeshApiStatus mesh_krylov_open(MeshKrylov *k, MeshContext *ctx, const MeshValue 
     for (size_t i = 0; i < a->meta.layout[MESH_CSR_NNZ]; ++i)
         if (mesh_num_bits(Q, mesh_matrix_csrvalues(a) + i) > k->bits)
             return MESH_BUDGET;
-    KRYLOV_TRY(mesh_api_alloc(ctx, count * sizeof(MeshNum), (void **)&k->cells));
-    memset(k->cells, 0, count * sizeof(MeshNum));
+    size_t bytes;
+    if (!mesh_api_mul_size(count, sizeof *k->cells, &bytes))
+        return MESH_RANGE;
+    MeshApiStatus status;
+    k->cells = mesh_api_alloc_storage(ctx, bytes, &status);
+    KRYLOV_TRY(status);
+    for (size_t i = 0; i < count; ++i)
+        k->cells[i] = (MeshNum){0};
     return MESH_OK;
 }
 
@@ -259,7 +265,7 @@ MeshApiStatus mesh_cg_run(MeshContext *ctx, const MeshBuiltinRoute *route, const
     size_t *cursor = NULL;
     MeshApiStatus s = mesh_krylov_open(&k, ctx, in[0], in[1], req, 6 * n + 6);
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, n * sizeof(size_t), (void **)&cursor);
+        cursor = mesh_api_alloc_storage(ctx, n * sizeof(size_t), &s);
     if (s == MESH_OK)
         s = pcg(&k, steps, jacobi, cursor, &meta, out);
     mesh_api_free(ctx, cursor, n * sizeof(size_t));

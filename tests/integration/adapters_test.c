@@ -199,15 +199,19 @@ static void check_integer_adapters(void)
     const uint64_t labels[] = {71, 2}, output_label = 9, row = 3, bias = 1;
     const MeshAffineGF2Input affine = {1, 2, labels, &output_label, &row, &bias};
     MeshContext *ctx = NULL;
-    MeshValue *outer = NULL, *inner = NULL, *reference = NULL, *product = NULL, *comparison = NULL, *count = NULL;
+    MeshValue *outer = NULL, *reference = NULL, *product = NULL, *comparison = NULL, *count = NULL;
     MeshValue *expected_count = NULL, *agrees = NULL, *first = NULL, *second = NULL, *map = NULL;
     assert(mesh_context_create(NULL, &ctx) == MESH_OK);
     assert(mesh_int_affine(ctx, &outer_input, &outer) == MESH_OK);
-    assert(mesh_int_affine(ctx, &inner_input, &inner) == MESH_OK);
+    assert(mesh_int_affine(ctx, &inner_input, &product) == MESH_OK);
     assert(mesh_int_affine(ctx, &reference_input, &reference) == MESH_OK);
-    assert(mesh_int_compose(ctx, outer, inner, NULL, &product) == MESH_OK);
+    MeshValue *inner = product;
+    assert(mesh_int_compose(ctx, outer, product, NULL, &product) == MESH_OK);
+    mesh_value_release(inner);
     assert(mesh_int_compare_affine(ctx, product, reference, 4, NULL, &comparison) == MESH_OK);
     assert(mesh_tuple_get(ctx, comparison, 0, &count) == MESH_OK);
+    mesh_value_release(comparison);
+    comparison = NULL;
     assert(mesh_int_dyadic_count(ctx, &dyadic, &expected_count) == MESH_OK);
     assert(mesh_int_compare_counts(ctx, count, expected_count, NULL, &agrees) == MESH_OK);
     check_scalar(ctx, agrees, 0);
@@ -215,7 +219,6 @@ static void check_integer_adapters(void)
     mesh_value_release(agrees);
     mesh_value_release(expected_count);
     mesh_value_release(count);
-    mesh_value_release(comparison);
     assert(mesh_int_modular_affine(ctx, &modular, &first) == MESH_OK);
     assert(mesh_int_modular_affine(ctx, &modular_reference, &second) == MESH_OK);
     assert(mesh_int_compare_modular(ctx, first, second, NULL, &comparison) == MESH_OK);
@@ -227,7 +230,6 @@ static void check_integer_adapters(void)
     mesh_value_release(first);
     mesh_value_release(product);
     mesh_value_release(reference);
-    mesh_value_release(inner);
     mesh_value_release(outer);
 
     assert(mesh_int_binary_affine(ctx, &affine, &map) == MESH_OK);
@@ -242,6 +244,47 @@ static void check_integer_adapters(void)
         mesh_value_release(vector);
     }
     mesh_value_release(map);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
+static void check_adapter_null_arguments(MeshWorkPolicy policy)
+{
+    MeshContextConfigV2 config = {.version = MESH_CONTEXT_CONFIG_V2_VERSION,
+                                  .config = mesh_config_default(),
+                                  .work_model = MESH_WORK_MODEL_V2,
+                                  .work_policy = policy,
+                                  .work_limit = 100000};
+    const int64_t number = 42;
+    MeshContext *ctx = NULL;
+    MeshValue *value = NULL;
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    assert(mesh_value_import(ctx, "scalar.i64@1", &number, sizeof number, &value) == MESH_OK);
+    config.work_limit = mesh_context_usage(ctx).charged_work;
+    mesh_value_release(value);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+
+    assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
+    assert(mesh_value_import(ctx, "scalar.i64@1", &number, sizeof number, &value) == MESH_OK);
+    int64_t decoded = 0;
+    assert(mesh_value_get_i64(ctx, value, &decoded) == MESH_BUDGET);
+    const MeshWorkDiagnosticV2 prior = mesh_context_work_diagnostic_v2(ctx);
+    assert(prior.code == MESH_BUDGET && prior.resource == MESH_RESOURCE_WORK && prior.available_work == 0);
+
+    MeshValue *result = value;
+    const MeshIntegerAffine affine = {1, 0};
+    assert(mesh_int_compose(ctx, value, NULL, NULL, &result) == MESH_INVALID);
+    assert(mesh_int_compose(ctx, value, value, NULL, NULL) == MESH_INVALID);
+    assert(mesh_graph_reachable(ctx, NULL, 0, NULL, &result) == MESH_INVALID);
+    assert(mesh_fields_tile(ctx, NULL, NULL, NULL, 0, NULL, &result) == MESH_INVALID);
+    assert(mesh_int_affine(ctx, NULL, &result) == MESH_INVALID);
+    assert(mesh_int_affine(ctx, &affine, NULL) == MESH_INVALID);
+
+    const MeshWorkDiagnosticV2 after = mesh_context_work_diagnostic_v2(ctx);
+    assert(after.code == prior.code && after.resource == prior.resource && after.phase == prior.phase);
+    assert(after.requested == prior.requested && after.remaining == prior.remaining);
+    assert(mesh_context_diagnostic(ctx).code == MESH_BUDGET);
+    assert(result == value && mesh_context_usage(ctx).charged_work == config.work_limit);
+    mesh_value_release(value);
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
@@ -1204,6 +1247,8 @@ int main(void)
     check_field_adapters();
     check_simulation_adapters();
     check_integer_adapters();
+    check_adapter_null_arguments(MESH_WORK_GUARANTEED);
+    check_adapter_null_arguments(MESH_WORK_INCREMENTAL);
     check_probability_adapters();
     for (unsigned enclosed = 0; enclosed < 2; ++enclosed) {
         check_markov_adapters(enclosed);

@@ -335,7 +335,7 @@ MeshApiStatus mesh_process_run_pgf(MeshContext *ctx, const MeshBuiltinRoute *r, 
         const size_t bytes = 3 * n * sizeof(MeshNum);
         MeshNum *mem = NULL;
         if (n) {
-            s = mesh_api_alloc(ctx, bytes, (void **)&mem);
+            mem = mesh_api_alloc_storage(ctx, bytes, &s);
             if (s != MESH_OK)
                 goto pgf_end;
             memset(mem, 0, bytes);

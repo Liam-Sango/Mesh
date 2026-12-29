@@ -14,9 +14,14 @@
 #include <string.h>
 
 typedef struct {
-    size_t n, terms, words, capacity;
+    /* The trailing axes and masks start at p + 1, even on ILP32. */
+    _Alignas(uint64_t) size_t n;
+    size_t terms, words, capacity;
     MeshDomain domain;
 } Symbolic;
+
+_Static_assert(sizeof(Symbolic) % _Alignof(MeshNum) == 0 &&
+               sizeof(uint64_t) % _Alignof(MeshNum) == 0, "symbolic coefficient alignment");
 
 /* Payload contains a small header followed by axes, masks and MeshNum terms. */
 

@@ -279,7 +279,7 @@ static MeshApiStatus evolve(MeshContext *ctx, const MeshValue *const *in, size_t
     size_t bytes = 2 * r * sizeof(MeshNum);
     MeshNum *buf = NULL, error = {0};
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, bytes, (void **)&buf);
+        buf = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         return s;
     memset(buf, 0, bytes);

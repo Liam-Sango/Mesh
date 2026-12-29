@@ -248,7 +248,8 @@ MeshApiStatus mesh_inverse_verify(MeshContext *ctx, const MeshValue *pair, const
 {
     size_t n = pair->meta.layout[INVERSE_N], bytes = n * sizeof(Workspace);
     Workspace *w = NULL;
-    MeshApiStatus s = mesh_api_alloc(ctx, bytes, (void **)&w);
+    MeshApiStatus s;
+    w = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         return s;
     memset(w, 0, bytes);

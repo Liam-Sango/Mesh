@@ -345,7 +345,7 @@ MeshApiStatus mesh_process_run_mod_recurrence(MeshContext *ctx, const MeshBuilti
     ModRecurrence *p = in[0]->data.native.payload;
     size_t d = p->d, t = d + 1, cells = t * t, bytes = (3 * cells + d) * sizeof(uint64_t);
     uint64_t *mem = NULL;
-    s = mesh_api_alloc(ctx, bytes, (void **)&mem);
+    mem = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         goto mod_end;
     memset(mem, 0, bytes);
@@ -413,7 +413,7 @@ MeshApiStatus mesh_process_run_num_recurrence(MeshContext *ctx, const MeshBuilti
     size_t d = p->d, t = d + 1, cells = t * t, count = 3 * cells + t, bytes = count * sizeof(MeshNum);
     MeshDomain domain = p->domain;
     MeshNum *mem = NULL;
-    s = mesh_api_alloc(ctx, bytes, (void **)&mem);
+    mem = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         goto nr_end;
     memset(mem, 0, bytes);
@@ -523,7 +523,7 @@ MeshApiStatus mesh_process_run_recurrence(MeshContext *ctx, const MeshBuiltinRou
     Recurrence *p = in[0]->data.native.payload;
     size_t d = p->d, t = d + 1, cells = t * t, bytes = cells * sizeof(int64_t), total = bytes * 3;
     int64_t *buf = NULL;
-    s = mesh_api_alloc(ctx, total, (void **)&buf);
+    buf = mesh_api_alloc_storage(ctx, total, &s);
     if (s != MESH_OK)
         goto done;
     memset(buf, 0, total);

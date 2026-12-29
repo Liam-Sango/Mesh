@@ -449,9 +449,9 @@ MeshApiStatus mesh_plan_compile_frontier(MeshPlan *plan, const MeshValue *const 
         !mesh_api_mul_size(plan->count, 2 * sizeof(size_t), &aux_bytes))
         return MESH_BUDGET;
     MeshApiStatus status = MESH_OK;
-    Node *nodes = mesh_plan_alloc(ctx, all_nodes, &status);
-    PlanState *states = nodes ? mesh_plan_alloc(ctx, all_states, &status) : NULL;
-    size_t *aux = states ? mesh_plan_alloc(ctx, aux_bytes, &status) : NULL;
+    Node *nodes = mesh_api_alloc_storage(ctx, all_nodes, &status);
+    PlanState *states = nodes ? mesh_api_alloc_storage(ctx, all_states, &status) : NULL;
+    size_t *aux = states ? mesh_api_alloc_storage(ctx, aux_bytes, &status) : NULL;
     FusedRequest *retained = NULL;
     if (!aux)
         goto done;

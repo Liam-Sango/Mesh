@@ -2,6 +2,9 @@
 
 Inspect the stored format and domain with `mesh_value_describe`. Use a matching scalar accessor when possible. Acquire a tuple child with `mesh_tuple_get`, check its status, then release the child independently. For an exact value too wide for an integer accessor, consider a supported `text/canonical` export.
 
+For portable reads of native numeric arrays, check the exported byte count
+and use `memcpy` to copy each element into an object of the matching type.
+
 ## Read an operation table
 
 Read domains left to right in request order. Names omit the `MESH_DOMAIN_`

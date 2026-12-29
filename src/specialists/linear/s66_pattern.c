@@ -211,7 +211,7 @@ MeshApiStatus mesh_pattern_run(MeshContext *ctx, const MeshBuiltinRoute *route, 
     else {
         size_t bytes = b.live_bytes - m.retained_bytes;
         size_t *scratch = NULL;
-        s = mesh_api_alloc(ctx, bytes, (void **)&scratch);
+        scratch = mesh_api_alloc_storage(ctx, bytes, &s);
         if (s == MESH_OK) {
             const MeshAttr *order = mesh_native_attr(req, "order", MESH_ATTR_U64_LIST);
             s = analyze(ctx, in[0], order->as.u64_list.data, m.layout[PATTERN_WIDTH], scratch, out);

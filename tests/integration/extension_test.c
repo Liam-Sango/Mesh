@@ -1054,6 +1054,69 @@ static MeshProbe minimal_probe(const void *user, const void *typed, size_t size,
     return probe;
 }
 
+/* A callback that ignores a scope failure must not accidentally publish
+ * a result. The outstanding scratch allocation belongs to scope cleanup. */
+static MeshApiStatus scratch_run(const void *user, MeshKernelScope *scope, const void *typed,
+                                 size_t size, void *payload, size_t capacity, size_t *written)
+{
+    const unsigned mode = *(const unsigned *)user;
+    void *scratch = NULL;
+    assert(mesh_scope_alloc(scope, sizeof(uint64_t), &scratch) == MESH_OK);
+    assert(scratch && (uintptr_t)scratch % _Alignof(uint64_t) == 0);
+    if (!mode)
+        return import_run(NULL, scope, typed, size, payload, capacity, written);
+
+    void *marker = scratch;
+    if (mode == 1)
+        assert(mesh_scope_alloc(scope, 0, &marker) == MESH_INVALID);
+    else if (mode == 2)
+        mesh_scope_free(scope, payload);
+    else if (mode == 3)
+        assert(mesh_scope_alloc(scope, 1, NULL) == MESH_INVALID);
+    else
+        assert(mesh_scope_alloc(scope, SIZE_MAX, &marker) == MESH_BUDGET);
+    const MeshApiStatus first = mode == 4 ? MESH_BUDGET : MESH_INVALID;
+    mesh_scope_free(scope, scratch);
+    assert(mesh_scope_alloc(scope, SIZE_MAX, &marker) == first && marker == scratch);
+    assert(mesh_scope_charge(scope, 1) == first);
+    *written = capacity;
+    return MESH_OK;
+}
+
+static void test_scratch_cleanup(MeshFormatRegistration format, const MeshContextConfigV2 *config)
+{
+    MeshContext *ctx = NULL;
+    unsigned mode = 0;
+    format.user = &mode;
+    format.import_run = scratch_run;
+    if (config) {
+        const MeshCallbackContractV2 contract = {2, MESH_PROBE_FIXED_V2, 5};
+        format.probe_work_upper = 0;
+        assert(mesh_context_create_v2(config, &ctx) == MESH_OK);
+        assert(mesh_register_format_v2(ctx, &format, &contract) == MESH_OK);
+    } else {
+        assert(mesh_context_create(NULL, &ctx) == MESH_OK);
+        assert(mesh_register_format(ctx, &format) == MESH_OK);
+    }
+    const int64_t n = 17;
+    MeshValue *original = NULL;
+    assert(mesh_value_import(ctx, format.format_id, &n, sizeof n, &original) == MESH_OK);
+    const size_t baseline = mesh_context_usage(ctx).live_bytes;
+    MeshValue *slot = original;
+    for (mode = 1; mode <= 4; ++mode) {
+        const MeshApiStatus status = mesh_value_import(ctx, format.format_id, &n, sizeof n, &slot);
+        assert(status == (mode == 4 ? MESH_BUDGET : MESH_INVALID));
+        assert(slot == original && mesh_context_usage(ctx).live_bytes == baseline);
+        if (config)
+            assert(!mesh_context_work_diagnostic_v2(ctx).reserved_work);
+    }
+    mode = 0;
+    assert(mesh_value_import(ctx, format.format_id, &n, sizeof n, &slot) == MESH_OK);
+    mesh_value_release(slot);
+    mesh_value_release(original);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 static void test_minimal_callback(MeshFormatRegistration format, const MeshContextConfigV2 *config)
 {
     const MeshCallbackContractV2 contract = {2, MESH_PROBE_METERED_V2, 1};
@@ -1117,6 +1180,7 @@ static void test_v2_callbacks(MeshFormatRegistration format, MeshOperationRegist
             MESH_CONTEXT_CONFIG_V2_VERSION, mesh_config_default(), MESH_WORK_MODEL_V2,
             i ? MESH_WORK_INCREMENTAL : MESH_WORK_GUARANTEED, 1000000
         };
+        test_scratch_cleanup(format, &config);
         test_minimal_callback(format, &config);
         assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
         assert(mesh_register_format(ctx, &format) == MESH_UNSUPPORTED);
@@ -1314,6 +1378,7 @@ int main(void)
                                     .documentation = "Twice the input, checked against 2*x."};
     assert(mesh_context_create(NULL, &ctx) == MESH_OK);
     assert(mesh_context_create(NULL, &other) == MESH_OK);
+    test_scratch_cleanup(format, NULL);
     test_v2_callbacks(format, op);
     conversion_overflow(format, op);
     assert(mesh_register_format(ctx, &format) == MESH_OK);

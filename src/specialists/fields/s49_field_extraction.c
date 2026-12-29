@@ -268,12 +268,12 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
     MeshNum *factors = NULL;
     MeshValue *v = NULL;
     if (axisbytes)
-        s = mesh_api_alloc(c, axisbytes, (void **)&array);
+        array = mesh_api_alloc_storage(c, axisbytes, &s);
     if (s == MESH_OK && factorbytes) {
         s = visit(c, count);
     }
     if (s == MESH_OK && factorbytes) {
-        s = mesh_api_alloc(c, factorbytes, (void **)&factors);
+        factors = mesh_api_alloc_storage(c, factorbytes, &s);
         if (s == MESH_OK) {
             s = visit(c, mesh_api_byte_work(factorbytes));
             if (s != MESH_OK) {
@@ -477,7 +477,7 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
     if (sb) {
         s = visit(c, rank);
         if (s == MESH_OK)
-            s = mesh_api_alloc(c, sb, (void **)&scale);
+            scale = mesh_api_alloc_storage(c, sb, &s);
         if (s == MESH_OK) {
             s = visit(c, mesh_api_byte_work(sb));
             if (s != MESH_OK) {

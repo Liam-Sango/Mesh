@@ -357,6 +357,55 @@ static void check_budget(MeshLimits limits, size_t expected_work, size_t expecte
     assert(mesh_execution_destroy(execution) == MESH_STATUS_OK);
 }
 
+static MeshStatus plan_storage(const void *params, const void *input, MeshCodePlan *plan)
+{
+    (void)params;
+    *plan = *(const MeshCodePlan *)input;
+    return MESH_STATUS_OK;
+}
+
+static MeshStatus check_storage(const void *params, const void *input,
+                                MeshBuffer output, MeshBuffer scratch)
+{
+    (void)params;
+    const MeshCodePlan *plan = input;
+    assert(output.size == plan->code_bytes && scratch.size == plan->cost.scratch_bytes);
+    assert((output.data != NULL) == (output.size != 0));
+    assert((scratch.data != NULL) == (scratch.size != 0));
+    if (output.size) {
+        assert(output.size == sizeof(uint64_t) && (uintptr_t)output.data % _Alignof(uint64_t) == 0);
+        *(uint64_t *)output.data = UINT64_MAX;
+    }
+    return MESH_STATUS_OK;
+}
+
+static void test_code_storage(void)
+{
+    MeshExecution *execution = start_execution((MeshLimits){SIZE_MAX, SIZE_MAX});
+    const MeshEncoder encoder = {.output_format = &unary_format, .plan = plan_storage, .run = check_storage};
+    const size_t base = mesh_execution_usage(execution).live_bytes;
+    MeshCodePlan plan = {.code_bytes = sizeof(uint64_t)};
+    MeshCode *sentinel = NULL;
+    assert(mesh_encode(execution, &encoder, &plan, &sentinel) == MESH_STATUS_OK);
+    assert(*(const uint64_t *)mesh_code_data(sentinel) == UINT64_MAX);
+    const size_t live = mesh_execution_usage(execution).live_bytes;
+    MeshCode *out = sentinel;
+    plan.code_bytes = SIZE_MAX;
+    assert(mesh_encode(execution, &encoder, &plan, &out) == MESH_STATUS_BUDGET_EXCEEDED);
+    assert(out == sentinel && mesh_execution_usage(execution).live_bytes == live);
+    plan.code_bytes = 0;
+    plan.cost.scratch_bytes = SIZE_MAX;
+    assert(mesh_encode(execution, &encoder, &plan, &out) == MESH_STATUS_BUDGET_EXCEEDED);
+    assert(out == sentinel && mesh_execution_usage(execution).live_bytes == live);
+    plan.cost.scratch_bytes = 0;
+    assert(mesh_encode(execution, &encoder, &plan, &out) == MESH_STATUS_OK);
+    assert(mesh_code_size(out) == 0 && !mesh_code_data(out));
+    mesh_code_destroy(execution, out);
+    mesh_code_destroy(execution, sentinel);
+    assert(mesh_execution_usage(execution).live_bytes == base);
+    assert(mesh_execution_destroy(execution) == MESH_STATUS_OK);
+}
+
 static void test_limits(void)
 {
     MeshExecution *execution = start_execution((MeshLimits){ SIZE_MAX, SIZE_MAX });
@@ -459,6 +508,7 @@ int main(void)
     test_builtin_parameters();
     test_composition_and_aggregate();
     test_failure_and_ownership();
+    test_code_storage();
     test_limits();
     test_program_limits();
     puts("Mesh core tests passed (256 selected outputs, aggregate, failures, and budgets).");

@@ -220,8 +220,11 @@ MeshApiStatus mesh_discrete_run_product(MeshContext *ctx, const MeshBuiltinRoute
             goto done;
         }
         MeshNum *f = NULL;
-        if (bytes && (s = mesh_api_alloc(ctx, bytes, (void **)&f)) != MESH_OK)
-            goto done;
+        if (bytes) {
+            f = mesh_api_alloc_storage(ctx, bytes, &s);
+            if (s != MESH_OK)
+                goto done;
+        }
         memset(f, 0, bytes);
         if (!p.n)
             s = mesh_num_u64(ctx, MESH_DOMAIN_BOOL, 1, &f[0]);

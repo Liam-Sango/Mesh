@@ -288,7 +288,7 @@ MeshApiStatus mesh_process_run_markov(MeshContext *ctx, const MeshBuiltinRoute *
         return s;
 
     MeshNum *mem = NULL;
-    s = mesh_api_alloc(ctx, bytes, (void **)&mem);
+    mem = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         goto markov_end;
     memset(mem, 0, bytes);

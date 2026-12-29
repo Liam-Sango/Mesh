@@ -7,13 +7,20 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Keep the tail as raw allocated storage. Encoders can establish a typed
+ * payload there without overlaying a declared character array. Aligning the
+ * first member keeps the header size a multiple of the required alignment. */
 struct MeshCode {
-    MeshExecution *owner;
+    _Alignas(MeshMaxAlign) MeshExecution *owner;
     const MeshFormat *format;
     size_t size;
     size_t references;
-    _Alignas(MeshMaxAlign) unsigned char data[];
 };
+
+static MeshBuffer code_buffer(MeshCode *code)
+{
+    return (MeshBuffer){code->size ? (unsigned char *)code + sizeof *code : NULL, code->size};
+}
 
 typedef struct {
     const MeshCode *value;
@@ -104,11 +111,7 @@ void mesh_execution_free(MeshExecution *execution, MeshBuffer buffer)
 
 bool mesh_execution_code_bytes(size_t payload, size_t *out)
 {
-    if (payload > SIZE_MAX - sizeof(MeshCode)) {
-        return false;
-    }
-    *out = sizeof(MeshCode) + payload;
-    return true;
+    return mesh_api_add_size(sizeof(MeshCode), payload, out);
 }
 
 MeshStatus mesh_execution_create_managed(MeshLimits limits, size_t resident_bytes,
@@ -178,7 +181,7 @@ size_t mesh_code_size(const MeshCode *code)
 
 const void *mesh_code_data(const MeshCode *code)
 {
-    return code->size == 0 ? NULL : code->data;
+    return code->size ? (const unsigned char *)code + sizeof *code : NULL;
 }
 
 void mesh_code_destroy(MeshExecution *execution, MeshCode *code)
@@ -371,7 +374,7 @@ MeshStatus mesh_encode(MeshExecution *execution, const MeshEncoder *encoder,
         MeshContext *previous = callback_context;
         callback_context = ctx;
         status = encoder->run(parameters, input,
-                              (MeshBuffer){ code->size == 0 ? NULL : code->data, code->size },
+                              code_buffer(code),
                               scratch);
         callback_context = previous;
     }
@@ -436,7 +439,7 @@ MeshStatus mesh_apply(MeshExecution *execution, const MeshOperation *operation,
         previous = callback_context;
         callback_context = ctx;
         status = operation->run(operation, inputs,
-                                (MeshBuffer){ code->size == 0 ? NULL : code->data, code->size },
+                                code_buffer(code),
                                 scratch);
         callback_context = previous;
     }
@@ -578,17 +581,19 @@ MeshStatus mesh_execute(MeshExecution *execution, const MeshProgram *program,
     if (program->step_count == 0) {
         return retain_code(inputs[program->output_index], output);
     }
-    if (node_count > SIZE_MAX / sizeof(MeshNode) || max_arity > SIZE_MAX / sizeof(const MeshCode *)) {
+    size_t node_bytes, argument_bytes;
+    if (!mesh_api_mul_size(node_count, sizeof(MeshNode), &node_bytes) ||
+        !mesh_api_mul_size(max_arity, sizeof(const MeshCode *), &argument_bytes)) {
         return MESH_STATUS_BUDGET_EXCEEDED;
     }
 
     MeshBuffer node_storage;
-    status = mesh_execution_allocate(execution, node_count * sizeof(MeshNode), &node_storage);
+    status = mesh_execution_allocate(execution, node_bytes, &node_storage);
     if (status != MESH_STATUS_OK) {
         return status;
     }
     MeshBuffer argument_storage;
-    status = mesh_execution_allocate(execution, max_arity * sizeof(const MeshCode *), &argument_storage);
+    status = mesh_execution_allocate(execution, argument_bytes, &argument_storage);
     if (status == MESH_STATUS_OK) {
         MeshNode *nodes = node_storage.data;
         for (size_t i = 0; i < node_count; ++i) {

@@ -10,6 +10,21 @@ from mesh_inventory import (CAPABILITIES, PRIMARY_INPUTS, WAVE_BY_ID, catalogue_
 import mesh_registration_checks as replay
 import mesh_test_inventory as selection
 from mesh_route_index import stable_pivot
+from check_layout import check_storage
+
+
+class StorageBoundaryTest(unittest.TestCase):
+    def test_runtime_allocator_boundary(self):
+        for name in ('src/planner/compile.c', 'include/internal/core/numeric.h'):
+            for call in ('malloc(n)', 'calloc(1, n)', 'a->alloc(u, n)', 'a.free(u, p)', 'realloc(p, n)'):
+                with self.subTest(name=name, call=call), self.assertRaisesRegex(ValueError, 'runtime allocator'):
+                    check_storage(name, call)
+            check_storage(name, '/* malloc(n) */ f("free(p)"); // (void **)')
+            check_storage(name, 'cells = mesh_api_alloc_storage(ctx, bytes, &status);')
+        check_storage('src/api/context.c', 'return malloc(bytes);')
+        with self.assertRaisesRegex(ValueError, 'typed pointers'):
+            check_storage('src/core/core.c', 'mesh_api_alloc(c, n, (void * *) &cells);')
+
 
 
 class CTestSummaryTest(unittest.TestCase):

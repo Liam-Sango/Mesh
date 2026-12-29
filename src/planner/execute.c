@@ -18,8 +18,24 @@ static MeshApiStatus run_route(MeshContext *ctx, const MeshBuiltinRoute *route,
                                const MeshValue *const *inputs, const MeshRequest *request,
                                const MeshMetadata *metadata, const MeshApiBound *bound, MeshValue **out)
 {
-    return route->module ? route->module->run(ctx, route, inputs, request, out)
-                         : mesh_api_run_builtin(ctx, route, inputs, request, metadata, bound, out);
+    MeshValue *value = NULL;
+    MeshApiStatus status;
+    if (mesh_extension_kind(route->output))
+        status = mesh_extension_run(ctx, route, inputs, request, metadata, bound, &value);
+    else if (route->module)
+        status = route->module->run(ctx, route, inputs, request, &value);
+    else
+        status = mesh_api_run_builtin(ctx, route, inputs, request, metadata, bound, &value);
+
+    /* A successful dispatch transfers one owned result from this context. Keep failed
+     * dispatches out of both the conversion argument list and the graph value slots. */
+    if (status == MESH_OK && (!value || value->context != ctx))
+        status = MESH_INTERNAL;
+    if (status == MESH_OK)
+        *out = value;
+    else
+        mesh_value_release(value);
+    return status;
 }
 
 /* Arguments initially borrow the graph's values. Each non-null converted entry
@@ -72,8 +88,7 @@ static MeshApiStatus convert_arguments(MeshContext *ctx, const Node *node, const
             status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
             if (status != MESH_OK)
                 return status;
-            status = extension ? mesh_extension_run(ctx, step, input, &request, &inferred, &estimate, &next)
-                               : run_route(ctx, step, input, &request, &inferred, &estimate, &next);
+            status = run_route(ctx, step, input, &request, &inferred, &estimate, &next);
             if (status != MESH_OK)
                 return status;
             if (v2 && !mesh_plan_metadata_within(&next->meta, &inferred)) {
@@ -125,8 +140,7 @@ static MeshApiStatus run_checked_kernel(MeshContext *ctx, const Node *node, cons
     status = v2 ? mesh_api_charge(ctx, 1) : MESH_OK;
     if (status != MESH_OK)
         return status;
-    status = extension ? mesh_extension_run(ctx, node->route, args, &node->req, &actual, &bound, out)
-                       : run_route(ctx, node->route, args, &node->req, &actual, &bound, out);
+    status = run_route(ctx, node->route, args, &node->req, &actual, &bound, out);
     if (status == MESH_OK && v2 &&
         (!mesh_plan_metadata_within(&(*out)->meta, &actual) ||
          !mesh_plan_metadata_within(&(*out)->meta, &node->meta)))
@@ -283,7 +297,7 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
 
     if (v2)
         mesh_api_work_phase(c, UINT32_MAX, "staging");
-    MeshValue **values = mesh_plan_alloc(c, p->count * sizeof *values, &status);
+    MeshValue **values = mesh_api_alloc_storage(c, p->count * sizeof *values, &status);
     if (!values)
         return status;
     status = v2 ? mesh_api_charge(c, mesh_api_byte_work(p->count * sizeof *values) + p->count) : MESH_OK;
@@ -291,8 +305,9 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         mesh_api_free(c, values, p->count * sizeof *values);
         return status;
     }
-    memset(values, 0, p->count * sizeof *values);
-    size_t *uses = mesh_plan_alloc(c, p->count * sizeof *uses, &status);
+    for (size_t i = 0; i < p->count; ++i)
+        values[i] = NULL;
+    size_t *uses = mesh_api_alloc_storage(c, p->count * sizeof *uses, &status);
     if (!uses) {
         mesh_api_free(c, values, p->count * sizeof *values);
         return status;
@@ -304,7 +319,7 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         return status;
     }
     memset(uses, 0, p->count * sizeof *uses);
-    MeshValue **staged = mesh_plan_alloc(c, p->noutputs * sizeof *staged, &status);
+    MeshValue **staged = mesh_api_alloc_storage(c, p->noutputs * sizeof *staged, &status);
     if (!staged) {
         mesh_api_free(c, uses, p->count * sizeof *uses);
         mesh_api_free(c, values, p->count * sizeof *values);
@@ -317,7 +332,8 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
         mesh_api_free(c, values, p->count * sizeof *values);
         return status;
     }
-    memset(staged, 0, p->noutputs * sizeof *staged);
+    for (size_t i = 0; i < p->noutputs; ++i)
+        staged[i] = NULL;
     /* Explicit nodes reserve emission against the shared output cap.
      * Restore that accounting on failure. Work charges remain committed. */
     const size_t emitted_before = c->emitted_bytes;

@@ -178,7 +178,7 @@ MeshApiStatus mesh_structured_numeric_field_run(MeshContext *ctx, const MeshBuil
             len <<= 1;
         size_t bytes = len * 2 * sizeof(uint32_t);
         uint32_t *buf = NULL;
-        s = mesh_api_alloc(ctx, bytes, (void **)&buf);
+        buf = mesh_api_alloc_storage(ctx, bytes, &s);
         if (s == MESH_OK) {
             memset(buf, 0, bytes);
             uint32_t *b = buf + len;

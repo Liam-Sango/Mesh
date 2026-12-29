@@ -517,10 +517,10 @@ MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out)
 {
     if (!scope)
         return MESH_INVALID;
-    if (mesh_api_v2(scope->context) && scope->failure != MESH_OK)
+    if (scope->failure != MESH_OK)
         return scope->failure;
     if (!out || !bytes)
-        return mesh_api_v2(scope->context) ? (scope->failure = MESH_INVALID) : MESH_INVALID;
+        return scope->failure = MESH_INVALID;
     size_t actual;
     if (!mesh_api_add_size(bytes, sizeof(Scratch), &actual)) {
         mesh_api_resource_failure(scope->context, MESH_RESOURCE_ARITHMETIC_RANGE,
@@ -551,7 +551,7 @@ MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out)
 
 void mesh_scope_free(MeshKernelScope *scope, void *ptr)
 {
-    if (!scope || !ptr || (mesh_api_v2(scope->context) && scope->failure != MESH_OK))
+    if (!scope || !ptr || scope->failure != MESH_OK)
         return;
     Scratch **link = &scope->first;
     while (*link) {
@@ -689,10 +689,12 @@ static MeshApiStatus execute(MeshContext *ctx, const Format *format, const Opera
         status = format->callbacks.import_run(format->callbacks.user, &scope, input, input_size,
                                               value->data.native.payload, payload, &written);
     }
-    if (mesh_api_v2(ctx) && scope.failure != MESH_OK)
+    /* A callback cannot clear an earlier scratch failure by returning
+     * success. Never pass a partial result to the validator. */
+    if (scope.failure != MESH_OK)
         status = scope.failure;
-    if (status == MESH_OK && (written != payload || scope.failure != MESH_OK))
-        status = scope.failure != MESH_OK ? scope.failure : MESH_INVALID;
+    else if (status == MESH_OK && written != payload)
+        status = MESH_INVALID;
     if (status == MESH_OK && mesh_api_v2(ctx)) {
         mesh_api_work_stage(ctx, "callback validation");
         status = mesh_scope_charge(&scope, 1);
@@ -701,7 +703,7 @@ static MeshApiStatus execute(MeshContext *ctx, const Format *format, const Opera
         MeshMeta actual;
         status = format->callbacks.validate(format->callbacks.user, &scope, native_view(value, &actual));
     }
-    if (status == MESH_OK || (mesh_api_v2(ctx) && scope.failure != MESH_OK))
+    if (scope.failure != MESH_OK)
         status = scope.failure;
     while (scope.first) {
         Scratch *slot = scope.first;

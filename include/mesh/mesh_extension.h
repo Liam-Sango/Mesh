@@ -4,7 +4,8 @@
  * Trusted compiled C extensions. Register on each context that uses them.
  * Identifiers use 1–39 ASCII letters, digits, dots, underscores, hyphens or @ signs.
  * Mesh copies identifiers. Keep the user data and the optional signature and
- * documentation strings alive until that context is destroyed. */
+ * documentation strings alive until that context is destroyed. Do not reenter the
+ * same context or release borrowed handles from a callback. */
 #include "mesh.h"
 #ifdef __cplusplus
 extern "C" {
@@ -186,7 +187,10 @@ MESH_PUBLIC MeshApiStatus mesh_scope_charge(MeshKernelScope *scope, size_t work_
  * bookkeeping. V1 charges one unit per allocated byte including overhead. V2 charges
  * one allocation attempt and two visits for linking and reclamation. A scratch limit
  * refusal returns `MESH_BUDGET`. Work overruns follow mesh_scope_charge. Allocation failure returns
- * `MESH_NOMEM`. Use `mesh_scope_free` to release scratch before validation. */
+ * `MESH_NOMEM`. A null output or zero size records `MESH_INVALID` on a live scope.
+ * Failed requests leave the output unchanged. The first recorded scope failure
+ * prevents publication, even if a callback ignores it. Use `mesh_scope_free`
+ * to release scratch before validation. */
 MESH_PUBLIC MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out);
 
 /** Release scratch allocated on this scope. Null arguments are accepted. An unrecognized

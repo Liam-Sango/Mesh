@@ -621,7 +621,7 @@ static MeshApiStatus separated_export_value(MeshContext *ctx, const MeshValue *v
         goto done;
     }
     if (ib) {
-        s = mesh_api_alloc(ctx, ib, (void **)&idx);
+        idx = mesh_api_alloc_storage(ctx, ib, &s);
         if (s != MESH_OK)
             goto done;
     }

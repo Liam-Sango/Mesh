@@ -78,9 +78,12 @@ MeshApiStatus mesh_api_work_leave(MeshContext *ctx, MeshApiStatus status)
         if (--ledger->operation_depth == 0) {
             assert(ledger->scope == NULL);
             if (ledger->broken_proof) {
+                if (ctx->diagnostic.code != MESH_INTERNAL)
+                    mesh_api_fail(ctx, MESH_INTERNAL, UINT32_MAX, NULL, NULL, NULL);
                 status = MESH_INTERNAL;
             }
             if (status == MESH_OK) {
+                ctx->diagnostic = (MeshDiagnostic){ .code = MESH_OK, .node = UINT32_MAX };
                 ledger->failure_node = UINT32_MAX;
                 ledger->failure_phase = NULL;
                 ledger->resource = MESH_RESOURCE_NONE;

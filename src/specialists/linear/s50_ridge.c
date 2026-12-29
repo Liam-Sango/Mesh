@@ -232,7 +232,8 @@ static MeshApiStatus ridge_solve(MeshContext *ctx, const MeshValue *design, cons
     const MeshNum *u = design->data.native.payload, *v = u + n * r, *y = v + m * r, *lambda = y + n;
     size_t cells = 3 * r * r + r, bytes = cells * sizeof(MeshNum);
     MeshNum *temp = NULL;
-    MeshApiStatus s = mesh_api_alloc(ctx, bytes, (void **)&temp);
+    MeshApiStatus s;
+    temp = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         return s;
     memset(temp, 0, bytes);
@@ -310,7 +311,7 @@ static MeshApiStatus ridge_loss(MeshContext *ctx, const MeshValue *design, const
             return MESH_INVALID;
     size_t bytes = r * sizeof(MeshNum);
     MeshNum *q = NULL;
-    s = mesh_api_alloc(ctx, bytes, (void **)&q);
+    q = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         return s;
     memset(q, 0, bytes);

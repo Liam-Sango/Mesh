@@ -74,7 +74,7 @@ MeshApiStatus mesh_symbolic_run_poly(MeshContext *ctx, const MeshBuiltinRoute *r
             goto done;
     } else {
         if (mask_bytes) {
-            s = mesh_api_alloc(ctx, mask_bytes, (void **)&mask);
+            mask = mesh_api_alloc_storage(ctx, mask_bytes, &s);
             if (s != MESH_OK)
                 goto done;
         }

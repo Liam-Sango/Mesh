@@ -51,7 +51,7 @@ char *mesh_plan_copy_string(MeshContext *c, const char *s, MeshApiStatus *status
         return NULL;
     if (mesh_api_v2(c)) {
         const size_t size = sizeof(size_t) + length + 1;
-        size_t *allocation = mesh_plan_alloc(c, size, status);
+        size_t *allocation = mesh_api_alloc_storage(c, size, status);
         if (!allocation)
             return NULL;
         *status = mesh_api_charge(c, 1 + mesh_api_byte_work(length + 1));
@@ -67,7 +67,7 @@ char *mesh_plan_copy_string(MeshContext *c, const char *s, MeshApiStatus *status
     *status = mesh_api_charge(c, length + 1);
     if (*status != MESH_OK)
         return NULL;
-    char *p = mesh_plan_alloc(c, length + 1, status);
+    char *p = mesh_api_alloc_storage(c, length + 1, status);
     if (p)
         memcpy(p, s, length + 1);
     return p;
@@ -159,7 +159,7 @@ static MeshApiStatus copy_attr(MeshContext *ctx, const MeshAttr *src, MeshAttr *
     status = mesh_plan_charge_pass(ctx, bytes);
     if (status != MESH_OK)
         return status;
-    uint64_t *data = mesh_plan_alloc(ctx, bytes, &status);
+    uint64_t *data = mesh_api_alloc_storage(ctx, bytes, &status);
     if (!data)
         return status;
     memcpy(data, src->as.u64_list.data, bytes);
@@ -200,7 +200,7 @@ MeshApiStatus mesh_plan_copy_request(MeshContext *ctx, const MeshRequest *src, M
     if (!count)
         return MESH_OK;
 
-    MeshAttr *attrs = mesh_plan_alloc(ctx, count * sizeof *attrs, &status);
+    MeshAttr *attrs = mesh_api_alloc_storage(ctx, count * sizeof *attrs, &status);
     if (!attrs)
         goto fail;
     status = mesh_plan_v2_charge(ctx, count + mesh_api_byte_work(count * sizeof *attrs));

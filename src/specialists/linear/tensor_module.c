@@ -532,7 +532,7 @@ static MeshApiStatus tensor_scalar_selection(MeshContext *ctx, const MeshValue *
         return s;
     if (!mesh_api_mul_size(n, sizeof **selection, selection_bytes))
         return MESH_RANGE;
-    s = mesh_api_alloc(ctx, *selection_bytes, (void **)selection);
+    *selection = mesh_api_alloc_storage(ctx, *selection_bytes, &s);
     if (s != MESH_OK)
         return s;
     s = tensor_step(ctx, n);

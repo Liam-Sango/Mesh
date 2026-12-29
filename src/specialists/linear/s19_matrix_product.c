@@ -337,11 +337,11 @@ MeshApiStatus mesh_tensor_run_mpo(MeshContext *ctx, const MeshBuiltinRoute *rout
             s = MESH_RANGE;
             goto done;
         }
-        s = mesh_api_alloc(ctx, scratch, (void **)&a);
+        a = mesh_api_alloc_storage(ctx, scratch, &s);
         if (s != MESH_OK)
             goto done;
         memset(a, 0, scratch);
-        s = mesh_api_alloc(ctx, scratch, (void **)&c);
+        c = mesh_api_alloc_storage(ctx, scratch, &s);
         if (s != MESH_OK)
             goto done;
         memset(c, 0, scratch);

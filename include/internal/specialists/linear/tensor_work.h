@@ -21,7 +21,8 @@ static inline MeshApiStatus tensor_zero_scratch(MeshContext *ctx, size_t count, 
                                                 MeshNum **out)
 {
     MeshNum *cells = NULL;
-    MeshApiStatus status = mesh_api_alloc(ctx, bytes, (void **)&cells);
+    MeshApiStatus status;
+    cells = mesh_api_alloc_storage(ctx, bytes, &status);
     if (status != MESH_OK)
         return status;
     /* Pay for initialization and the final cleanup traversal before any

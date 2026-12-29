@@ -264,7 +264,7 @@ static MeshApiStatus matvec(MeshContext *ctx, const MeshValue *a, const MeshValu
         return s;
     const size_t n = a->meta.layout[TEMP];
     if (n) {
-        s = mesh_api_alloc(ctx, n * sizeof *temp, (void **)&temp);
+        temp = mesh_api_alloc_storage(ctx, n * sizeof *temp, &s);
         if (s != MESH_OK)
             return s;
         memset(temp, 0, n * sizeof *temp);
