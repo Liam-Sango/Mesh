@@ -222,7 +222,7 @@ Include input preparation and output materialization in
 [performance comparisons](docs/performance/index.md). Charged work is an
 internal accounting measure. Measure elapsed time separately.
 
-- [Library manual](docs/index.md) and [C API](docs/reference/api/index.md)
+- [Library manual](docs/index.md), [C API](docs/reference/api/index.md) and [developer manual](docs/development/index.md)
 - [Precision](docs/guides/precision.md), [resource limits](docs/guides/resource-budgets.md), and [failure recovery](docs/guides/error-recovery.md)
 - [Runnable examples by task](docs/tutorials/examples.md) and [benchmarks](docs/performance/benchmarking.md)
 - [Support](SUPPORT.md), [contributor guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security reporting](SECURITY.md)
