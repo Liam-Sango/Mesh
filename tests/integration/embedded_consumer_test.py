@@ -12,6 +12,14 @@ ROOT = Path(__file__).resolve().parents[2]
 HOST = """\
 cmake_minimum_required(VERSION 3.20)
 project(MeshEmbeddingHost LANGUAGES C)
+get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(multi_config)
+    if(NOT host_config IN_LIST CMAKE_CONFIGURATION_TYPES)
+        message(FATAL_ERROR "Unavailable build configuration: ${host_config}")
+    endif()
+else()
+    set(CMAKE_BUILD_TYPE "${host_config}")
+endif()
 include(CTest)
 
 # Keep both runtime targets together, including the DLL on Windows.
@@ -49,7 +57,7 @@ def verify(config, shared):
         expected_type = "SHARED_LIBRARY" if shared == "ON" else "STATIC_LIBRARY"
         subprocess.run(
             ["cmake", "-S", source, "-B", build, "-DBUILD_TESTING=ON",
-             f"-DCMAKE_BUILD_TYPE={config}", f"-DBUILD_SHARED_LIBS={shared}",
+             f"-Dhost_config={config}", f"-DBUILD_SHARED_LIBS={shared}",
              f"-Dmesh_source={ROOT}", f"-Dexpected_mesh_type={expected_type}"],
             check=True,
         )

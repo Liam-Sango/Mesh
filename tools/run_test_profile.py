@@ -63,7 +63,9 @@ def main():
     run("cmake", "-S", ROOT, "-B", build, *options)
     run("cmake", "--build", build, "--config", config, "-j1")
     if args.profile == "coverage":
-        for data in (build / "CMakeFiles/mesh.dir").rglob("*.gcda"):
+        # Rebuilt test executables also emit counters. A stale checksum
+        # diagnostic can interrupt a replay receipt in CTest's merged output.
+        for data in (build / "CMakeFiles").rglob("*.gcda"):
             data.unlink()
     registry = build / "registry.txt"
     replay = build / "replay.txt"

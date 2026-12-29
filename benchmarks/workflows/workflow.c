@@ -7,6 +7,21 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <time.h>
+#endif
+
+/* Short reference batches can fit inside a single microsecond tick on
+ * Darwin. Use its raw nanosecond clock for all phases of this comparison.
+ * Registration timing windows keep their host CLOCK_MONOTONIC epoch. */
+static inline uint64_t workflow_time_ns(void)
+{
+#ifdef __APPLE__
+    return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+#else
+    return bench_time_ns();
+#endif
+}
 
 enum { TRIALS = 7, REUSES = 9, RESULTS = 1 + REUSES };
 enum Phase { IMPORT, PREPARE, COMPILE, FIRST, REUSE, DECODE, PHASE_COUNT };
@@ -301,7 +316,7 @@ static MeshConfig config(const WfCase *job)
 
 static void phase(MeshRun *run, Sample *s, enum Phase p, uint64_t start, size_t *previous_work)
 {
-    s->elapsed[p] = bench_time_ns() - start;
+    s->elapsed[p] = workflow_time_ns() - start;
     const size_t work = mesh_context_usage(run->context).charged_work;
     s->work[p] = work - *previous_work;
     *previous_work = work;
@@ -314,32 +329,32 @@ static size_t measure_mesh(const WfCase *job, bool compiled, size_t trial)
     Sample s = {.reuses = REUSES, .budget = settings.budget.work_units,
                 .resident = settings.budget.resident_bytes};
     MeshRun run = {0};
-    uint64_t start = bench_time_ns();
+    uint64_t start = workflow_time_ns();
     wf_check(NULL, mesh_context_create(&settings, &run.context), "create context");
     const size_t empty = mesh_context_usage(run.context).live_bytes;
     size_t work = 0;
     import_datasets(job, &run, WF_DATASETS);
     phase(&run, &s, IMPORT, start, &work);
     if (job->shared.length) {
-        start = bench_time_ns();
+        start = workflow_time_ns();
         prepare_datasets(job, &run, WF_DATASETS);
         phase(&run, &s, PREPARE, start, &work);
     }
     const size_t prepared_work = work;
     if (compiled) {
-        start = bench_time_ns();
+        start = workflow_time_ns();
         compile(job, &run);
         phase(&run, &s, COMPILE, start, &work);
     }
     s.retained = mesh_context_usage(run.context).live_bytes - empty;
-    start = bench_time_ns();
+    start = workflow_time_ns();
     execute(job, &run, 0);
     phase(&run, &s, FIRST, start, &work);
-    start = bench_time_ns();
+    start = workflow_time_ns();
     for (size_t i = 1; i <= s.reuses; ++i)
         execute(job, &run, i);
     phase(&run, &s, REUSE, start, &work);
-    start = bench_time_ns();
+    start = workflow_time_ns();
     s.payload = decode(job, &run);
     phase(&run, &s, DECODE, start, &work);
     const MeshAccounting end = mesh_context_usage(run.context);
@@ -361,26 +376,26 @@ static void measure_reference(const WfCase *job, size_t trial)
     for (size_t o = 0; o < job->output_count; ++o)
         s.payload += job->lengths[o] * sizeof(WfFraction);
     if (job->reference_prepare) {
-        const uint64_t start = bench_time_ns();
+        const uint64_t start = workflow_time_ns();
         job->reference_prepare(job, setup);
-        s.elapsed[PREPARE] = bench_time_ns() - start;
+        s.elapsed[PREPARE] = workflow_time_ns() - start;
     }
-    uint64_t start = bench_time_ns();
+    uint64_t start = workflow_time_ns();
     job->reference_run(job, setup, 0, value[0]);
     BENCH_KEEP(value[0]);
-    s.elapsed[FIRST] = bench_time_ns() - start;
-    start = bench_time_ns();
+    s.elapsed[FIRST] = workflow_time_ns() - start;
+    start = workflow_time_ns();
     for (size_t i = 1; i <= s.reuses; ++i) {
         job->reference_run(job, setup, i % WF_DATASETS, value[i]);
         BENCH_KEEP(value[i]);
     }
-    s.elapsed[REUSE] = bench_time_ns() - start;
-    start = bench_time_ns();
+    s.elapsed[REUSE] = workflow_time_ns() - start;
+    start = workflow_time_ns();
     for (size_t v = 0; v < RESULTS; ++v)
         for (size_t o = 0; o < job->output_count; ++o)
             memcpy(decoded[v][o], value[v][o], job->lengths[o] * sizeof(WfFraction));
     BENCH_KEEP(decoded);
-    s.elapsed[DECODE] = bench_time_ns() - start;
+    s.elapsed[DECODE] = workflow_time_ns() - start;
     print_sample(job, "reference", trial, &s);
     print_results(job, "reference", trial, decoded);
 }

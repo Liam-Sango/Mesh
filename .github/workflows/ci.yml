@@ -48,7 +48,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Configure
-        run: cmake -S . -B out -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DBUILD_TESTING=ON -DMESH_BUILD_EXAMPLES=ON -DMESH_WARNINGS_AS_ERRORS=${{ matrix.warnings }} -DMESH_BUILD_BENCHMARKS=ON
+        env:
+          CMAKE_BUILD_TYPE: ${{ matrix.config }}
+        run: cmake -S . -B out -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DBUILD_TESTING=ON -DMESH_BUILD_EXAMPLES=ON -DMESH_WARNINGS_AS_ERRORS=${{ matrix.warnings }} -DMESH_BUILD_BENCHMARKS=ON
       - name: Build
         run: cmake --build out --config ${{ matrix.config }} --parallel 2
       - name: Test the library, examples and clean installation
