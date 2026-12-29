@@ -91,9 +91,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Configure and build the static library
+        env:
+          CMAKE_BUILD_TYPE: Release
         run: |
           test "$RUNNER_ARCH" = "$PACKAGE_ARCH"
-          cmake -S . -B out -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+          cmake -S . -B out -DBUILD_SHARED_LIBS=OFF \
             -DBUILD_TESTING=OFF -DMESH_BUILD_EXAMPLES=OFF
           cmake --build out --config Release --parallel 2
       - name: Package and test the extracted installation
