@@ -15,6 +15,9 @@ import sys
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+if sys.version_info < (3, 10):
+    raise SystemExit("Mesh development tools require Python 3.10 or later.")
+
 from release_benchmarks import summary
 
 ROOT = Path(__file__).resolve().parents[1]

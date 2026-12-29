@@ -97,7 +97,10 @@ function(mesh_attach_registration_checks test_name)
         target_link_libraries(${test_name} PRIVATE mesh_registration_checks)
     endif()
 endfunction()
-find_package(Python3 COMPONENTS Interpreter QUIET)
+find_package(Python3 3.10 COMPONENTS Interpreter QUIET)
+if(NOT Python3_Interpreter_FOUND AND (BUILD_TESTING OR MESH_BUILD_BENCHMARKS))
+    message(STATUS "Python 3.10 or later unavailable. Skipping generated corpus and Python checks.")
+endif()
 if(Python3_Interpreter_FOUND)
     set(registry_generator "${PROJECT_SOURCE_DIR}/tools/mesh_registry_docs.py")
     set(registry_example_source "${PROJECT_BINARY_DIR}/mesh_registry_examples.c")
@@ -276,7 +279,7 @@ if(BUILD_TESTING)
             "-Dmesh_includedir=${CMAKE_INSTALL_INCLUDEDIR}"
             "-Dmesh_libdir=${CMAKE_INSTALL_LIBDIR}"
             "-Dmesh_docdir=${CMAKE_INSTALL_DOCDIR}"
-            "-Dmesh_python=${Python3_EXECUTABLE}"
+            "-Dmesh_python=$<$<BOOL:${Python3_Interpreter_FOUND}>:${Python3_EXECUTABLE}>"
             "-Dmesh_registry_examples=${registry_example_source}"
             "-Dmesh_ctest=${CMAKE_CTEST_COMMAND}"
             -P "${PROJECT_SOURCE_DIR}/cmake/CheckInstall.cmake")

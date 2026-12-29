@@ -23,7 +23,7 @@ make -j1 check-examples
 ```
 
 The single program and `make -j1 examples` need a C11 compiler.
-The checked target also uses Python 3 to compare the catalogue with
+The checked target also uses Python 3.10 or later to compare the catalogue with
 the specialist inventory. With CMake, examples follow `BUILD_TESTING` by
 default. Enable them explicitly to build clients without the test suite.
 

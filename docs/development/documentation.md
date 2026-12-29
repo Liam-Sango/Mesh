@@ -4,7 +4,7 @@ The source checkout contains a complete Markdown edition under `docs/`. Start at
 
 ## Read or build offline
 
-The HTML builder uses Python 3.9 or later and `markdown-it-py` (tested with 3.0.0). In the Python environment used by Make or CMake, run `python3 -m pip install -r tools/manual/requirements.txt` to install the optional renderer. The builder reads only local files. From the repository root, use either build system.
+The HTML builder uses Python 3.10 or later and `markdown-it-py` (tested with 3.0.0). In the Python environment used by Make or CMake, run `python3 -m pip install -r tools/manual/requirements.txt` to install the optional renderer. The builder reads only local files. From the repository root, use either build system.
 
 ```sh
 make -j1 docs

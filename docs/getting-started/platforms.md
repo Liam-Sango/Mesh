@@ -2,8 +2,18 @@
 
 Mesh uses C11. A host can link the installed archive or use the exported
 `Mesh::mesh` CMake target. C++17 is the tested C++ consumer language.
-Python is used for development checks and manual generation. The installed
-library and the standalone example projects have no Python dependency.
+Use Python 3.10 or later for development checks, benchmarks, manual
+generation and release verification. Benchmark comparisons use
+`zip(..., strict=True)` to detect mismatched data. Install the optional
+[manual renderer](../development/documentation.md) for HTML output and
+release verification. The installed library and standalone example projects
+have no Python dependency.
+
+Make runs `python3` from your path. Check it with `python3 --version`.
+CMake discovers a compatible interpreter for Python-based checks. To select
+one explicitly, pass `-DPython3_EXECUTABLE=/path/to/python3` when configuring.
+Without a compatible interpreter, CMake can still build the library and
+native tests, but the generated corpus and Python checks are unavailable.
 
 ## Candidate verification scope
 

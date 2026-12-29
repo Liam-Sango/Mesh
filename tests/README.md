@@ -1,7 +1,7 @@
 # Testing Mesh as a C library
 
 Run from the repository root. Tests are development programs and do not add
-dependencies to Mesh consumers. Use a C11 compiler, Python 3 and Make or CMake
+dependencies to Mesh consumers. Use a C11 compiler, Python 3.10 or later, and Make or CMake
 3.20 or newer. A C++ compiler enables the C++ header check in CMake. Use fresh
 build directories when changing compilers, flags or instrumentation.
 

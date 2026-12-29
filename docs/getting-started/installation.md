@@ -1,6 +1,6 @@
 # Build and install Mesh
 
-Mesh is a C11 library. The commands below assume a Unix-like shell and run from the source root. You need a C11 compiler and either Make with an archiver or CMake 3.20 or later. The Make test target requires Python 3. CMake discovers Python and a C++ compiler for additional checks when available. A consumer linking the installed library does not need Python.
+Mesh is a C11 library. The commands below assume a Unix-like shell and run from the source root. You need a C11 compiler and either Make with an archiver or CMake 3.20 or later. The Make test target requires Python 3.10 or later. CMake discovers Python and a C++ compiler for additional checks when available. A consumer linking the installed library does not need Python.
 
 ## Choose a build
 

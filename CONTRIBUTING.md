@@ -31,7 +31,7 @@ boundary. See the [benchmark methodology](docs/performance/methodology.md).
 
 ## Verify locally
 
-From a source checkout with Make, a C11 compiler, and Python 3:
+From a source checkout with Make, a C11 compiler, and Python 3.10 or later:
 
 ```sh
 make -j1 test-quick

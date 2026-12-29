@@ -34,6 +34,16 @@ ROUTE_DUMP := $(BUILD_DIR)/tools/mesh_route_dump
 DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BENCHMARK_OBJECTS:.o=.d) $(REGISTRY_DUMP).d $(ROUTE_DUMP).d
 LIBRARY := $(LIB_DIR)/libmesh.a
 
+# Check development commands before compiling. Library builds and installs
+# remain usable on machines without Python.
+PYTHON_GOALS := test test-quick test-specialist test-compatibility test-full test-sanitize \
+                test-coverage corpus check-examples docs docs-check registry-docs route-index-check benchmark-%
+ifneq ($(filter $(PYTHON_GOALS),$(MAKECMDGOALS)),)
+ifneq ($(shell python3 -c 'import sys; print(int(sys.version_info >= (3, 10)))'),1)
+$(error Mesh development tools require Python 3.10 or later on PATH as python3)
+endif
+endif
+
 .PHONY: all test install benchmark registry-docs clean
 
 .DELETE_ON_ERROR:

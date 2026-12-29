@@ -26,10 +26,10 @@ ctest --test-dir build/check -j1 --output-on-failure
 | Composition, planner and rollback | `make -j1 test-integration` | `-L '^integration$'` or `-R '^api_planner_test$'` for the focused planner program |
 | Ledger and resource checks | `make -j1 test-unit test-resources` | `-L '^(unit\|resources)$'` in a static build for internal ledger tests |
 | Compatibility and installed headers | `make -j1 test-compatibility docs-check` | `-R '^public_compatibility$'` and `-L '^headers$'` |
-| Benchmark report and registration tooling | `make -j1 benchmark-test benchmark-registration-test` | `-R '^benchmark_report$'` and the build target `mesh_pin_checks`, with `MESH_BUILD_BENCHMARKS=ON` and Python 3 |
+| Benchmark report and registration tooling | `make -j1 benchmark-test benchmark-registration-test` | `-R '^benchmark_report$'` and the build target `mesh_pin_checks`, with `MESH_BUILD_BENCHMARKS=ON` and Python 3.10 or later |
 
 Anchor specialist labels so S10 does not also select S100. A shared
-workflow runs in full, including its setup and cleanup. Python 3 enables
+workflow runs in full, including its setup and cleanup. Python 3.10 or later enables
 the generated corpus and installed link checks. A C++ compiler enables
 the C++ public header check. In a native, uninstrumented CMake build,
 `installed_consumer` builds examples against the installed package.
@@ -58,7 +58,7 @@ needs the optional benchmark checks in the matrix above.
 ## Verify the result tables
 
 For a native single-configuration build, run these commands from the source
-root with Python 3 available. Use a fresh directory. The registration harness
+root with Python 3.10 or later available. Use a fresh directory. The registration harness
 instruments the tests. The library itself uses the normal execution path.
 
 ```sh
@@ -122,7 +122,7 @@ application lifecycles.
 ## Verify a private release locally
 
 From a clean Mesh Git checkout, run `python3 tools/verify_release.py --full`
-on Linux with Git, GNU Make, CMake,
+on Linux with Python 3.10 or later, Git, GNU Make, CMake 3.20 or later,
 `cc`, `c++`, `nm` and the Python packages in `tools/manual/requirements.txt`.
 Commit the intended inputs first. The tool pins the current commit, rejects
 tracked edits and selects package files from that commit. Untracked files,

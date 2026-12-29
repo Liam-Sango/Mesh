@@ -38,7 +38,7 @@ python3 benchmarks/run.py --registrations --binary build/pins-cmake/mesh_benchma
   --json build/pins-cmake/all.json
 ```
 
-CMake needs Python 3 for these targets. Use `mesh_pin_benchmarks` to build
+CMake needs Python 3.10 or later for these targets. Use `mesh_pin_benchmarks` to build
 without the checks. On multi-configuration generators select Release and
 pass the executable path in the active configuration directory. Make also
 offers `benchmark-registrations`, `benchmark-registration-test` and

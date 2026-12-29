@@ -6,6 +6,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+if sys.version_info < (3, 10):
+    raise SystemExit("Mesh development tools require Python 3.10 or later.")
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

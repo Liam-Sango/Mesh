@@ -1,6 +1,6 @@
 # Run a reproducible comparison
 
-Run these development tools from the source root with Python 3 and a C11
+Run these development tools from the source root with Python 3.10 or later and a C11
 compiler. Use a fresh optimized build and keep the compiler, flags, floating-
 point settings and linkage fixed when comparing changes. The [benchmark
 index](index.md) helps choose the measurement scope.

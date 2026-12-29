@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 10):
+    raise SystemExit("Mesh development tools require Python 3.10 or later.")
 
 from reporting.grid import REDUCTION_JOBS, catalogue_entries, parse, samples
 from reporting.evidence import REGISTRATION_TIMING_PROFILES, measurements, native_environment, provenance, publish

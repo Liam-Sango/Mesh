@@ -1,7 +1,7 @@
 # Specialist benchmarks
 
 These development tools stay outside the installed C library. Run from the
-source root with Python 3 and a C11 compiler. Use a fresh build directory
+source root with Python 3.10 or later and a C11 compiler. Use a fresh build directory
 when changing compiler flags so all methods use the same optimization level.
 
 ```sh

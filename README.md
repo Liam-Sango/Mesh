@@ -71,7 +71,7 @@ cc -std=c11 -Iinclude build/make/dot.c build/make/lib/libmesh.a -lm -o build/mak
 Expected output is `dot = 21`. Mesh can compute the dot product as
 `(1 + 2) × (3 + 4)` using the factors. The
 [first calculation guide](docs/getting-started/first-calculation.md) walks
-through the data and handle lifetimes. Run `make -j1 test` with Python 3 to
+through the data and handle lifetimes. Run `make -j1 test` with Python 3.10 or later to
 check the library and [runnable examples](examples/README.md).
 
 ## Install with CMake
