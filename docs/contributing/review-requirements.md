@@ -6,7 +6,7 @@ Include the following evidence where it applies.
 
 - **Public contracts.** Identify affected declarations, request schemas,
   status codes, guarantees and resource limits. Explain any migration and
-  check the [compatibility policy](../../RELEASE_NOTES.md#version-and-compatibility).
+  check the [compatibility policy](../development/compatibility.md).
 - **Implementation.** Cover changed success and failure paths. For planner
   changes, compare equivalent fused and unfused results and check that
   requested intermediates stay available. For memory or resource changes,

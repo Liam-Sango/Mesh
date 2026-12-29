@@ -13,6 +13,36 @@ SOURCE_SUFFIXES = ('source.zip', 'source.tar.gz', 'manual.zip')
 BINARY_SUFFIXES = ('linux-x86_64.tar.gz', 'macos-arm64.tar.gz', 'windows-x64.zip')
 
 
+# The hosted verification job delivers a manifest with the public archives.
+# Reject partial evidence before staging, even if its top-level status is green.
+REQUIRED_CHECKS = (
+    'source_snapshot', 'layout_and_abi', 'readme_calculation',
+    'static_make_and_installed_examples', 'static_c_and_cxx_headers',
+    'rc1_linked_consumer', 'shared_ctest_and_installed_consumer',
+    'registry_and_oracle_replay', 'family_benchmarks', 'registration_pin_checks',
+    'registration_benchmarks', 'manual',
+)
+
+
+def check_qualification(result):
+    checks = result.get('checks', {})
+    for name in REQUIRED_CHECKS:
+        if checks.get(name) != 'passed':
+            raise ValueError(f'Missing or unsuccessful release check: {name}')
+    counts = result.get('counts', {})
+    for key, minimum in (('ctest_tests_passed', 1), ('replay_fixtures', 394),
+                         ('oracle_receipts', 394), ('oracle_checks', 394)):
+        if type(counts.get(key)) is not int or counts[key] < minimum:
+            raise ValueError(f'Incomplete release evidence: {key}')
+    families = counts.get('family_benchmarks', {})
+    pins = counts.get('registration_benchmarks', {})
+    if (counts.get('specialists') != 100 or families.get('specialists') != 100
+            or families.get('mode') != 'full' or pins.get('registrations') != 394
+            or any(counts.get(field) != 394 for field in
+                   ('registrations', 'available_registrations', 'replayed_registrations'))):
+        raise ValueError('Incomplete specialist or registration evidence')
+
+
 def stage(bundle, destination, binaries, commit, version):
     _, distribution = parse_version(version)
     prefix = f'Mesh-{version}-'
@@ -22,9 +52,9 @@ def stage(bundle, destination, binaries, commit, version):
     result = manifest['verification']
     if (manifest['distribution'] != distribution or manifest['versions']['candidate'] != version
             or manifest['source']['commit'] != commit or not manifest['source']['tracked_tree_clean']
-            or result['status'] != 'passed' or result['profile'] != 'full'
-            or result.get('checks', {}).get('rc1_linked_consumer') != 'passed'):
+            or result['status'] != 'passed' or result['profile'] != 'full'):
         raise ValueError('A full verified bundle matching this checkout is required')
+    check_qualification(result)
     if len(binaries) != len(expected_binaries) or {p.name for p in binaries} != expected_binaries:
         raise ValueError('Supply exactly one static package from each release runner')
     if destination.exists():

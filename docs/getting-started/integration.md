@@ -26,7 +26,7 @@ add_executable(consumer application.c vector_adapter.c)
 target_link_libraries(consumer PRIVATE Mesh::mesh)
 ```
 
-Configure the consumer with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/mesh-prefix`, then build it with `cmake --build build`. Native builds without sanitizers include the `installed_consumer` test. It builds the entire [C example catalogue](../tutorials/examples.md) against the installed package and adds the C++17 public-header consumer when a C++ compiler is available.
+Configure the consumer with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/mesh-prefix`, then build it with `cmake --build build`. Native CMake test builds with `MESH_SANITIZE` and `MESH_COVERAGE` both disabled include the `installed_consumer` test. It builds the entire [C example catalogue](../tutorials/examples.md) against the installed package and adds the C++17 public-header consumer when a C++ compiler is available.
 
 The same `find_package` and `target_link_libraries` calls work with the vcpkg and Conan toolchains. [Set up a binary archive or a local package manager recipe](installation.md).
 

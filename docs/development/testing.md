@@ -60,7 +60,8 @@ needs the optional benchmark checks in the matrix above.
 ## Run focused platform checks
 
 Use a separate build directory for each toolchain. Run the following
-commands on Linux with GCC, Clang and x86 multilib installed as appropriate.
+commands on Linux with Python 3.10 or later and with GCC, Clang or x86
+multilib installed as required by the selected profile.
 
 ```sh
 CC=gcc python3 tools/mesh_verification.py thread build/thread
@@ -79,7 +80,8 @@ selected lifecycle tests. Their exact membership is in
 `tools/mesh_verification.py`.
 
 On Windows, use an x64 MSVC developer shell with the AddressSanitizer
-component, its runtime on PATH and Ninja installed. In PowerShell run
+component, its runtime on PATH, Python 3.10 or later and Ninja installed.
+In PowerShell run
 
 ```powershell
 $env:CMAKE_GENERATOR = "Ninja"

@@ -29,6 +29,29 @@ and CMake package report `1.0.0`. Use the tag and commit to identify a build.
    package consumer checks on Linux x86-64, macOS ARM64 and Windows x64.
    If the selected revision changes, repeat verification and packaging.
 
+## Evaluate a candidate before stable promotion
+
+Keep candidate and stable decisions separate. For each candidate, record the
+commit, toolchains, logs, unresolved issues and owner of each follow-up.
+Before promoting 1.0.0, review the following with an independent reviewer.
+
+- Reconcile the public [compatibility contract](compatibility.md), migration
+  notes and examples with the headers, library and installed packages.
+- Review [memory verification](../security/verification.md), allocation and
+  cleanup receipts, supported sanitizer profiles and exercised input families.
+  Record missing coverage explicitly. A fixed-input smoke test alone cannot
+  establish coverage-guided testing across input families.
+- Check the mathematical references and registration replays. Compare
+  representative timings with the previous candidate on the same host.
+  Investigate repeatable slowdowns and record the disposition of each.
+- Review candidate feedback, platform results and open issues, including
+  private reports through the appropriate channel. Resolve release blockers
+  before sign-off. Keep confidential details out of public artifacts.
+
+After evaluation and approval, select a separate stable revision. Update the
+version, documentation and release notes, then repeat verification on that
+revision. A local packaging rehearsal cannot replace those checks.
+
 ## Stage the downloads
 
 Download the four artifacts from that run. Check their SHA-256
@@ -36,19 +59,20 @@ digests against the run before extraction. Verify the source and manual
 bundle's `SHA256SUMS` from its directory. Review the full verification
 manifest, including the commit, profile, counts and results. Keep each
 native package with its `.sha256` and `.commit` sidecars. Staging requires
-the Linux verification manifest to record a passing `rc1_linked_consumer`
-check. A skipped check cannot qualify the bundle.
+all full Linux checks to pass, including `rc1_linked_consumer`. It checks
+for successful CTest runs, replay and oracle totals, all 100 families in
+the full benchmark and all 394 registrations available, replayed and
+benchmarked. Inspect the underlying evidence when reviewing these totals.
 
 In a clean checkout of the selected commit, run the following with Python
 3.10 or later. Replace the version and paths with those of the verified
-bundle. This example uses the first candidate's filenames for local
-verification only. The output directory must be new.
+bundle. The output directory must be new.
 
 ```sh
 python3 tools/stage_release.py path/to/bundle path/to/staged-release \
-  path/to/linux/Mesh-1.0.0-rc.1-linux-x86_64.tar.gz \
-  path/to/macos/Mesh-1.0.0-rc.1-macos-arm64.tar.gz \
-  path/to/windows/Mesh-1.0.0-rc.1-windows-x64.zip
+  path/to/linux/Mesh-1.0.0-rc.2-linux-x86_64.tar.gz \
+  path/to/macos/Mesh-1.0.0-rc.2-macos-arm64.tar.gz \
+  path/to/windows/Mesh-1.0.0-rc.2-windows-x64.zip
 (cd path/to/staged-release && sha256sum -c SHA256SUMS)
 ```
 

@@ -49,7 +49,14 @@ cmake --build build/package --config Release --parallel 1
 cpack --config build/package/CPackConfig.cmake -C Release -B build/packages
 ```
 
-The archive name uses the full version from `VERSION`. For RC.1, the default names are `Mesh-1.0.0-rc.1-linux.tar.gz`, `Mesh-1.0.0-rc.1-macos.tar.gz` and `Mesh-1.0.0-rc.1-windows.zip`. Select the archive format with `-G TGZ` or `-G ZIP`. Add `-D CPACK_PACKAGE_FILE_NAME=Mesh-1.0.0-rc.1-linux-x86_64` to name an architecture-specific archive. The CMake package and pkg-config module report the numeric version, `1.0.0` for RC.1.
+The local archive name uses the full version from `VERSION`. This checkout
+produces `Mesh-1.0.0-rc.2-linux.tar.gz`, `Mesh-1.0.0-rc.2-macos.tar.gz`
+or `Mesh-1.0.0-rc.2-windows.zip` by default. Select the archive format with
+`-G TGZ` or `-G ZIP`. Add `-D CPACK_PACKAGE_FILE_NAME=Mesh-1.0.0-rc.2-linux-x86_64`
+to the CPack invocation to name an architecture-specific archive. The CMake
+package and pkg-config module report the numeric version `1.0.0`.
+The published [RC.1 archives](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+come from the RC.1 tag.
 
 ## Use the local vcpkg overlay
 
@@ -69,11 +76,11 @@ With Conan 2 and a configured default profile, create the package from the Mesh 
 conan create packaging/conan -s build_type=Release
 ```
 
-In a separate CMake application, add a `conanfile.txt` with the dependency and generators below. Replace the example RC.1 version with the full version of the checkout you packaged.
+In a separate CMake application, add a `conanfile.txt` with the dependency and generators below. Use the full version from `VERSION` in the checkout you packaged.
 
 ```ini
 [requires]
-mesh/1.0.0-rc.1
+mesh/1.0.0-rc.2
 
 [generators]
 CMakeDeps

@@ -51,8 +51,10 @@ Use a Python-enabled build for a release.
 
 - `fixtures/specialists.def` selects a distinct mathematical example per family
   from S01 through S100. The harness runs the published helper first by family
-  and then by exact implementation in fresh contexts. Only pinned calls issue
-  receipts. Missing operands and foreign ownership are checked separately.
+  and then by exact implementation in fresh contexts. With
+  `MESH_CHECK_REGISTRATIONS=ON`, the aggregate CTest corpus reports receipts from
+  exact implementation calls. Missing operands and foreign ownership are
+  checked separately.
 - `specialists/` contains C tests that call the public API without the example
   generator. Larger programs collect related private cases in a directory
   beside the driver. Reusable numerical helpers live in headers.

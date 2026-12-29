@@ -142,12 +142,45 @@ class SnapshotTest(unittest.TestCase):
             else:
                 manifest['artifacts'][name] = {'sha256': digest}
         dest = self.work / f'staged-{version}'
-        for checks in ({}, {'rc1_linked_consumer': 'skipped'}):
-            manifest['verification']['checks'] = checks
+        result = manifest['verification']
+        checks = result['checks'] = dict.fromkeys(stage_release.REQUIRED_CHECKS, 'passed')
+        counts = result['counts'] = {
+            'specialists': 100, 'registrations': 394, 'available_registrations': 394,
+            'ctest_tests_passed': 274, 'replay_fixtures': 1002,
+            'oracle_receipts': 896, 'oracle_checks': 16845922,
+            'replayed_registrations': 394,
+            'family_benchmarks': {'specialists': 100, 'mode': 'full'},
+            'registration_benchmarks': {'registrations': 394},
+        }
+
+        def reject_partial():
             self.write('manifest.json', json.dumps(manifest).encode())
             with self.assertRaises(ValueError):
                 stage_release.stage(self.root, dest, binaries, commit, version)
-        manifest['verification']['checks'] = {'rc1_linked_consumer': 'passed'}
+            self.assertFalse(dest.exists())
+
+        del checks['rc1_linked_consumer']
+        reject_partial()
+        checks['rc1_linked_consumer'] = 'passed'
+        for name in stage_release.REQUIRED_CHECKS:
+            checks[name] = 'skipped'
+            reject_partial()
+            checks[name] = 'passed'
+        for field in ('ctest_tests_passed', 'replay_fixtures', 'oracle_receipts', 'oracle_checks'):
+            total = counts.pop(field)
+            reject_partial()
+            counts[field] = 0
+            reject_partial()
+            counts[field] = total
+        for table, key, partial in (
+            (counts, 'available_registrations', 393), (counts, 'replayed_registrations', 393),
+            (counts, 'registrations', 393), (counts, 'specialists', 99),
+            (counts['family_benchmarks'], 'specialists', 99),
+            (counts['family_benchmarks'], 'mode', 'quick'),
+            (counts['registration_benchmarks'], 'registrations', 393),
+        ):
+            with patch.dict(table, {key: partial}):
+                reject_partial()
         self.write('manifest.json', json.dumps(manifest).encode())
         with self.assertRaises(ValueError):
             stage_release.stage(self.root, dest, binaries[:-1], commit, version)

@@ -43,10 +43,12 @@ sources. Omit them in an unversioned source archive. The target creates
 `build/release-bench/audit/`. Choose a new `AUDIT_DIR` for a repeat run.
 Existing evidence is never overwritten by this target. The final
 `contracts.json` appears after both policies reconcile. Earlier files
-are useful diagnostics if a run stops. Expect 100 families, 394 registrations,
-1,555 oracle observations and 1,182 grid comparisons per registration
-capture. Fixed-budget refusals are recorded outcomes. A missing comparison,
-a Mesh memory-only refusal or an incomplete aggregate lifecycle fails the audit.
+are useful diagnostics if a run stops. Each complete registration capture
+covers 100 specialist families and the shared core, with 394 registrations,
+1,555 oracle observations and 1,182 grid comparisons in total. Each pin
+has three grid comparisons. Fixed-budget refusals are recorded outcomes.
+A missing comparison, a Mesh memory-only refusal or an incomplete aggregate
+lifecycle fails the audit.
 The [instrumented recount](registrations/README.md#recount-prepared-v2-calls)
 is a separate build. Use the audit directory as its evidence directory.
 

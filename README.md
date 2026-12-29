@@ -16,9 +16,12 @@ The [field example](examples/workflows/large_field.c) represents an
 field, projects one axis, and reads four output cells. A dense array of
 64-bit cells for the same input would occupy 1 TiB.
 
-**v1.0.0-rc.1** is available on [GitHub Releases](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
-at commit `88bfa78`. The C library, headers and CMake package report version
-`1.0.0`. See the [release notes](RELEASE_NOTES.md) and [changelog](CHANGELOG.md).
+This checkout prepares **v1.0.0-rc.2**. Builds use `1.0.0-rc.2` as the full
+package version. The C library, headers and CMake package report the numeric
+version `1.0.0`. See the [release notes](RELEASE_NOTES.md) and [changelog](CHANGELOG.md).
+
+The published [v1.0.0-rc.1 release](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+is available at commit `88bfa78`.
 
 [Read the published Mesh manual](https://liam-sango.github.io/Mesh/).
 
