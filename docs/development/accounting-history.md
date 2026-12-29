@@ -2,13 +2,13 @@
 
 These captures describe the exact development builds and prepared cases used at the time. Dates refer to the commits that recorded the results. See the [current implementation status and v2 specification](resource-accounting-v2.md) for how to interpret them.
 
-## 2026-12-28 · Motivation for the v2 specification (`3dc7fff`)
+## 2026-12-28 · Motivation for the v2 specification (`3302652`)
 
-The source baseline comprises 394 registrations across 100 specialists and three shared core implementations. The historical development capture recorded a modified working tree based on `9fa400c` before the source baseline was committed. Treat it as motivation only. Of 2,737 prepared calls (1,555 oracle and 1,182 grid observations), all passed the incremental 1 MiB memory trial. With one million work units and 1 MiB each for additional live memory and output, 709 refused. Of these, 157 charged at most one million on successful replay. All 552 higher-charge calls used reservations. Only five of those had more than one million direct charges plus explicit inner debits. The remaining balance includes unmetered loops. These observations cannot establish a safe discount. The default and high-capacity prepared-call trials refused 139 and 37 respectively.
+The source baseline comprises 394 registrations across 100 specialists and three shared core implementations. The historical development capture recorded a modified working tree based on `292b6bd` before the source baseline was committed. Treat it as motivation only. Of 2,737 prepared calls (1,555 oracle and 1,182 grid observations), all passed the incremental 1 MiB memory trial. With one million work units and 1 MiB each for additional live memory and output, 709 refused. Of these, 157 charged at most one million on successful replay. All 552 higher-charge calls used reservations. Only five of those had more than one million direct charges plus explicit inner debits. The remaining balance includes unmetered loops. These observations cannot establish a safe discount. The default and high-capacity prepared-call trials refused 139 and 37 respectively.
 
-## 2026-12-28 · First v2 prepared-call capture (`e2682ac`)
+## 2026-12-28 · First v2 prepared-call capture (`66d4a23`)
 
-The first x86-64 GCC development capture used a modified checkout based on `3dc7fff`. Both policies completed all 2,737 unrestricted prepared calls across 394 registrations. The constrained profile allowed one million work units, 1 MiB above resident live storage and 1 MiB of output. All isolated memory and output trials fit. The following counts describe this capture only.
+The first x86-64 GCC development capture used a modified checkout based on `3302652`. Both policies completed all 2,737 unrestricted prepared calls across 394 registrations. The constrained profile allowed one million work units, 1 MiB above resident live storage and 1 MiB of output. All isolated memory and output trials fit. The following counts describe this capture only.
 
 | Policy | Constrained successes | Work refusals | Refused with unrestricted charge within limit | Default refusals | High-capacity refusals |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -19,11 +19,11 @@ For 455 calls across 137 registrations, the largest reported phase exceeded one 
 
 The public context run covered 1,182 grid calls per policy in 807 contexts. The other 1,555 prepared observations used the original oracle setup. Only 101 observations had exports for every operand. In 920 observations the comparison included at least one metadata-only check. These checks leave gaps in payload verification even where the original fixture has an independent mathematical oracle.
 
-The first four alternating v1 pairs against `f1046f4` flagged 18 repeatable slowdowns, including 11 factor-graph cases. All resource record changes concerned timing deadlines. Follow-up measurements after optimizing mode checks still flagged short legacy calls.
+The first four alternating v1 pairs against `13ede75` flagged 18 repeatable slowdowns, including 11 factor-graph cases. All resource record changes concerned timing deadlines. Follow-up measurements after optimizing mode checks still flagged short legacy calls.
 
-## 2026-12-28 · Metered probes and fault injection (`8ed4b00`)
+## 2026-12-28 · Metered probes and fault injection (`c57a642`)
 
-The next GCC x86-64 development capture used a modified checkout based on `e2682ac`. Both policies completed the unrestricted prepared inventory. The public context runs covered all three sizes for every registration. The combined and isolated trials used the same limits as the first capture.
+The next GCC x86-64 development capture used a modified checkout based on `66d4a23`. Both policies completed the unrestricted prepared inventory. The public context runs covered all three sizes for every registration. The combined and isolated trials used the same limits as the first capture.
 
 | Policy | Constrained successes | Work refusals | Refused with unrestricted charge within limit | Default refusals | High-capacity refusals |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -42,7 +42,7 @@ The incremental refusal experiment replays a successful prefix, then supplies on
 
 The i386 test build uses GCC with `-m32 -msse2 -mfpmath=sse`. A 32-bit work field cannot hold a ceiling above 4,294,967,295 units. The library tests exercise checked overflow and distinguish unrepresentable input attributes from overflow in a derived bound. The i386 Make tests passed. Eight of the 25 public grid programs stopped at a range or budget refusal under each policy. Each run recorded 1,020 successful calls across 378 registrations, with all three sizes completed for 292. A program can stop before attempting later registrations. Treat the missing observations as unverified. Keep those attempts visible in comparisons across word sizes.
 
-Four alternating v1 pairs compared the follow-up checkout with `f1046f4`. All eight captures recorded 2,028 constrained successes and 709 refusals. Only deadline classifications changed in the resource comparison. Of 2,737 pinned timings, 693 stayed within the 15% threshold, 2,041 were inconclusive and three triggered the repeatable slowdown rule. The targeted reruns below used another four alternating pairs on the same binaries. Host contention varied during capture. Preserve both results when assessing readiness.
+Four alternating v1 pairs compared the follow-up checkout with `13ede75`. All eight captures recorded 2,028 constrained successes and 709 refusals. Only deadline classifications changed in the resource comparison. Of 2,737 pinned timings, 693 stayed within the 15% threshold, 2,041 were inconclusive and three triggered the repeatable slowdown rule. The targeted reruns below used another four alternating pairs on the same binaries. Host contention varied during capture. Preserve both results when assessing readiness.
 
 | Pinned implementation | Case | Full run median change | Targeted median change | Targeted verdict |
 | --- | --- | ---: | ---: | --- |
@@ -52,9 +52,9 @@ Four alternating v1 pairs compared the follow-up checkout with `f1046f4`. All ei
 
 No targeted rerun reproduced a repeatable slowdown. The registry-wide performance gate remains open.
 
-## 2026-12-28 · Policy agreement and i386 lifecycle (`7f4e5e5`)
+## 2026-12-28 · Policy agreement and i386 lifecycle (`3712be9`)
 
-The GCC x86-64 follow-up based on `8ed4b00` covered all 394 registrations.
+The GCC x86-64 follow-up based on `c57a642` covered all 394 registrations.
 Each policy completed 2,737 unrestricted prepared observations and all 1,182
 public grid calls. All prepared operands had typed fingerprints. No prepared
 result relied on metadata alone. A sanitizer run of the benchmark probe
@@ -85,11 +85,11 @@ The root-gate calculation cannot expose a missing debit, establish that a
 composite price matches its implementation or prove a bound for unseen
 operands. Keep the proof field pending until those checks are complete.
 
-### Paired v1 comparisons against `f1046f4`
+### Paired v1 comparisons against `13ede75`
 
 Two v1 comparisons used the same candidate and baseline libraries with
 the earlier fixture objects, four alternating pairs per comparison and a
-15% threshold. The baseline was `f1046f4`. On the first run, 660 timings
+15% threshold. The baseline was `13ede75`. On the first run, 660 timings
 were within threshold, 2,071 were inconclusive and six met the repeatable
 slowdown rule. A second run on another core during lower host load recorded
 986 within threshold, 1,747 inconclusive and four repeatable slowdowns.
@@ -114,7 +114,7 @@ The verdict uses all pairs with their uncertainty margins. A median below
 15% cannot clear an inconclusive comparison. Preserve all original flags
 and inconclusive rows for an isolated-host run before claiming parity.
 
-## 2026-12-28 · Admission and recount (`712f942` and `bb33d0b`)
+## 2026-12-28 · Admission and recount (`8b5db2b` and `729a578`)
 
 The S13 intersection and S47 Rayleigh probes received corrected bounds. For the two-axis Rayleigh example with weights 1/65537 and 1/65539, the earlier 31-bit allowance was too small for the 33-bit denominator. The common scalar estimate also changed for rational operands of 26 through 31 bits, with the same debit tariffs.
 
@@ -149,7 +149,7 @@ source tree under `benchmarks/registrations/README.md`.
 
 ### Paired v1 performance
 
-The v1 comparison used four alternating pairs against `7f4e5e5`. The strict
+The v1 comparison used four alternating pairs against `3712be9`. The strict
 comparator rejected 73 changed shape hashes. The new integrality flag
 participates in hashing univariate, continuous CP and piecewise metadata.
 A separate replay of the candidate fixtures calculated both hashes while

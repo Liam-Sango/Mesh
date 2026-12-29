@@ -129,7 +129,7 @@ statistical confidence or guaranteed crossover is implied.
   `instrumentation` and `provenance`. Each raw metric uses the family ID,
   zero-based case row and normalized timing field name. Capture the library
   build separately when linking dynamically. A binary hash covers the executable.
-* `baselines/2e81978.json` freezes the original answers, formats, timing field
+* `baselines/dcc2989.json` freezes the original answers, formats, timing field
   membership and routes. Normal validation excludes machine-dependent resource
   values from the fingerprint. For the original Linux x86-64 build, run
   `python3 benchmarks/baselines/check.py quick.json full.json numerical.json`

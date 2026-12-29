@@ -1,6 +1,6 @@
 # Second-generation resource accounting
 
-The current implementation is an experimental development opt-in. Its [user guide](../guides/work-accounting.md) covers selection, migration and diagnostics. The [history](accounting-history.md) records the dated verification and performance captures. The v1 source baseline for the design is commit `f1046f4`.
+The current implementation is an experimental development opt-in. Its [user guide](../guides/work-accounting.md) covers selection, migration and diagnostics. The [history](accounting-history.md) records the dated verification and performance captures. The v1 source baseline for the design is commit `13ede75`.
 
 ## Implementation status
 

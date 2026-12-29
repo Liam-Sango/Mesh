@@ -2,7 +2,7 @@
 
 This review covers `S44.affine3.instance_bounds.v1` on the five prepared
 shapes below. The comparison uses the x86-64 static builds of master
-`c129505` and the development library at `90e19b7` with the same probe.
+`488065c` and the development library at `4a7a61b` with the same probe.
 The registration ID includes a version suffix independent of the requested
 work policy. The two v2 policies produced the same successful work counts.
 

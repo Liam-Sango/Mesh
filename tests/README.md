@@ -56,7 +56,7 @@ Use a Python-enabled build for a release.
   identifies library-wide invariants. The selection test compares the actual
   CTest graph to the assignments used by Make.
 - `harness/baseline.tsv` records 870 case names with minimum check counts
-  from commit `8da0dcd`, covering 394 registrations and 687 ordered domain
+  from commit `4be3b87`, covering 394 registrations and 687 ordered domain
   signatures. `--require-oracles` checks the baseline and ensures every
   replayed signature has a native mathematical check independent of the
   generated examples. Two wide stress cases (S76 and S77) apply only to

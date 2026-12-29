@@ -8,7 +8,7 @@ import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[2]
-BASELINE = Path(__file__).with_name('baseline_8da0dcd.json')
+BASELINE = Path(__file__).with_name('baseline_4be3b87.json')
 MARKED_SYMBOL = re.compile(r'^(?:extern\s+)?MESH_PUBLIC\s+([^;]*);', re.M)
 TYPE_START = re.compile(r'^typedef\s+|^(?:struct|union)\s+\w+\s*\{|^enum\s*\{', re.M)
 CALLBACK = re.compile(r'\(\s*\*\s*(\w+)\s*\)\s*\(([^()]*)\)')

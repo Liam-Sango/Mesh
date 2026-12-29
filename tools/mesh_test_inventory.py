@@ -81,7 +81,7 @@ def check_evidence(registry, names, replays, receipts, log):
             raise ValueError(f"Invalid baseline case {fields}")
         baseline[key] = int(count)
     if len(baseline) < 870:
-        raise ValueError("Incomplete 8da0dcd test baseline")
+        raise ValueError("Incomplete 4be3b87 test baseline")
     # Read target width from the native test, never from the Python host.
     # These two larger examples are compiled only when size_t exceeds 32 bits.
     widths = [bits for test, bits in re.findall(r"(?m)^(\d+): mesh_size_bits=(\d+)$", log)
