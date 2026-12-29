@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Private vulnerability reporting
+    url: https://github.com/Liam-Sango/Mesh/security/advisories/new
+    about: Report a suspected vulnerability privately.
+  - name: Security policy and private contact fallback
     url: https://github.com/Liam-Sango/Mesh/blob/HEAD/SECURITY.md
-    about: Follow the security policy to find a private reporting channel.
+    about: If private reporting is unavailable, follow the policy before opening an issue.

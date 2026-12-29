@@ -25,6 +25,7 @@ class MeshRecipe(ConanFile):
             "LICENSE", "README.md", "RELEASE_NOTES.md", "CHANGELOG.md",
             "CONTRIBUTING.md", "SECURITY.md", "SUPPORT.md", "CITATION.cff",
             "AUTHORS.md", "CONTRIBUTORS.md", "CODE_OF_CONDUCT.md",
+            "GOVERNANCE.md", "MAINTAINERS.md",
         )
         catalogue = (source / "examples/catalogue.tsv").read_text(encoding="utf-8")
         example_sources = [

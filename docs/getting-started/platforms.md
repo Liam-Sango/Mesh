@@ -17,8 +17,9 @@ native tests, but the generated corpus and Python checks are unavailable.
 
 ## Candidate verification scope
 
-All 11 jobs passed for source revision `3ce1694`. The table describes
-coverage from that revision. [Build and verification run](https://github.com/Liam-Sango/Mesh/actions/runs/52490545953)
+All 11 jobs passed for [v1.0.0-rc.1](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+at `88bfa78`. The table describes the [tag verification run](https://github.com/Liam-Sango/Mesh/actions/runs/52523495879).
+For later changes, check the run for the revision you use.
 
 | Target | Checks in that run |
 | --- | --- |

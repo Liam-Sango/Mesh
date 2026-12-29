@@ -33,7 +33,7 @@ MANUAL = f'Mesh-{VERSION}-manual'
 PATTERNS = (
     '.clang-format', '.gitattributes', '.gitignore', 'README.md', 'LICENSE', 'Makefile', 'RELEASE_NOTES.md',
     'SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SUPPORT.md', 'CITATION.cff',
-    'AUTHORS.md', 'CONTRIBUTORS.md', 'CODE_OF_CONDUCT.md',
+    'AUTHORS.md', 'CONTRIBUTORS.md', 'CODE_OF_CONDUCT.md', 'GOVERNANCE.md', 'MAINTAINERS.md',
     'packaging/conan/conanfile.py', 'packaging/vcpkg/ports/mesh/vcpkg.json',
     'packaging/vcpkg/ports/mesh/portfile.cmake',
     'CMakeLists.txt', 'cmake/*.cmake', 'cmake/*.in', 'cmake/*.sources',

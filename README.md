@@ -2,7 +2,7 @@
 
 [![Build and verification](https://github.com/Liam-Sango/Mesh/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Liam-Sango/Mesh/actions/workflows/ci.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Candidate v1.0.0-rc.1](https://img.shields.io/badge/candidate-v1.0.0--rc.1-orange)](RELEASE_NOTES.md)
+[![Prerelease v1.0.0-rc.1](https://img.shields.io/badge/prerelease-v1.0.0--rc.1-orange)](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
 
 Mesh is an embeddable C11 library for computation on data with known
 mathematical structure. Supply factors, sparse terms, repeated groups, or
@@ -16,9 +16,11 @@ The [field example](examples/workflows/large_field.c) represents an
 field, projects one axis, and reads four output cells. A dense array of
 64-bit cells for the same input would occupy 1 TiB.
 
-**v1.0.0-rc.1 prerelease candidate.** The C library, headers and CMake
-package report version `1.0.0`. See the [release notes](RELEASE_NOTES.md),
-[changelog](CHANGELOG.md) and [MIT License](LICENSE).
+**v1.0.0-rc.1** is available on [GitHub Releases](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+at commit `88bfa78`. The C library, headers and CMake package report version
+`1.0.0`. See the [release notes](RELEASE_NOTES.md) and [changelog](CHANGELOG.md).
+
+[Read the published Mesh manual](https://liam-sango.github.io/Mesh/).
 
 ## Three calculations to try
 
@@ -222,8 +224,17 @@ Include input preparation and output materialization in
 [performance comparisons](docs/performance/index.md). Charged work is an
 internal accounting measure. Measure elapsed time separately.
 
-- [Library manual](docs/index.md), [C API](docs/reference/api/index.md) and [developer manual](docs/development/index.md)
+- [Manual source](docs/index.md), [C API](docs/reference/api/index.md) and [developer manual](docs/development/index.md)
 - [Precision](docs/guides/precision.md), [resource limits](docs/guides/resource-budgets.md), and [failure recovery](docs/guides/error-recovery.md)
 - [Runnable examples by task](docs/tutorials/examples.md) and [benchmarks](docs/performance/benchmarking.md)
-- [Support](SUPPORT.md), [contributor guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security reporting](SECURITY.md)
 - [Citation metadata](CITATION.cff), [authors](AUTHORS.md) and [contributors](CONTRIBUTORS.md)
+
+## Contribute and report issues
+
+Open ordinary issues in [GitHub Issues](https://github.com/Liam-Sango/Mesh/issues)
+and target pull requests at `development`. See the [contributor guide](CONTRIBUTING.md),
+[support guide](SUPPORT.md), [code of conduct](CODE_OF_CONDUCT.md),
+[governance](GOVERNANCE.md) and [maintainers](MAINTAINERS.md).
+
+Report suspected vulnerabilities using [GitHub private vulnerability reporting](https://github.com/Liam-Sango/Mesh/security/advisories/new).
+See the [security policy](SECURITY.md) for what to include.

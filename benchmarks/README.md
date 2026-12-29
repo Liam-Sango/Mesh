@@ -1,8 +1,10 @@
 # Specialist benchmarks
 
 These development tools stay outside the installed C library. Run from the
-source root with Python 3.10 or later and a C11 compiler. Use a fresh build directory
-when changing compiler flags so all methods use the same optimization level.
+source root with Python 3.10 or later and a C11 compiler. Use a fresh,
+uninstrumented build directory when changing compiler flags so all methods
+use the same optimization level. The [published benchmarking guide](https://liam-sango.github.io/Mesh/performance/benchmarking.html)
+explains which reports to use for each measurement.
 
 ```sh
 make -j1 BUILD_DIR=build/perf CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic' benchmark-quick
@@ -10,8 +12,12 @@ make -j1 BUILD_DIR=build/perf CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic' ben
 
 cmake -S . -B build/perf-cmake -DCMAKE_BUILD_TYPE=Release -DMESH_BUILD_BENCHMARKS=ON
 cmake --build build/perf-cmake --target mesh_benchmark -j1
-python3 benchmarks/run.py --binary build/perf-cmake/mesh_benchmark --full
+python3 benchmarks/run.py --binary build/perf-cmake/mesh_benchmark --quick \
+  --specialist S15 --json build/perf-cmake/S15.json
 ```
+
+On a multi-configuration CMake generator, build with `--config Release`
+and pass the executable in that configuration's directory.
 
 Use `--quick` for one deterministic seed at each size or `--full` for three.
 Both include additional fixed infeasibility cases. Add `--specialist S15` to
@@ -339,6 +345,10 @@ They do not establish where reuse or asymptotically faster kernels pay off.
 
 ## Adding a workload
 
+Follow the [contributor guide](../CONTRIBUTING.md) when submitting a fixture
+or harness change. Include the revision, compiler flags, report mode and
+measurement scope when sharing results.
+
 To add a specialist, place its equal-budget fixture in `specialists/`,
 include it in `workloads.c` and add its ID, slug, function and variant in
 `tools/specialists.json`. Refresh `specialists.def` from the repository root
@@ -356,7 +366,7 @@ and isolated runs before interpreting the results.
 Use the same benchmark executable with the development runner.
 
 ```sh
-python3 benchmarks/run.py --binary build/perf/mesh_benchmark --validated-scale --json build/perf/validated.json
+python3 benchmarks/run.py --binary build/perf/benchmarks/mesh_benchmark --validated-scale --json build/perf/validated.json
 ```
 
 This separate `mesh.validated-scale.v1` report uses fresh contexts at the

@@ -1,8 +1,16 @@
 # Numerical stress fixtures
 
-Run `python3 benchmarks/run.py --stress --json stress.json` after building the
-benchmark. The sweep checks full exact rational answers for pinned and routed
-calls in three specialist families.
+Run from the source root with a C11 compiler and Python 3.10 or later. Use
+the compiler and flags from your [benchmark build](../README.md) when reusing it.
+
+```sh
+make -j1 BUILD_DIR=build/perf CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic' \
+  benchmark-stress JSON=build/perf/stress.json
+```
+
+For an existing executable, pass its path to `python3 benchmarks/run.py`
+with `--binary`, `--stress` and `--json FILE`. The sweep checks full exact
+rational answers for pinned and routed calls in three specialist families.
 
 | Specialist | Fixtures | Independent check |
 | --- | --- | --- |

@@ -177,10 +177,13 @@ where available, and any migration steps.
 
 ## Verification scope
 
-At source revision `3ce1694`, all 11 jobs in the build and verification
-workflow passed. The run covered Linux, macOS and Windows and applies to
-that revision. See the [CI run](https://github.com/Liam-Sango/Mesh/actions/runs/52490545953)
-and the [platform matrix](docs/getting-started/platforms.md).
+The published [v1.0.0-rc.1](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+points to `88bfa78`. All 11 jobs passed on [master](https://github.com/Liam-Sango/Mesh/actions/runs/52520398267)
+and on the [release tag](https://github.com/Liam-Sango/Mesh/actions/runs/52523495879).
+See the [platform matrix](docs/getting-started/platforms.md),
+[CodeQL run](https://github.com/Liam-Sango/Mesh/actions/runs/52520396763)
+and [package verification](https://github.com/Liam-Sango/Mesh/actions/runs/52520788100)
+for that commit. Later development changes require their own verification.
 
 The [test guide](docs/development/testing.md) describes consumer checks,
 registration replay and the independent mathematical fixtures. Follow the

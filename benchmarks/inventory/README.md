@@ -65,19 +65,21 @@ Run the structural check from the repository root.
 python3 benchmarks/inventory/catalogue.py
 ```
 
-Use the freshly built dump and the independent registration audit to
-check the exact registry rows and cited receipts. A quick or full report
-adds a check of observed workload keys, reference names and emitted pins.
+Use the registry dump and matrix from the same `test-full` run to check the
+exact registry rows and cited receipts. A quick or full report from the same
+source revision adds a check of observed workload keys, reference names and
+emitted pins. This example uses the [default verification build directory](../../tests/README.md#verification-profiles)
+and the [benchmark build](../README.md) for the capture.
 
 ```sh
 python3 benchmarks/inventory/catalogue.py \
-  --registry-dump build/perf-cmake/mesh_registry_dump \
-  --matrix build/perf-cmake/matrix.json \
-  --report build/perf-cmake/quick-all.json
+  --registry build/make/full/registry.txt \
+  --matrix build/make/full/matrix.json \
+  --report build/perf-cmake/S15.json
 ```
 
-Use `--registry FILE` to check a text dump. The validation accepts a
-family-selected benchmark report for the `--report` check. After a fixture
+Use `--registry-dump EXECUTABLE` to generate the dump on demand. The validation
+accepts a family-selected benchmark report for the `--report` check. After a fixture
 change, review the pin calls, checked outputs, reference code and resource
 assumptions together. A registry addition needs an ordered row and a
 stated quick/full coverage disposition. Every new pin also needs a checked

@@ -1,6 +1,9 @@
 name: Change proposal
 description: Suggest a capability, integration improvement, or documentation change.
 body:
+  - type: markdown
+    attributes:
+      value: This issue is public. For a suspected vulnerability, [report it privately](https://github.com/Liam-Sango/Mesh/security/advisories/new) or use the fallback in the [security policy](https://github.com/Liam-Sango/Mesh/blob/HEAD/SECURITY.md).
   - type: textarea
     id: task
     attributes:

@@ -1,9 +1,12 @@
 # Workflow benchmarks and numerical quality
 
-Build the development benchmark on a 64-bit target and run the workflow report from the repository root.
+Run from the source root with Python 3.10 or later and a C11 compiler for a
+64-bit target. Use the compiler and flags from your [benchmark build](../README.md)
+when reusing it.
 
 ```sh
-make -j1 BUILD_DIR=build/perf benchmark-workflows JSON=build/perf/workflows.json
+make -j1 BUILD_DIR=build/perf CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic' \
+  benchmark-workflows JSON=build/perf/workflows.json
 ```
 
 To use another build, pass its executable to the Python runner.

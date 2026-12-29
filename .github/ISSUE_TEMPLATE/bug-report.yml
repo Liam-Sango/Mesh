@@ -3,12 +3,12 @@ description: Report a correctness, build, integration, or performance problem in
 body:
   - type: markdown
     attributes:
-      value: Follow the [security policy](https://github.com/Liam-Sango/Mesh/blob/HEAD/SECURITY.md) for a suspected vulnerability. Keep security details out of public issues.
+      value: This issue is public. For a suspected vulnerability, [report it privately](https://github.com/Liam-Sango/Mesh/security/advisories/new) or use the fallback in the [security policy](https://github.com/Liam-Sango/Mesh/blob/HEAD/SECURITY.md).
   - type: input
     id: revision
     attributes:
       label: Mesh revision and environment
-      description: Include the commit or candidate, operating system, architecture, compiler, and build options.
+      description: Include the commit or candidate, operating system, architecture, compiler version, build options, and static or shared linkage.
     validations:
       required: true
   - type: textarea

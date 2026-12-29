@@ -48,6 +48,7 @@ NAV = {
     ],
     "Support": [
         ("Troubleshooting", "troubleshooting"), ("Glossary", "glossary"), ("FAQ", "faq"),
+        ("Contributing", "contributing/index"), ("Security", "security/index"),
         ("Development", "development/index")],
 }
 

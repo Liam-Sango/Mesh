@@ -81,7 +81,8 @@ class SnapshotTest(unittest.TestCase):
                    'common/example.h', 'integration/application.c',
                    'integration/vector_adapter.c', 'integration/vector_adapter.h']
         governance = ['SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SUPPORT.md', 'CITATION.cff',
-                      'CODE_OF_CONDUCT.md', 'AUTHORS.md', 'CONTRIBUTORS.md', 'packaging/conan/conanfile.py',
+                      'CODE_OF_CONDUCT.md', 'AUTHORS.md', 'CONTRIBUTORS.md', 'GOVERNANCE.md', 'MAINTAINERS.md',
+                      'packaging/conan/conanfile.py',
                       'packaging/vcpkg/ports/mesh/vcpkg.json', 'packaging/vcpkg/ports/mesh/portfile.cmake']
         for name in [*governance, *(f'examples/{name}' for name in clients)]:
             self.write(name, b'distribution input')
