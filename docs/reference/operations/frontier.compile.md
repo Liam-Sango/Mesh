@@ -16,7 +16,7 @@ Compile scheduled local constraints into a deterministic circuit with one branch
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `circuit@1` | Q | exact |
-| Q | `circuit@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `circuit@1` | Q | exact | Both |
+| Q | `circuit@1` | Q | exact | Both |

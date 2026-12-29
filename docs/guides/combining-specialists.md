@@ -76,3 +76,42 @@ supply that allowance to the evaluation as well.
 
 The [two-point example](../mathematics/transforms.md#using-a-series-as-a-polynomial)
 shows why evaluating a formal reciprocal does not certify an analytic reciprocal.
+
+## Evolve a smaller Markov chain
+
+Suppose the application needs the probability of being in a region after
+several steps. Label the states by region. For each source state, sum the
+transition probabilities into each region. Two states in the same source
+region must agree on **every** sum, including states with zero initial mass.
+
+Use [S62](../specialists/S62.md) to check the partition and request
+[`distribution.quotient`](../reference/operations/distribution.quotient.md).
+Keep the resulting chain as the input to [S37](../specialists/S37.md)
+[`distribution.evolve`](../reference/operations/distribution.evolve.md).
+For a small example, evolve the original chain and sum by region to check
+the answer. Validate at step zero and after one transition before increasing
+the horizon. The quotient preserves block probabilities. It generally loses
+the distribution *within* a block. Retain the original chain for such queries.
+
+Dense input validation still reads the original matrix. Compare setup plus
+all requested horizons against evolving the original chain. See the
+[proof and reward condition](../mathematics/symmetry.md#s62--verify-a-markov-partition).
+
+## Preserve correlations through an affine update
+
+For a draw of two objects without replacement from two categories of size
+two, let X and Y be their respective counts. Request
+[`population.moments`](../reference/operations/population.moments.md)
+from [S65](../specialists/S65.md) through degree two. Supply the complete
+basis as the first argument of [S91](../specialists/S91.md)
+[`moments.apply`](../reference/operations/moments.apply.md) and a compatible
+affine transfer as the second. Keep the same coordinate order.
+The six entries represent 1, E[X], E[Y], E[X²], E[XY] and E[Y²].
+The mixed entry is 2/3. Multiplying the individual means would give 1
+and would change the result.
+
+For the update (X, Y) → (X + Y, X), the new mixed entry must be 2 since
+X + Y is always 2 and E[X] is 1. This is a useful small independent check.
+The full basis grows as the binomial coefficient of dimension plus degree
+over degree. For one isolated expectation, compare the cost of asking S65
+directly with building all the entries. See the [basis convention](../mathematics/symmetry.md#s91--propagate-raw-moments-through-affine-updates).

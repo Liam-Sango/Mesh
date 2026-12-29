@@ -2,7 +2,7 @@
 
 [API index](index.md) · [Status and ownership](../errors.md) · [Types](../types/index.md)
 
-Adapters borrow inputs and policies for the call. A successful result is owned and released with `mesh_value_release`, and failure leaves the output pointer unchanged. Invalid required arguments return `MESH_INVALID`. Import or execution status follows the underlying format, route, numerical policy, and budget.
+Adapters borrow inputs and policies for the call. For routed adapters, a null policy selects the library defaults. A successful result is owned and released with `mesh_value_release`, and failure leaves the output pointer unchanged. Invalid required arguments return `MESH_INVALID`. Import or execution status follows the underlying format, route, numerical policy, and budget.
 
 [Host integration](../../guides/application-adapter.md) · [Calls and pins](../../guides/calling-operations.md)
 
@@ -46,6 +46,8 @@ MeshApiStatus mesh_fields_project(MeshContext *, const MeshValue *, const uint64
 
 Request `field.project` with the axis IDs to sum over. The returned compact function represents the retained axes.
 
+Pass the CP or TT function directly. To project a component of `field.cp_or_tt@1`, supply its `component` label in an explicit `field.project` request.
+
 ## mesh_fields_tile
 
 ```c
@@ -53,6 +55,8 @@ MeshApiStatus mesh_fields_tile(MeshContext *, const MeshValue *, const uint64_t 
 ```
 
 Request `field.materialize_tile` with starts and sizes in axis order. The explicit row-major result is subject to the output cap.
+
+Pass a CP or TT function and one start and size per axis. The TT route requires `allow_dense = true` and `compact_only = false`. To tile a component of `field.cp_or_tt@1`, supply its `component` label in an explicit `field.materialize_tile` request.
 
 ## mesh_fields_box
 

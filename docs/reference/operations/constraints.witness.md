@@ -16,9 +16,9 @@ one solution by back substitution
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `vector.u64@1` | NAT | exact | Both |
 
 ## S32.robdd.witness.v1
 
@@ -32,9 +32,9 @@ deterministic satisfying path
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `vector.u64@1` | NAT | exact | Both |
 
 ## S33.factor_graph.witness.v1
 
@@ -48,7 +48,7 @@ min-plus argmin traceback or Boolean witness
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `vector.u64@1` | NAT | exact |
-| MINPLUS | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `vector.u64@1` | NAT | exact | Both |
+| MINPLUS | `vector.u64@1` | NAT | exact | Both |

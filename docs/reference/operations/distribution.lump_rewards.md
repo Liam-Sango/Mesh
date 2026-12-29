@@ -16,6 +16,6 @@ Verify lumpability and block-constant rewards. Return one exact reward per block
 
 **Attributes**  Required `numerators` (U64_LIST), `denominators` (U64_LIST). Optional `negative` (U64_LIST). One signed fraction per state. Use positive denominators and optional 0 or 1 signs. Rewards must agree within blocks.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `vector.number@1` | Q | exact | Both |

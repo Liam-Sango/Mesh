@@ -3,600 +3,800 @@
     "title": "Modular affine pipeline",
     "task": "Count where two integer maps agree",
     "tradeoff": "Compare their coefficients modulo the requested power of two instead of tabulating every input.",
-    "boundary_check": "Compare two maps at a small width before increasing it. Binding different widths prevents composition even if all coefficients fit."
+    "boundary_check": "Compare two maps at a small width before increasing it. Binding different widths prevents composition even if all coefficients fit.",
+    "prepare": "Keep the stage coefficients in application order. Bind a single width when importing or converting maps for repeated comparisons, and check intermediate i64 products and sums when budgeting long pipelines.",
+    "workflow": "Use [[map.compose]] with the outer stage first, then [[map.compare]] against a baseline at the same width. Read the agreement and disagreement children as sparse counts and pass them to [[S08:count.add]] to verify that they sum to the size of the input space."
   },
   "S02": {
     "title": "Grouped Bernoulli moments",
     "task": "Enclose the mean and variance of weighted binary outcomes",
     "tradeoff": "Accumulate a contribution per group. Independence is essential for adding variances.",
-    "boundary_check": "Set every probability to zero or one. The variance must enclose zero, and the mean must contain the deterministic weighted sum plus the bias."
+    "boundary_check": "Set every probability to zero or one. The variance must enclose zero, and the mean must contain the deterministic weighted sum plus the bias.",
+    "prepare": "Combine identical weights and probabilities into groups at import. Vary the number of groups and the size of the weights when measuring the enclosure. Repeat counts alter the magnitude of the moments.",
+    "workflow": "Read the mean and variance intervals in that order. For counts of successes, import the same probabilities separately for [[S38:distribution.moments12]] or [[S38:distribution.prefix_pmf]]. With unit weights, zero bias and probabilities represented exactly in both formats, the S02 intervals must contain the exact S38 moments."
   },
   "S03": {
     "title": "Product Rayleigh",
     "task": "Evaluate a Rayleigh quotient on a product state",
     "tradeoff": "Use local contractions and multiplicities. Arbitrary coupling can destroy the product identity.",
-    "boundary_check": "Try a zero vector in an active group. Its quotient is undefined even when the other groups have valid nonzero vectors."
+    "boundary_check": "Try a zero vector in an active group. Its quotient is undefined even when the other groups have valid nonzero vectors.",
+    "prepare": "Combine identical matrix and vector pairs and retain the groups for repeated calls. Vary group count and the scale of each nonzero vector. The quotient is invariant under rescaling, so compare enclosures against the same exact value for power-of-two rescalings that preserve both entries exactly.",
+    "workflow": "Read the interval with `mesh_value_get_interval`. On a small model form the product vector and the sum of the axis-local operators explicitly. For a rank-one CP vector and a compatible grid stencil, [[S47:linear.rayleigh]] offers a separate calculation."
   },
   "S04": {
     "title": "Four control XOR",
     "task": "Compare maps driven by four control bits",
     "tradeoff": "Inspect the 16 control rows and count the remaining free bits symbolically.",
-    "boundary_check": "At width four, enumerate the sixteen control patterns. At larger widths check that the count scales with the number of untouched assignments."
+    "boundary_check": "At width four, enumerate the sixteen control patterns. At larger widths check that the count scales with the number of untouched assignments.",
+    "prepare": "Prepare all 16 masks in the legacy parity order. Reuse the resulting map across width queries. The row count is fixed, while the symbolic result and witness still need decoding.",
+    "workflow": "Compose and compare directly with [[map.compose]] and [[map.compare]]. For more general shared controls, pass the legacy handle and explicit `bits` to [[S12:convert.control_xor]], then use [[S12:map.compare]] with the same control layout. Check counts at a small common width before replacing the legacy route."
   },
   "S05": {
     "title": "Independent parity probability",
     "task": "Find the probability of an odd number of successes",
     "tradeoff": "Combine independent parity probabilities by repeated squaring. Correlated trials require a different model.",
-    "boundary_check": "One fair trial forces odd parity probability to one half regardless of the other independent groups."
+    "boundary_check": "One fair trial forces odd parity probability to one half regardless of the other independent groups.",
+    "prepare": "Group identical probabilities and skip inactive groups. Vary both group count and repeat-count bit length in a benchmark. Check the enclosure width near a fair coin.",
+    "workflow": "For a small check choose dyadic probabilities representable both in binary64 and as U64 fractions. Import the fractions separately for [[S38:distribution.prefix_pmf]] with a cutoff covering all possible successes. The parity interval must contain the exact sum of the odd-indexed entries."
   },
   "S06": {
     "title": "Eight context event count",
     "task": "Count initial states reaching an event after a transition",
     "tradeoff": "Summarize the first eight post-step states for each context. Reuse the summary across horizons.",
-    "boundary_check": "Start in the event set and leave it on the first step. Membership at time zero alone must contribute no hit."
+    "boundary_check": "Start in the event set and leave it on the first step. Membership at time zero alone must contribute no hit.",
+    "prepare": "Keep one first-hit summary for a fixed transition table, event mask and free-bit count. Measure summary construction separately from queries, then vary how often the same summary is reused.",
+    "workflow": "Call [[dynamics.summarize]] once, then [[dynamics.event_count]] at each horizon. Check monotonicity with [[S08:count.compare]] on successive counts. For a tiny state space, compare the total with a direct simulation that starts counting only after the first step."
   },
   "S07": {
     "title": "Grouped product sensitivity",
     "task": "Compute a product’s logarithmic derivative at zero",
     "tradeoff": "Accumulate group contributions without constructing each factor separately.",
-    "boundary_check": "Give an active factor a zero base. The logarithmic derivative cannot use that factor even when its slope is zero."
+    "boundary_check": "Give an active factor a zero base. The logarithmic derivative cannot use that factor even when its slope is zero.",
+    "prepare": "Combine repeats with the same base and slope. Budget by active groups and test small positive base values, which can enlarge derivative intervals or exceed the finite range.",
+    "workflow": "For a small check use exactly representable dyadic inputs. Encode the same product in a rational expression DAG and call [[S45:calculus.directional_derivative]] at zero with unit direction. Divide the tangent by the nonzero primal outside the route and check that the S07 interval contains this ratio."
   },
   "S08": {
     "title": "Symbolic cardinalities",
     "task": "Keep a count with enormous binary exponents",
     "tradeoff": "Compare sparse terms before expanding. Materializing even one large power of two can dominate memory.",
-    "boundary_check": "Compare two different sparse encodings of the same integer before materializing. A small term count need not imply a small expanded integer."
+    "boundary_check": "Compare two different sparse encodings of the same integer before materializing. A small term count need not imply a small expanded integer.",
+    "prepare": "Keep counts symbolic as long as possible. Benchmark with distinct exponents, overlapping terms, and cancelling coefficients. Separately account for the highest surviving exponent and limb width before materializing.",
+    "workflow": "Take a sparse count directly from [[S06:dynamics.event_count]], [[S09:map.image_count]] or [[S11:constraints.count]]. Use [[count.compare]] or [[count.subtract]] for compact comparisons. Use [[count.materialize]] only when the dense policy and bit and output budgets cover the explicit integer."
   },
   "S09": {
     "title": "Coordinate Boolean functions",
     "task": "Compose independent bit transformations",
     "tradeoff": "Compose two-entry truth tables coordinate by coordinate. Cross-coordinate mixing requires a richer format.",
-    "boundary_check": "Fix one coordinate to a constant. Targets with the opposite bit must have zero preimages."
+    "boundary_check": "Fix one coordinate to a constant. Targets with the opposite bit must have zero preimages.",
+    "prepare": "Pack one two-entry table per ordered axis and compose a fixed chain once if several targets share it. Input length and explicit evaluated vectors scale with the number of axes.",
+    "workflow": "Use [[map.preimage_count]] with targets in the same axis order and send counts to [[S08:count.compare]]. If a later stage mixes coordinates, convert with [[convert.affine]] and pass the result to [[S10:map.compose]] after checking that the inner output and outer input labels agree."
   },
   "S10": {
     "title": "Binary affine maps",
     "task": "Map labelled Boolean vectors",
     "tradeoff": "Compose packed binary matrices. Dense elimination can dominate simple applications.",
-    "boundary_check": "Use a matrix with a dependent row. Check the image count against two raised to the rank, then test an inconsistent target."
+    "boundary_check": "Use a matrix with a dependent row. Check the image count against two raised to the rank, then test an inconsistent target.",
+    "prepare": "Pack rows and record input and output IDs explicitly. Measure repeated evaluations separately from composition and rank-dependent count queries. Use sparse and dense binary rows when comparing costs.",
+    "workflow": "Use [[S09:convert.affine]] to extend a coordinatewise stage. Compose maps with [[map.compose]], then feed the affine result as the second operand of [[S24:function.pullback]] with a Walsh function on the map's output axes. Check the pullback on several input assignments."
   },
   "S100": {
     "title": "Bounded observable Monte Carlo",
     "task": "Estimate an expectation from fresh fair bits",
     "tradeoff": "Use a finite dyadic sampler and an exact rational sample mean with a conditional confidence bound.",
-    "boundary_check": "Repeated tape use reproduces a statistic. It cannot provide independent evidence or prove the absence of rare events."
+    "boundary_check": "Repeated tape use reproduces a statistic. It cannot provide independent evidence or prove the absence of rare events.",
+    "prepare": "Fix the observable table, sample count and confidence parameters before drawing bits. Budget tape length and rational widths separately. Reuse the table with independent fair bits for each preplanned campaign.",
+    "workflow": "Read the sample mean, absolute error, confidence lower bound and draw count from [[monte.estimate]] with [[core:vector.entry]]. The exact population mean is the average of all table entries, including repeats. Check coverage over independent campaigns. Set `iid` to one only when the sampling assumptions hold."
   },
   "S11": {
     "title": "Binary linear constraints",
     "task": "Count solutions or find a witness",
     "tradeoff": "Use elimination to separate constrained and free bits. A witness is cheaper to return than a solution list.",
-    "boundary_check": "Add a contradictory equation. Check that the count becomes zero before asking for a witness."
+    "boundary_check": "Add a contradictory equation. Check that the count becomes zero before asking for a witness.",
+    "prepare": "Combine fixed equations once. Project away variables only when you need counts or witnesses on the retained coordinates. A projected count counts distinct extendible assignments and can be smaller than the original count. Budget elimination by row count and packed width, and allow space for the witness.",
+    "workflow": "Use [[constraints.intersect]] on two systems in matching variable order. Pass the result to [[constraints.count]] or as the appropriate input or output restriction of [[S12:map.count_constraints]]. Verify a returned [[constraints.witness]] against the original equations."
   },
   "S12": {
     "title": "Shared control XOR maps",
     "task": "Compare or compose maps driven by shared parity controls",
     "tradeoff": "Each additional control bit doubles the number of mask rows.",
-    "boundary_check": "Enumerate the shared controls first. Count satisfying assignments of the remaining bits separately for each control value."
+    "boundary_check": "Enumerate the shared controls first. Count satisfying assignments of the remaining bits separately for each control value.",
+    "prepare": "Prepare one independent control basis and a mask row per control assignment. Reuse the layout across maps and budget for the exponential table, any source or target equations, and the free-coordinate count.",
+    "workflow": "Use [[convert.control_xor]] with explicit `bits` for a legacy map, or import a shared-control map. For [[map.count_constraints]], supply the map followed by source and target systems, which you can build with [[S11:constraints.intersect]]. Confirm common axis order and enumerate a small case by control row to check the returned count."
   },
   "S13": {
     "title": "Independent finite sets",
     "task": "Count or intersect independent sets",
     "tradeoff": "Intersect sorted local choices, then combine cardinalities. Cross-axis restrictions break independence.",
-    "boundary_check": "Make the allowed sets disjoint on just one axis. The intersection count must be zero regardless of other axes."
+    "boundary_check": "Make the allowed sets disjoint on just one axis. The intersection count must be zero regardless of other axes.",
+    "prepare": "Sort and deduplicate local choices before import. Measure total stored elements across factors and the width of the product count. Retain a repeatedly queried intersection. The indicator conversion allocates entries for the full local arities.",
+    "workflow": "Intersect the sets with [[set.intersect]] and use [[set.count]] on the result. For a membership test evaluate its [[convert.indicator]] result with [[S15:function.evaluate]]. Multiplying the indicator by a compatible Boolean CP function with [[S15:function.multiply]] restricts that predicate to the intersection."
   },
   "S14": {
     "title": "Semiring relation chains",
     "task": "Aggregate paths through relation layers",
     "tradeoff": "Propagate weights through matrices. Large interface widths can erase the gain over path enumeration.",
-    "boundary_check": "Compare power zero with the identity in the chosen semiring. Request both row and column to obtain a scalar instead of a retained relation."
+    "boundary_check": "Compare power zero with the identity in the chosen semiring. Request both row and column to obtain a scalar instead of a retained relation.",
+    "prepare": "Prepare compatible relation interfaces and keep the powered relation when several endpoints are queried. Measure intermediate interface widths, multiplication count and scalar growth under the chosen semiring.",
+    "workflow": "Use [[relation.compose]] for matching interfaces or [[relation.power]] for a square relation. Query [[relation.endpoint]] with zero-based `row` and `col` for a scalar. Omitting both retains the relation. Compare a short chain with direct path aggregation in the same semiring."
   },
   "S15": {
     "title": "Separated functions",
     "task": "Contract a sum of product functions",
     "tradeoff": "Reduce local factors first. Combining two sums may visit every pair of terms.",
-    "boundary_check": "Check a full contraction by enumerating products on a tiny grid. For larger inputs estimate the product of ranks before multiplying functions explicitly."
+    "boundary_check": "Check a full contraction by enumerating products on a tiny grid. For larger inputs estimate the product of ranks before multiplying functions explicitly.",
+    "prepare": "Contract directly when you only need a scalar. Budget a sum by the term count times the sum of local arities, and a product by the product of term counts. For repeated expectations, normalize weights once when the factors are certified nonnegative and the total is positive.",
+    "workflow": "A Boolean indicator from [[S13:convert.indicator]] can multiply another Boolean CP function with the same ordered axes and arities. To compare CP and TT reductions, use [[S18:convert.tt]] on a Boolean, natural, Z, Q or interval CP function, then compare [[S18:function.sum]] with [[function.sum]]."
   },
   "S16": {
     "title": "Repeated product factors",
     "task": "Sum products with repeated axes",
     "tradeoff": "Compute a local reduction and raise it to the repeat count. Exact output width may still grow linearly.",
-    "boundary_check": "Use a group with identical local values. Its total still includes the multiplicity of every local choice, even though the representation stores one factor."
+    "boundary_check": "Use a group with identical local values. Its total still includes the multiplicity of every local choice, even though the representation stores one factor.",
+    "prepare": "Group only identical factors with compatible axis ranges. Vary arity, repeat-count bit length and coefficient bit growth independently. Reuse the grouped input and measure evaluation, reduction and contraction separately.",
+    "workflow": "Use [[function.evaluate_counts]] when you have the histogram of local choices in each group. For a check on a small expansion, import the explicitly repeated factors as a one-term CP value and compare the reductions using [[S15:function.sum]]. The grouped scalar is terminal."
   },
   "S17": {
     "title": "Kronecker operator algebra",
     "task": "Apply an operator given as tensor factors",
     "tradeoff": "Use small local matrices instead of their Cartesian expansion. Count the new terms before composition.",
-    "boundary_check": "Apply a small operator and its transpose to basis vectors. Check ordered labels as well as the numeric entries."
+    "boundary_check": "Apply a small operator and its transpose to basis vectors. Check ordered labels as well as the numeric entries.",
+    "prepare": "Align local input and output labels and arities before storing the Kronecker terms. Measure term count and local matrix dimensions. Composition multiplies term counts before simplification.",
+    "workflow": "Pass the output of [[linear.apply]] to [[S15:function.contract]] with a CP test function on the output axes. Compare with [[linear.contract_applied]] using the test function, operator and input in that order. Use [[S19:convert.mpo]] to pair the operator with a matching tensor train."
   },
   "S18": {
     "title": "Tensor train functions",
     "task": "Sum a chain of tensor cores",
     "tradeoff": "Propagate a boundary vector along the chain. Bond dimensions determine storage.",
-    "boundary_check": "Contract trains with different internal bond sizes on the same physical axes. Compare with an explicit inner product on a small grid."
+    "boundary_check": "Contract trains with different internal bond sizes on the same physical axes. Compare with an explicit inner product on a small grid.",
+    "prepare": "Use a consistent physical axis order and inspect the bond sizes of intermediate trains. Consider direct contraction before multiplying into a retained train. Budget by products of the participating bonds for paired work.",
+    "workflow": "Convert a Z, Q or interval CP function with [[convert.tt]] and use the train as operand two of [[S19:linear.apply]]. Match the MPO input axes and domain. Check the output with [[function.evaluate]] or wrap it with [[S49:convert.field]] using a component label."
   },
   "S19": {
     "title": "Matrix product operators",
     "task": "Apply an operator with coupled local dimensions",
     "tradeoff": "Contract paired cores directly. Multiplying bond dimensions can exhaust the rank limit.",
-    "boundary_check": "Apply an identity operator with unit bonds. Confirm the resulting train evaluates to the original function at each small-grid coordinate."
+    "boundary_check": "Apply an identity operator with unit bonds. Confirm the resulting train evaluates to the original function at each small-grid coordinate.",
+    "prepare": "Keep a fixed operator for repeated train inputs. Track products of operator and state bond dimensions during apply and of both operators during composition. Check output bonds before starting the next step.",
+    "workflow": "Convert a Kronecker operator with [[convert.mpo]], prepare a matching train with [[S18:convert.tt]], then call [[linear.apply]] with the operator first. Contract the output with a test train using [[S18:function.contract]]. Compare with [[linear.contract_applied]] on the test train, MPO and original input in that order."
   },
   "S20": {
     "title": "Low rank matrices",
     "task": "Multiply a vector by a factored matrix",
     "tradeoff": "Apply the thin factors in sequence. Factor storage can exceed dense storage at high rank.",
-    "boundary_check": "Apply two low-rank factors successively and compare with their composition. Measure intermediate storage before caching a composed operator."
+    "boundary_check": "Apply two low-rank factors successively and compare with their composition. Measure intermediate storage before caching a composed operator.",
+    "prepare": "Retain the thin factors and compare total stored entries with the size of the dense matrix. Track shared inner dimensions and rank growth when repeatedly adding or composing operators.",
+    "workflow": "Use [[linear.apply]] with a vector on the operator's ordered column labels. The output can feed another [[linear.apply]] with compatible row and column labels, or [[core:function.contract]] with a similarly labelled test vector and a policy permitting explicit vector work."
   },
   "S21": {
     "title": "Sparse matrices",
     "task": "Apply a matrix with irregular sparsity",
     "tradeoff": "Traverse stored rows. A product can fill previously empty positions.",
-    "boundary_check": "Try a repeated column index in one CSR row. Canonicalize duplicate entries and drop explicit zeros before import."
+    "boundary_check": "Try a repeated column index in one CSR row. Canonicalize duplicate entries and drop explicit zeros before import.",
+    "prepare": "Retain one CSR matrix across loads and estimate the number of output entries before sparse products. Benchmark equal-size matrices with different row lengths and patterns to measure fill at a fixed dimension.",
+    "workflow": "Apply the CSR matrix with [[linear.apply]] and check an exact solution by recomputing its load. For symmetric rational systems, pass the same matrix to [[S66:linear.elimination_pattern]], then to [[S67:linear.ldlt]] with the returned pattern. The numeric factorization verifies positive pivots."
   },
   "S22": {
     "title": "Banded linear operators",
     "task": "Work with a narrow diagonal band",
     "tradeoff": "Visit only the band. Products widen the band and solves require suitable pivots.",
-    "boundary_check": "Test a nonsingular tridiagonal system with a zero first pivot. Nonsingularity alone does not certify the elimination used here."
+    "boundary_check": "Test a nonsingular tridiagonal system with a zero first pivot. Nonsingularity alone does not certify the elimination used here.",
+    "prepare": "Measure both band widths and actual vector length. Keep a constant operator for repeated loads and check new band bounds before composing. The tridiagonal solve pays for a forward sweep and reconstruction per load.",
+    "workflow": "Use [[linear.solve_tridiagonal]] on Q or interval data with consecutive load labels starting at zero. Apply the original operator to the solution with [[linear.apply]]. Check equality with the load in Q, or containment for a point load in interval arithmetic. A zero or uncertified pivot can prevent a solve."
   },
   "S23": {
     "title": "Sparse Boolean polynomials",
     "task": "Evaluate a small list of Boolean monomials",
     "tradeoff": "Store the supports as masks. Pairwise products can create many distinct supports.",
-    "boundary_check": "Check the intended product identity on a Boolean point. Use the documented polynomial convention before integrating off the Boolean cube."
+    "boundary_check": "Check the intended product identity on a Boolean point. Use the documented polynomial convention before integrating off the Boolean cube.",
+    "prepare": "Store only distinct monomial masks and combine equal supports when preparing a polynomial. Measure support size and overlap before a basis conversion or a product adds many terms.",
+    "workflow": "For Z or Q coefficients use [[convert.walsh]] to produce an exact Q spectrum, then call [[S24:spectral.noise]] or [[S24:function.sum]]. Budget for up to 2^k subsets from a degree-k monomial. Check both representations on the same small set of Boolean assignments."
   },
   "S24": {
     "title": "Sparse Walsh spectra",
     "task": "Compute with a sparse frequency expansion",
     "tradeoff": "Combine parity masks and coefficients directly. A change of basis can create exponentially many terms.",
-    "boundary_check": "Try inverting a spectrum with a nonzero constant term. The hypercube Laplacian annihilates constants, so this component cannot be recovered."
+    "boundary_check": "Try inverting a spectrum with a nonzero constant term. The hypercube Laplacian annihilates constants, so this component cannot be recovered.",
+    "prepare": "Keep the coefficient table sparse and count mask popcounts before estimating a basis-conversion expansion. Measure both support and coefficient widths after a product or affine pullback.",
+    "workflow": "Import the spectrum or build it with [[S23:convert.walsh]]. Use an S10 affine map as operand two to [[function.pullback]], with its output labels matching the spectrum. Compare the resulting function with explicit map evaluation followed by evaluation of the original spectrum."
   },
   "S25": {
     "title": "Univariate polynomials",
     "task": "Evaluate a polynomial with widely spaced powers",
     "tradeoff": "Use stored exponents and powering. Large powers on exact inputs may produce very wide integers.",
-    "boundary_check": "Choose a polynomial with a large exponent gap. Compare sparse evaluation with direct powers without allocating every intermediate coefficient."
+    "boundary_check": "Choose a polynomial with a large exponent gap. Compare sparse evaluation with direct powers without allocating every intermediate coefficient.",
+    "prepare": "Keep exponents ordered and combine repeated powers. For repeated queries retain the polynomial, and vary exponent magnitude, coefficient width and point magnitude to expose exact powering costs.",
+    "workflow": "A Newton representation from [[S40:polynomial.interpolate]] can be converted by [[S40:polynomial.to_monomial]] before [[calculus.partial]] or [[calculus.definite_integral]]. Evaluate the original and converted representations at a small set of points to check the conversion before differentiating."
   },
   "S26": {
     "title": "Separable continuous polynomials",
     "task": "Integrate a sum of separated polynomials",
     "tradeoff": "Integrate each factor over its interval and combine the results. General coupled domains need a different decomposition.",
-    "boundary_check": "For a product of two univariate factors, compare the box integral with the product of the two separate integrals."
+    "boundary_check": "For a product of two univariate factors, compare the box integral with the product of the two separate integrals.",
+    "prepare": "Reuse the local polynomial factors across evaluations and rectangular domains. Track term count, factor degrees and exact coefficient widths. Paired multiplication can increase both degree and term count.",
+    "workflow": "Use [[calculus.partial]] and then [[function.evaluate]] with a vector in the same axis order, or call [[calculus.box_integral]] with separate lower and upper vectors. Compare a small product of integrals with the full expansion. These scalar observations are terminal."
   },
   "S27": {
     "title": "Rank one response families",
     "task": "Query a family of rank-one responses",
     "tradeoff": "Reuse the base solves for multiple parameter queries. Validate the allowed parameter range before asking for extrema.",
-    "boundary_check": "For a small sign family, enumerate configurations and compare observed extrema. A denominator touching zero invalidates the family certificate."
+    "boundary_check": "For a small sign family, enumerate configurations and compare observed extrema. A denominator touching zero invalidates the family certificate.",
+    "prepare": "Solve and retain the family response for fixed base data. Reuse an observation for several evaluations or extrema requests. Include the base solves and admissible-range certification in one-off measurements.",
+    "workflow": "Feed [[system.solve_family]] into [[system.observe]] with a compatible probe or [[system.energy]] with a suitable form, then call [[function.extrema]] using a mode supported by that observable. Check the certified denominator range and compare an extremum against a small enumerated sign family."
   },
   "S28": {
     "title": "Low rank inverse updates",
     "task": "Solve a system after a low-rank update",
     "tradeoff": "Reuse the base operator and solve a smaller correction system. Include certification and base solves in comparisons.",
-    "boundary_check": "Perturb a supplied base solution while keeping the dimensions valid. The exact residual check should detect the change before an update solve."
+    "boundary_check": "Perturb a supplied base solution while keeping the dimensions valid. The exact residual check should detect the change before an update solve.",
+    "prepare": "Keep the original update descriptor for repeated probes on one family. Measure the base factorizations and solves along with update rank and the correction solve. When only a scalar is required, compare the observation route with an explicit returned vector.",
+    "workflow": "Call [[system.solve_updated]] and, for a small check, apply the updated matrix explicitly to its result. [[system.observe]] takes the original update handle and a probe. Its scalar can be checked against a dot product from the explicit solution. It is a terminal observation."
   },
   "S29": {
     "title": "Bounded depth interactions",
     "task": "Propagate bounded-depth interactions",
     "tradeoff": "Accumulate sparse polynomial supports. Dense connectivity can still cause combinatorial growth.",
-    "boundary_check": "Compare with direct solves for all assignments of a small layered system. Include paths that encounter the same Boolean variable twice."
+    "boundary_check": "Compare with direct solves for all assignments of a small layered system. Include paths that encounter the same Boolean variable twice.",
+    "prepare": "Keep the layered family and its polynomial response when several assignments or probability vectors share it. Benchmark by interaction depth, reachable supports and output-vector dimension.",
+    "workflow": "Pass [[system.solve_family]] to [[distribution.expectation]] under independent probabilities or to [[function.evaluate]] for an assignment. For deterministic probabilities, the expectation equals the value at that assignment. Decode the result with [[core:vector.entry]]."
   },
   "S30": {
     "title": "Linear recurrence summary",
     "task": "Jump to a distant recurrence index",
     "tradeoff": "Power a transition summary instead of retaining the full sequence. Compare with direct iteration for short jumps.",
-    "boundary_check": "At index zero check the first initial term, a zero prefix and the full initial state. Check the result format again after switching to modular input."
+    "boundary_check": "At index zero check the first initial term, a zero prefix and the full initial state. Check the result format again after switching to modular input.",
+    "prepare": "Retain the recurrence coefficients and initial state across indices. Vary recurrence order, jump length and arithmetic domain. Include exact coefficient growth and explicit state length when measuring advance.",
+    "workflow": "Use [[sequence.advance]] for a full state and check its leading term against [[sequence.term]] at the same index. For a numeric result use [[core:vector.entry]]. For a U64 modular result use the row-major U64 export. Changing the recurrence's initial condition requires a new descriptor."
   },
   "S31": {
     "title": "Weighted finite automata",
     "task": "Aggregate weights over fixed-length words",
     "tradeoff": "Power the summed transition matrix. Large state counts make each product expensive.",
-    "boundary_check": "At length zero compare the deterministic acceptance flag with the weighted start/end contraction. A weighted machine can count several runs per word."
+    "boundary_check": "At length zero compare the deterministic acceptance flag with the weighted start/end contraction. A weighted machine can count several runs per word.",
+    "prepare": "Keep one weighted machine across word and length queries. Measure states, alphabet size and power exponents independently, and check coefficient growth in exact domains.",
+    "workflow": "For a short word compare [[automata.repeat_word]] at repeat one against [[automata.evaluate_word]]. For small lengths compare [[automata.total_length]] with explicit word aggregation in the same semiring. Inspect the actual result domain before reading the terminal scalar."
   },
   "S32": {
     "title": "Ordered decision diagrams",
     "task": "Count assignments using a decision diagram",
     "tradeoff": "Reuse shared suffixes. An unfavorable variable order can produce an exponential diagram.",
-    "boundary_check": "Use an edge that skips a variable level. The count must include assignments of the skipped variables."
+    "boundary_check": "Use an edge that skips a variable level. The count must include assignments of the skipped variables.",
+    "prepare": "Choose and retain one variable order across diagrams. Compare node counts and intermediate apply size under several legal orders when the same predicate reduces differently.",
+    "workflow": "Compile a suitable frontier model with [[S57:frontier.bdd]] or import an ordered diagram. Use [[predicate.and]] only on matching orders and [[constraints.count]] on the result. Check a witness with [[function.evaluate]] in the declared variable order."
   },
   "S33": {
     "title": "Bounded width factor graphs",
     "task": "Eliminate variables in a factor model",
     "tradeoff": "Bound the largest temporary table in the chosen order. Sparse input alone does not imply small tables.",
-    "boundary_check": "Compare two legal elimination orders on a small graph. Track the largest intermediate table, since the same marginal can require different storage."
+    "boundary_check": "Compare two legal elimination orders on a small graph. Track the largest intermediate table, since the same marginal can require different storage.",
+    "prepare": "Inspect the largest elimination table for candidate orders. Reuse order and domain metadata across repeated queries, and compare marginal output cells and exact widths as well as temporary tables.",
+    "workflow": "For repeated bag marginals, supply the original factor graph descriptor, bags and factor owners through `inference.input@1/from-factor-graph`. The bridge accepts Boolean, natural, nonnegative Q or integral min-plus weights. Pass [[S51:inference.validate]] output to [[S52:inference.prepare]] and compare [[S52:inference.total]] with [[function.sum]] in the same semiring."
   },
   "S34": {
     "title": "Separated tropical optimization",
     "task": "Find a minimum and its coordinates",
     "tradeoff": "Minimize local contributions within each term, then compare terms. Include the output coordinates in the budget.",
-    "boundary_check": "Give every term an infeasible coordinate. A minimum of positive infinity has no finite witness."
+    "boundary_check": "Give every term an infeasible coordinate. A minimum of positive infinity has no finite witness.",
+    "prepare": "Group local costs by term and preserve axis order. Measure term count, local arities and explicit witness length. Keep a conditioned function for several queries on a fixed assignment.",
+    "workflow": "Use [[function.condition]] before [[function.extrema]] when some axes are fixed. With `min_with_witness`, read the tuple and check the reported candidate against the conditioned function using [[function.evaluate]]. A minimum or witness ends the workflow."
   },
   "S35": {
     "title": "Directed acyclic path aggregates",
     "task": "Total the weights of many acyclic paths",
     "tradeoff": "Accumulate contributions in topological order. Exact counts may need many bits.",
-    "boundary_check": "Use two different paths to the same vertex. Reachability and the sum of path weights answer different questions."
+    "boundary_check": "Use two different paths to the same vertex. Reachability and the sum of path weights answer different questions.",
+    "prepare": "Keep edges in topological order and choose a semiring before import. Benchmark both edge visits and scalar width growth and budget separately for an explicit shortest path.",
+    "workflow": "Use [[graph.path_total]] for a semiring aggregate or [[graph.shortest_path]] on min-plus input. On a small case check that every witness edge exists and the path weights sum to the reported distance. For cyclic reachability, separately import general CSR adjacency for [[S36:graph.reachability]]."
   },
   "S36": {
     "title": "Finite graph reachability",
     "task": "Find reachable vertices or strongly connected components",
     "tradeoff": "Use sparse adjacency traversal. Returning a bit or label for each vertex still costs space.",
-    "boundary_check": "Include a cycle and a repeated edge. Verify a source reaches itself and that the cycle belongs to a single strongly connected component."
+    "boundary_check": "Include a cycle and a repeated edge. Verify a source reaches itself and that the cycle belongs to a single strongly connected component.",
+    "prepare": "Retain validated CSR adjacency across searches. Vary edges at a fixed vertex count and budget for per-vertex bits or labels, which can dominate on disconnected inputs.",
+    "workflow": "Check a path from [[graph.witness_path]] against the stored edges and the reachability result. Decode the U64 vector using the U64 array exporter. For acyclic weighted path totals, construct a topologically ordered S35 descriptor and use [[S35:graph.path_total]]."
   },
   "S37": {
     "title": "Finite Markov chains",
     "task": "Propagate a finite-state probability distribution",
     "tradeoff": "Use direct row updates for short runs or matrix powering for long ones. Repeated interval operations can widen the enclosure.",
-    "boundary_check": "Condition on nonadjacent states in reversed order. The returned vector keeps the original state order and zeros unselected entries."
+    "boundary_check": "Condition on nonadjacent states in reversed order. The returned vector keeps the original state order and zeros unselected entries.",
+    "prepare": "Validate the chain once and retain it across horizons. Benchmark short iterative runs and larger power queries at different state counts. Under enclosed policy also track the width of the returned probabilities.",
+    "workflow": "The chain from [[S62:distribution.quotient]] can feed [[distribution.evolve]] directly. Compare each block result with the sum of the corresponding original states. For an end reward, supply one reward per state of the chain actually in use to [[distribution.expectation]]."
   },
   "S38": {
     "title": "Grouped count distributions",
     "task": "Ask for a count distribution up to a cutoff",
     "tradeoff": "Truncate generating polynomials at the requested degree. High cutoffs approach full distribution cost.",
-    "boundary_check": "Put all deterministic successes beyond the cutoff. The CDF can return zero immediately, while an explicit prefix still needs all requested positions."
+    "boundary_check": "Put all deterministic successes beyond the cutoff. The CDF can return zero immediately, while an explicit prefix still needs all requested positions.",
+    "prepare": "Choose the smallest cutoff that covers the event. Vary it together with group count and repeat-count bit length. Compare coefficient queries with the moment route when you only need mean and variance.",
+    "workflow": "Read [[distribution.prefix_pmf]] with [[core:vector.entry]] and sum entries through the cutoff to check [[distribution.cdf_prefix]]. On a complete small PMF, compare its mean and variance with [[distribution.moments12]]. For weighted independent moments use a separate S02 model."
   },
   "S39": {
     "title": "Mergeable sufficient statistics",
     "task": "Combine grouped sample statistics",
     "tradeoff": "Merge weighted summaries without retaining observations. A covariance matrix still scales quadratically in dimension.",
-    "boundary_check": "Split the same rows into two batches. Merge their summaries and compare population covariance with a single import."
+    "boundary_check": "Split the same rows into two batches. Merge their summaries and compare population covariance with a single import.",
+    "prepare": "Import disjoint batches with the same feature order. Each import accumulates a summary. Measure the merge tree and the cost of emitting the full covariance matrix separately. Including a batch twice counts its observations twice.",
+    "workflow": "Use [[stats.summarize]] on matching batches, then [[stats.merge]] and [[distribution.moments12]] after confirming positive total weight. Read the tuple children and compare against one direct batch computation using the same feature order. The decoded moments are terminal."
   },
   "S40": {
     "title": "Polynomial interpolation",
     "task": "Interpolate from distinct nodes",
     "tradeoff": "Retain Newton coefficients for repeated evaluation. Include divided-difference setup when comparing a single query.",
-    "boundary_check": "Check the interpolant at every input node. Distinct interval midpoints are insufficient when the node enclosures overlap."
+    "boundary_check": "Check the interpolant at every input node. Distinct interval midpoints are insufficient when the node enclosures overlap.",
+    "prepare": "Prepare the interpolation once for fixed samples and measure repeated evaluation separately. Charge the quadratic node preparation and any monomial conversion only when those steps are used.",
+    "workflow": "Call [[polynomial.interpolate]] with matched node and value vectors and verify every original sample with [[polynomial.evaluate]]. For integration or differentiation, pass [[polynomial.to_monomial]] to [[S25:calculus.definite_integral]] or [[S25:calculus.partial]] with the matching domain."
   },
   "S41": {
     "title": "Finite field convolution",
     "task": "Convolve two modular coefficient sequences",
     "tradeoff": "Use a supported transform length or a direct product. Account for padding and the complete output.",
-    "boundary_check": "Compare with direct modular convolution near the direct-product threshold. For the transform path budget the padded power-of-two length."
+    "boundary_check": "Compare with direct modular convolution near the direct-product threshold. For the transform path budget the padded power-of-two length.",
+    "prepare": "Keep vectors as canonical field residues. Benchmark around the direct-product crossover and power-of-two padding boundaries, and include the output copy in end-to-end measurements.",
+    "workflow": "Use [[signal.convolve]] for modular convolution, and verify it against a short direct convolution or an explicit forward, pointwise product and inverse transform using [[spectral.ntt]]. For a certified signed integer answer, import Z vectors separately for [[S78:signal.convolve_integer]]."
   },
   "S42": {
     "title": "Piecewise polynomial fields",
     "task": "Query one location in a piecewise field",
     "tradeoff": "Locate a cell and evaluate its local polynomial. An integral can touch many cells.",
-    "boundary_check": "Evaluate at an interior join from each side. A defined value at the join does not establish differentiability there."
+    "boundary_check": "Evaluate at an interior join from each side. A defined value at the join does not establish differentiability there.",
+    "prepare": "Sort and retain breakpoints and local coefficients once. Vary local degree and the number of intersected cells independently. Include one-sided checks when evaluating derivatives at joins.",
+    "workflow": "Use [[calculus.partial]] before a derivative evaluation at points where the required orders agree across cells. Split a small integral at breakpoints and compare its pieces with [[calculus.definite_integral]]. The resulting value or integral is a terminal scalar."
   },
   "S43": {
     "title": "Interval box and affine bounds",
     "task": "Enclose an affine image of a box",
     "tradeoff": "Bound each row over independent intervals. Correlations lost in a box can make later bounds loose.",
-    "boundary_check": "Transform all corners of a small box. Rational coordinate extrema should match the hull, while interval endpoints must enclose them."
+    "boundary_check": "Transform all corners of a small box. Rational coordinate extrema should match the hull, while interval endpoints must enclose them.",
+    "prepare": "Retain the original box for multiple transforms and keep labels and units consistent. Budget endpoints and transform coefficients by input and output dimensions. Repeated box projections can widen the result by discarding correlations.",
+    "workflow": "Use the box returned by [[S44:geometry.instance_bounds]] as input to [[bounds.intersect]] with a matching window. Check [[bounds.is_empty]] before reading [[bounds.endpoint]] with the intended axis. An endpoint is the terminal observation."
   },
   "S44": {
     "title": "Structured geometry transforms",
     "task": "Bound transformed instances of a shape",
     "tradeoff": "Transform one box per group and combine the bounds. Each box can contain points outside the transformed shape.",
-    "boundary_check": "Use two translated instances with a gap between them. The single bounding box includes the gap and loses information about occupancy."
+    "boundary_check": "Use two translated instances with a gap between them. The single bounding box includes the gap and loses information about occupancy.",
+    "prepare": "Group identical transform and box pairs before import. Retain the affine handles for several boxes or the grouped instances for a fixed scene. Measure group count and coefficient growth separately from endpoint decoding.",
+    "workflow": "Feed [[geometry.instance_bounds]] or [[geometry.aabb_transform]] into [[S43:bounds.intersect]] with an axis-aligned window. Check labels 0, 1 and 2 and confirm that direct evaluation of transformed corners falls inside the reported bounds."
   },
   "S45": {
     "title": "Forward automatic differentiation",
     "task": "Compute a directional derivative",
     "tradeoff": "Propagate a tangent with the primal evaluation. Repeating this for every input can be costly.",
-    "boundary_check": "Use a coordinate basis vector as the direction. Compare the derivative with the corresponding component of the S46 gradient."
+    "boundary_check": "Use a coordinate basis vector as the direction. Compare the derivative with the corresponding component of the S46 gradient.",
+    "prepare": "Keep the same DAG across base points and directions, with labels in one order. Compare a single forward sweep with repeated directional calls and account for repeated power operations.",
+    "workflow": "Call [[calculus.directional_derivative]] with the DAG, point and direction. For an independent check, run [[S46:calculus.gradient]] at the same point and use [[core:function.contract]] to compute its inner product with the direction under a policy permitting explicit vector work. A returned derivative tuple is a terminal observation."
   },
   "S46": {
     "title": "Reverse automatic differentiation",
     "task": "Compute many partial derivatives of a scalar",
     "tradeoff": "Accumulate adjoints over the shared graph. Save space for intermediate values and the gradient.",
-    "boundary_check": "Use an expression that shares a subexpression. Check that reverse accumulation includes contributions from every use."
+    "boundary_check": "Use an expression that shares a subexpression. Check that reverse accumulation includes contributions from every use.",
+    "prepare": "Retain the DAG and measure active nodes and uses, especially repeated fan-out. For a few directions compare with forward mode. Account for stored intermediates and the full explicit gradient when comparing many directions.",
+    "workflow": "Use the same input DAG and point for [[calculus.gradient]] and [[S45:calculus.directional_derivative]]. Contract the gradient against a compatible direction with [[core:function.contract]] under a policy permitting explicit vector work, or compare a gradient coordinate with the basis direction derivative."
   },
   "S47": {
     "title": "Separable grid stencils",
     "task": "Apply a local stencil over a product grid",
     "tradeoff": "Operate on one factor at a time. Check boundary semantics and the resulting rank.",
-    "boundary_check": "Apply a single positive offset to an asymmetric row. Compare zero padding and periodic wrap at the last coordinate."
+    "boundary_check": "Apply a single positive offset to an asymmetric row. Compare zero padding and periodic wrap at the last coordinate.",
+    "prepare": "Measure tap counts and physical axis lengths, then track CP and TT rank growth before feeding another operation. Reuse a fixed stencil on matching axes and keep boundary modes explicit.",
+    "workflow": "Send the compact [[linear.apply]] result to [[S49:field.materialize_tile]] with a bounded region and matching policy. Compare boundary values with explicit tap arithmetic. Alternatively, use [[linear.to_kronecker]] to build an operator for [[S17:linear.apply]] with a matching CP input."
   },
   "S48": {
     "title": "Separable image filters",
     "task": "Filter a factored image or volume",
     "tradeoff": "Apply one-dimensional kernels to factors. A general nonseparable kernel needs another representation.",
-    "boundary_check": "Use a single positive offset on an asymmetric signal. Convolution reads the opposite direction from the S47 stencil."
+    "boundary_check": "Use a single positive offset on an asymmetric signal. Convolution reads the opposite direction from the S47 stencil.",
+    "prepare": "Reuse separable kernels on inputs with the same axis IDs and shape. Measure rank, per-axis tap counts and lengths, and include writing factors even on axes with zero taps.",
+    "workflow": "Apply [[signal.filter]], then use [[convert.cp]] before [[S49:field.project]] or [[S49:field.materialize_tile]]. Confirm the offsets and row-major tile order against direct convolution on a small corner tile, including the configured boundary mode."
   },
   "S49": {
     "title": "Structured field extraction",
     "task": "Extract a projected tile",
     "tradeoff": "Keep the field compact until the requested region. A full-volume tile still requires full-volume output.",
-    "boundary_check": "Compare a small tile against point samples at the same coordinates. Check component selection before projecting a vector field."
+    "boundary_check": "Compare a small tile against point samples at the same coordinates. Check component selection before projecting a vector field.",
+    "prepare": "Retain the compact field and emit only the points or bounded tile needed by the caller. Separate costs of projection or slicing, emitted coordinates and decoding. Include explicit output bytes in a full-volume comparison.",
+    "workflow": "Wrap a Z, Q or interval CP or TT input with [[convert.field]], for example after [[S47:linear.apply]]. Supply the same `component` label to [[field.project]] or [[field.slice]]. The result is a CP or TT function on the remaining axes. Compare [[field.materialize_projected_tile]] on the original field with separate projection and tile calls."
   },
   "S50": {
     "title": "Structured least squares",
     "task": "Solve a ridge regression or evaluate its loss",
     "tradeoff": "Use the supplied design factors for predictions and residuals. Include the response length and factor preparation.",
-    "boundary_check": "Check the residual of the regularized normal equations on a small example. A positive penalty does not remove interval pivot checks."
+    "boundary_check": "Check the residual of the regularized normal equations on a small example. A positive penalty does not remove interval pivot checks.",
+    "prepare": "Keep the design factors for repeated fits with compatible dimensions. Benchmark feature count, observations and factor rank separately. Include factor construction from application data and the cost of the small regularized system.",
+    "workflow": "Pass [[optimization.ridge_solve]] as the second operand of [[optimization.loss]] with the same design handle and penalty settings. Check the loss against dense predictions and residuals on a small fixture. Inspect a coefficient with [[core:vector.entry]]."
   },
   "S51": {
     "title": "Decomposition validation",
     "task": "Check a proposed bag tree before running inference",
     "tradeoff": "Inspect the largest bag cardinality product as well as the tree width. A narrow bag can still contain a very large table.",
-    "boundary_check": "Place an axis in two bags but omit it from a bag on their connecting path. Validation must reject the disconnected occurrences even when every factor fits its owner."
+    "boundary_check": "Place an axis in two bags but omit it from a bag on their connecting path. Validation must reject the disconnected occurrences even when every factor fits its owner.",
+    "prepare": "Reuse a checked tree for unchanged factors and scopes. Inspect maximum cardinality product, separator sizes and the number of incidences when choosing bags. Benchmark validation separately from message computation.",
+    "workflow": "Start from the native bag descriptor or the S33 factor-graph bridge. Pass the tree from [[inference.validate]] to [[S52:inference.prepare]] for an empty cutset, or to [[S53:inference.condition]] for a declared cutset. Read bag and separator products and shared axis positions with [[inference.bag]] to size the tables."
   },
   "S52": {
     "title": "Reusable junction tree messages",
     "task": "Prepare one model for repeated totals and bag marginals",
     "tradeoff": "Preparing messages in both directions costs additional storage. Reuse the prepared handle to avoid repeating that work for each bag.",
-    "boundary_check": "Include a zero-weight factor entry. Enumerate the assignments independently and compare each marginal entry, including zeros, before summing the table to recover the total."
+    "boundary_check": "Include a zero-weight factor entry. Enumerate the assignments independently and compare each marginal entry, including zeros, before summing the table to recover the total.",
+    "prepare": "Keep the prepared messages for unchanged weights, scopes and semiring. Budget full bag products and both message directions before querying several marginals. Vary maximum bag cardinality independently from bag count.",
+    "workflow": "Use the empty-cutset tree from [[S51:inference.validate]]. Reuse [[inference.prepare]] for [[inference.total]] and [[inference.marginal]], or pass the messages to [[S54:inference.statistics]] if the model carries compatible signed additive observations. For a tiny Q model, check that the sum of a bag marginal equals the model total."
   },
   "S53": {
     "title": "Cutset conditioning",
     "task": "Aggregate over a selected cutset or recover a witness",
     "tradeoff": "Moving axes into a cutset can shrink residual bags. The number of conditioned cases grows with the product of cutset arities.",
-    "boundary_check": "Choose a feasible assignment that requires a nonzero cutset coordinate. Check the returned coordinates in the original factor tables, including the conditioned positions."
+    "boundary_check": "Choose a feasible assignment that requires a nonzero cutset coordinate. Check the returned coordinates in the original factor tables, including the conditioned positions.",
+    "prepare": "Estimate the product of the cutset arities as well as the largest residual table. Compare several valid cutsets and measure the full pass for each, including validation and witness decoding where used.",
+    "workflow": "Use a checked tree from [[S51:inference.validate]]. Call [[inference.condition]] to aggregate across cutset assignments. For a supported witness semiring, call [[inference.witness]] on the same tree and check the assignment against the original scopes and factors. Decode these results at the application boundary."
   },
   "S54": {
     "title": "Additive statistics",
     "task": "Compute weighted sums and expectations of additive observations",
     "tradeoff": "Local contributions share the model weights. Each additional statistic increases the arithmetic and storage per table entry.",
-    "boundary_check": "Set every entry of one factor to zero. The total mass vanishes and the normalized expectation is undefined. Test the unnormalized result separately."
+    "boundary_check": "Set every entry of one factor to zero. The total mass vanishes and the normalized expectation is undefined. Test the unnormalized result separately.",
+    "prepare": "Prepare messages for fixed weights and observations and budget one additional stored sum per statistic per active cell. Measure unnormalized queries separately from normalization when denominators can grow.",
+    "workflow": "Pass [[S52:inference.prepare]] output from a model carrying observations to [[inference.statistics]] and [[inference.normalize]]. Check a normalized mean against its weighted sum divided by the positive S52 total. A reported statistics vector is terminal and can be read by position."
   },
   "S55": {
     "title": "Bounded optimal traceback",
     "task": "Recover several lowest-cost assignments",
     "tradeoff": "Bound the retained alternatives with k. Larger lists increase the cost of joins and the size of the decoded result.",
-    "boundary_check": "Use equal-cost assignments and request more results than exist. Compare the complete list against a sorted enumeration and check that each assignment occurs once."
+    "boundary_check": "Use equal-cost assignments and request more results than exist. Compare the complete list against a sorted enumeration and check that each assignment occurs once.",
+    "prepare": "Keep one validated min-plus tree and measure how time grows with the requested k, bag products and join degree. Budget the explicit witness records, including one coordinate per axis.",
+    "workflow": "Pass an empty-cutset tree from [[S51:inference.validate]] to [[inference.topk]]. Read the U64 records in order, then recompute each signed cost at the reported assignment. Check a small result by enumerating assignments and comparing the ordered list."
   },
   "S56": {
     "title": "Deterministic decomposable circuits",
     "task": "Compute weighted counts and recover a satisfying assignment",
     "tradeoff": "Reuse one checked circuit for totals, witnesses and sampling.",
-    "boundary_check": "Enumerate all assignments when a decision branch omits an axis. Compare total mass and check the witness."
+    "boundary_check": "Enumerate all assignments when a decision branch omits an axis. Compare total mass and check the witness.",
+    "prepare": "Keep a validated circuit and account for smoothing omitted scopes when estimating exact masses. Measure shared DAG size, individual arities and coefficient widths separately from any witness output.",
+    "workflow": "Pass the result of [[S57:frontier.compile]] to [[circuit.total]] or [[circuit.witness]] for the corresponding domain. For a weighted circuit with positive total mass, use the same circuit with [[S59:circuit.prepare]] and compare exact tiny-model probabilities to the weight divided by this total."
   },
   "S57": {
     "title": "Frontier decision compilation",
     "task": "Compile constraints on a bounded active set of variables",
     "tradeoff": "A narrow frontier can avoid listing every complete assignment.",
-    "boundary_check": "Forget a free binary variable and verify that both choices contribute to the count. Reject a schedule that forgets a required variable early."
+    "boundary_check": "Forget a free binary variable and verify that both choices contribute to the count. Reject a schedule that forgets a required variable early.",
+    "prepare": "Choose a schedule whose live axes have a small cardinality product. Measure maximum frontier states and emitted nodes, including branches that are pruned after constraint checks. Retain the compiled representation for repeated queries.",
+    "workflow": "Send [[frontier.compile]] to [[S56:circuit.total]]. For binary axes with implicit unit weights, also pass [[frontier.bdd]] to [[S32:constraints.count]]. Compare the rational total and the natural count for the same constraints and axis order."
   },
   "S58": {
     "title": "Zero-suppressed set diagrams",
     "task": "Combine and inspect sparse families of sets",
     "tradeoff": "Use this representation when excluding an item is common.",
-    "boundary_check": "Distinguish zero members from one empty subset. Check union and intersection by enumerating their characteristic vectors."
+    "boundary_check": "Distinguish zero members from one empty subset. Check union and intersection by enumerating their characteristic vectors.",
+    "prepare": "Use one item order across a collection of diagrams. Measure potential node pairs and unique-node lookup cost for binary apply. Bound the number of enumerated sets and the size of each membership vector.",
+    "workflow": "Use [[set.union]] or [[set.intersection]] on matching orders, then [[set.count]] and [[set.contains]] on the retained result. On a small family compare with [[set.enumerate]], using its requested output limit and checking each reported member against the original diagrams."
   },
   "S59": {
     "title": "Exact weighted circuit sampling",
     "task": "Draw weighted assignments from a prepared circuit",
     "tradeoff": "Prepare once when drawing repeatedly from unchanged weights.",
-    "boundary_check": "For masses 1 and 2, reject candidate 3 and check that candidate 0 selects the first option while 1 and 2 select the second."
+    "boundary_check": "For masses 1 and 2, reject candidate 3 and check that candidate 0 selects the first option while 1 and 2 select the second.",
+    "prepare": "Retain one sampler per fixed weighted circuit. Measure preparation, bits consumed and draw time separately, with a separate fresh tape or nonoverlapping independent bits for each draw.",
+    "workflow": "Pass a nonnegative weighted circuit, such as a compatible result from [[S57:frontier.compile]], to [[circuit.prepare]]. Call [[circuit.sample]] with a fresh fair tape and check a small model against masses from [[S56:circuit.total]]. A decoded draw is a terminal assignment."
   },
   "S60": {
     "title": "Algebraic decision diagrams",
     "task": "Apply arithmetic to piecewise discrete functions",
     "tradeoff": "Shared decisions avoid repeating identical numeric subfunctions.",
-    "boundary_check": "Compare exact sums and products with a dense table, including a skipped axis and equal fractions in different forms."
+    "boundary_check": "Compare exact sums and products with a dense table, including a skipped axis and equal fractions in different forms.",
+    "prepare": "Prepare both diagrams with the same order and numeric domain. Measure potential node pairs and exact leaf growth, including skipped-variable multiplicities in reductions. Retain a result only when a later point query or operation needs it.",
+    "workflow": "Use [[function.multiply]] and [[function.sum]] as a small reference for [[function.weighted_sum]] with matching diagrams. For repeated point queries use [[function.evaluate]] on the retained diagram in declared order. The reduced or point scalar ends the workflow."
   },
   "S61": {
     "title": "Permutation-invariant histogram functions",
     "task": "Aggregate a function of category counts",
     "tradeoff": "The input table needs one value per histogram.",
-    "boundary_check": "With two symbols, length two and every table entry equal to one, the sum is four. The first histogram (0, 2) gives the minimum witness [1, 1]."
+    "boundary_check": "With two symbols, length two and every table entry equal to one, the sum is four. The first histogram (0, 2) gives the minimum witness [1, 1].",
+    "prepare": "Prepare the histogram table once for fixed n and alphabet size. Measure the number of weak compositions, multinomial coefficient width and the separate cost of returning an expanded witness.",
+    "workflow": "For a tiny state space check [[histogram.sum]] by weighting each table value by its multinomial count. Check [[histogram.argmin]] against [[histogram.min]] and the histogram of the returned word. The extrema and witnesses are terminal."
   },
   "S62": {
     "title": "Exact Markov lumping",
     "task": "Reduce a Markov chain to blocks of states",
     "tradeoff": "Use the quotient with S37 when only block probabilities matter.",
-    "boundary_check": "Give two states in one valid block rewards 1/2 and 2/4. They agree exactly. Changing the second reward to 1/3 must prevent reward preservation."
+    "boundary_check": "Give two states in one valid block rewards 1/2 and 2/4. They agree exactly. Changing the second reward to 1/3 must prevent reward preservation.",
+    "prepare": "Retain one exact quotient for a fixed partition and chain. Compare one-time dense validation against repeated evolution, varying the original state count and the number of blocks independently.",
+    "workflow": "Pass [[distribution.quotient]] to [[S37:distribution.evolve]]. For rewards, call [[distribution.lump_rewards]], then supply the checked block fractions as S37 expectation attributes. Verify equal reward inside each block and compare the reduced result with a full-chain calculation."
   },
   "S63": {
     "title": "Finite group orbit counts",
     "task": "Count orbits of points or colourings",
     "tradeoff": "Supply the complete permutation group, including the identity.",
-    "boundary_check": "Use the identity and the swap of two points. There is one point orbit and there are three orbits of binary colourings."
+    "boundary_check": "Use the identity and the swap of two points. There is one point orbit and there are three orbits of binary colourings.",
+    "prepare": "Prepare the complete distinct group table and retain it for repeat use. Measure closure validation as group order grows, and coefficient width as the color count and cycle counts grow.",
+    "workflow": "Check [[group.orbits]] by enumerating all points or a tiny set of colorings and partitioning them into orbits. The natural count is terminal. Use a supported exact scalar accessor or canonical export when it exceeds an i64."
   },
   "S64": {
     "title": "Certified block diagonal operators",
     "task": "Apply or solve with a supplied change of basis",
     "tradeoff": "Reuse the verified blocks for multiple right-hand sides.",
-    "boundary_check": "Change a single entry of V so VU differs from I. Import must reject the certificate."
+    "boundary_check": "Change a single entry of V so VU differs from I. Import must reject the certificate.",
+    "prepare": "Verify one basis and block layout, then reuse it across loads. Compare cubic preparation and local factorizations with the two dense basis transforms per query, especially with many tiny blocks.",
+    "workflow": "Use [[linear.solve]] on the verified block handle and pass the result back to [[linear.block_apply]] with that handle. Compare its output with the original load. For an independent small oracle, build the full matrix as an S71 descriptor and solve the same system."
   },
   "S65": {
     "title": "Finite population factorial moments",
     "task": "Observe counts under uniform sampling without replacement",
     "tradeoff": "Select a single factorial moment or construct a raw basis for S91.",
-    "boundary_check": "Draw one item from two categories of size one. For the first count X, the second falling factorial has expectation zero while E[X²] is 1/2."
+    "boundary_check": "Draw one item from two categories of size one. For the first count X, the second falling factorial has expectation zero while E[X²] is 1/2.",
+    "prepare": "Use a single factorial-moment query when only one multi-index matters. If several affine steps follow, measure raw-basis construction separately and budget its cardinality and integer coefficient growth.",
+    "workflow": "Pass [[population.moments]] to [[S91:moments.apply]] with a transfer of the same order and dimension. Check [[S91:moments.get]] on the zero multi-index and on a first-order moment under a simple coordinate shift."
   },
   "S66": {
     "title": "Sparse elimination patterns",
     "task": "Estimate symbolic fill for a supplied order",
     "tradeoff": "Try several permutations before preparing an exact factor.",
-    "boundary_check": "Eliminating the centre of a four-vertex star first adds three edges. Eliminating leaves first adds none."
+    "boundary_check": "Eliminating the centre of a four-vertex star first adds three edges. Eliminating leaves first adds none.",
+    "prepare": "Try alternative permutations on one CSR structure and compare filled positions, maximum column count and the sum of squared column counts. Reuse a pattern only while the matrix structure and permutation remain compatible.",
+    "workflow": "Use [[linear.describe_pattern]] to compare candidate orders. Pass the selected pattern as operand two of [[S67:linear.ldlt]] with the original symmetric CSR first. The numeric factorization must still confirm exact symmetry and positive pivots."
   },
   "S67": {
     "title": "Sparse positive definite factor solves",
     "task": "Solve symmetric positive definite systems repeatedly",
     "tradeoff": "Prepare LDLᵀ once and reuse it with compatible vectors.",
-    "boundary_check": "The symmetric matrix with diagonal ones and both off-diagonal entries two has a negative second pivot. Reject it."
+    "boundary_check": "The symmetric matrix with diagonal ones and both off-diagonal entries two has a negative second pivot. Reject it.",
+    "prepare": "Factor once and keep the LDLᵀ handle for multiple loads with canonical labels. Measure factorization and solve separately. Large filled columns and rational widths can dominate even for small input nnz.",
+    "workflow": "Build the pattern with [[S66:linear.elimination_pattern]], factor with [[linear.ldlt]], then use [[linear.solve]]. Apply the original CSR with [[S21:linear.apply]] to the solution and compare with its load in the same position order."
   },
   "S68": {
     "title": "Sparse QR least squares",
     "task": "Fit a full-column-rank rectangular sparse system",
     "tradeoff": "Supply the assembly schedule and retain the orthogonal columns for repeated loads.",
-    "boundary_check": "Duplicate one design column. The second copy has zero orthogonal remainder and factorization must refuse it."
+    "boundary_check": "Duplicate one design column. The second copy has zero orthogonal remainder and factorization must refuse it.",
+    "prepare": "Prepare a schedule covering each column's needed rows and predecessors, and keep the factor for repeated loads. Vary front sizes, orthogonal fill and rational widths independently of original CSR nnz.",
+    "workflow": "Pass the factor from [[linear.qr_factor]] to [[linear.qr_solve]]. Check that the resulting residual is orthogonal to the original design columns using CSR apply and transpose on a tiny fixture. [[linear.qr_norms]] exposes squared norms for checking the full-rank certificate."
   },
   "S69": {
     "title": "Residual-certified conjugate gradients",
     "task": "Bound the error of a partial conjugate gradient solve",
     "tradeoff": "Choose identity or Jacobi preconditioning on a certified symmetric system.",
-    "boundary_check": "A zero load gives a zero residual at the initial iterate. Do not divide by a zero search-direction norm."
+    "boundary_check": "A zero load gives a zero residual at the initial iterate. Do not divide by a zero search-direction norm.",
+    "prepare": "Keep a fixed rational CSR system across runs. Compare identity and Jacobi scaling at the same iteration limit and rational bit cap. Include the symmetry and dominance checks, final residual and report decoding.",
+    "workflow": "Read the first n coordinates of the [[linear.cg]] report into a canonical Q vector. Recompute the residual using [[S21:linear.apply]]. For a small system also import the matrix for [[S71:linear.solve]] and check that the largest absolute coordinate error is at most the last report entry."
   },
   "S70": {
     "title": "Residual-certified restarted GMRES",
     "task": "Solve a nonsymmetric system in bounded restart cycles",
     "tradeoff": "Supply an approximate inverse for independent verification of the final iterate.",
-    "boundary_check": "A quarter-turn matrix can stagnate at restart length one. Its transpose is an exact inverse and exposes the nonzero error."
+    "boundary_check": "A quarter-turn matrix can stagnate at restart length one. Its transpose is an exact inverse and exposes the nonzero error.",
+    "prepare": "Keep the A and M pair fixed across loads and test restart length, cycles and reorthogonalization separately. Include the independent certificate and product-row work as well as the stored Krylov basis.",
+    "workflow": "Call [[linear.gmres]] on the same pair format accepted by [[S74:linear.certify_inverse]]. To verify the final proposal separately, extract its coordinates from the report into a canonical rational vector and pass it with the original pair and load to S74."
   },
   "S71": {
     "title": "Fraction-free integer linear algebra",
     "task": "Compute a determinant or solve a dense rational system",
     "tradeoff": "Clear denominators and reuse pivoted integer elimination across right-hand sides.",
-    "boundary_check": "Swapping the two rows of the identity gives determinant −1 and exchanges the two entries of any solution."
+    "boundary_check": "Swapping the two rows of the identity gives determinant −1 and exchanges the two entries of any solution.",
+    "prepare": "Factor one exact square matrix for many loads and measure determinant extraction and each solve separately. Track common denominator and intermediate integer minor widths when comparing similar dimensions.",
+    "workflow": "Use [[linear.determinant]] to check for a singular factor before [[linear.solve]]. Verify the result by applying the original matrix, for example with a compatible [[S21:linear.apply]] CSR handle. For block workflows compare small systems with [[S72:linear.schur_solve]] after constructing its separate descriptor."
   },
   "S72": {
     "title": "Schur interface condensation",
     "task": "Reduce independent interiors to a shared boundary",
     "tradeoff": "Select the boundary or reconstruct one interior without returning every coordinate.",
-    "boundary_check": "With one scalar interior and all four matrix entries equal to one, condensation succeeds but the reduced coefficient is zero."
+    "boundary_check": "With one scalar interior and all four matrix entries equal to one, condensation succeeds but the reduced coefficient is zero.",
+    "prepare": "Keep the block-arrow operator for multiple loads with the same partition. Each call repeats interior elimination. Measure the dense interface solve and optional reconstruction separately, especially when only a boundary answer is needed.",
+    "workflow": "Use [[linear.condense]] to read the row-major augmented boundary matrix, with the reduced load in its last column. Call [[linear.schur_solve]] on the original operator and load for the boundary or one selected interior. Compare those coordinates with a full solve using [[S71:linear.solve]]."
   },
   "S73": {
     "title": "Diagonalized Sylvester solves",
     "task": "Solve AX + XB = C with reusable spectra",
     "tradeoff": "Verify both eigenbases before transforming a rectangular right side.",
-    "boundary_check": "Even a zero transformed right side cannot justify division by a zero spectral sum."
+    "boundary_check": "Even a zero transformed right side cannot justify division by a zero spectral sum.",
+    "prepare": "Prepare and verify both eigensystems once for repeated right sides. Benchmark the two spectral sizes independently and include rational widths in the basis transforms and cross-sum divisions.",
+    "workflow": "Pass the two [[sylvester.prepare]] results before the rectangular right side to [[sylvester.solve]]. Check the returned row-major solution by substituting it into AX + XB = C using the original matrices. Every cross-sum of eigenvalues must be nonzero."
   },
   "S74": {
     "title": "Approximate inverse residual certificates",
     "task": "Check an externally proposed linear solution",
     "tradeoff": "Use a sparse approximate left inverse and an independently recomputed residual.",
-    "boundary_check": "For A = I and M = 2I the contraction factor is exactly one. Reject even a proposal whose residual is zero."
+    "boundary_check": "For A = I and M = 2I the contraction factor is exactly one. Reject even a proposal whose residual is zero.",
+    "prepare": "Reuse the exact A and approximate M pair for several proposals or GMRES loads. Compare cost with different sparsity in MA and quantify how q near one changes the resulting error bound.",
+    "workflow": "Use the same pair as [[S70:linear.gmres]]. To verify an external proposal, pass pair, load and canonical proposal vector to [[linear.certify_inverse]]. Recompute the residual on a small example and check the reported error bound against an exact solve."
   },
   "S75": {
     "title": "Anchored Laplacian observations",
     "task": "Query a positive conductance network",
     "tradeoff": "Reuse one grounded sparse factor for different balanced injections and vertex pairs.",
-    "boundary_check": "An unbalanced injection must fail even if the entire imbalance is located at the anchor."
+    "boundary_check": "An unbalanced injection must fail even if the entire imbalance is located at the anchor.",
+    "prepare": "Build and ground the same conductance graph once per anchor for repeated injections or vertex pairs. Include symbolic fill and factorization, then measure per-observation work separately.",
+    "workflow": "Use [[network.resistance]] on a pair. For an independent check supply a balanced unit injection to [[network.potential]] and subtract the potentials at the two vertices. Check series and parallel cases and compare results across valid anchors. The scalar observations end the workflow."
   },
   "S76": {
     "title": "Multipoint polynomial evaluation",
     "task": "Evaluate many polynomials on a fixed set of points",
     "tradeoff": "Retain a subproduct tree to reuse its monic divisors.",
-    "boundary_check": "Repeated points admit evaluation but prevent unique interpolation."
+    "boundary_check": "Repeated points admit evaluation but prevent unique interpolation.",
+    "prepare": "Build one product tree for fixed points. Measure point count, exact coefficient widths and per-polynomial work separately from tree construction. Check distinctness when interpolation is also needed.",
+    "workflow": "Pass a compatible Q series from [[S77:series.reciprocal]] or another S77 operation after the tree to [[polynomial.tree_evaluate]], with at most as many coefficients as points. For distinct points use [[polynomial.tree_interpolate]] and compare the padded coefficient vector."
   },
   "S77": {
     "title": "Truncated formal power series",
     "task": "Compute in a power series quotient",
     "tradeoff": "Keep only coefficients below the chosen order.",
-    "boundary_check": "Terms at degree m disappear in the quotient. No bound on a discarded analytic tail follows."
+    "boundary_check": "Terms at degree m disappear in the quotient. No bound on a discarded analytic tail follows.",
+    "prepare": "Fix the retained coefficient length and reuse length-compatible vectors. Benchmark arithmetic and rational growth with varying order. A low retained order controls multiplication even for a lengthy formal expression.",
+    "workflow": "Check [[series.reciprocal]] by [[series.multiply]] against the truncated identity. Use the result as a coefficient vector after an S76 tree in [[S76:polynomial.tree_evaluate]] when lengths fit. The resulting evaluations concern the retained polynomial only."
   },
   "S78": {
     "title": "Certified integer convolution",
     "task": "Recover a signed linear convolution",
     "tradeoff": "Use two transform fields when their product covers the entire signed range.",
-    "boundary_check": "An insufficient product must refuse signed reconstruction even if cancellation might make the actual result fit."
+    "boundary_check": "An insufficient product must refuse signed reconstruction even if cancellation might make the actual result fit.",
+    "prepare": "Supply canonical Z vectors and estimate the signed coefficient bound and transform padding before reconstruction. Compare input limb scans, field arithmetic and complete emitted coefficients in the benchmark.",
+    "workflow": "Compare [[signal.convolve_integer]] against schoolbook multiplication on a short signed vector, and reduce the output under both primes to check the two residue operations. For an application already using the S41 transform field, use its dedicated format and [[S41:signal.convolve]] on separately prepared residues."
   },
   "S79": {
     "title": "Multivariate truncated jets",
     "task": "Extract mixed derivatives up to a fixed order",
     "tradeoff": "Store Taylor coefficients for every monomial of bounded total degree.",
-    "boundary_check": "A nonzero substitution constant could turn an omitted term into a retained term."
+    "boundary_check": "A nonzero substitution constant could turn an omitted term into a retained term.",
+    "prepare": "Choose variables and total degree before building jets, then reuse matching shapes. Measure the combinatorial coefficient count, product work and coefficient growth before increasing order.",
+    "workflow": "Use [[jet.build]], then [[jet.multiply]] or [[jet.compose]], and check mixed partials with [[jet.derivative]]. S98 uses the univariate product arithmetic internally. Specify its polynomial term stream directly for [[S98:taylor.advance]]."
   },
   "S80": {
     "title": "Certified Haar coefficient processing",
     "task": "Read dyadic samples and certify detail loss",
     "tradeoff": "Retain sparse coefficients for point requests or reconstruct the complete grid.",
-    "boundary_check": "Repeated thresholding must retain all earlier loss without counting a discarded coefficient twice."
+    "boundary_check": "Repeated thresholding must retain all earlier loss without counting a discarded coefficient twice.",
+    "prepare": "Analyze a fixed dyadic grid once and retain coefficients for repeated point queries. Measure represented coefficient count and threshold scans separately from the full grid reconstruction and its emitted bytes.",
+    "workflow": "Use [[haar.analyze]], [[haar.threshold]] and [[haar.point]] for a bounded point query. Compare the result with [[haar.reconstruct]] using the same thresholded handle. For a small grid, check [[haar.error]] against the sum of squared differences between the original and reconstructed values."
   },
   "S81": {
     "title": "Tensor train rounding with error",
     "task": "Reduce bond ranks under a squared error limit",
     "tradeoff": "Check a numerical proposal with exact contractions before accepting it.",
-    "boundary_check": "A rank cap alone gives no error guarantee. Rejection does not exclude a better approximation."
+    "boundary_check": "A rank cap alone gives no error guarantee. Rejection does not exclude a better approximation.",
+    "prepare": "Measure proposed rank, retained rank and exact certificate cost separately. Compare with the original train when the rank cap or verification cost yields little reduction.",
+    "workflow": "Use a Q train from S18 or [[S19:linear.apply]]. Call [[rounding.compress]] with a nonnegative rational squared tolerance and a positive `rank` cap. Check the squared Frobenius loss with [[rounding.error]]. For [[S18:function.contract]] of [[rounding.train]] with a test train, bound the absolute change by the square root of that loss times the test train’s Frobenius norm."
   },
   "S82": {
     "title": "Hierarchical low rank matrices",
     "task": "Apply nested blocks without expanding their entries",
     "tradeoff": "Use dense or factored leaves and store products without recompression.",
-    "boundary_check": "No bound on block ranks follows from the partition alone."
+    "boundary_check": "No bound on block ranks follows from the partition alone.",
+    "prepare": "Prepare dense and factored leaves only where their storage fits the workload. Track shape, leaf ranks and intermediate size after multiplication. Reuse the hierarchy across vector loads.",
+    "workflow": "Assemble compatible leaves with [[hmatrix.hstack]] or [[hmatrix.vstack]], then call [[hmatrix.matvec]]. Compare a small result with explicit matrix arithmetic. For two compatible operators compare applying the product from [[hmatrix.multiply]] with applying the two original operators successively."
   },
   "S83": {
     "title": "Projection residual certification",
     "task": "Certify a proposed orthonormal basis",
     "tradeoff": "Measure the missed energy without building a square projector.",
-    "boundary_check": "Reject a nonorthogonal basis even if the input happens to lie in its span."
+    "boundary_check": "Reject a nonorthogonal basis even if the input happens to lie in its span.",
+    "prepare": "Use the same ordered basis across column blocks. Measure the exact orthogonality check on each call and include full projected output only when needed. Residual-only calls avoid writing every projected entry.",
+    "workflow": "Subtract [[projection.apply]] from the original data entry by entry. The sum of the squared differences must equal [[projection.residual]]. To use the same orthonormal basis for [[S85:reduced.build]], repack it as a rational CSR matrix and supply it for both V and W after the full operator."
   },
   "S84": {
     "title": "Chebyshev series enclosures",
     "task": "Bound a polynomial or geometric Chebyshev series at one point",
     "tradeoff": "Use exact Clenshaw evaluation and derive a uniform remainder from the infinite coefficient law.",
-    "boundary_check": "The series remainder is |A| |r|^(m+1)/(1−|r|). Samples alone cannot certify another function."
+    "boundary_check": "The series remainder is |A| |r|^(m+1)/(1−|r|). Samples alone cannot certify another function.",
+    "prepare": "Reuse the coefficient and error-law data for multiple point queries. Measure retained terms and rational growth near both endpoints. Include any application work needed to validate or produce the coefficient error bounds.",
+    "workflow": "Validate a factor at selected points with [[chebyshev.evaluate]]. To integrate a product of factors, supply its coefficient certificates inside the S96 model for [[S96:quadrature.integrate]]. The point result is a terminal endpoint pair, while S96 consumes the certificate data."
   },
   "S85": {
     "title": "Reduced linear dynamics with defect",
     "task": "Bound the error of a reduced linear trajectory",
     "tradeoff": "Retain a reduced evolution operator and account for the defect at each step.",
-    "boundary_check": "An exact reduced update may still incur a nonzero lifted defect."
+    "boundary_check": "An exact reduced update may still incur a nonzero lifted defect.",
+    "prepare": "Retain the verified reduced model for repeated horizons or initial states. Budget the full-dimensional basis and defect, dense reduced steps and certificate propagation separately from lifting the final vector.",
+    "workflow": "Use [[reduced.build]] before [[reduced.state]], [[reduced.lift]] and [[reduced.error]], always with the same full and reduced initial vectors for comparisons. Check a tiny full trajectory by repeated [[S21:linear.apply]] and verify its infinity-norm error against the reported bound."
   },
   "S86": {
     "title": "Hessian vector products",
     "task": "Apply a Hessian to a direction",
     "tradeoff": "Differentiate reverse adjoints without constructing a Hessian.",
-    "boundary_check": "Zero adjoints do not waive a domain guard on the active expression."
+    "boundary_check": "Zero adjoints do not waive a domain guard on the active expression.",
+    "prepare": "Keep the expression DAG across directions and measure active graph size, power cost and rational width. Compare the cost of one product with repeating for multiple directions or constructing a full Hessian independently.",
+    "workflow": "Use the same DAG, point and input labels as [[S46:calculus.gradient]]. Check [[calculus.hvp]] by differentiating the gradient analytically on a tiny polynomial, or compare basis-direction products with known Hessian columns. Read individual result coordinates with [[core:vector.entry]]."
   },
   "S87": {
     "title": "Implicit solution sensitivities",
     "task": "Differentiate a local solution of a polynomial system",
     "tradeoff": "Certify the root, propagate directional derivatives and solve the Jacobian system over the rationals.",
-    "boundary_check": "The derivative belongs to the specified local branch. Both residuals and both error bounds are exactly zero on success."
+    "boundary_check": "The derivative belongs to the specified local branch. Both residuals and both error bounds are exactly zero on success.",
+    "prepare": "Keep polynomial rows and parameter data across direction queries. Budget monomial sweeps, construction of the square state Jacobian and an exact solve on each call. Watch rational coefficient widths. A singular Jacobian prevents certification.",
+    "workflow": "For a compatible polynomial with parameters fixed, pass the exact root from [[S97:contraction.point]] as the second input to [[implicit.directional]]. Supply the original parameterized rows and parameter-direction data. Check the linearized residual and the selected local branch."
   },
   "S88": {
     "title": "Convex quadratic optimality certificates",
     "task": "Check a proposed quadratic minimum",
     "tradeoff": "Validate the Hessian and check a primal and dual witness over Q.",
-    "boundary_check": "Positive diagonal entries alone do not certify positive semidefiniteness."
+    "boundary_check": "Positive diagonal entries alone do not certify positive semidefiniteness.",
+    "prepare": "Keep a fixed quadratic model when checking several proposed witnesses, and time exact Hessian validation separately from application-side candidate construction. Vary dense Hessian size, number of constraints and rational widths.",
+    "workflow": "Supply the primal and dual witness to [[quadratic.optimality]] and compare the terminal value with direct evaluation of the objective. Independently check feasibility and complementary slackness on a small case. The caller provides a candidate."
   },
   "S89": {
     "title": "Bounded linear programming",
     "task": "Maximize a linear functional on a bounded polytope",
     "tradeoff": "Enumerate constraint bases in fixed dimension without retaining the vertex set.",
-    "boundary_check": "A singular basis does not establish infeasibility. A tied optimum returns the first maximizing vertex in basis order."
+    "boundary_check": "A singular basis does not establish infeasibility. A tied optimum returns the first maximizing vertex in basis order.",
+    "prepare": "Keep one constraint table for different directions. Separate the box-only case from the active-set enumeration case and budget the candidate-basis count, per-basis arithmetic and an explicit optimizer if requested.",
+    "workflow": "Use [[lp.maximize]] for an optimizer and compare its dot product with [[lp.value]]. For a support observation pass the original table and direction to [[S99:support.bounded]]. Its value should match the LP value on the same feasible bounded problem."
   },
   "S90": {
     "title": "Separable proximal minimization",
     "task": "Solve independent convex proximal problems",
     "tradeoff": "Scan quadratic pieces and certify the minimizer by a subgradient.",
-    "boundary_check": "A minimizer can lie at a domain endpoint or at a nonsmooth join."
+    "boundary_check": "A minimizer can lie at a domain endpoint or at a nonsmooth join.",
+    "prepare": "Reuse the piecewise quadratic description across centers with compatible coordinate order. Measure total pieces and rational widths. Charge full coordinate output separately from scanning the pieces.",
+    "workflow": "Read consecutive minimizer and subgradient pairs (z, g) from [[proximal.solve]] with [[core:vector.entry]]. For each center v and penalty ρ, check g = ρ(v − z). At a join, verify that g lies between the left and right slopes. At a domain endpoint allow the outward normal contribution."
   },
   "S91": {
     "title": "Fixed-order affine moment transfer",
     "task": "Propagate mixed moments through an affine update",
     "tradeoff": "Reuse a transfer with compatible moment vectors.",
-    "boundary_check": "Change only the constant moment of a valid raw vector from one to zero. Import must reject it before any affine update."
+    "boundary_check": "Change only the constant moment of a valid raw vector from one to zero. Import must reject it before any affine update.",
+    "prepare": "Retain one transfer for compatible raw-moment vectors. Budget the dense transfer size as dimensions or order grow and measure denominator growth over repeated applications separately from preparation.",
+    "workflow": "Use [[S65:population.moments]] as the initial raw vector, then [[moments.apply]] with a matching transfer. Use [[moments.get]] for requested multi-indices. Check that degree zero stays one and that a first-degree result matches direct affine propagation."
   },
   "S92": {
     "title": "Weighted context-free parsing",
     "task": "Parse a word with a weighted binary grammar",
     "tradeoff": "Combine subparses by span and reuse the chart to differentiate the total weight.",
-    "boundary_check": "Ambiguity counts derivations of one word. A zero total weight can still have a nonzero derivative."
+    "boundary_check": "Ambiguity counts derivations of one word. A zero total weight can still have a nonzero derivative.",
+    "prepare": "Reuse the grammar input across words. Budget chart size, rule count and rational widths, and time each requested observation as a separate call. Check explicit output size for traceback or gradient.",
+    "workflow": "Use [[parse.inside]] to check the total on a tiny ambiguous grammar, then compare [[parse.gradient]] with independent rule-weight derivatives. With minimum costs, verify a [[parse.traceback]] by summing its selected rule costs and comparing [[parse.minimum]]."
   },
   "S93": {
     "title": "Weighted tree automata evaluation",
     "task": "Evaluate an automaton on a ranked tree",
     "tradeoff": "Contract transition tensors bottom up and retain choices for an optimal run.",
-    "boundary_check": "Negative weights can make a minimizing subtree optimal at its parent. Zero-weight runs remain candidates."
+    "boundary_check": "Negative weights can make a minimizing subtree optimal at its parent. Zero-weight runs remain candidates.",
+    "prepare": "Reuse transition tables across postorder trees with the same alphabet and states. Measure largest node rank separately from node count, since it drives the table and contraction cost. Budget witness labels per node.",
+    "workflow": "For a tiny tree compare [[tree.weight]] with explicit sums over state assignments. Rescore [[tree.witness]] by multiplying all selected transitions in postorder and the final weight of the root state. Compare the result with [[tree.best]]."
   },
   "S94": {
     "title": "Subset lattice transforms",
     "task": "Sum a table over all submasks or invert the transform",
     "tradeoff": "Replace repeated submask scans with one sweep per bit.",
-    "boundary_check": "A singleton encodes the empty ground set. A sparse list does not define an implicit table."
+    "boundary_check": "A singleton encodes the empty ground set. A sparse list does not define an implicit table.",
+    "prepare": "For n items prepare exactly 2^n rational entries in bit-mask order. Measure admission and output bytes as each additional item doubles the table length. Include denominator growth for sums of unlike fractions.",
+    "workflow": "Pass [[subset.zeta]] directly to [[subset.mobius]] and compare every recovered entry in bit-mask order with the original Q table. Verify one zeta entry by explicitly summing over its submasks and read results with [[core:vector.entry]]."
   },
   "S95": {
     "title": "Certified matroid greedy optimization",
     "task": "Choose a maximum-weight independent set or basis",
     "tradeoff": "Use exchange and checked independence tests to avoid searching every subset.",
-    "boundary_check": "Independent sets skip negative weights. A basis must reach the declared rank even if some required weights are negative."
+    "boundary_check": "Independent sets skip negative weights. A basis must reach the declared rank even if some required weights are negative.",
+    "prepare": "Keep the graph or linear representation for several weight vectors. Measure sorting, rank verification and exact elimination where applicable. Budget one output indicator per ground-set element, even when the rank is small.",
+    "workflow": "Use [[matroid.graphic_basis]] or [[matroid.linear_basis]] for a full basis. Check the sum of the returned indicators against the declared rank and their dot product with the weights against exhaustive search. Compare with [[matroid.graphic_independent]] or [[matroid.linear_independent]] on a case where every basis needs a negative-weight element."
   },
   "S96": {
     "title": "Separable quadrature with error",
     "task": "Integrate a sum of products over a box",
     "tradeoff": "Integrate Chebyshev factors locally and combine the enclosed moments without a tensor grid.",
-    "boundary_check": "Axis intervals must agree across terms. The input itself defines the separated integrand. No arbitrary sampled function is inferred."
+    "boundary_check": "Axis intervals must agree across terms. The input itself defines the separated integrand. No arbitrary sampled function is inferred.",
+    "prepare": "Reuse the same factor certificates across related separable integrands. Benchmark term count, axes and local series sizes separately, with exact rational widths and enclosure width tracked throughout the product.",
+    "workflow": "Check constituent factors with [[S84:chebyshev.evaluate]] at selected points as a diagnostic. Pass their coefficient and error-law data in the S96 model to [[quadrature.integrate]]. Compare the terminal integral endpoints with exact separable polynomial moments on a small common box."
   },
   "S97": {
     "title": "Contraction root certificates",
     "task": "Certify one root in a closed box",
     "tradeoff": "Use a preconditioned polynomial Jacobian enclosure to verify a strict contraction.",
-    "boundary_check": "The result is local. Failure does not prove there are no roots. A singleton box still requires a strict contraction."
+    "boundary_check": "The result is local. Failure does not prove there are no roots. A singleton box still requires a strict contraction.",
+    "prepare": "Prepare a candidate box and approximate inverse Jacobian and measure the effect of radius and declared polynomial degree on proof cost. Reuse the model rows when refining boxes.",
+    "workflow": "Use [[contraction.enclose]] to read the certified image box. Call [[contraction.point]] on the original inputs when the midpoint of the supplied box is an exact root. Its coordinate vector can feed operand two of [[S87:implicit.directional]] for the same equations, parameter point and branch."
   },
   "S98": {
     "title": "Validated Taylor ODE steps",
     "task": "Enclose an autonomous polynomial flow after fixed cubic Taylor steps",
     "tradeoff": "Use exact S79 jet products to bound the trajectory and transport uncertainty over a finite horizon.",
-    "boundary_check": "Use a smaller step or a different box when verification fails. A loose box can increase both the Lipschitz and derivative bounds."
+    "boundary_check": "Use a smaller step or a different box when verification fails. A loose box can increase both the Lipschitz and derivative bounds.",
+    "prepare": "Keep the polynomial term stream across integrations. Use the multi-step request for a common step and verification cube. Measure steps, explicit factors and rational widths, and distinguish budget exhaustion from failed inclusion or contraction.",
+    "workflow": "Use [[taylor.advance]] and read interleaved lower and upper endpoints with [[core:vector.entry]]. For a follow-on call construct a new state descriptor whose center and common radius cover the prior box. Check a tiny trajectory against an analytic solution before chaining enclosures."
   },
   "S99": {
     "title": "Convex support observations",
     "task": "Evaluate a convex set in a requested direction",
     "tradeoff": "Combine support values without constructing all vertices of an image or sum.",
-    "boundary_check": "A support value in another direction cannot be reused merely because the dimension agrees."
+    "boundary_check": "A support value in another direction cannot be reused merely because the dimension agrees.",
+    "prepare": "Retain the vertices or bounded constraints for each new direction. Measure child query cost before combining observations and compare affine dimension, number of points or LP basis count as appropriate.",
+    "workflow": "Use [[support.pullback]] to query the child in the required direction before [[support.affine]]. For two observations at the same direction, use [[support.sum]] or [[support.hull]]. Read [[support.value]] and compare a bounded query with [[S89:lp.value]] on the same table and direction."
   }
 }

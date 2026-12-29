@@ -16,7 +16,7 @@ compute coefficients 0..K by truncated multiplication/powering
 
 **Attributes**  Required `k` (U64). Inclusive count cutoff. `k + 1` must fit size_t. Prefix PMF returns entries 0 through `k`. CDF returns cumulative mass through `k`.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q | `vector.number@1` | Q | exact | Both |

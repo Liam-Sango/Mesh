@@ -16,9 +16,9 @@ Enclose an exact scalar in finite binary64 with outward bounds.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `scalar.interval@1` | INTERVAL | enclosed | Both |
 
 ## S08.interval.i64.v1
 
@@ -32,9 +32,9 @@ Enclose an exact scalar in finite binary64 with outward bounds.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `scalar.interval@1` | INTERVAL | enclosed | Both |
 
 ## S08.interval.rational.v1
 
@@ -48,9 +48,9 @@ Enclose an exact scalar in finite binary64 with outward bounds.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.interval@1` | INTERVAL | enclosed | Both |
 
 ## S08.interval.natural.v1
 
@@ -64,6 +64,6 @@ Enclose an exact scalar in finite binary64 with outward bounds.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| NAT | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| NAT | `scalar.interval@1` | INTERVAL | enclosed | Both |

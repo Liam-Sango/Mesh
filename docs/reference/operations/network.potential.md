@@ -16,6 +16,6 @@ Return the potential at one vertex relative to the grounded anchor.
 
 **Attributes**  Required `vertex` (U64). Choose a zero-based vertex. The anchor has potential zero.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |

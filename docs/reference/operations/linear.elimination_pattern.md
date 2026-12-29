@@ -16,6 +16,6 @@ Construct a symbolic factor pattern in the supplied elimination order.
 
 **Attributes**  Required `order` (U64_LIST). Optional `width` (U64). Supply the vertex permutation in elimination order and optionally cap the later-neighbour count.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `linear.pattern@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `linear.pattern@1` | Z | exact | Both |

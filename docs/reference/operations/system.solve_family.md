@@ -16,10 +16,10 @@ Factor the symmetric base and solve for the forcing and update direction to cons
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `system.rank1_response@1` | INTERVAL | enclosed |
-| Q | `system.rank1_response@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `system.rank1_response@1` | INTERVAL | enclosed | Test |
+| Q | `system.rank1_response@1` | Q | exact | Both |
 
 ## S29.layered.solve.v1
 
@@ -33,7 +33,7 @@ propagate sparse Boolean-polynomial vector through d layers
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `function.boolean_polynomial_vector@1` | Q | exact |
-| Z | `function.boolean_polynomial_vector@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `function.boolean_polynomial_vector@1` | Q | exact | Test |
+| Z | `function.boolean_polynomial_vector@1` | Z | exact | Both |

@@ -16,6 +16,6 @@ Verify a square rational eigensystem of the supplied size.
 
 **Attributes**  Required `size` (U64). Verify a square rational eigensystem of the supplied size.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `linear.spectrum@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `linear.spectrum@1` | Q | exact | Both |

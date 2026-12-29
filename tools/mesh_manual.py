@@ -28,10 +28,13 @@ def row(*values):
 
 
 def registry_pages(entries, registry, schemas, cases, reference_sections):
+    from mesh_manual_evidence import evidence
+
     details = manual_entries()
     results = json.loads((ROOT / 'tools/manual_results.json').read_text(encoding='utf-8'))
     if set(results) != set(schemas) or not all(results.values()):
         raise ValueError('Every registered route needs checked result examples')
+    prepared = evidence(results)
     pages = {'reference/formats/imports.md': import_index(cases)}
     if set(details) != set(cases):
         raise ValueError('Manual must explain each specialist')
@@ -48,7 +51,7 @@ def registry_pages(entries, registry, schemas, cases, reference_sections):
             operations[op].append((ident, pin, inputs, output, precision, state, json.loads(encoded)))
             # Only advertised and actually observed formats are edges. Do not
             # infer closure over every possible arithmetic domain.
-            for fmt in {output} | {case[1] for case in results[pin]}:
+            for fmt in {output} | {case[1] for case in results[pin] + prepared[pin]}:
                 producers[fmt].append((ident, op))
             for position, fmt in enumerate(inputs.split(','), 1):
                 consumers[fmt].append((ident, op, position))
@@ -61,9 +64,31 @@ def registry_pages(entries, registry, schemas, cases, reference_sections):
     def op_link(op, prefix=''):
         return f'[`{op}`]({prefix}reference/operations/{op}.md)'
 
+    def workflow_links(ident, paragraph):
+        def link(match):
+            owner, op = match.groups()
+            pins = [pin for route_owner, pin, *_ in operations[op]
+                    if route_owner == (owner or ident)]
+            if not pins:
+                raise ValueError(f'{ident} workflow refers to an unregistered operation {match[0]}')
+            anchor = f'#{pins[0].lower().replace(".", "")}' if len(pins) == 1 else ''
+            label = f'`{op}`'
+            if owner and owner != ident:
+                label = f'{"Core" if owner == "core" else owner} {label}'
+            return f'[{label}](../reference/operations/{op}.md{anchor})'
+
+        return re.sub(r'\[\[(?:(S\d+|core):)?([a-z0-9_.]+)\]\]', link, paragraph)
+
     op_index = ['# Operations', '', 'Choose a request by its mathematical action. Each entry lists the accepted input order, output, required and optional attributes, registered guarantee and implementation IDs. A successful format match still requires valid metadata, precision and budget.', '',
                 '[Calling an operation](../../guides/calling-operations.md) · [Format connections](../formats/index.md) · [Conversions and fusions](../conversions.md)', '',
                 *table(['Request', 'Specialists', 'Implementations'])]
+    shared = sum(case in prepared[k] for k, examples in results.items() for case in examples)
+    op_index[2:2] = [
+        f'{len(operations)} requests cover {len(results)} implementations. '
+        f'Of {sum(map(len, results.values()))} independent test signatures and '
+        f'{sum(map(len, prepared.values()))} prepared benchmark signatures, {shared} occur in both. '
+        'Each signature records the implementation, ordered operand domains, result format, domain and guarantee. '
+        '[How to interpret the evidence](../../guides/extracting-results.md#read-an-operation-table)', '']
     for op, routes in sorted(operations.items()):
         owners = ', '.join(family(i, '../../') for i in dict.fromkeys(r[0] for r in routes))
         op_index.append(row(f'[`{op}`]({op}.md)', owners, str(len(routes))))
@@ -74,15 +99,18 @@ def registry_pages(entries, registry, schemas, cases, reference_sections):
             page.extend([f'## {pin}', '', f'{family(ident, "../../")} · registry default {precision} · {state.partition("=")[2]}', '',
                          contract.replace('[', r'\[').replace(']', r'\]').replace('*', r'\*'), '', f'**Inputs in order**  {ordered}', '',
                          f'**Nominal output**  `{output}`', '', '**Attributes**  ' + schemas[pin].describe(), ''])
-            page.extend(table(['Operand domains in order', 'Observed format', 'Result domain', 'Guarantee']))
-            for operands, fmt, domain, guarantee in results[pin]:
-                page.append(row(operands, f'`{fmt}`', domain, guarantee))
+            page.extend(table(['Operand domains in order', 'Observed format', 'Result domain', 'Guarantee', 'Evidence']))
+            for case in results[pin] + [item for item in prepared[pin] if item not in results[pin]]:
+                operands, fmt, domain, guarantee = case
+                label = 'Both' if case in results[pin] and case in prepared[pin] else (
+                    'Test' if case in results[pin] else 'Benchmark')
+                page.append(row(operands, f'`{fmt}`', domain, guarantee, label))
             page.append('')
         pages[f'reference/operations/{op}.md'] = text(page)
     pages['reference/operations/index.md'] = text(op_index)
     formats = ['# Format compatibility matrix', '', '[Typed imports](imports.md) · [Operation directory](../operations/index.md)', '',
                'Find the output format of one operation in the first column. The last column lists requests that accept it directly and the operand position, counted from one. Follow the request to check its other operands and attributes. These are candidate edges. Domain, axes, rank, policy, bounds and runtime guards can still rule them out.', '',
-               'An empty producer column can indicate a typed import. An empty consumer column can indicate a terminal result. Producers include nominal and replayed formats. The S31 placeholder `scalar.by-domain` is a registry label. Open the operation for tested results and check the returned handle before connecting it. Typed import selectors can differ from stored formats. For additional paths see [conversions](../conversions.md) and [composition](../../guides/combining-specialists.md).', '',
+               'An empty producer column can indicate a typed import. An empty consumer column can indicate a terminal result. Producers include nominal formats and those observed in independent tests or prepared benchmarks. The S31 placeholder `scalar.by-domain` is a registry label. Open the operation for tested results and check the returned handle before connecting it. Typed import selectors can differ from stored formats. For additional paths see [conversions](../conversions.md) and [composition](../../guides/combining-specialists.md).', '',
                *table(['Stored or nominal format', 'Nominal or tested producer', 'Accepted by · position'])]
     def family_order(ident):
         return int(ident[1:]) if ident != 'core' else float('inf')
@@ -113,40 +141,40 @@ def registry_pages(entries, registry, schemas, cases, reference_sections):
                if s.startswith(('### ', '[Mathematical')) else s for s in ref]
         ref[0] = '## Inputs for the example'
         ref.insert(1, '\nSee [all typed import selectors](../reference/formats/imports.md) for alternative descriptors and stored formats.')
-        page = [f'# {item["title"]} · {ident}', '', '[Specialists](index.md) · [Representation guide](../guides/choosing-representations.md) · [Status codes](../reference/errors.md)', '']
-        if 'role' in entry:
-            roles = {'V': 'Verification', 'K': 'Kernel', 'C': 'Composition'}
-            role = ' and '.join(roles[key] for key in entry['role'].split(','))
-            provided = ', '.join(f'`{name}`' for name in entry['capabilities'])
-            required = ', '.join(f'`{name}`' for name in entry['dependencies']) or 'none'
-            page += [f'**{role}** · {entry["guarantee"]} guarantee', '',
-                     f'**Catalogue capabilities**  {provided}. **Required expansion capabilities**  {required}.',
-                     '', 'These dependencies describe the library build. See the C example for import selectors and the operation table for '
-                     'the input handles the caller supplies.', '']
+        example_policy = 'enclosed' if case.get('enclosed_default') else 'exact'
+        page = [f'# {item["title"]} · {ident}', '', '[Specialists](index.md) · [Representation guide](../guides/choosing-representations.md) · [Status codes](../reference/errors.md)', '',
+                f'**Package**  {entry["package"].capitalize()} · **Default example policy**  {example_policy} · **Corpus pin**  `{case["pin"]}`', '']
         page += ['## When to use it', '', item['task'] + '. ' + item['tradeoff'], '',
                  entry['semantics'], '', '**Domains**  ' + entry['coefficient_domains'], '',
-                 '## Costs and limits', '', entry['resource_bound'], '', entry['guard'], '',
-                 'These bounds describe the mathematical representation or kernel. Measure import, planning and decoding separately. [Interpreting costs](../concepts/computational-complexity.md)', '',
-                 '## Operations', '', 'Open a request for its attributes and precise contract. Inputs are ordered. Each result pairs a format with its guarantee. Tested examples cover selected encodings and attributes. Check `mesh_value_describe` before decoding. [How to read results](../guides/extracting-results.md#read-an-operation-table)', '',
-                 *table(['Request', 'Inputs', 'Registry default', 'Tested results', 'Implementation'])]
-        following = set()
+                 '## Prepare and budget', '', item['prepare'], '', entry['resource_bound'], '', entry['guard'], '',
+                 '[Resource budgets](../guides/resource-budgets.md) · [Work policies](../guides/work-accounting.md) · [Interpreting costs](../concepts/computational-complexity.md)', '',
+                 '## Operations', '', 'Open a request for its attributes and precise contract. Inputs are ordered. Observed results come from independent tests and prepared benchmarks. Check `mesh_value_describe` before decoding. [How to read results](../guides/extracting-results.md#read-an-operation-table)', '',
+                 *table(['Request', 'Inputs', 'Registry default', 'Observed results', 'Implementation'])]
         for line in registry[ident]:
             _, pin, op, inputs, _, out, precision, *_ = line.split()
-            tested = sorted({(fmt, guarantee) for _, fmt, _, guarantee in results[pin]})
+            tested = sorted({(fmt, guarantee) for _, fmt, _, guarantee in results[pin] + prepared[pin]})
             observed = ', '.join(f'`{fmt}` {guarantee}' for fmt, guarantee in tested)
             page.append(row(op_link(op, '../'), ', '.join(f'`{v}`' for v in inputs.split(',')),
                             f'`{out}` {precision}', observed, f'`{pin}`'))
-            for fmt in {out} | {case[1] for case in results[pin]}:
-                following.update(owner for owner, _, _ in consumers[fmt] if owner != ident)
-        page += ['', '## Continue the calculation', '',
-                 ('Other families with a matching input format include ' + ', '.join(family(i, '../') for i in sorted(following, key=family_order)) + '. ' if following else '') +
-                 'Check the candidate output and operand slot in the [format matrix](../reference/formats/index.md). Validate shape and arithmetic domain before reusing the handle.', '',
-                 *ref, '## Check the result', '', entry['acceptance_oracle'], '',
+        page += ['', '## Use the result', '', workflow_links(ident, item['workflow']), '',
+                 '[Result accessors and export](../guides/extracting-results.md) · [Format compatibility](../reference/formats/index.md)', '',
+                 *ref, '## Verify and measure', '', entry['acceptance_oracle'], '',
                  '**Boundary check**  ' + item['boundary_check'], '',
-                 f'Inspect `src/specialists/{files[ident]}` and `tests/{entry["test"]}` in the source checkout. '
-                 'See the [implementation map](../development/coverage.md) for related kernels.', '',
-                 f'Run `make -j1 corpus SPECIALIST={ident}` to exercise the helper against a shared mathematical fixture. The check above describes a mathematical test, which can use different inputs from that fixture.', '',
-                 f'For a measured comparison use `make -j1 benchmark-quick SPECIALIST={ident}`. Compare the [resource snapshot](../benchmark-results.md) with the [benchmark methodology](../performance/benchmarking.md) before interpreting results.']
+                 f'- `make -j1 corpus SPECIALIST={ident}` checks the shared mathematical fixture.',
+                 f'- `make -j1 test-specialist SPECIALIST={ident}` runs the specialist test selection.',
+                 f'- `make -j1 benchmark-quick SPECIALIST={ident}` runs the quick family comparison.',
+                 f'- `make -j1 benchmark-registrations SPECIALIST={ident} OPERATION={case["pin"]}` measures the example pin on prepared inputs. Omit `OPERATION` to measure all registrations in this family.', '',
+                 '[Choose a measurement](../performance/index.md) · [Run benchmarks](../performance/benchmarking.md) · [Interpret resource limits](../performance/resource-measurement.md)', '',
+                 f'The source checkout has `src/specialists/{files[ident]}` and `tests/{entry["test"]}`. '
+                 'See the [implementation map](../development/coverage.md) for related kernels.']
+        if 'role' in entry:
+            roles = {'V': 'verification', 'K': 'kernel', 'C': 'composition'}
+            role = ' and '.join(roles[key] for key in entry['role'].split(','))
+            provided = ', '.join(f'`{name}`' for name in entry['capabilities'])
+            required = ', '.join(f'`{name}`' for name in entry['dependencies']) or 'none'
+            page += ['', '## Build catalogue', '', f'**Role**  {role} · **Catalogue guarantee**  {entry["guarantee"]}', '',
+                     f'**Provided capabilities**  {provided} · **Required capabilities**  {required}', '',
+                     'Capabilities describe the library build. The operation table shows the caller-facing operands.']
         pages[f'specialists/{ident}.md'] = text(page)
     for group, rows in sorted(groups.items()):
         index += ['## ' + group.capitalize(), '', *table(['Task', 'Specialist', 'ID']), *rows, '']

@@ -16,8 +16,8 @@ merge exponents
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `polynomial.univariate@1` | INTERVAL | enclosed |
-| Q, Q | `polynomial.univariate@1` | Q | exact |
-| Z, Z | `polynomial.univariate@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `polynomial.univariate@1` | INTERVAL | enclosed | Both |
+| Q, Q | `polynomial.univariate@1` | Q | exact | Both |
+| Z, Z | `polynomial.univariate@1` | Z | exact | Both |

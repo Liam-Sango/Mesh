@@ -16,9 +16,9 @@ Cache both directions and unnormalized bag weights.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `inference.messages@1` | BOOL | exact |
-| MINPLUS | `inference.messages@1` | MINPLUS | exact |
-| NAT | `inference.messages@1` | NAT | exact |
-| Q | `inference.messages@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `inference.messages@1` | BOOL | exact | Both |
+| MINPLUS | `inference.messages@1` | MINPLUS | exact | Both |
+| NAT | `inference.messages@1` | NAT | exact | Both |
+| Q | `inference.messages@1` | Q | exact | Both |

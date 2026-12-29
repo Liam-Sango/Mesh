@@ -16,6 +16,6 @@ apply a local map and deduplicate each image
 
 **Attributes**  Required `images` (U64_LIST). One image per stored set element, in factor order and stored element order. Each image must be below the arity of its axis.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `set.product@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `set.product@1` | BOOL | exact | Both |

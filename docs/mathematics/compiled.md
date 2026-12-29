@@ -144,7 +144,8 @@ reports five bits consumed, an upper bound of eight on the expected
 cost for an unlimited stream, then the two coordinates.
 
 For a live stream, `mesh_sampler_draw` accepts a `MeshRandomBit` callback
-and a bit limit. Admission charges for the limit before reading. The
+and a bit limit. Before reading, v1 prepays the work bound for that
+limit and both v2 policies reserve it. The
 callback must supply one independent fair bit per successful read and
 must avoid reentering the context. Mesh propagates callback failures.
 Exhaustion returns `MESH_BUFFER_SMALL` and leaves the output untouched.

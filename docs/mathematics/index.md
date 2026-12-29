@@ -56,3 +56,19 @@ with dense computation, see [computational costs](../concepts/computational-comp
   planning also include validation, scratch and retained results.
   [Precision](../guides/precision.md) and [budgets](../guides/resource-budgets.md)
   explain why mathematically valid requests can still be refused.
+
+## Check what a guarantee covers
+
+A result can be an exact representation of an observation with a narrower
+meaning than the application needs. Read the operation's assumptions
+before composing it with another request.
+
+| Observation | Independent check | Limit of the conclusion |
+| --- | --- | --- |
+| [A Markov quotient](symmetry.md#s62--verify-a-markov-partition) | Sum the original chain's state probabilities by block after one step. | A block total does not determine the distribution inside the block. |
+| [A finite series](transforms.md#using-a-series-as-a-polynomial) | Multiply the truncated reciprocal by its source and check coefficients through the retained order. | Evaluating the truncated polynomial need not give the reciprocal of the evaluated source. |
+| [A sampler draw](compiled.md#s59--sample-a-positive-mass-assignment) | Replay a fixed prefix from its first bit when supplying more randomness. | Discarding incomplete draws can change the distribution. |
+| [A sampled mean](combinatorics.md) | Recompute the rational mean of the selected values. | The population confidence statement also requires the declared randomness assumptions. |
+
+For input and result encodings, follow the [operation reference](../reference/operations/index.md).
+For scalar costs and growth under composition, see [comparing computational costs](../concepts/computational-complexity.md).

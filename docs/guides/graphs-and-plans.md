@@ -28,9 +28,10 @@ the live-byte limit. A failed append leaves earlier IDs valid and the output
 slot unchanged. Work already charged remains spent.
 
 Compilation allocates route, conversion and bound information separately.
-It has its own search limits and work estimate, which includes a cubic term
-in the node count. A graph can fit the construction budget and still exceed
-the compilation budget.
+Under v1 the initial compilation charge includes a cubic term in the node
+count. Under v2 the compiler charges for planning steps as it proceeds.
+With either [work model](work-accounting.md), building a graph can leave
+too little work for compilation.
 
 ## Reuse a graph when values change
 

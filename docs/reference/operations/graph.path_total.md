@@ -16,9 +16,9 @@ For MeshDagInput sum path products with nonnegative weights and checked i64 arit
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.natural@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.natural@1` | NAT | exact | Both |
 
 ## S35.numeric_dag.path_total.v1
 
@@ -32,9 +32,9 @@ MeshNumericDagInput sums path weights in the selected semiring across the source
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| MINPLUS | `scalar.minplus@1` | MINPLUS | exact |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| MINPLUS | `scalar.minplus@1` | MINPLUS | exact | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |

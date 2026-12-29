@@ -16,6 +16,6 @@ BFS predecessor chain to target
 
 **Attributes**  Required `source` (U64), `target` (U64). Use zero-based vertex indices below the vertex count.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `vector.u64@1` | NAT | exact | Both |

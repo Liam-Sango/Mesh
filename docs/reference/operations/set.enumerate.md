@@ -16,6 +16,6 @@ Return a count followed by up to limit membership vectors in lexicographic order
 
 **Attributes**  Required `limit` (U64). Read the number emitted first, followed by that many membership vectors in lexicographic order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `vector.u64@1` | NAT | exact | Both |

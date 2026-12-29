@@ -16,7 +16,7 @@ derivative wrt a_i in compact form
 
 **Attributes**  Required `axis` (U64). Select a zero-based parameter position in a first-order response family.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `system.rank1_response@1` | INTERVAL | enclosed |
-| Q | `system.rank1_response@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `system.rank1_response@1` | INTERVAL | enclosed | Both |
+| Q | `system.rank1_response@1` | Q | exact | Both |

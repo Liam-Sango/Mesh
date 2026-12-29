@@ -16,11 +16,11 @@ local matrix products, pairwise terms
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `linear.kronecker_sum@1` | INTERVAL | enclosed |
-| Q, Q | `linear.kronecker_sum@1` | Q | exact |
-| Z, Z | `linear.kronecker_sum@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `linear.kronecker_sum@1` | INTERVAL | enclosed | Both |
+| Q, Q | `linear.kronecker_sum@1` | Q | exact | Both |
+| Z, Z | `linear.kronecker_sum@1` | Z | exact | Both |
 
 ## S19.mpo.compose.v1
 
@@ -34,11 +34,11 @@ contract shared local axis; ranks multiply
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `linear.mpo@1` | INTERVAL | enclosed |
-| Q, Q | `linear.mpo@1` | Q | exact |
-| Z, Z | `linear.mpo@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `linear.mpo@1` | INTERVAL | enclosed | Both |
+| Q, Q | `linear.mpo@1` | Q | exact | Both |
+| Z, Z | `linear.mpo@1` | Z | exact | Both |
 
 ## S20.low_rank.compose.v1
 
@@ -52,11 +52,11 @@ U\*(V^T\*P)\*Q^T
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `linear.low_rank@1` | INTERVAL | enclosed |
-| Q, Q | `linear.low_rank@1` | Q | exact |
-| Z, Z | `linear.low_rank@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `linear.low_rank@1` | INTERVAL | enclosed | Both |
+| Q, Q | `linear.low_rank@1` | Q | exact | Both |
+| Z, Z | `linear.low_rank@1` | Z | exact | Both |
 
 ## S21.csr.compose.v1
 
@@ -70,12 +70,12 @@ sparse product, checked symbolic fill bound or bounded incremental accumulator
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `linear.csr@1` | GF2 | exact |
-| INTERVAL, INTERVAL | `linear.csr@1` | INTERVAL | enclosed |
-| Q, Q | `linear.csr@1` | Q | exact |
-| Z, Z | `linear.csr@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `linear.csr@1` | GF2 | exact | Both |
+| INTERVAL, INTERVAL | `linear.csr@1` | INTERVAL | enclosed | Both |
+| Q, Q | `linear.csr@1` | Q | exact | Both |
+| Z, Z | `linear.csr@1` | Z | exact | Both |
 
 ## S22.banded.compose.v1
 
@@ -89,8 +89,8 @@ bandwidths add, clipped at dimension
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `linear.banded@1` | INTERVAL | enclosed |
-| Q, Q | `linear.banded@1` | Q | exact |
-| Z, Z | `linear.banded@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `linear.banded@1` | INTERVAL | enclosed | Both |
+| Q, Q | `linear.banded@1` | Q | exact | Both |
+| Z, Z | `linear.banded@1` | Z | exact | Both |

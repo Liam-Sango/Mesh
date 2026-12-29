@@ -16,6 +16,6 @@ eliminate hidden coordinates, return affine description over retained coordinate
 
 **Attributes**  Required `retain` (U64_LIST). Use distinct existing axis IDs in the requested output order. An empty list projects onto zero axes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `bool.constraints@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `bool.constraints@1` | GF2 | exact | Both |

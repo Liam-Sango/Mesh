@@ -16,10 +16,11 @@ pairwise products of factors, rank <= R\*S
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL, BOOL | `function.cp@1` | BOOL | exact |
-| INTERVAL, INTERVAL | `function.cp@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL, BOOL | `function.cp@1` | BOOL | exact | Both |
+| INTERVAL, INTERVAL | `function.cp@1` | INTERVAL | enclosed | Both |
+| Z, Z | `function.cp@1` | Z | exact | Benchmark |
 
 ## S18.tt.multiply.v1
 
@@ -33,13 +34,13 @@ Kronecker-product cores
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL, BOOL | `function.tt@1` | BOOL | exact |
-| INTERVAL, INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| NAT, NAT | `function.tt@1` | NAT | exact |
-| Q, Q | `function.tt@1` | Q | exact |
-| Z, Z | `function.tt@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL, BOOL | `function.tt@1` | BOOL | exact | Both |
+| INTERVAL, INTERVAL | `function.tt@1` | INTERVAL | enclosed | Both |
+| NAT, NAT | `function.tt@1` | NAT | exact | Both |
+| Q, Q | `function.tt@1` | Q | exact | Both |
+| Z, Z | `function.tt@1` | Z | exact | Both |
 
 ## S23.boolean.multiply.v1
 
@@ -53,11 +54,11 @@ union supports and merge products
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `polynomial.boolean_sparse@1` | GF2 | exact |
-| Q, Q | `polynomial.boolean_sparse@1` | Q | exact |
-| Z, Z | `polynomial.boolean_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `polynomial.boolean_sparse@1` | GF2 | exact | Both |
+| Q, Q | `polynomial.boolean_sparse@1` | Q | exact | Both |
+| Z, Z | `polynomial.boolean_sparse@1` | Z | exact | Both |
 
 ## S24.walsh.multiply.v1
 
@@ -71,11 +72,11 @@ XOR support convolution
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `function.walsh@1` | INTERVAL | enclosed |
-| Q, Q | `function.walsh@1` | Q | exact |
-| Z, Z | `function.walsh@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.walsh@1` | INTERVAL | enclosed | Both |
+| Q, Q | `function.walsh@1` | Q | exact | Both |
+| Z, Z | `function.walsh@1` | Z | exact | Both |
 
 ## S26.cp.multiply.v1
 
@@ -89,10 +90,10 @@ pairwise local polynomial products
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `function.continuous_cp@1` | INTERVAL | enclosed |
-| Q, Q | `function.continuous_cp@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.continuous_cp@1` | INTERVAL | enclosed | Both |
+| Q, Q | `function.continuous_cp@1` | Q | exact | Both |
 
 ## S60.add.multiply.v1
 
@@ -106,7 +107,7 @@ Construct the pointwise product on the shared ordered Boolean cube.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `function.add@1` | Q | exact |
-| Z, Z | `function.add@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `function.add@1` | Q | exact | Both |
+| Z, Z | `function.add@1` | Z | exact | Both |

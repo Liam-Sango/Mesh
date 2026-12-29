@@ -16,6 +16,6 @@ Construct a dense Taylor jet from graded rational coefficients.
 
 **Attributes**  Required `dimensions` (U64), `order` (U64). Set a positive dimension count and nonnegative total order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `algebra.jet@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `algebra.jet@1` | Q | exact | Both |

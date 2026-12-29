@@ -11,7 +11,7 @@ MeshContext *ctx = NULL;
 MeshApiStatus status = mesh_context_create(&cfg, &ctx);
 ```
 
-This reserves 8 MiB of the 64 MiB limit for data owned by the host. Less than 56 MiB remains for values because the context and execution state also need storage. Use `mesh_context_usage(ctx)` only after checking creation succeeded. Destroy the context after releasing its objects.
+This accounts for 8 MiB of the 64 MiB limit as data owned by the host. Less than 56 MiB remains for values because the context and execution state also need storage. Check `status == MESH_OK` before measuring usage. Destroy the context after releasing its objects.
 
 ## Locate the pressure point
 
@@ -28,21 +28,9 @@ At each boundary, compare `charged_work` and `emitted_bytes` from two
 `peak_bytes` is the highest live storage seen since context creation.
 Subtracting peaks does not measure a phase’s temporary storage.
 
-## Default work admission and reservations
+## Work limits
 
-The default context allows 100,000,000 cumulative work units. Imports,
-planning, execution and exports share that allowance. Compiling a plan
-checks that a run fits the remaining budget. Each run checks again because
-intervening calls may have used some of it. A successful check alone spends
-no units. A plan can require more headroom than the eventual charge because
-the planner must cover every operand accepted by its signature.
-
-Under `mesh.work.v1`, a kernel can prepay a ceiling. Its internal charges
-draw from that ceiling, and an excessive debit fails even when the context
-has spare capacity. The whole reservation stays charged on return, including
-on failure. Some loops are covered by the fixed reservation without a debit
-per iteration. Subtracting internal debits from the reservation therefore
-does not measure wasted work or an amount safe to refund.
+The default context allows 100,000,000 cumulative `mesh.work.v1` units. Imports, planning, execution and exports share that allowance. Plan admission checks whether sufficient work remains for the compiled envelope. Planning and execution have their own charges. For the v1 reservation rules and the experimental guaranteed and incremental v2 policies, see [work accounting](work-accounting.md).
 
 Bounds and charges can change as algorithms change. For example, a short
 rational reduction can use machine-word Euclidean division, while larger
@@ -50,36 +38,6 @@ operands require multiprecision division. An imported rational vector whose
 canonical entries are all integers can avoid denominator growth in some
 plans. A different input may invalidate that proof. Recompile on
 `MESH_STALE_PLAN` and remeasure representative workloads after upgrades.
-
-## Evaluate the experimental v2 policies
-
-The development branch also accepts an explicit model, policy and lifetime work allowance. Existing calls to `mesh_context_create` continue to select v1. The separate limit overrides `config.budget.work_units`. Zero is a real limit and cannot fund context creation.
-
-```c
-MeshContextConfigV2 cfg2 = {
-    .version = MESH_CONTEXT_CONFIG_V2_VERSION,
-    .config = mesh_config_default(),
-    .work_model = MESH_WORK_MODEL_V2,
-    .work_policy = MESH_WORK_INCREMENTAL,
-    .work_limit = 1000000
-};
-MeshContext *trial = NULL;
-MeshApiStatus created = mesh_context_create_v2(&cfg2, &trial);
-if (created == MESH_OK) {
-    MeshWorkDiagnosticV2 initial = mesh_context_work_diagnostic_v2(trial);
-    /* Inspect initial.available_work before importing operands. */
-    (void)initial;
-    mesh_context_destroy(trial);
-}
-```
-
-With `MESH_WORK_GUARANTEED`, the planner checks a whole-run capacity estimate and execution reserves it again after planning. With `MESH_WORK_INCREMENTAL`, a compiled plan can consume work and later refuse a phase. Some kernels still require one indivisible reservation. Neither policy automatically retries a failed call. Context ownership, memory limits, numerical guarantees and output limits still apply.
-
-Use `mesh_context_work_diagnostic_v2` immediately after a call. The snapshot requires no allocation. A work refusal reports the requested amount and the available balance for the failed step. An overrun inside an accepted allowance reports a broken proof and `MESH_INTERNAL`. Save the input, build and plan explanation for investigation. Avoid retrying the same plan under a larger limit as a remedy for a broken proof.
-
-Direct and scoped work sum to consumption. Opaque callback charges are a subset. Released work counts unused capacity returned to the context. It may exceed the configured limit over repeated runs. A release never removes a prior charge. Use `issued_work_overflow` and `released_work_overflow` before interpreting cumulative diagnostics.
-
-The [v2 specification and status](../development/resource-accounting-v2.md) describe outstanding pricing and proof work. No conversion factor relates v1 and v2 work. Retain separate baselines for each policy and route.
 
 ## Admission and observed memory
 
@@ -114,6 +72,6 @@ successful calculation. Release the result when finished or retry with a
 smaller supported region. Releasing a blob frees its storage without refunding
 a successful emission.
 
-A work unit is a library accounting quantity. Do not convert it to seconds using a fixed ratio.
+For a failure other than resource admission, use the [recovery guide](error-recovery.md) to interpret the status and determine which state to keep.
 
 [Default limits](../reference/types/configuration.md) · [Measurement protocol](../performance/methodology.md)

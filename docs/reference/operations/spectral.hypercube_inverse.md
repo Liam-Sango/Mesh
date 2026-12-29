@@ -16,6 +16,6 @@ divide nonempty support by 2\*|S|, require zero DC
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `function.walsh@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `function.walsh@1` | Q | exact | Both |

@@ -16,6 +16,6 @@ next\[8\], event mask -> first-hit table in 1..8 or never
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `legacy.dynamics_summary@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `legacy.dynamics_summary@1` | NAT | exact | Both |

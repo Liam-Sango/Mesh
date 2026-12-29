@@ -541,12 +541,12 @@ def main():
     print(f"Verified {len(targets)} built-in export targets in {len(exports)} fixtures "
           f"({len(signatures)} format/target/domain combinations), {3 * len(exports)} guard refusals, "
           f"{faults} allocation failures and {edges} adjacent explicit output cap pairs.")
-    check_manual_results(rows, registry, args.refresh_manual_results, parser)
     if args.require_oracles:
         try:
             check_evidence(registry, test_names, rows, receipts, log)
         except ValueError as error:
             parser.error(str(error))
+    check_manual_results(rows, registry, args.refresh_manual_results, parser)
     if args.matrix:
         write_matrix(args.matrix, registry, test_names, rows, receipts)
 

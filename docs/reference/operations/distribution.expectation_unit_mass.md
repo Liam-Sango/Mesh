@@ -16,10 +16,11 @@ Contract a separated observable with certified unit-mass Q weights or interval w
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Q, Z | `scalar.rational@1` | Q | exact | Benchmark |
 
 ## S18.tt.expectation_unit_mass.v1
 
@@ -33,10 +34,11 @@ Contract a tensor-train observable with certified unit-mass Q weights or interva
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Q, Z | `scalar.rational@1` | Q | exact | Benchmark |
 
 ## S33.factor_graph.expectation_unit_mass.v1
 
@@ -50,7 +52,7 @@ Eliminate the product of the observable and certified unit-mass Q weights or int
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |

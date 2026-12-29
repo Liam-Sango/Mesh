@@ -16,6 +16,6 @@ Return zero-based rule indices in preorder for one minimum-cost derivation.
 
 **Attributes**  Required `nonterminals` (U64). Return zero-based rule indices in preorder for one minimum-cost derivation.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

@@ -35,11 +35,10 @@ refund work already charged or bytes already emitted.
 
 ## Separate setup from repeated execution
 
-Take a `mesh_context_usage(ctx)` snapshot after each phase. Compare
-`charged_work` and `emitted_bytes` by subtraction. Record `live_bytes`
-at the point where the host would retain the result. The value of
-`peak_bytes` is a high-water mark over the whole context. To compare two
-peak measurements fairly, give each variant its own fresh context.
+Use the phase boundaries below to place the context snapshots and timers.
+Report fixed overhead separately when the application can amortize it.
+See [resource measurement](resource-measurement.md) for the accounting fields
+and the scopes of the family, registration and lifecycle reports.
 
 | Phase | Include in the measurement |
 | --- | --- |
@@ -50,10 +49,8 @@ peak measurements fairly, give each variant its own fresh context.
 | Read | Extract the requested outputs, including any conversion or export |
 | Release | Dispose of temporaries, then check that live storage returns to the expected level |
 
-Measure wall time independently with a monotonic clock. Charged work uses
-conservative bounds. It cannot be converted to seconds. Use process-level
-memory measurements for host allocations, stack space and allocator overhead.
-Collect route explanations separately if diagnostics would affect the budget.
+Measure wall time independently with a monotonic clock. Collect route
+explanations separately if diagnostics would affect the budget.
 
 ## Validate the comparison
 

@@ -16,6 +16,6 @@ Lift the reduced state to the original coordinates.
 
 **Attributes**  Required `steps` (U64). Lift the reduced state to the original coordinates.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q, Q | `vector.number@1` | Q | exact | Both |

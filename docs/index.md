@@ -4,6 +4,22 @@ Mesh is a C11 library for computing with known mathematical structure. A host ap
 
 **New to Mesh?** [Build the library](getting-started/installation.md), [calculate a dot product](getting-started/first-calculation.md) and [connect your application](getting-started/integration.md). The first calculation uses two one-dimensional factors per vector and returns `21`.
 
+## Choose a path
+
+| If you want to | Read |
+| --- | --- |
+| Pick an algorithm for existing data | [Select a specialist](getting-started/selecting-a-specialist.md) and [follow a calculation](concepts/execution-model.md) |
+| Reuse a calculation safely | [Graph lifetime](guides/graphs-and-plans.md), [memory](guides/memory-management.md) and [concurrency](guides/concurrency.md) |
+| Investigate a refused call | [Recover by status](guides/error-recovery.md), [work accounting](guides/work-accounting.md) and [configuration](reference/types/configuration.md) |
+| Decide whether Mesh helps at your scale | [Performance guide](performance/index.md) and [resource measurements](performance/resource-measurement.md) |
+| Modify or verify Mesh itself | [Developer guide](development/index.md) and [test coverage](development/coverage.md) |
+
+The built-in registry groups 394 implementations under 252 operation names.
+Three implementations belong to the core vector interface. The others
+belong to the 100 specialist families. Read the [operation tables](reference/operations/index.md)
+for observed signatures and the [mathematical notes](mathematics/index.md)
+for assumptions, derivations and counterexamples.
+
 ## Find a calculation
 
 | I have | I need | Start here |
@@ -42,6 +58,6 @@ imported with `linear.csc@1` is stored as `linear.csr@1`.
 
 ## Go further
 
-[Mathematics](mathematics/index.md) · [Cost model](concepts/computational-complexity.md) · [Limitations](concepts/limitations.md) · [Extension callbacks](guides/extensions.md) · [Benchmarks](performance/benchmarking.md) · [Development](development/index.md) · [Glossary](glossary.md) · [FAQ](faq.md)
+[Mathematics](mathematics/index.md) · [Cost model](concepts/computational-complexity.md) · [Limitations](concepts/limitations.md) · [Extension callbacks](guides/extensions.md) · [Performance](performance/index.md) · [Development](development/index.md) · [Glossary](glossary.md) · [FAQ](faq.md)
 
 Private prerelease. See the [release notes](../RELEASE_NOTES.md) and [rights notice](../LICENSE).

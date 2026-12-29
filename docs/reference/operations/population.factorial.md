@@ -16,6 +16,6 @@ Compute the expectation of the product of falling factorials at the requested or
 
 **Attributes**  Required `orders` (U64_LIST). Supply one order per category. Total order must not exceed the population.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| NAT | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| NAT | `scalar.rational@1` | Q | exact | Both |

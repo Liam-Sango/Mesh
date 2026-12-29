@@ -16,7 +16,7 @@ Return the selected lower or upper endpoint on the requested box axis.
 
 **Attributes**  Required `axis` (U64), `upper` (BOOL). Use a zero-based coordinate position. False selects the lower endpoint and true the upper endpoint.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |

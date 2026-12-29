@@ -42,6 +42,37 @@ schema and compatibility changes explicit in the [release notes](../../RELEASE_N
 5. Check the registry and API references. A routine moved between source
    files should leave the callable route descriptions unchanged.
 
+## Review an accounting change
+
+1. Trace the affected imports, probes, conversions, kernels, validation and
+   publication paths. Identify every pin that shares the implementation or
+   bound. For an enrollment change, reconcile `include/internal/registry/work_v2.h`
+   with the compiled registry.
+2. Identify the tariff and loop bounds, checked size arithmetic, widest
+   intermediates and overlapping allocations. Keep the probe's estimated
+   work, consumption bound, reservation requirement and any incremental
+   phase headroom distinct. For v2, document metered events, delegated
+   capacity, progress and cleanup against the
+   [accounting specification](resource-accounting-v2.md).
+3. Check exact fit, one unit below, zero or overflow where applicable, and
+   failure after partial work. Confirm unchanged output slots, cleanup,
+   retained work and peak history, and rolled-back emissions. Exercise
+   aliasing, reuse, conversions and fusion wherever the affected path can
+   reach them. Use the static unit tests for internal ledger transitions
+   and the public resource, planner and composition checks for observable
+   behavior. See the [test matrix](testing.md#choose-tests-for-the-change).
+4. Capture v1 and each v2 policy with the same inputs and output guarantee.
+   Compare resource deltas within a mode. Run `benchmark-audit` for
+   complete inventory, admission and lifecycle checks. Use the
+   incremental refusal sweep for affected work gates and the instrumented
+   recount when event prices or coverage change. Both are documented in
+   `benchmarks/registrations/README.md`. Verify the source-level derivation
+   of each changed price or bound alongside the replay.
+5. Document intentional changes to deterministic counters, admission or
+   route selection. For a prepared-call performance decision, run
+   [guarded qualification](../performance/qualification.md) on the
+   uninstrumented builds.
+
 ## Connect a new built-in ID
 
 A new route in an existing family needs a registered implementation,
@@ -86,6 +117,11 @@ role and capability checks in step with the requirements of each new batch.
   `src/api/value.c`, native ownership, cleanup, and
   `src/planner/signatures.c`. A replacement value
   must satisfy every bound or certificate the planner relied on.
+- For a public format or declaration, update the installed header and
+  its input, lifetime and failure contracts. Check the selector and
+  descriptor mappings, public-header isolation and linkage, generated
+  references and the installed consumer using the
+  [documentation workflow](documentation.md).
 - Update the metadata in `tools/specialists.json` and the task and boundary
   notes in `tools/manual_specialists.json`. Add the example to
   `tools/mesh_registry_docs.py` and describe any new request attributes
@@ -93,23 +129,45 @@ role and capability checks in step with the requirements of each new batch.
 - Add the mathematical explanation under `docs/mathematics/`. Set the
   reference case's `math` file and include the exact ID as a separate word
   in a level-two heading in that file. Check the generated anchor.
+- Assign each new test program and every specialist it exercises in
+  `tests/harness/suites.tsv`. Include the family's representative test.
+  Use a unique program name across suites. The replay checker requires
+  a native mathematical check for each pin and ordered operand/result
+  domain combination, even when the generated example covers it.
 - Include the fixture in `tests/harness/corpus.c` and the benchmark in
   `benchmarks/workloads.c`. Run `python3 tools/mesh_registry_docs.py --contracts-only`
   to regenerate the registry IDs, fixture and benchmark manifests and contracts.
   Run `make -j1 route-index` to refresh the compiled route lookup tables.
   The layout check expects one entry per specialist in both manifests.
   Add a boundary check and a fixture for each new result variant. Verify
-  the answer against an independent calculation, then [generate the first result tables](documentation.md#first-replay-for-a-new-specialist) and run [the test guide](testing.md).
+  the answer against an independent calculation. Extend the benchmark
+  inventory below before [generating the first result tables](documentation.md#first-replay-for-a-new-specialist)
+  and following [the test guide](testing.md).
 
 ## Extend the registration benchmarks
 
-Connect each new implementation ID to a successful pinned call with an
-independent oracle and operand and result domain receipts. Update the
-benchmark inventory and run `python3 benchmarks/registrations/sources.py`
-to refresh the shared Make and CMake fixture list. Run
-`make benchmark-registration-test` and capture all registrations. Check the
-capture against the compiled registry with the inventory tool's
-`--registration-report` option. Every implementation needs a comparison design
-in `benchmarks/registrations/comparisons.json`, a checked conventional
-method and three increasing levels with memory admission trials.
-See `benchmarks/registrations/README.md` for the checklist.
+1. Add each pin in compiled order to `benchmarks/inventory/registrations.json`.
+   Record its exact contract, independent oracle receipt and family
+   benchmark coverage. Update `benchmarks/inventory/workloads.json` for
+   new or changed family workloads. Connect each new ID to a successful
+   pinned call with ordered operand and result domain receipts. For
+   changed oracle shapes, reconcile `benchmarks/registrations/oracle_counts.json`
+   with distinct prepared observations. Run
+   `python3 benchmarks/registrations/sources.py` to refresh the shared
+   Make and CMake list.
+2. Add or update the pin's design in `benchmarks/registrations/comparisons.json`.
+   Each implementation needs a checked conventional method and three
+   comparison levels with memory-admission trials. For a new grid source
+   update the owner mapping in `benchmarks/registrations/report.py`. For
+   new payload kinds check the typed fingerprint traversal in
+   `benchmarks/registrations/probe_payload.h`.
+3. For an inventory change, reconcile the v2 enrollment list and count
+   checks in the catalogue, work contracts and registration integration
+   tests with the new registry. Run `python3 benchmarks/inventory/catalogue.py`
+   and `make -j1 benchmark-registration-test`. Use a complete
+   [audit](../performance/benchmarking.md#audit-complete-coverage) to
+   check the unfiltered capture against the compiled registry.
+   Run the family report check when its workloads or report tooling change.
+
+The inventory section of `benchmarks/registrations/README.md` has the
+full command with the compiled registry dump.

@@ -16,10 +16,10 @@ Evaluate the antiderivative difference exactly over Q or with outward interval b
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Z, Q, Q | `scalar.rational@1` | Q | exact | Test |
 
 ## S25.poly.integral.interval.v1
 
@@ -33,9 +33,9 @@ Evaluate the antiderivative difference exactly over Q or with outward interval b
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
 
 ## S42.piecewise.integral.q.v1
 
@@ -49,9 +49,9 @@ split at breakpoints, integrate intersected cells
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q, Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S42.piecewise.integral.interval.v1
 
@@ -65,6 +65,6 @@ split at breakpoints, integrate intersected cells
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |

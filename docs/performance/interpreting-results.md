@@ -4,14 +4,17 @@ A `mesh.benchmark.v1` report groups measurements under `specialists`. Read one c
 
 ## Read an isolated registration capture
 
-Start with `analysis.profiles` for work ranges and fixed-budget outcomes,
-then inspect the matching entry under `registrations` for inputs, result
-format, verification scope and raw batches. The timing includes result
+In a registration report, start with `analysis.profiles[pin]`. Its work
+range and fixed success count cover the original oracle fixtures. The
+three paired levels have separate results under `grid.samples`. Inspect
+the matching entry under `registrations` for inputs, result format,
+verification scope and raw batches. The timing includes result
 disposal on prepared operands. The byte limit applies above baseline
 residency. Result storage and bytes emitted through the API measure different
 costs. Use a workflow capture to include preparation and reuse.
 
-All 394 registrations have three paired levels. The design identifies
+A complete registration capture covers all 394 implementation IDs with
+three paired comparison levels per ID. The design identifies
 whether mathematical inputs, workload length, context size or fixed-width
 values change. Read the reference scope before interpreting the ratio of
 reference time to Mesh time. Dense equivalents and cached operands can
@@ -19,10 +22,27 @@ change the cost of obtaining the same observation.
 
 For each sample, compare the single-call `memory_fit` and `deadline_fit`
 outcomes. Mesh applies a live byte limit. The conventional implementation
-checks its declared active result and workspace payload. These measurements
-exclude prepared inputs and do not measure process RSS. The completion
-deadline flags late results after the call. Inspect `near_clock_floor`
-and use the repeated timing samples to study a possible performance change.
+checks its declared active result and workspace payload. These scopes
+exclude prepared inputs. Use a separate process measurement for RSS.
+The completion deadline flags late results after the call. Inspect
+`near_clock_floor` and the repeated timing samples before comparing ratios.
+Use [guarded qualification](qualification.md) for preservation claims.
+
+For the [isolated addition example](benchmarking.md#run-an-isolated-registration),
+compare the fixed trial with the two single-call outcomes at each level.
+
+```python
+import json
+from pathlib import Path
+
+report = json.loads(Path("build/perf/add-left.json").read_text())
+profile = report["analysis"]["profiles"]["S08.add.left.v1"]
+for point in profile["grid"]["samples"]:
+    print(point["variant"], point["fixed_status"], point["reference_scope"])
+    for method in ("mesh", "reference"):
+        trial = point[method]
+        print(method, trial["memory_fit"], trial["deadline_fit"], trial["near_clock_floor"])
+```
 
 ## Inspect one case
 
@@ -74,7 +94,7 @@ must refuse there.
 
 Compare the best applicable conventional method against the application path you would ship. A workload can be attractive because it fits a larger logical input or a tighter memory envelope even if a small direct loop is faster. Report the largest verified size, the output obtained and the limiting resource. Label extrapolations and distinguish bounds from measured peaks.
 
-[Optimization checklist](optimization.md) · [Limits](../concepts/limitations.md)
+[Optimization checklist](optimization.md) · [Resource measurement](resource-measurement.md) · [Limits](../concepts/limitations.md)
 
 ## Check comparability before using a ratio
 

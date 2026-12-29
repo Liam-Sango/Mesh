@@ -16,6 +16,6 @@ Require the certified box midpoint to be an exact root and return its coordinate
 
 **Attributes**  Required `degree` (U64). Require the certified box midpoint to be an exact root and return its coordinates.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

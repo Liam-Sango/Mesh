@@ -30,6 +30,8 @@ MeshApiStatus mesh_context_create(const MeshConfig *config, MeshContext **out);
 
 Create one owned context. A null config uses defaults. Supply either all three allocator callbacks or none. Keep the allocator user data valid until destruction. An incompatible API version or incomplete allocator returns `MESH_INVALID`. Initial storage can return `MESH_BUDGET` or `MESH_NOMEM`.
 
+Selects `mesh.work.v1`. Release this context only after releasing its values, graphs, plans, and blobs.
+
 ## mesh_context_create_v2
 
 ```c
@@ -38,6 +40,8 @@ MeshApiStatus mesh_context_create_v2(const MeshContextConfigV2 *config,
 ```
 
 Create a context with the explicitly selected development accounting model and policy. Unknown versions, models and policies return MESH_INVALID. The output is unchanged on failure. Only routes enrolled in the development model are eligible. Enrollment does not imply independent verification of every bound.
+
+Use `MESH_CONTEXT_CONFIG_V2_VERSION`, `MESH_WORK_MODEL_V2`, and an explicit `work_limit` in units of the selected tariff. The limit replaces `config.budget.work_units`. Successful creation uses some work. Creation can return `MESH_INVALID`, `MESH_BUDGET`, or `MESH_NOMEM`. See [work accounting](../../guides/work-accounting.md).
 
 ## mesh_context_destroy
 
@@ -70,6 +74,8 @@ MeshWorkDiagnosticV2 mesh_context_work_diagnostic_v2(const MeshContext *ctx);
 ```
 
 Read the work ledger and refusal information. A null or v1 context returns MESH_INVALID.
+
+Read this allocation-free snapshot immediately after the call of interest. It reports the diagnostic status in `code` and the schema version in `version`. `requested` and `remaining` are measured in units of `resource`. Consult [diagnostic fields](../types/configuration.md#meshworkdiagnosticv2).
 
 ## mesh_value_import
 
@@ -154,6 +160,8 @@ MeshApiStatus mesh_value_export(MeshContext *ctx, const MeshValue *v,
 
 Return an owned blob. Targets depend on the format and include `text/canonical`, `array/row-major-i64`, and `array/row-major-f64`. For CP blocks supply U64 `offset` and `length`. Binary64 export requires the string attribute `rounding="nearest-even"`. Entries must fit in finite binary64 and intervals must be points. Export extension payloads with `application/octet-stream` and no attributes. All targets consume output budget. Release the blob with `mesh_blob_release`.
 
+Provide an empty `MeshBlob` such as `{0}`. A successful export charges `blob.size` bytes. A trailing zero on a text export occupies storage outside that count.
+
 ## mesh_blob_release
 
 ```c
@@ -233,6 +241,8 @@ MeshApiStatus mesh_plan_compile(MeshContext *ctx, const MeshGraph *graph,
 
 Compile a graph using representative borrowed values in input slot order and the supplied policy or defaults. The owned plan copies request and shape metadata, including the requested output format, and pins the registry generation. Inference and Schur matrix inputs are retained and must be supplied by identity on each run. The graph can be released after compilation. Planning can fail with route, guarantee, budget, or allocation errors.
 
+Both v1 and guaranteed v2 check available work after planning. Incremental v2 can compile a plan that later runs out of work. Compilation holds no execution reservation across calls.
+
 ## mesh_plan_output_count
 
 ```c
@@ -251,6 +261,8 @@ MeshApiStatus mesh_plan_run(MeshContext *ctx, const MeshPlan *plan,
 
 Execute with borrowed inputs under the current context budgets. Publish one owned reference per output position only after success, including repeated outputs. Insufficient capacity returns `MESH_BUFFER_SMALL`. A changed registry generation or incompatible input can return `MESH_STALE_PLAN`. On failure the output slots and emitted byte counter are unchanged. Work already charged and the high-water memory mark persist. Release each successful output reference separately with mesh_value_release().
 
+Provide a nonnull result array with at least `mesh_plan_output_count(plan)` slots. The existing contents of these slots are the caller’s responsibility. A null or foreign-context input handle found during signature validation returns `MESH_STALE_PLAN`. A failed incremental run releases its unused reservation capacity and keeps the work already spent.
+
 ## mesh_plan_explain
 
 ```c
@@ -258,6 +270,8 @@ MeshApiStatus mesh_plan_explain(MeshContext *ctx, const MeshPlan *plan, MeshBlob
 ```
 
 Return an owned text blob with route, fusion, conversion, and resource details. A wrong context returns `MESH_INVALID`. Release the blob with `mesh_blob_release`.
+
+Use an empty `MeshBlob`. An explanation can consume work, live storage, and output allowance. Capture it before a deliberate work-exhaustion test or in a fresh representative context.
 
 ## mesh_plan_release
 
@@ -275,6 +289,8 @@ MeshApiStatus mesh_sampler_draw(MeshContext *ctx, const MeshValue *sampler,
 ```
 
 Draw from a prepared circuit.sampler@1 using up to bit_limit callback reads. The limit contributes to work admission before any reads. The returned U64 vector contains the number of bits consumed, an upper bound on the expected number of bits for an unlimited stream, then one coordinate per axis. Rejection may need arbitrarily many reads. Exhaustion returns MESH_BUFFER_SMALL without an assignment. Failed draws leave the output slot untouched. Already consumed bits stay consumed. Record reads. On exhaustion replay the entire prefix from bit zero and append independent fair bits. Discarding exhausted draws can bias the distribution.
+
+On success release the returned vector with `mesh_value_release`. The bit callback must write 0 or 1 on `MESH_OK`. Other callback statuses stop the draw and propagate. Before the first read, v1 prepays the draw bound and both v2 policies reserve it. The `circuit.sample` operation can also return `MESH_BUFFER_SMALL` when its finite `bits` list runs out.
 
 ## mesh_registry_specialist_count
 
@@ -299,6 +315,8 @@ MeshApiStatus mesh_registry_describe(MeshContext *ctx, const char *id, MeshBlob 
 ```
 
 Return an owned text blob of the matching routes, formats, guarantees, availability, and contracts. Accept either a specialist or implementation ID. Unknown IDs return `MESH_UNSUPPORTED`. Release the blob on the creating context.
+
+Use an empty `MeshBlob`. The description can consume work, live storage, and output allowance. Listing routes does not invoke extension callbacks.
 
 ## mesh_status_string
 

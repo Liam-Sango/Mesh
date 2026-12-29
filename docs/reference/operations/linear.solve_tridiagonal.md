@@ -16,7 +16,7 @@ Thomas elimination on nonzero pivots (exact Q or certified interval)
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q, Q | `vector.number@1` | Q | exact | Both |

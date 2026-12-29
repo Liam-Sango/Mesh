@@ -16,9 +16,9 @@ Multiply the exact determinants of the transformed blocks.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S71.bareiss.determinant.v1
 
@@ -32,6 +32,6 @@ Return the determinant of the original matrix, correcting for scaling and pivot 
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |

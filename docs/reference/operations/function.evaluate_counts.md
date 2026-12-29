@@ -16,10 +16,10 @@ query multiplicities for each local value -> product of powers
 
 **Attributes**  Required `counts` (U64_LIST). One multiplicity per stored factor entry. Use group order, with one multiplicity per local coordinate, summing to the group repeat count.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |

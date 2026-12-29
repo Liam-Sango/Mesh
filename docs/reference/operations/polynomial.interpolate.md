@@ -16,7 +16,7 @@ nodes,values -> Newton code
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `polynomial.newton@1` | INTERVAL | enclosed |
-| Q, Q | `polynomial.newton@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `polynomial.newton@1` | INTERVAL | enclosed | Both |
+| Q, Q | `polynomial.newton@1` | Q | exact | Both |

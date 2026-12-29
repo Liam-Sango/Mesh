@@ -16,11 +16,11 @@ Contract weights with the observable and divide by positive total weight.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Z | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Z, Z | `scalar.rational@1` | Q | exact | Both |
 
 ## S18.tt.expectation.v1
 
@@ -34,14 +34,14 @@ Contract tensor-train weights with the observable and divide by positive total w
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT, NAT | `scalar.rational@1` | Q | exact |
-| NAT, Z | `scalar.rational@1` | Q | exact |
-| Q, Q | `scalar.rational@1` | Q | exact |
-| Z, NAT | `scalar.rational@1` | Q | exact |
-| Z, Z | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| NAT, NAT | `scalar.rational@1` | Q | exact | Both |
+| NAT, Z | `scalar.rational@1` | Q | exact | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Z, NAT | `scalar.rational@1` | Q | exact | Both |
+| Z, Z | `scalar.rational@1` | Q | exact | Both |
 
 ## S23.boolean.expectation.v1
 
@@ -55,10 +55,10 @@ independent Bernoulli probabilities -> sum c_S product p_i
 
 **Attributes**  Required `numerators` (U64_LIST), `denominators` (U64_LIST). One probability per input axis in order. Each denominator is positive and each numerator is at most its denominator. The probabilities are independent.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.rational@1` | Q | exact | Both |
 
 ## S29.layered.expectation.v1
 
@@ -72,9 +72,10 @@ independent probabilities, apply monomial expectations
 
 **Attributes**  Required `numerators` (U64_LIST), `denominators` (U64_LIST). One probability per input axis in order. Each denominator is positive and each numerator is at most its denominator. The probabilities are independent.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `vector.number@1` | Q | exact | Both |
+| Z | `vector.number@1` | Q | exact | Benchmark |
 
 ## S33.factor_graph.expectation.v1
 
@@ -88,10 +89,10 @@ Eliminate the product of the weights and observable, then divide by positive tot
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S37.markov.expectation.v1
 
@@ -105,7 +106,7 @@ evolved distribution dot reward
 
 **Attributes**  Required `steps` (U64), `numerators` (U64_LIST), `denominators` (U64_LIST). Optional `negative` (U64_LIST). Supply one reward magnitude fraction per state with positive denominator. Optional signs are one 0 or 1 per state, with 1 meaning negative. Zero steps use the initial distribution.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |

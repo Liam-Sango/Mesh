@@ -16,9 +16,9 @@ groups -> (mean,variance) enclosure; mean=bias+sum m\*w\*p, variance=sum m\*w^2\
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `tuple@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `tuple@1` | INTERVAL | enclosed | Both |
 
 ## S38.pgf.moments12.v1
 
@@ -32,10 +32,10 @@ Return mean and variance in that order. The tuple has domain Z. Its two scalar c
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `tuple@1` | Z | enclosed |
-| Q | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `tuple@1` | Z | enclosed | Both |
+| Q | `tuple@1` | Z | exact | Both |
 
 ## S39.stats.moments12.v1
 
@@ -49,8 +49,8 @@ Return the mean vector and row-major population covariance vector. The Z tuple h
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `tuple@1` | Z | enclosed |
-| Q | `tuple@1` | Z | exact |
-| Z | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `tuple@1` | Z | enclosed | Both |
+| Q | `tuple@1` | Z | exact | Both |
+| Z | `tuple@1` | Z | exact | Both |

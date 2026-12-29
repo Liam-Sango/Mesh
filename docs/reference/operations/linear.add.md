@@ -16,11 +16,11 @@ concatenate factors
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `linear.low_rank@1` | INTERVAL | enclosed |
-| Q, Q | `linear.low_rank@1` | Q | exact |
-| Z, Z | `linear.low_rank@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `linear.low_rank@1` | INTERVAL | enclosed | Both |
+| Q, Q | `linear.low_rank@1` | Q | exact | Both |
+| Z, Z | `linear.low_rank@1` | Z | exact | Both |
 
 ## S21.csr.add.v1
 
@@ -34,9 +34,9 @@ row merge
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `linear.csr@1` | GF2 | exact |
-| INTERVAL, INTERVAL | `linear.csr@1` | INTERVAL | enclosed |
-| Q, Q | `linear.csr@1` | Q | exact |
-| Z, Z | `linear.csr@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `linear.csr@1` | GF2 | exact | Both |
+| INTERVAL, INTERVAL | `linear.csr@1` | INTERVAL | enclosed | Both |
+| Q, Q | `linear.csr@1` | Q | exact | Both |
+| Z, Z | `linear.csr@1` | Z | exact | Both |

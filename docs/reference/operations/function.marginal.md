@@ -16,8 +16,8 @@ retain requested scope
 
 **Attributes**  No attributes. The elimination order supplied at import determines the scope. The one-factor result keeps unlisted axes in their original order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `factor.graph@1` | INTERVAL | enclosed |
-| NAT | `factor.graph@1` | NAT | exact |
-| Q | `factor.graph@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `factor.graph@1` | INTERVAL | enclosed | Both |
+| NAT | `factor.graph@1` | NAT | exact | Both |
+| Q | `factor.graph@1` | Q | exact | Both |

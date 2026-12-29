@@ -1,6 +1,8 @@
 # Test a change
 
-The source tree includes `tests/README.md` and `benchmarks/README.md` with selection and reporting instructions.
+Use the source checkout's `tests/README.md` to find what each suite
+exercises. Commands below run from the source root. CTest selectors apply
+after configuring and building the corresponding targets.
 
 Use separate build directories so old flags and object files cannot leak
 between configurations. From the repository root run the following.
@@ -12,20 +14,24 @@ cmake --build build/check --parallel 1
 ctest --test-dir build/check -j1 --output-on-failure
 ```
 
-To check one specialist, run `make -j1 test-specialist SPECIALIST=S97`
-or `ctest --test-dir build/check -L '^S97$' --output-on-failure`.
-The selection includes the isolated reference example, focused tests
-and shared workflows. Use `-R '^corpus_S97$'` for the example alone.
-Use `make -j1 test-properties` for seeded numerical checks and
-`make -j1 test-composition` for graph reuse and rollback.
+## Choose tests for the change
 
-For a planner edit, run `ctest --test-dir build/check -R api_planner_test
---output-on-failure` during development. For ownership changes, configure a
-separate Debug build with `-DMESH_SANITIZE=ON` on a supported toolchain.
-Use `-DMESH_CHECK_REGISTRATIONS=ON` to exercise additional failure and budget
-cases. The installed consumer test builds examples against the installed
-package. Python 3 enables generated registry examples and installed link
-checks. A C++ compiler enables the public header check.
+| Change or question | Make from the source root | CTest selector or CMake target |
+| --- | --- | --- |
+| Fast reference and unit checks | `make -j1 test-quick` | `-L '^(unit\|corpus)$'` |
+| One specialist, including assigned shared tests | `make -j1 test-specialist SPECIALIST=S97` | `-L '^S97$'` |
+| One reference workflow | `make -j1 corpus SPECIALIST=S97` | `-R '^corpus_S97$'` |
+| Numerical properties | `make -j1 test-properties` | `-L '^properties$'` |
+| Composition, planner and rollback | `make -j1 test-integration` | `-L '^integration$'` or `-R '^api_planner_test$'` for the focused planner program |
+| Ledger and resource checks | `make -j1 test-unit test-resources` | `-L '^(unit\|resources)$'` in a static build for internal ledger tests |
+| Compatibility and installed headers | `make -j1 test-compatibility docs-check` | `-R '^public_compatibility$'` and `-L '^headers$'` |
+| Benchmark report and registration tooling | `make -j1 benchmark-test benchmark-registration-test` | `-R '^benchmark_report$'` and the build target `mesh_pin_checks`, with `MESH_BUILD_BENCHMARKS=ON` and Python 3 |
+
+Anchor specialist labels so S10 does not also select S100. A shared
+workflow runs in full, including its setup and cleanup. Python 3 enables
+the generated corpus and installed link checks. A C++ compiler enables
+the C++ public header check. In a native, uninstrumented CMake build,
+`installed_consumer` builds examples against the installed package.
 
 For each kernel, compare a small calculation with an independent direct
 implementation. Include malformed inputs, resource refusal, cleanup and a
@@ -33,6 +39,20 @@ large structured case with an independently checkable result. For planner
 changes compare fused and unfused outputs and expose the intermediate as
 another output. For memory-sensitive changes compare live storage before and
 after a rejected call.
+
+## Run the verification profiles
+
+| Make target | Configuration and evidence |
+| --- | --- |
+| `make -j1 test-full` | Release CMake build with registration replay and warning checks |
+| `make -j1 test-sanitize` | Debug build with ASan and UBSan on a supported GNU-compatible toolchain. Use for ownership, partial initialization and cleanup. |
+| `make -j1 test-coverage` | Debug build with GCC and matching gcov. Use a single-configuration generator. Read `coverage.txt` and `coverage/`. |
+
+Each profile writes `registry.txt`, `replay.txt` and `matrix.json` under
+its own subdirectory of `BUILD_DIR`. The sanitizer and coverage builds
+omit the external installed-consumer test. Use an uninstrumented optimized
+build for performance measurements. A change in the benchmark harness also
+needs the optional benchmark checks in the matrix above.
 
 ## Verify the result tables
 
@@ -64,8 +84,10 @@ The checker compares successful pinned fixtures with the compiled registry,
 requires the requested mathematical check receipts and verifies the observed
 input domains, output format, result domain and numerical guarantee against
 `tools/manual_results.json`. Several tests can exercise the same combination.
-Every observed signature needs a native mathematical check independent
-of the generated examples. The checker also rejects losses from the
+Every pin and ordered operand/result domain combination needs a native
+mathematical check independent of the generated examples. The oracle
+receipt matches these domains. Format and guarantee come from the
+separate replay row. The checker also rejects losses from the
 reviewed case baseline and checks the specialist labels of the programs
 that exercise each pin. The matrix associates checks with their tests. One recorded combination
 cannot establish coverage of every attribute, shape or arithmetic domain.
@@ -89,12 +111,12 @@ python3 benchmarks/run.py --binary build/replay/mesh_benchmark \
 
 Keep each report with its revision and toolchain details. Match cases by ID,
 scale, seed and variant. Compare answer checks, status, resource bounds and
-boundary probes before interpreting times. Alternate build order over
-multiple runs and investigate per-specialist differences with
-`--specialist S20` or another ID. Measure direct and routed paths separately.
-Use the [benchmark guide](../performance/benchmarking.md) and
-[report definitions](../performance/interpreting-results.md) to distinguish
-context accounting from process memory.
+boundary probes before interpreting times. Independently repeat comparisons
+in alternating build order for exploratory timing. Use an isolated capture
+for a pin and [guarded qualification](../performance/qualification.md) for
+a prepared-call throughput decision. The [benchmark guide](../performance/index.md)
+describes the evidence available for family workloads, prepared calls and
+application lifecycles.
 
 ## Verify a private release locally
 

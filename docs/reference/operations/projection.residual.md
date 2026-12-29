@@ -16,6 +16,6 @@ Validate the basis and return the exact squared projection residual.
 
 **Attributes**  Required `rows` (U64). Validate the basis and return the exact squared projection residual.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |

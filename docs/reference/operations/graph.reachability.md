@@ -16,9 +16,9 @@ MeshDagInput follows every stored edge, including edges with zero or negative we
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
 
 ## S35.numeric_dag.reachability.v1
 
@@ -32,12 +32,12 @@ MeshNumericDagInput follows edges whose weights differ from the semiring zero. M
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| MINPLUS | `scalar.bool@1` | BOOL | exact |
-| NAT | `scalar.bool@1` | BOOL | exact |
-| Q | `scalar.bool@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| MINPLUS | `scalar.bool@1` | BOOL | exact | Both |
+| NAT | `scalar.bool@1` | BOOL | exact | Both |
+| Q | `scalar.bool@1` | BOOL | exact | Both |
 
 ## S36.csr.reachability.v1
 
@@ -51,6 +51,6 @@ Use breadth-first search to return a packed reachable bitset including the sourc
 
 **Attributes**  Required `source` (U64). Use a zero-based vertex index below the vertex count.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `vector.u64@1` | NAT | exact | Both |

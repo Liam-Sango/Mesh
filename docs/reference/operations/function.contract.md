@@ -16,12 +16,12 @@ Full inner product over all coordinates of the two CP functions.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL, BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL, BOOL | `scalar.bool@1` | BOOL | exact | Test |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Test |
+| Q, Q | `scalar.rational@1` | Q | exact | Test |
+| Z, Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S16.grouped.contract.v1
 
@@ -35,13 +35,13 @@ grouped matching factors -> local contraction powers
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL, BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT, NAT | `scalar.natural@1` | NAT | exact |
-| Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL, BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| NAT, NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Z, Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S18.tt.contract.v1
 
@@ -55,13 +55,13 @@ inner product via transfer matrices
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL, BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT, NAT | `scalar.natural@1` | NAT | exact |
-| Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL, BOOL | `scalar.bool@1` | BOOL | exact | Test |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Test |
+| NAT, NAT | `scalar.natural@1` | NAT | exact | Test |
+| Q, Q | `scalar.rational@1` | Q | exact | Test |
+| Z, Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## mesh.vector.contract.v1
 
@@ -75,6 +75,6 @@ Compute the sum of products of entries with matching ordered vector labels.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |

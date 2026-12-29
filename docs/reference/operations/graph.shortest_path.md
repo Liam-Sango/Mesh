@@ -16,9 +16,9 @@ For MeshDagInput return a signed i64 distance and a vertex path. Equal distances
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `tuple@1` | Z | exact | Both |
 
 ## S35.numeric_dag.shortest_path.v1
 
@@ -32,6 +32,6 @@ MeshNumericDagInput requires min-plus weights. Return the minimum distance and a
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MINPLUS | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MINPLUS | `tuple@1` | Z | exact | Both |

@@ -16,11 +16,11 @@ fix axes, fold scalar factors
 
 **Attributes**  Required `axes` (U64_LIST), `indices` (U64_LIST). Use equally long lists. Each axis ID must be present and distinct, and each coordinate is zero-based and below its arity. Both lists can be empty.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `function.cp@1` | BOOL | exact |
-| INTERVAL | `function.cp@1` | INTERVAL | enclosed |
-| Z | `function.cp@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `function.cp@1` | BOOL | exact | Both |
+| INTERVAL | `function.cp@1` | INTERVAL | enclosed | Both |
+| Z | `function.cp@1` | Z | exact | Both |
 
 ## S18.tt.condition.v1
 
@@ -34,13 +34,13 @@ contract fixed cores into neighbors
 
 **Attributes**  Required `axes` (U64_LIST), `indices` (U64_LIST). Use equally long lists. Each axis ID must be present and distinct, and each coordinate is zero-based and below its arity. Both lists can be empty.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `function.tt@1` | BOOL | exact |
-| INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| NAT | `function.tt@1` | NAT | exact |
-| Q | `function.tt@1` | Q | exact |
-| Z | `function.tt@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `function.tt@1` | BOOL | exact | Both |
+| INTERVAL | `function.tt@1` | INTERVAL | enclosed | Both |
+| NAT | `function.tt@1` | NAT | exact | Both |
+| Q | `function.tt@1` | Q | exact | Both |
+| Z | `function.tt@1` | Z | exact | Both |
 
 ## S32.robdd.condition.v1
 
@@ -54,9 +54,9 @@ restrict variable
 
 **Attributes**  Required `axis` (U64), `value` (BOOL). Select an existing Boolean axis ID and the value to which it is fixed.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `bool.robdd@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `bool.robdd@1` | BOOL | exact | Both |
 
 ## S34.tropical.condition.v1
 
@@ -70,6 +70,6 @@ restrict allowed axes
 
 **Attributes**  Required `axes` (U64_LIST), `indices` (U64_LIST). Use equally long lists. Each axis ID must be present and distinct, and each coordinate is zero-based and below its arity. Both lists can be empty.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MINPLUS | `function.cp_tropical@1` | MINPLUS | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MINPLUS | `function.cp_tropical@1` | MINPLUS | exact | Both |

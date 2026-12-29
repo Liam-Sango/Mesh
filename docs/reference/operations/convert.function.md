@@ -16,10 +16,10 @@ Retain the selected field component in its underlying CP or TT format.
 
 **Attributes**  Required `component` (U64). Select an existing component label. The route returns a retained reference to the selected function.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.cp@1` | INTERVAL | enclosed |
-| Z | `function.cp@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.cp@1` | INTERVAL | enclosed | Test |
+| Z | `function.cp@1` | Z | exact | Both |
 
 ## S49.field.to_tt.v1
 
@@ -33,7 +33,7 @@ Retain the selected field component in its underlying CP or TT format.
 
 **Attributes**  Required `component` (U64). Select an existing component label. The route returns a retained reference to the selected function.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| Z | `function.tt@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.tt@1` | INTERVAL | enclosed | Test |
+| Z | `function.tt@1` | Z | exact | Both |

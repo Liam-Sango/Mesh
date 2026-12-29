@@ -16,7 +16,7 @@ lambda>0: solve (lambda I+ (U^T U)\*(V^T V)) z=U^T y, return w=V z
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q | `vector.number@1` | Q | exact | Both |

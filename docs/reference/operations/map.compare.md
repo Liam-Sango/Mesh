@@ -16,9 +16,9 @@ two maps; bits=n -> exact agreement/disagreement as symbolic counts and witness 
 
 **Attributes**  Required `bits` (U64). Width of the modular arithmetic, including zero.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MODULAR, MODULAR | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MODULAR, MODULAR | `tuple@1` | Z | exact | Both |
 
 ## S01.modular.compare.v1
 
@@ -32,9 +32,9 @@ Compare maps at their shared, stored modular width and return symbolic counts an
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MODULAR, MODULAR | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MODULAR, MODULAR | `tuple@1` | Z | exact | Both |
 
 ## S04.xor.compare.v1
 
@@ -48,9 +48,9 @@ bits=n -> agreement contexts \* 2^(n-4), disagreement, witness
 
 **Attributes**  Required `bits` (U64). Explicit comparison width. Use at least four bits.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `tuple@1` | Z | exact | Both |
 
 ## S12.control.compare.v1
 
@@ -64,6 +64,6 @@ shared L -> equal rows\*2^(n-k), witness via constraints
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `tuple@1` | Z | exact | Both |

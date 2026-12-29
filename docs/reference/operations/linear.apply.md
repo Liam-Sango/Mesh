@@ -16,11 +16,11 @@ on CP vector, local matvec per pair of terms
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `function.cp@1` | INTERVAL | enclosed |
-| Q, Q | `function.cp@1` | Q | exact |
-| Z, Z | `function.cp@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.cp@1` | INTERVAL | enclosed | Test |
+| Q, Q | `function.cp@1` | Q | exact | Test |
+| Z, Z | `function.cp@1` | Z | exact | Both |
 
 ## S19.mpo.apply.v1
 
@@ -34,11 +34,11 @@ MPO times TT -> TT by contracting local input axis, ranks multiply
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| Q, Q | `function.tt@1` | Q | exact |
-| Z, Z | `function.tt@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.tt@1` | INTERVAL | enclosed | Test |
+| Q, Q | `function.tt@1` | Q | exact | Test |
+| Z, Z | `function.tt@1` | Z | exact | Both |
 
 ## S20.low_rank.apply.v1
 
@@ -52,11 +52,11 @@ U\*(V^T\*x)
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q, Q | `vector.number@1` | Q | exact |
-| Z, Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q, Q | `vector.number@1` | Q | exact | Both |
+| Z, Z | `vector.number@1` | Z | exact | Both |
 
 ## S21.csr.apply.v1
 
@@ -70,12 +70,12 @@ row dot products
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `vector.number@1` | GF2 | exact |
-| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q, Q | `vector.number@1` | Q | exact |
-| Z, Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `vector.number@1` | GF2 | exact | Both |
+| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q, Q | `vector.number@1` | Q | exact | Both |
+| Z, Z | `vector.number@1` | Z | exact | Both |
 
 ## S22.banded.apply.v1
 
@@ -89,11 +89,11 @@ iterate stored bands
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q, Q | `vector.number@1` | Q | exact |
-| Z, Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q, Q | `vector.number@1` | Q | exact | Both |
+| Z, Z | `vector.number@1` | Z | exact | Both |
 
 ## S47.grid.cp.v1
 
@@ -107,10 +107,10 @@ apply to CP/TT via local stencil actions and sum terms
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `function.cp@1` | INTERVAL | enclosed |
-| Q, Q | `function.cp@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.cp@1` | INTERVAL | enclosed | Both |
+| Q, Q | `function.cp@1` | Q | exact | Both |
 
 ## S47.grid.tt.v1
 
@@ -124,7 +124,7 @@ apply to CP/TT via local stencil actions and sum terms
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| Q, Q | `function.tt@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.tt@1` | INTERVAL | enclosed | Both |
+| Q, Q | `function.tt@1` | Q | exact | Both |

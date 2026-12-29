@@ -16,10 +16,10 @@ continuous extension over rational box
 
 **Attributes**  Required `lower_numerators` (U64_LIST), `lower_denominators` (U64_LIST), `upper_numerators` (U64_LIST), `upper_denominators` (U64_LIST). One signed rational endpoint per axis in both bounds. Numerators use zigzag encoding (0, 1, 2, 3 represent 0, −1, 1, −2). Denominators are positive and each lower bound is at most its upper bound. Boolean-polynomial coefficients use Z or Q.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.rational@1` | Q | exact | Both |
 
 ## S26.cp.integral.v1
 
@@ -33,8 +33,8 @@ Sum products of local definite integrals over the box. Use ordered endpoint vect
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q, Q | `scalar.rational@1` | Q | exact |
-| Q, Z, NAT | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Test |
+| Q, Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Q, Z, NAT | `scalar.rational@1` | Q | exact | Both |

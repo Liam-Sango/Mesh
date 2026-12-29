@@ -16,6 +16,6 @@ Remove details at or below the magnitude limit and accumulate the squared loss.
 
 **Attributes**  Required `limit` (U64). Discard details with absolute value at most the limit.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `field.haar@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `field.haar@1` | Q | exact | Both |

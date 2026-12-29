@@ -16,6 +16,6 @@ Bound the infinity norm of the lifted state error.
 
 **Attributes**  Required `steps` (U64). Bound the infinity norm of the lifted state error.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q, Q | `scalar.rational@1` | Q | exact | Both |

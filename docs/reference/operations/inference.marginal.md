@@ -16,9 +16,9 @@ Read one complete bag in row-major order.
 
 **Attributes**  Required `bag` (U64), `length` (U64). Use the zero-based bag index. Set `length` to the product of its axis arities, one for an empty bag.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `vector.number@1` | BOOL | exact |
-| MINPLUS | `vector.number@1` | MINPLUS | exact |
-| NAT | `vector.number@1` | NAT | exact |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `vector.number@1` | BOOL | exact | Both |
+| MINPLUS | `vector.number@1` | MINPLUS | exact | Both |
+| NAT | `vector.number@1` | NAT | exact | Both |
+| Q | `vector.number@1` | Q | exact | Both |

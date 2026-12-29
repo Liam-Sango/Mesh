@@ -16,7 +16,7 @@ Compute the coordinate hull over Q or an outward enclosure with interval arithme
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `bounds.box@1` | INTERVAL | enclosed |
-| Q, Q | `bounds.box@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `bounds.box@1` | INTERVAL | enclosed | Both |
+| Q, Q | `bounds.box@1` | Q | exact | Both |

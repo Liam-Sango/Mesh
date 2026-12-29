@@ -16,6 +16,6 @@ Construct all raw moments through the requested degree under sampling without re
 
 **Attributes**  Required `order` (U64). Retain every raw mixed moment through this degree, at most the population size.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| NAT | `moments.raw@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| NAT | `moments.raw@1` | Q | exact | Both |

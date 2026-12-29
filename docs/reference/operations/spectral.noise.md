@@ -16,8 +16,8 @@ coefficient times rho^|S|
 
 **Attributes**  Required `numerator` (I64), `denominator` (U64). Supply a noise multiplier between −1 and 1, with positive denominator. A Z spectrum requires denominator 1.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.walsh@1` | INTERVAL | enclosed |
-| Q | `function.walsh@1` | Q | exact |
-| Z | `function.walsh@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.walsh@1` | INTERVAL | enclosed | Both |
+| Q | `function.walsh@1` | Q | exact | Both |
+| Z | `function.walsh@1` | Z | exact | Both |

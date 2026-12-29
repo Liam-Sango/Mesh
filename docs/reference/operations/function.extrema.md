@@ -16,10 +16,11 @@ Return a scalar for min or max, a pair for both, or a value and sign configurati
 
 **Attributes**  Required `mode` (STRING). Linear observations support `min`, `max`, `both`, `min_with_witness`, and `max_with_witness`. A quadratic energy supports `max` and `max_with_witness` and requires a positive semidefinite form.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `tuple@1` | INTERVAL | enclosed |
-| Q | `tuple@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `tuple@1` | INTERVAL | enclosed | Both |
+| Q | `tuple@1` | Q | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Benchmark |
 
 ## S34.tropical.extrema.v1
 
@@ -33,7 +34,7 @@ Return the min-plus minimum alone or a tuple of minimum, winning term and minimi
 
 **Attributes**  Required `mode` (STRING). Use `min` or `min_with_witness`.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MINPLUS | `scalar.minplus@1` | MINPLUS | exact |
-| MINPLUS | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MINPLUS | `scalar.minplus@1` | MINPLUS | exact | Test |
+| MINPLUS | `tuple@1` | Z | exact | Both |

@@ -16,9 +16,9 @@ groups -> enclosure of sum m\*(v^T A v)/(v^T v)
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.interval@1` | INTERVAL | enclosed | Both |
 
 ## S47.grid.rayleigh.v1
 
@@ -32,7 +32,7 @@ product vector local contractions (general local dimension)
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |

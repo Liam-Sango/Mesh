@@ -9,8 +9,18 @@ prefix. For example, `Z, Q` means an integer first operand and a rational
 second operand. The guarantee belongs to the returned value. A tuple's
 domain describes its container. Inspect each child separately.
 
-The tables record successful [registration fixtures](../development/testing.md#verify-the-result-tables).
-They omit attributes and shape and cannot predict every legal result.
+The **Evidence** column identifies successful observations in two corpora.
+
+| Label | What was observed |
+| --- | --- |
+| Test | An [independent test replay](../development/testing.md#verify-the-result-tables) exercised this combination. |
+| Benchmark | A [prepared-call fixture](../performance/benchmarking.md) exercised this combination under all three accounting policies. |
+| Both | Each corpus observed the combination. The sizes, values and attributes may differ. |
+
+A label describes the recorded samples. It says nothing about whether a
+different input is supported, how fast a call is, or whether it fits a
+particular budget. The shorter specialist tables merge rows with the same
+format and guarantee. Open the individual operation for the operand domains.
 Two examples illustrate why the distinction matters.
 
 - [S30 advance](../reference/operations/sequence.advance.md) returns a numeric

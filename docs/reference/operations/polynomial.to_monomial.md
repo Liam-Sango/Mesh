@@ -16,7 +16,7 @@ convert via successive linear products
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `polynomial.univariate@1` | INTERVAL | enclosed |
-| Q | `polynomial.univariate@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `polynomial.univariate@1` | INTERVAL | enclosed | Both |
+| Q | `polynomial.univariate@1` | Q | exact | Both |

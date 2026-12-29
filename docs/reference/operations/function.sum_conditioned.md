@@ -16,11 +16,11 @@ Sum a separated function after fixing the designated axes.
 
 **Attributes**  Required `axes` (U64_LIST), `indices` (U64_LIST). Use equally long lists. Each axis ID must be present and distinct, and each coordinate is zero-based and below its arity. Both lists can be empty.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S18.tt.sum_conditioned.v1
 
@@ -34,10 +34,10 @@ Sum the tensor train with the given axes fixed, using selected core slices.
 
 **Attributes**  Required `axes` (U64_LIST), `indices` (U64_LIST). Use equally long lists. Each axis ID must be present and distinct, and each coordinate is zero-based and below its arity. Both lists can be empty.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |

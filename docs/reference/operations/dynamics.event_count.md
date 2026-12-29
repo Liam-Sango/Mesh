@@ -16,6 +16,6 @@ summary; horizon T -> c\*2^m, T=0 gives 0
 
 **Attributes**  Required `horizon` (U64). Finite query horizon. Zero yields no counted events.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| NAT | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| NAT | `count.dyadic_sparse@1` | Z | exact | Both |

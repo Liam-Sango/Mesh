@@ -16,7 +16,7 @@ Expand Z or Q Boolean monomials in the Walsh basis with Q coefficients.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `function.walsh@1` | Q | exact |
-| Z | `function.walsh@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `function.walsh@1` | Q | exact | Both |
+| Z | `function.walsh@1` | Q | exact | Both |

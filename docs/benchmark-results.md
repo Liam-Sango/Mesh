@@ -1,10 +1,22 @@
-# Resource snapshot across the 100 specialists
+# Historical resource snapshot across the 100 specialists
 
-This is one quick sweep of the private prerelease on x86-64 Linux, GCC 15.2.0, with the default Make floating-point settings and no optimization flag. The runner checked 303 common-budget cases and 800 boundary probes. One ordinary seed per scale tests operation coverage. It does not characterize a distribution of workloads.
+This table records one historical private-prerelease quick sweep on x86-64
+Linux with GCC 15.2.0, the default Make floating-point settings and no
+optimization flag. The sweep checked 303 common-budget family cases and 800
+boundary probes, with one ordinary seed per scale. Timings were omitted
+because the host throttled while the benchmark ran.
+
+The rows belong to the family workload suite. To measure one of the 394
+isolated implementation IDs or compare optimized builds, use the
+[performance guide](performance/index.md) for a fresh capture.
 
 ## Read a row
 
-The last column is the range of peak **routed Mesh context bytes** across the common-budget cases for that ID. It excludes application storage outside context accounting. The two comparison methods are the names recorded by the runner. Sizes, outputs and method definitions vary between rows. Do not rank specialists by this table. Timing is omitted because the host throttled benchmark execution.
+The last column gives the range of peak **routed Mesh context bytes** across
+the common-budget cases for that ID. Application storage outside context
+accounting is excluded. The two comparison methods are the names recorded
+by the runner. Interpret each row at its own sizes, outputs and reference
+definitions.
 
 ## A concrete comparison
 
@@ -117,8 +129,8 @@ The [large matrix tutorial](tutorials/linear-algebra.md) asks a different questi
 | [S99 · Convex support observations](specialists/S99.md) | 3 | 9 | specialized and explicit | 9,722–12,986 |
 | [S100 · Bounded observable Monte Carlo](specialists/S100.md) | 3 | 9 | specialized and explicit | 10,222–13,486 |
 
-## Reproduce the sweep
+## Repeat the measurement
 
-From a fresh source build run `make -j1 BUILD_DIR=build/snapshot benchmark-quick JSON=build/snapshot/results.json`. For each ID, take the minimum and maximum of `routed_peak_bytes` or `routed_peak` in `cases`. Count `boundaries` separately. Record compiler flags and platform. Object sizes and accounting can change with the build. Follow the [benchmark guide](performance/benchmarking.md) for optimized comparisons and the [report guide](performance/interpreting-results.md) for field definitions.
+From a fresh source build run `make -j1 BUILD_DIR=build/snapshot benchmark-quick JSON=build/snapshot/results.json`. For each ID, take the minimum and maximum of `routed_peak_bytes` or `routed_peak` in `cases`. Count `boundaries` separately. Record compiler flags, platform and source revision. Object sizes and accounting can change with the build. See the [report guide](performance/interpreting-results.md) for field definitions.
 
 The older excerpts in `benchmarks/results-linux-x86_64.txt` illustrate symbolic output and plan selection in the extended text format. Their resource figures predate the compact graph builder.

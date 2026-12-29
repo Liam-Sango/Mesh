@@ -16,6 +16,6 @@ Reconstruct a sorted assignment for the first minimum in histogram order.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `vector.u64@1` | NAT | exact | Both |

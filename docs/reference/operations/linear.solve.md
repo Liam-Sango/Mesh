@@ -16,9 +16,9 @@ Solve through all verified blocks with a canonical rational right-hand side.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |
 
 ## S67.ldlt.solve.v1
 
@@ -32,9 +32,9 @@ Solve from the prepared LDLᵀ factor and return a rational vector in original o
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |
 
 ## S71.bareiss.solve.v1
 
@@ -48,6 +48,6 @@ Solve a nonsingular rational system using the stored pivoted fraction-free facto
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

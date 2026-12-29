@@ -16,7 +16,7 @@ A successful handle producer transfers ownership to the caller. Failed output wr
 
 ## Extensions
 
-Format and operation registrations are local to a context. Metadata and scope objects are borrowed from the current callback. A failed output write leaves the caller’s destination unchanged.
+Format and operation registrations are local to a context. Metadata views, probe writers, and kernel scopes are callback-local borrows. Use the registration functions for the context’s work model. A failed output write leaves the caller’s destination unchanged.
 
 [Registration and callbacks](../../guides/extensions.md) · [Tolerance checks](../../guides/precision.md)
 
@@ -26,7 +26,7 @@ Format and operation registrations are local to a context. Metadata and scope ob
 
 ## Standard adapters
 
-Adapters borrow inputs and policies for the call. A successful result is owned and released with `mesh_value_release`, and failure leaves the output pointer unchanged. Invalid required arguments return `MESH_INVALID`. Import or execution status follows the underlying format, route, numerical policy, and budget.
+Adapters borrow inputs and policies for the call. For routed adapters, a null policy selects the library defaults. A successful result is owned and released with `mesh_value_release`, and failure leaves the output pointer unchanged. Invalid required arguments return `MESH_INVALID`. Import or execution status follows the underlying format, route, numerical policy, and budget.
 
 [Host integration](../../guides/application-adapter.md) · [Calls and pins](../../guides/calling-operations.md)
 

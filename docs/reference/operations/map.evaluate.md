@@ -16,9 +16,9 @@ bit vector -> bit vector
 
 **Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `vector.u64@1` | NAT | exact | Both |
 
 ## S10.affine.evaluate.v1
 
@@ -32,9 +32,9 @@ A,b,x -> Ax xor b
 
 **Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `vector.u64@1` | NAT | exact | Both |
 
 ## S12.control.evaluate.v1
 
@@ -48,9 +48,9 @@ x -> F_H(x)
 
 **Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `vector.u64@1` | NAT | exact | Both |
 
 ## S44.affine3.evaluate.v1
 
@@ -64,7 +64,7 @@ point -> transformed point
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q, Q | `vector.number@1` | Q | exact | Both |

@@ -16,9 +16,9 @@ coordinate membership
 
 **Attributes**  Required `point` (U64_LIST). One zero-based coordinate per product axis in order, each below its arity.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
 
 ## S58.zdd.contains.v1
 
@@ -32,6 +32,6 @@ Test membership of one subset given by its characteristic vector.
 
 **Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |

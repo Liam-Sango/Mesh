@@ -4,7 +4,7 @@ Each successful acquisition has its own release obligation. A context holds the 
 
 | Acquisition or access | Lifetime | Cleanup |
 | --- | --- | --- |
-| `mesh_context_create` | Application-owned context | `mesh_context_destroy` after all handles and blobs |
+| `mesh_context_create` or `mesh_context_create_v2` | Application-owned context | `mesh_context_destroy` after all handles and blobs |
 | Import, successful call, retained value | One owned reference per success | `mesh_value_release` |
 | `mesh_tuple_get` | Independently acquired child, even when the tuple stays alive | Release the child once |
 | Graph creation | Owns copies of requests and its output selection | `mesh_graph_release` after successful compilation or when abandoned |
@@ -17,7 +17,7 @@ Each successful acquisition has its own release obligation. A context holds the 
 ## Replace a value safely
 
 Plans retain an additional reference for each inference model, checked
-tree or messages input. Keep your own reference to pass the original
+tree, messages or Schur input. Keep your own reference to pass the original
 handle on each run. Releasing the plan drops its references. Account for
 the retained storage when several plans are live.
 

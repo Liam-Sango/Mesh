@@ -16,6 +16,6 @@ Return linear convolution residues modulo 1811939329 with generator 13.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `vector.number@1` | Z | exact | Both |

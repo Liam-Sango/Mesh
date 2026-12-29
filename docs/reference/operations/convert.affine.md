@@ -16,6 +16,6 @@ Encode each coordinate truth table as a diagonal affine Boolean map.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `bool.affine@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `bool.affine@1` | GF2 | exact | Both |

@@ -16,6 +16,6 @@ Embed the explicit legacy nonlinear map in shared-control XOR form.
 
 **Attributes**  Required `bits` (U64). Explicit width of the shared-control XOR map. Use at least four bits. The width and packed storage must fit the native size and context budgets.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `bool.control_xor@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `bool.control_xor@1` | GF2 | exact | Both |

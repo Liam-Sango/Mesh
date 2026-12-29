@@ -16,6 +16,6 @@ Return one if the word has a derivation and zero otherwise, ignoring weights.
 
 **Attributes**  Required `nonterminals` (U64). Return one if the word has a derivation and zero otherwise, ignoring weights.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |

@@ -16,7 +16,7 @@ Return cumulative probability through k. Certain successes shift the cutoff. Out
 
 **Attributes**  Required `k` (U64). Inclusive count cutoff. `k + 1` must fit size_t. Prefix PMF returns entries 0 through `k`. CDF returns cumulative mass through `k`.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |

@@ -16,6 +16,6 @@ Average fixed-set counts over a checked permutation group. Require exact divisib
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| NAT | `scalar.natural@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| NAT | `scalar.natural@1` | NAT | exact | Both |

@@ -16,6 +16,6 @@ Set iid to one to attest fresh independent fair bits and a prespecified sample c
 
 **Attributes**  Required `iid` (U64). Set iid to one to attest fresh independent fair bits and a prespecified sample count. Compute exact rational statistics with a conditional Hoeffding guarantee.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

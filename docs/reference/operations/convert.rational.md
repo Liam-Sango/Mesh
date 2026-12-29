@@ -16,9 +16,9 @@ Embed an exact integral scalar in the rationals with denominator one.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `scalar.rational@1` | Q | exact | Both |
 
 ## S08.rational.i64.v1
 
@@ -32,9 +32,9 @@ Embed an exact integral scalar in the rationals with denominator one.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `scalar.rational@1` | Q | exact | Both |
 
 ## S08.rational.natural.v1
 
@@ -48,6 +48,6 @@ Embed an exact integral scalar in the rationals with denominator one.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| NAT | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| NAT | `scalar.rational@1` | Q | exact | Both |

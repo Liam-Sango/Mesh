@@ -18,9 +18,11 @@ NAV = {
     "Getting started": [
         ("Manual", "index"), ("Install", "getting-started/installation"),
         ("First calculation", "getting-started/first-calculation"),
+        ("Select a specialist", "getting-started/selecting-a-specialist"),
         ("Link a project", "getting-started/integration"), ("Tutorials", "tutorials/index")],
     "Concepts": [
         ("Structured computation", "concepts/structured-computation"),
+        ("Execution model", "concepts/execution-model"),
         ("Cost model", "concepts/computational-complexity"), ("Limits", "concepts/limitations"),
         ("Mathematical notes", "mathematics/index")],
     "Guides": [
@@ -28,7 +30,8 @@ NAV = {
         ("Import", "guides/importing-data"), ("Calls", "guides/calling-operations"),
         ("Composition", "guides/combining-specialists"), ("Graphs and plans", "guides/graphs-and-plans"),
         ("Results", "guides/extracting-results"), ("Memory", "guides/memory-management"),
-        ("Budgets", "guides/resource-budgets"), ("Precision", "guides/precision"),
+        ("Budgets", "guides/resource-budgets"), ("Work policies", "guides/work-accounting"),
+        ("Error recovery", "guides/error-recovery"), ("Precision", "guides/precision"),
         ("Concurrency", "guides/concurrency"), ("Extensions", "guides/extensions")],
     "Reference": [
         ("Specialists", "specialists/index"), ("Operations", "reference/operations/index"),
@@ -36,9 +39,13 @@ NAV = {
         ("Conversions", "reference/conversions"), ("C API", "reference/api/index"),
         ("Types", "reference/types/index"), ("Configuration", "reference/types/configuration"),
         ("Status codes", "reference/errors")],
-    "Practice": [
+    "Performance": [
+        ("Choose a measurement", "performance/index"),
+        ("Capacity", "performance/resource-measurement"), ("Qualification", "performance/qualification"),
         ("Measure a workload", "performance/methodology"), ("Run benchmarks", "performance/benchmarking"),
         ("Read results", "performance/interpreting-results"), ("Optimize", "performance/optimization"),
+    ],
+    "Support": [
         ("Troubleshooting", "troubleshooting"), ("Glossary", "glossary"), ("FAQ", "faq"),
         ("Development", "development/index")],
 }

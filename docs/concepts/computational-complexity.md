@@ -36,3 +36,24 @@ A compact solution count such as `2ⁿ` stores an exponent. Its explicit binary 
 ## Establish advantage for your workload
 
 Measure descriptor preparation, import, planning, execution and decoding separately. Compare a single query and a batch. For a reusable plan with setup cost `P` and run cost `R`, the average over `k` runs is `P/k + R` before per-run input and output costs. Check a direct calculation at small scale and then vary rank, width and output size independently. See [measurement](../performance/methodology.md).
+
+## Compare the same observation
+
+For repeated queries, let one method have setup cost A and cost a per
+query, and another have setup B and cost b per query. If A exceeds B and
+a is smaller than b, the first wins on total time exactly when
+`k > (A − B)/(b − a)` for k identical-cost queries. At equality the two
+costs tie. With a 12 ms setup difference and a 3 ms saving per query,
+the first strictly faster batch has five queries. These are illustrative
+numbers. Measure both methods on the same inputs and include output handling.
+
+The calculation assumes that setup remains valid. If a new input changes
+the graph signature, count recompilation. If a sparse product fills in,
+measure the largest intermediate. If the application requests a whole
+table from a compact handle, include the table's storage while the handle
+is still live. For example, a [checked factor tree](../guides/combining-specialists.md#reuse-a-checked-factor-model)
+can be useful for many bag marginals while one oversized bag can make
+preparation infeasible. A time advantage cannot compensate for a working
+set that exceeds the available memory.
+
+[Choose a measurement](../performance/index.md) · [Check resource limits](../performance/resource-measurement.md)

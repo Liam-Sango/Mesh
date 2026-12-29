@@ -1,5 +1,7 @@
 # Operations
 
+252 requests cover 394 implementations. Of 687 independent test signatures and 675 prepared benchmark signatures, 654 occur in both. Each signature records the implementation, ordered operand domains, result format, domain and guarantee. [How to interpret the evidence](../../guides/extracting-results.md#read-an-operation-table)
+
 Choose a request by its mathematical action. Each entry lists the accepted input order, output, required and optional attributes, registered guarantee and implementation IDs. A successful format match still requires valid metadata, precision and budget.
 
 [Calling an operation](../../guides/calling-operations.md) · [Format connections](../formats/index.md) · [Conversions and fusions](../conversions.md)

@@ -22,6 +22,29 @@ that width. If the format has no width validator, the planner returns
 apply the width constraint to a supported final sample or aggregate.
 Enclosed extension operations reject either enabled tolerance, even inside a graph.
 
+## Registry and execution
+
+The [built-in registry](docs/reference/operations/index.md) has 394 implementations
+for 252 request names, including three core vector implementations. Check the
+actual build's availability and the operand order. An implementation ID's
+version suffix is independent of the context's work model. Use the
+[execution guide](docs/concepts/execution-model.md) to decide between a
+single call and a reusable plan.
+
+Existing `mesh_context_create` callers retain `mesh.work.v1`.
+The experimental `mesh_context_create_v2` interface selects guaranteed
+or incremental work admission. Its explicit work limit replaces the nested
+work budget. A successful compilation under incremental admission can still
+leave too little work for a later phase. Review [work policies](docs/guides/work-accounting.md)
+and [callback requirements](docs/guides/extensions.md) before opting in.
+Remeasure limits when changing policy. There is no universal conversion
+between charges under different models.
+
+Check [floating-point requirements](docs/guides/precision.md#floating-point-requirements)
+on each worker. Pointer width and the representable range of `size_t`
+can constrain admissible shapes even when the mathematical answer is small.
+See [failure recovery](docs/guides/error-recovery.md) before retrying a request.
+
 ## Factor inference
 
 S51–S55 add [checked trees, reusable messages and bounded traceback](docs/guides/combining-specialists.md#reuse-a-checked-factor-model).
@@ -124,7 +147,7 @@ or host-dependent layouts. Shared libraries use ABI major version 1.
   A range that extends past that ID remains invalid.
 - The graph builder stores dependencies and requests separately from the
   compiled plan. Growing the graph now takes linear total node copying work.
-  Recheck application limits against the [updated snapshot](docs/benchmark-results.md).
+  Recheck application limits using [representative inputs](docs/performance/resource-measurement.md).
   Plan compilation still has a separate work estimate and search limits.
 - Specialist fixtures exercise both published family IDs and exact pins.
   Benchmark reports must cover each declared size, seed and boundary probe.
@@ -135,7 +158,14 @@ or host-dependent layouts. Shared libraries use ABI major version 1.
 The [test guide](docs/development/testing.md) describes consumer checks,
 registration replay and the independent mathematical fixtures. Follow the
 [benchmark guide](docs/performance/benchmarking.md) for fresh comparisons.
-Earlier acceptance reports have been archived separately from this manual.
+The operation tables identify independent test examples and prepared
+benchmark examples separately. An observed signature does not certify all
+input sizes or policies. The [historical resource sweep](docs/benchmark-results.md)
+describes an earlier build. No suite-wide performance preservation or speedup
+claim is made for this prerelease. See [qualification](docs/performance/qualification.md)
+for what such a comparison requires.
+
+The [private rights notice](LICENSE) applies until an open-source license is selected.
 
 The shared library exports the documented public functions and descriptors.
 Applications that previously linked private helpers need to switch to public

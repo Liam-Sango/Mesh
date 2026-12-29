@@ -16,6 +16,6 @@ Read one raw moment by its vector of nonnegative exponents.
 
 **Attributes**  Required `orders` (U64_LIST). Supply one exponent per coordinate. Total degree must not exceed the retained order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |

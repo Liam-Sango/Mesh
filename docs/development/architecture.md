@@ -68,6 +68,26 @@ describes one admissible choice within [search limits](../guides/graphs-and-plan
 A selected fusion that fails during compilation can trigger a retry without
 fusion if probes remain. There is no general retry of failed kernels.
 
+### Trace an accounting decision
+
+Start in `src/api/context.c` to see which model and policy the context
+uses. `mesh_context_create` uses v1. The versioned
+`mesh_context_create_v2` opts into the development ledger. Follow
+`src/planner/routes.c` for probes and v2 enrollment,
+`src/planner/compile.c` for plan bounds and `src/planner/execute.c` for
+run-time admission and publication. The list of enrolled implementation
+IDs lives in `include/internal/registry/work_v2.h` and is read by
+`src/registry/modules.c`.
+
+`src/api/work_ledger.c` owns work charges, reservations and scope release
+for calls through the API. For v2, trace committed debits and held capacity
+as distinct quantities. Guaranteed plans check whole-run work capacity.
+Incremental execution can refuse before its next funded phase and unwind
+through the same output and ownership contract. Read the resource and
+phase in `mesh_context_work_diagnostic_v2` and distinguish ordinary
+exhaustion from `broken_proof`. Reviewer obligations and applicable
+derivations are in [the v2 specification](resource-accounting-v2.md).
+
 ### Private interfaces and metadata
 
 The built-in registry uses generated tables in `registry/index.h`. An
@@ -141,6 +161,9 @@ Run `python3 tools/check_abi.py --cc cc --cxx c++` to compile each public
 header twice in its own C and C++ translation units, and each private
 interface twice in C. Four registry tables define file-local data and
 are compiled only in the context of their owning source.
+
+Use the [contributor checklist](implementing-specialists.md) to select
+the affected registry, API, accounting and benchmark checks.
 
 ## Build directories
 

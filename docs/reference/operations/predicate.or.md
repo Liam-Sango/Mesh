@@ -16,6 +16,6 @@ memoized apply
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL, BOOL | `bool.robdd@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL, BOOL | `bool.robdd@1` | BOOL | exact | Both |

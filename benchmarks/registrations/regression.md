@@ -15,26 +15,39 @@ source revisions and any local patches. The supplied build description is
 a declaration. The collector also records executable hashes and the shared
 library identity where applicable. Keep both builds unchanged throughout.
 Use a quiet machine with stable power settings and ample free disk space.
-Full campaigns can take hours and produce gigabytes of evidence.
+Full campaigns can take hours and produce gigabytes of evidence. Build
+the baseline first from its source revision.
 
 ```sh
-make BUILD_DIR=build/candidate benchmark-reliability-test
-make BUILD_DIR=build/candidate benchmark-qualify \
+make -j1 BUILD_DIR=build/base CFLAGS='-O2 -std=c11' benchmark benchmark-pin-build
+```
+
+Run the remaining commands from the candidate revision. Keep both build
+directories available at the paths shown. If using separate checkouts,
+set `BASELINE` to the absolute path of the baseline executable.
+
+```sh
+make -j1 BUILD_DIR=build/candidate CFLAGS='-O2 -std=c11' benchmark-reliability-test
+make -j1 BUILD_DIR=build/candidate CFLAGS='-O2 -std=c11' benchmark-qualify \
   BASELINE=build/base/benchmarks/mesh_benchmark \
   PLAN=release EVIDENCE=build/review-01
 ```
 
 The baseline needs its own `mesh_benchmark`, pin executables and link record.
 The candidate target builds these and `mesh_benchmark_paired_control` on Linux. With CMake
-enable `MESH_BUILD_BENCHMARKS`, build the benchmark, `mesh_pin_benchmarks`
-and `mesh_reliability_checks`, then use the Python command with the actual
-paths. For a focused trial, for example, run
+enable `MESH_BUILD_BENCHMARKS`, build `mesh_benchmark` and `mesh_pin_benchmarks`
+for both revisions and `mesh_reliability_checks` for the candidate.
+Substitute the actual executable paths and compiler flags in the Python
+command. Single-configuration CMake normally puts these executables in
+the build root. This focused trial uses the Make paths and default
+floating-point flags.
 
 ```sh
 python3 benchmarks/registrations/qualification.py \
   --baseline build/base/benchmarks/mesh_benchmark \
   --candidate build/candidate/benchmarks/mesh_benchmark \
-  --build 'cc -std=c11 -O2' --output build/focused-01 \
+  --build 'cc -O2 -std=c11 -fno-fast-math -ffp-contract=off -frounding-math' \
+  --output build/focused-01 \
   --operation S08.add.sparse.v1 --models guaranteed --plan diagnostic
 ```
 
@@ -101,10 +114,10 @@ a separate ten-minute scheduling budget for new work. Replay of completed
 attempts precedes that budget.
 
 ```sh
-make BUILD_DIR=build/candidate benchmark-qualify \
+make -j1 BUILD_DIR=build/candidate CFLAGS='-O2 -std=c11' benchmark-qualify \
   BASELINE=build/base/benchmarks/mesh_benchmark \
   EVIDENCE=build/review-02 GROUP_SIZE=16 SECONDS_LIMIT=600
-make BUILD_DIR=build/candidate benchmark-qualify \
+make -j1 BUILD_DIR=build/candidate CFLAGS='-O2 -std=c11' benchmark-qualify \
   BASELINE=build/base/benchmarks/mesh_benchmark \
   EVIDENCE=build/review-02 GROUP_SIZE=16 SECONDS_LIMIT=600 RESUME=1
 ```
@@ -120,6 +133,14 @@ never replaces a completed verdict. An interrupted pair without complete
 evidence can consume an attempt. Inconsistent evidence, including a finished
 arm without host records, requires investigation. These checks detect
 accidental changes and do not authenticate a hostile archive.
+
+Keep the runner checkout's Git HEAD and dirty flag stable across captures.
+Each arm records a boolean from `git status --porcelain`, which includes
+untracked files. Put evidence and build outputs in an ignored directory
+such as `build/` or outside the checkout. Creating untracked files,
+committing or stashing between slices can cause an evidence mismatch even
+when the library binaries match. Record the contents of local patches
+separately.
 
 ## Host controls and failure handling
 
@@ -200,8 +221,10 @@ Read `plan.json`, `report.json`, the per-cell control receipts and host records,
 the per-attempt arm logs, reports, telemetry and `pair.json`. Interrupted
 arms may have no report. Verify the policy counts, missing observations,
 rejection reasons and control results before interpreting intervals.
-A complete pass exits 0. Regression exits 1. Other outcomes including
-invalid evidence, incomplete coverage and review required exit 2.
+The Python collector exits 0 for a complete pass or a successful
+controls-only run, 1 for a regression and 2 for other outcomes including
+invalid evidence, incomplete coverage and required review. GNU Make
+returns 2 for a failed recipe. Check `report.json` for the actual verdict.
 
 The collector checks stable fixture identities, oracle receipts, typed
 input and result fingerprints, clocks and build identities. Fingerprints
@@ -225,7 +248,7 @@ worker shares and the monitor stops the process group on an observed host
 ceiling violation. Supply a fresh output filename for each experiment.
 
 ```sh
-make BUILD_DIR=build/candidate benchmark-interference \
+make -j1 BUILD_DIR=build/candidate CFLAGS='-O2 -std=c11' benchmark-interference \
   PROFILE=characterize JSON=build/sibling-study.json
 ```
 

@@ -16,7 +16,7 @@ pi times P raised to the requested number of steps (matrix power, not transpose)
 
 **Attributes**  Required `steps` (U64). Number of transition steps. Zero uses the initial distribution.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q | `vector.number@1` | Q | exact | Both |

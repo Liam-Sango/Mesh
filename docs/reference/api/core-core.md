@@ -100,3 +100,5 @@ void mesh_code_destroy(MeshExecution *execution, MeshCode *code);
 ```
 
 Release an owned code with its creating execution. A null code or different execution is ignored.
+
+Destroy each owned reference once. A result from `mesh_execute` can alias an input code.

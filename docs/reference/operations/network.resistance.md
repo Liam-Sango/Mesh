@@ -16,6 +16,6 @@ Return the effective resistance for a unit injection at source and withdrawal at
 
 **Attributes**  Required `source` (U64), `sink` (U64). Choose two zero-based vertices. Equal endpoints give zero.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |

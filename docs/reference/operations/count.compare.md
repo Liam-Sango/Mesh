@@ -16,9 +16,9 @@ exact comparison via bounded materialization or disjoint-leading-bit certificate
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `scalar.i64@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `scalar.i64@1` | Z | exact | Both |
 
 ## S08.compare.legacy.v1
 
@@ -32,9 +32,9 @@ exact comparison via bounded materialization or disjoint-leading-bit certificate
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `scalar.i64@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `scalar.i64@1` | Z | exact | Both |
 
 ## S08.compare.left.v1
 
@@ -48,9 +48,9 @@ exact comparison via bounded materialization or disjoint-leading-bit certificate
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `scalar.i64@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `scalar.i64@1` | Z | exact | Both |
 
 ## S08.compare.right.v1
 
@@ -64,6 +64,6 @@ exact comparison via bounded materialization or disjoint-leading-bit certificate
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `scalar.i64@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `scalar.i64@1` | Z | exact | Both |

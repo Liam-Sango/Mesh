@@ -16,9 +16,9 @@ target -> 0 or 2^(number of constant tables)
 
 **Attributes**  Required `target` (U64_LIST). Supply one 0 or 1 per output axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S10.affine.preimage_count.v1
 
@@ -32,6 +32,6 @@ consistent target -> 2^(n-rank(A)), else 0
 
 **Attributes**  Required `target` (U64_LIST). Supply one 0 or 1 per output axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `count.dyadic_sparse@1` | Z | exact | Both |

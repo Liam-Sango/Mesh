@@ -16,6 +16,6 @@ Return the exact state derivative along the supplied parameter direction.
 
 **Attributes**  Required `degree` (U64). Return the exact state derivative along the supplied parameter direction.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q, Q | `vector.number@1` | Q | exact | Both |

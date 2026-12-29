@@ -16,6 +16,6 @@ Use supplied bits for one exact draw. Return consumption, an expected bit bound 
 
 **Attributes**  Required `bits` (U64_LIST). Supply one word per bit, each 0 or 1. Candidates use most significant bit first. On MESH_BUFFER_SMALL replay the entire prefix and append fair independent bits. Discarding incomplete draws can bias the distribution. The result starts with consumed bits and an upper bound on expected consumption, followed by one value per axis.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `vector.u64@1` | NAT | exact | Both |

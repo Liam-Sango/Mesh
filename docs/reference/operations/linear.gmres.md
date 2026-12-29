@@ -16,6 +16,6 @@ Run restarted GMRES and verify the proposal using the supplied approximate inver
 
 **Attributes**  Required `restart` (U64), `cycles` (U64), `reorthogonalize` (U64). Optional `bits` (U64). Set restart from 1 to n, cycles positive and reorthogonalize to 0 or 1 for one or two passes. Positive bits limits iteration widths and defaults to 64.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

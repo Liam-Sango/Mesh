@@ -16,11 +16,11 @@ transpose local matrices
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `linear.kronecker_sum@1` | INTERVAL | enclosed |
-| Q | `linear.kronecker_sum@1` | Q | exact |
-| Z | `linear.kronecker_sum@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `linear.kronecker_sum@1` | INTERVAL | enclosed | Both |
+| Q | `linear.kronecker_sum@1` | Q | exact | Both |
+| Z | `linear.kronecker_sum@1` | Z | exact | Both |
 
 ## S19.mpo.transpose.v1
 
@@ -34,11 +34,11 @@ swap local input/output axes
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `linear.mpo@1` | INTERVAL | enclosed |
-| Q | `linear.mpo@1` | Q | exact |
-| Z | `linear.mpo@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `linear.mpo@1` | INTERVAL | enclosed | Both |
+| Q | `linear.mpo@1` | Q | exact | Both |
+| Z | `linear.mpo@1` | Z | exact | Both |
 
 ## S20.low_rank.transpose.v1
 
@@ -52,11 +52,11 @@ swap U,V
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `linear.low_rank@1` | INTERVAL | enclosed |
-| Q | `linear.low_rank@1` | Q | exact |
-| Z | `linear.low_rank@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `linear.low_rank@1` | INTERVAL | enclosed | Both |
+| Q | `linear.low_rank@1` | Q | exact | Both |
+| Z | `linear.low_rank@1` | Z | exact | Both |
 
 ## S21.csr.transpose.v1
 
@@ -70,12 +70,12 @@ count/scatter transpose
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `linear.csr@1` | GF2 | exact |
-| INTERVAL | `linear.csr@1` | INTERVAL | enclosed |
-| Q | `linear.csr@1` | Q | exact |
-| Z | `linear.csr@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `linear.csr@1` | GF2 | exact | Both |
+| INTERVAL | `linear.csr@1` | INTERVAL | enclosed | Both |
+| Q | `linear.csr@1` | Q | exact | Both |
+| Z | `linear.csr@1` | Z | exact | Both |
 
 ## S22.banded.transpose.v1
 
@@ -89,8 +89,8 @@ swap lower/upper bands
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `linear.banded@1` | INTERVAL | enclosed |
-| Q | `linear.banded@1` | Q | exact |
-| Z | `linear.banded@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `linear.banded@1` | INTERVAL | enclosed | Both |
+| Q | `linear.banded@1` | Q | exact | Both |
+| Z | `linear.banded@1` | Z | exact | Both |

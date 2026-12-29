@@ -16,9 +16,9 @@ outer(c,d), inner(a,b) -> (c\*a,c\*b+d), checked i64
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MODULAR, MODULAR | `legacy.integer_affine@1` | MODULAR | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MODULAR, MODULAR | `legacy.integer_affine@1` | MODULAR | exact | Both |
 
 ## S01.modular.compose.v1
 
@@ -32,9 +32,9 @@ Compose outer after inner at their shared, stored modular width with checked i64
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MODULAR, MODULAR | `map.modular_affine@1` | MODULAR | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MODULAR, MODULAR | `map.modular_affine@1` | MODULAR | exact | Both |
 
 ## S04.xor.compose.v1
 
@@ -48,9 +48,9 @@ shared parity layout -> H(s) xor G(s xor H(s))
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `legacy.nonlinear_map@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `legacy.nonlinear_map@1` | GF2 | exact | Both |
 
 ## S09.unary.compose.v1
 
@@ -64,9 +64,9 @@ coordinatewise truth-table composition
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `bool.unary_product@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `bool.unary_product@1` | GF2 | exact | Both |
 
 ## S10.affine.compose.v1
 
@@ -80,9 +80,9 @@ outer and inner -> matrix product and shifted bias
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `bool.affine@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `bool.affine@1` | GF2 | exact | Both |
 
 ## S12.control.compose.v1
 
@@ -96,9 +96,9 @@ shared L -> J(s)=H(s) xor G(s xor LH(s))
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `bool.control_xor@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `bool.control_xor@1` | GF2 | exact | Both |
 
 ## S44.affine3.compose.v1
 
@@ -112,7 +112,7 @@ affine transform composition
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `geometry.affine3@1` | INTERVAL | enclosed |
-| Q, Q | `geometry.affine3@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `geometry.affine3@1` | INTERVAL | enclosed | Both |
+| Q, Q | `geometry.affine3@1` | Q | exact | Both |

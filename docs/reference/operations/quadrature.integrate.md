@@ -16,6 +16,6 @@ Integrate each local model over its interval, multiply enclosures within terms a
 
 **Attributes**  Required `dimensions` (U64). Integrate each local model over its interval, multiply enclosures within terms and sum them.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

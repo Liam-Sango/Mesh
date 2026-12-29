@@ -16,9 +16,9 @@ Stream the reduction over cutset assignments.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| MINPLUS | `scalar.minplus@1` | MINPLUS | exact |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| MINPLUS | `scalar.minplus@1` | MINPLUS | exact | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |

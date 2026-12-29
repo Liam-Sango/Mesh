@@ -16,11 +16,11 @@ Divide separated nonnegative weights by their positive total.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.cp@1` | INTERVAL | enclosed |
-| Q | `function.cp@1` | Q | exact |
-| Z | `function.cp@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.cp@1` | INTERVAL | enclosed | Both |
+| Q | `function.cp@1` | Q | exact | Both |
+| Z | `function.cp@1` | Q | exact | Both |
 
 ## S18.tt.normalize.v1
 
@@ -34,12 +34,12 @@ Divide tensor-train nonnegative weights by their positive total.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| NAT | `function.tt@1` | Q | exact |
-| Q | `function.tt@1` | Q | exact |
-| Z | `function.tt@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.tt@1` | INTERVAL | enclosed | Both |
+| NAT | `function.tt@1` | Q | exact | Both |
+| Q | `function.tt@1` | Q | exact | Both |
+| Z | `function.tt@1` | Q | exact | Both |
 
 ## S33.factor_graph.normalize.v1
 
@@ -53,7 +53,7 @@ Represent a factor graph with nonnegative weights divided by their positive tota
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `factor.graph@1` | INTERVAL | enclosed |
-| Q | `factor.graph@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `factor.graph@1` | INTERVAL | enclosed | Both |
+| Q | `factor.graph@1` | Q | exact | Both |

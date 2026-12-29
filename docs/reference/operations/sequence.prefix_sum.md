@@ -16,7 +16,8 @@ augmented recurrence returning sum of first n terms
 
 **Attributes**  Required `n` (U64). Use the zero-based term index, transition count, or number of terms in the prefix. The prefix excludes the term at `n`. Growing coefficient bounds require `n < SIZE_MAX`. GF(2), interval and modular routes accept the full U64 index range subject to work and storage limits.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `scalar.gf2@1` | GF2 | exact |
-| MODULAR | `scalar.natural@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `scalar.gf2@1` | GF2 | exact | Both |
+| MODULAR | `scalar.natural@1` | NAT | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Benchmark |

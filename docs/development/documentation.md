@@ -31,6 +31,7 @@ Open `build/manual-cmake/docs/html/index.html`. Keep the HTML directory together
 | Example helpers | `tools/mesh_registry_docs.py` shares descriptor checks and helper generation with the test corpus. Verify mathematical answers independently. |
 | Typed import table | `tools/mesh_manual.py` combines example descriptors with alternate types and selector mappings. Check every accepted descriptor size and the stored value against the owning importer. |
 | Tested results | `tools/manual_results.json` records the operand domains, output format, result domain and guarantee from successful registration fixtures for each implementation. |
+| Prepared results | `tools/manual_comparisons.json` stores the differences from independent test signatures, with hashes binding both inventories. The [refresh procedure](#compare-prepared-signatures) checks complete reports. |
 | Configuration | The registry dump's `--defaults` mode reads the compiled budget and checks the policy assumptions. The generator compares all eleven numeric limits with the configuration table. |
 | Compatibility | `tools/mesh_manual.py` joins nominal and observed outputs with registered input format IDs and operand slots. It cannot prove dynamic compatibility. |
 | Explanations and tutorials | Edit the handwritten Markdown. Run the referenced C examples and check expected outputs against the underlying mathematics. |
@@ -61,6 +62,9 @@ Review generated differences. The registry tool also tracks `include/internal/re
 ## First replay for a new specialist
 
 Complete the [implementation checklist](implementing-specialists.md#connect-a-new-built-in-id).
+Update the [registration benchmarks](implementing-specialists.md#extend-the-registration-benchmarks)
+before the audit. It reads the benchmark inventory and per-pin oracle counts
+independently of the manual.
 The layout and installed-consumer tests require the generated specialist page
 and coverage row. Generate their inputs in a fresh native build before the
 first full verification. The initial run below defers only these two tests.
@@ -79,12 +83,16 @@ build/first/mesh_registry_dump > build/first/registry.txt
 ctest --test-dir build/first -j1 -V -E '^(source_layout|installed_consumer)$' > build/first/initial.txt
 python3 tools/mesh_registration_checks.py build/first/registry.txt \
   build/first/initial.txt --require-oracles --refresh-manual-results
+make -j1 BUILD_DIR=build/first-audit benchmark-audit
+python3 tools/mesh_manual_evidence.py build/first-audit/audit --refresh
 python3 tools/mesh_registry_docs.py build/first/mesh_registry_dump
 python3 tools/mesh_api_docs.py
 make -j1 docs-check
 ctest --test-dir build/first -j1 -V > build/first/complete.txt
 python3 tools/mesh_registration_checks.py build/first/registry.txt \
-  build/first/complete.txt --require-oracles
+  build/first/complete.txt --require-oracles --matrix build/first/matrix.json
+python3 benchmarks/inventory/catalogue.py --registry build/first/registry.txt \
+  --matrix build/first/matrix.json
 ```
 
 Use only the unfiltered second run for verification. Check the new specialist
@@ -100,11 +108,13 @@ header diff and rebuild the dump and test binaries together.
 Follow [the replay procedure](testing.md#verify-the-result-tables). If new
 fixtures or an intentional change explain a result mismatch, inspect their
 numerical checks first. Only then replace the snapshot on a host where every
-registration is available.
+registration is available. Prepare the matching registration reports
+as described [below](#compare-prepared-signatures) before refreshing.
 
 ```sh
 python3 tools/mesh_registration_checks.py build/replay/registry.txt \
   build/replay/replay.txt --require-oracles --refresh-manual-results
+python3 tools/mesh_manual_evidence.py build/replay-audit/audit --refresh
 python3 tools/mesh_registry_docs.py build/replay/mesh_registry_dump
 python3 tools/mesh_api_docs.py
 make -j1 docs-check
@@ -115,6 +125,36 @@ memory, test order and duplicate observations. They describe examples, not
 an exhaustive type system. Document encoding and attribute exceptions in the
 route descriptions even if several cases share the same domain signature.
 Normal verification compares the snapshot without rewriting it.
+
+## Compare prepared signatures
+
+The independent tests and the prepared benchmark programs choose inputs
+for different purposes. Keep a signature in the test inventory only when
+supported by the test replay. A new benchmark example can extend the
+operation page without becoming an independent test receipt.
+
+To refresh after changing fixture coverage, use a completed
+[registration audit](../performance/benchmarking.md) of the same source
+and fixture revisions. For a new capture choose an unused build directory.
+
+```sh
+make -j1 BUILD_DIR=build/replay-audit benchmark-audit
+python3 tools/mesh_manual_evidence.py build/replay-audit/audit
+```
+
+The second command verifies an existing snapshot. It validates the full
+`v1.json`, `guaranteed.json` and `incremental.json` reports and checks the
+per-pin observation counts against `benchmarks/registrations/oracle_counts.json`.
+All three reports must match on library and fixture binaries, prepared
+shapes, variants, recorded input fingerprints and observed result signatures.
+The checker compares every registered ID against the test inventory.
+If the test snapshot has just
+changed, expect a mismatch until the reviewed comparison is refreshed.
+Use `--refresh` only for an intentional update, then inspect the source
+JSON differences and regenerate the operation and format tables.
+Retain raw reports with the corresponding build records. Neither timing
+nor machine-specific payloads belong in the portable snapshot.
+Normal documentation builds need only the checked-in files.
 
 ## Shipping documentation
 

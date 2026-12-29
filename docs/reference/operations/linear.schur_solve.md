@@ -16,6 +16,6 @@ Solve for the boundary or reconstruct the selected zero-based interior block.
 
 **Attributes**  Optional `block` (U64). Omit block for the boundary or select one interior by zero-based index.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

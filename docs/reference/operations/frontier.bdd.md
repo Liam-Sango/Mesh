@@ -16,6 +16,6 @@ Compile binary axes with implicit unit weights to a reduced ordered Boolean diag
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `bool.robdd@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `bool.robdd@1` | BOOL | exact | Both |

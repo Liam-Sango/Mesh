@@ -16,9 +16,9 @@ binary exponentiation for square relation
 
 **Attributes**  Required `power` (U64). The relation must be square with matching row and column labels. Zero requests its semiring identity.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `relation.chain@1` | BOOL | exact |
-| MINPLUS | `relation.chain@1` | MINPLUS | exact |
-| NAT | `relation.chain@1` | NAT | exact |
-| Q | `relation.chain@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `relation.chain@1` | BOOL | exact | Both |
+| MINPLUS | `relation.chain@1` | MINPLUS | exact | Both |
+| NAT | `relation.chain@1` | NAT | exact | Both |
+| Q | `relation.chain@1` | Q | exact | Both |

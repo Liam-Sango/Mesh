@@ -16,8 +16,8 @@ Retain the summary already accumulated during import.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `stats.weighted_summary@1` | INTERVAL | enclosed |
-| Q | `stats.weighted_summary@1` | Q | exact |
-| Z | `stats.weighted_summary@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `stats.weighted_summary@1` | INTERVAL | enclosed | Both |
+| Q | `stats.weighted_summary@1` | Q | exact | Both |
+| Z | `stats.weighted_summary@1` | Z | exact | Both |

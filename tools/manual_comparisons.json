@@ -1,0 +1,517 @@
+{
+  "oracle_sha256": "89ab51594044d542101a16636c202dd79351af7edc8562309bdf10403ce3e6b9",
+  "prepared_sha256": "5741da75853d30d2541e82a0a1573400d41992948850c2aaac564c33def049c3",
+  "routes": {
+    "S15.cp.add.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z, Z",
+          "function.cp@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S15.cp.contract.v1": {
+      "test_only": [
+        [
+          "BOOL, BOOL",
+          "scalar.bool@1",
+          "BOOL",
+          "exact"
+        ],
+        [
+          "INTERVAL, INTERVAL",
+          "scalar.interval@1",
+          "INTERVAL",
+          "enclosed"
+        ],
+        [
+          "Q, Q",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S15.cp.expectation_unit_mass.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Q, Z",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ]
+    },
+    "S15.cp.multiply.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z, Z",
+          "function.cp@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S16.grouped.sum.v1": {
+      "test_only": [
+        [
+          "BOOL",
+          "scalar.bool@1",
+          "BOOL",
+          "exact"
+        ],
+        [
+          "INTERVAL",
+          "scalar.interval@1",
+          "INTERVAL",
+          "enclosed"
+        ],
+        [
+          "NAT",
+          "scalar.natural@1",
+          "NAT",
+          "exact"
+        ],
+        [
+          "Q",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S17.kronecker.apply.v1": {
+      "test_only": [
+        [
+          "INTERVAL, INTERVAL",
+          "function.cp@1",
+          "INTERVAL",
+          "enclosed"
+        ],
+        [
+          "Q, Q",
+          "function.cp@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S18.tt.contract.v1": {
+      "test_only": [
+        [
+          "BOOL, BOOL",
+          "scalar.bool@1",
+          "BOOL",
+          "exact"
+        ],
+        [
+          "INTERVAL, INTERVAL",
+          "scalar.interval@1",
+          "INTERVAL",
+          "enclosed"
+        ],
+        [
+          "NAT, NAT",
+          "scalar.natural@1",
+          "NAT",
+          "exact"
+        ],
+        [
+          "Q, Q",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S18.tt.expectation_unit_mass.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Q, Z",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ]
+    },
+    "S19.mpo.apply.v1": {
+      "test_only": [
+        [
+          "INTERVAL, INTERVAL",
+          "function.tt@1",
+          "INTERVAL",
+          "enclosed"
+        ],
+        [
+          "Q, Q",
+          "function.tt@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S24.walsh.pullback.v1": {
+      "test_only": [
+        [
+          "INTERVAL, GF2",
+          "function.walsh@1",
+          "INTERVAL",
+          "enclosed"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S25.poly.integral.v1": {
+      "test_only": [
+        [
+          "Z, Q, Q",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S26.cp.integral.v1": {
+      "test_only": [
+        [
+          "INTERVAL, INTERVAL, INTERVAL",
+          "scalar.interval@1",
+          "INTERVAL",
+          "enclosed"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S27.extrema.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "INTERVAL",
+          "scalar.interval@1",
+          "INTERVAL",
+          "enclosed"
+        ]
+      ]
+    },
+    "S27.solve.v1": {
+      "test_only": [
+        [
+          "INTERVAL",
+          "system.rank1_response@1",
+          "INTERVAL",
+          "enclosed"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S29.layered.expectation.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "vector.number@1",
+          "Q",
+          "exact"
+        ]
+      ]
+    },
+    "S29.layered.solve.v1": {
+      "test_only": [
+        [
+          "Q",
+          "function.boolean_polynomial_vector@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S30.recurrence.advance.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "vector.number@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S30.recurrence.prefix_sum.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "scalar.bigint@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S30.recurrence.term.v1": {
+      "test_only": [
+        [
+          "GF2",
+          "scalar.gf2@1",
+          "GF2",
+          "exact"
+        ],
+        [
+          "MODULAR",
+          "scalar.natural@1",
+          "NAT",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S31.dfa.total_length.v1": {
+      "test_only": [
+        [
+          "BOOL",
+          "scalar.bool@1",
+          "BOOL",
+          "exact"
+        ],
+        [
+          "MINPLUS",
+          "scalar.minplus@1",
+          "MINPLUS",
+          "exact"
+        ],
+        [
+          "NAT",
+          "scalar.natural@1",
+          "NAT",
+          "exact"
+        ],
+        [
+          "Q",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S34.tropical.extrema.v1": {
+      "test_only": [
+        [
+          "MINPLUS",
+          "scalar.minplus@1",
+          "MINPLUS",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S49.field.component.project.cp.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "function.cp@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.component.project.tt.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "function.tt@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.component.projected_tile.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "vector.number@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.component.sample.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "vector.number@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.component.slice.cp.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "function.cp@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.component.slice.tt.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "function.tt@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.component.tile.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "vector.number@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.cp.project.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "function.cp@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.cp.slice.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "function.cp@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.from_cp.v1": {
+      "test_only": [
+        [
+          "INTERVAL",
+          "field.cp_or_tt@1",
+          "INTERVAL",
+          "enclosed"
+        ]
+      ],
+      "prepared_only": [
+        [
+          "Z",
+          "field.cp_or_tt@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.from_tt.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "field.cp_or_tt@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.to_cp.v1": {
+      "test_only": [
+        [
+          "INTERVAL",
+          "function.cp@1",
+          "INTERVAL",
+          "enclosed"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S49.field.to_tt.v1": {
+      "test_only": [
+        [
+          "INTERVAL",
+          "function.tt@1",
+          "INTERVAL",
+          "enclosed"
+        ]
+      ],
+      "prepared_only": []
+    },
+    "S49.field.tt.project.v1": {
+      "test_only": [
+        [
+          "Q",
+          "function.tt@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": [
+        [
+          "Z",
+          "function.tt@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "S49.field.tt.slice.v1": {
+      "test_only": [],
+      "prepared_only": [
+        [
+          "Z",
+          "function.tt@1",
+          "Z",
+          "exact"
+        ]
+      ]
+    },
+    "mesh.vector.entry.v1": {
+      "test_only": [
+        [
+          "INTERVAL",
+          "scalar.interval@1",
+          "INTERVAL",
+          "enclosed"
+        ],
+        [
+          "Q",
+          "scalar.rational@1",
+          "Q",
+          "exact"
+        ]
+      ],
+      "prepared_only": []
+    }
+  }
+}

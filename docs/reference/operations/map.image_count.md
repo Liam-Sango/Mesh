@@ -16,9 +16,9 @@ Pass operands in the order shown. Availability and nominal outputs come from the
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S10.affine.image_count.v1
 
@@ -32,6 +32,6 @@ Pass operands in the order shown. Availability and nominal outputs come from the
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `count.dyadic_sparse@1` | Z | exact | Both |

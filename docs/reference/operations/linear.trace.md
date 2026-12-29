@@ -16,11 +16,11 @@ sum of products of local traces
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S19.mpo.trace.v1
 
@@ -34,11 +34,11 @@ sum diagonal local slices, chain contraction
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S20.low_rank.trace.v1
 
@@ -52,8 +52,8 @@ sum_j V\[:,j\]^T U\[:,j\] for square
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |

@@ -16,9 +16,9 @@ explicit signed bigint under bit/output cap
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S08.materialize.legacy.v1
 
@@ -32,6 +32,6 @@ explicit signed bigint under bit/output cap
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `scalar.bigint@1` | Z | exact | Both |

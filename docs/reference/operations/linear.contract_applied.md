@@ -16,11 +16,11 @@ Compute the inner product of the first function with the operator applied to the
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Z, Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Z, Z, Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S19.mpo.contract_applied.v1
 
@@ -34,8 +34,8 @@ Compute the inner product of the first tensor train with the operator applied to
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Z, Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Z, Z, Z | `scalar.bigint@1` | Z | exact | Both |

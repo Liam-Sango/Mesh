@@ -16,8 +16,8 @@ matching supports multiply and sum
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
-| Z, Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
+| Z, Z | `scalar.bigint@1` | Z | exact | Both |

@@ -16,6 +16,6 @@ Sum the products of all node transitions and the final weight over every run.
 
 **Attributes**  Required `states` (U64). Sum the products of all node transitions and the final weight over every run.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |

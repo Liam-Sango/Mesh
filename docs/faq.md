@@ -35,3 +35,27 @@ Call `mesh_plan_explain` on the plan you run. Read the returned blob by byte len
 ## Is Mesh already open source?
 
 The private prerelease is covered by the [current notice](../LICENSE). An open-source release is planned after license selection.
+
+## Why are there more implementations than specialist families?
+
+A [specialist](specialists/index.md) can implement several requests. A
+[request](reference/operations/index.md) can also accept different ordered
+formats through separate registrations. The 394 built-in implementations
+include three core vector registrations. Use a request name for automatic
+selection and inspect the implementation ID when reproducing a specific route.
+
+## Does a successful benchmark mean my application will fit?
+
+The benchmark describes particular operands, limits and measurement phases.
+A prepared call can fit while importing or retaining the inputs exhausts
+an application's memory. Include the owner’s resident storage, any retained
+plans and the requested output in a [capacity check](performance/resource-measurement.md).
+A timing comparison also requires a comparable conventional implementation.
+
+## Should I switch work policies to make a refusal disappear?
+
+First identify the limiting resource. A work policy cannot enlarge a
+live-byte ceiling. For a work refusal, compare the admission estimate,
+remaining balance and completed phases. Incremental admission can allow
+a calculation to start and later refuse a phase. See [work accounting](guides/work-accounting.md)
+and [error recovery](guides/error-recovery.md).

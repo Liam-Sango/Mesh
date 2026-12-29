@@ -16,9 +16,9 @@ exact signed expression; count caller must prove nonnegative
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S08.subtract.legacy.v1
 
@@ -32,9 +32,9 @@ exact signed expression; count caller must prove nonnegative
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S08.subtract.left.v1
 
@@ -48,9 +48,9 @@ exact signed expression; count caller must prove nonnegative
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S08.subtract.right.v1
 
@@ -64,6 +64,6 @@ exact signed expression; count caller must prove nonnegative
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |

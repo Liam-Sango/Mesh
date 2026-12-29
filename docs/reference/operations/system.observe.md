@@ -16,11 +16,11 @@ Use the original response and n coefficients labelled 0 through n−1 to form a 
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `function.rank1_observable@1` | INTERVAL | enclosed |
-| Q, Q | `function.rank1_observable@1` | Q | exact |
-| Q, Z | `function.rank1_observable@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `function.rank1_observable@1` | INTERVAL | enclosed | Both |
+| Q, Q | `function.rank1_observable@1` | Q | exact | Both |
+| Q, Z | `function.rank1_observable@1` | Q | exact | Both |
 
 ## S28.observe.v1
 
@@ -34,9 +34,9 @@ apply observation to correction without dense inverse
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S28.observe.interval.v1
 
@@ -50,6 +50,6 @@ apply observation to correction without dense inverse
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |

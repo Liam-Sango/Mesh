@@ -16,10 +16,10 @@ Encode each sparse Boolean monomial as a separated term.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `function.cp@1` | Q | exact |
-| Z | `function.cp@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `function.cp@1` | Q | exact | Both |
+| Z | `function.cp@1` | Z | exact | Both |
 
 ## B10.separable.cp.v1
 
@@ -33,7 +33,7 @@ Retain the separated CP function represented by the field.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.cp@1` | INTERVAL | enclosed |
-| Q | `function.cp@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.cp@1` | INTERVAL | enclosed | Both |
+| Q | `function.cp@1` | Q | exact | Both |

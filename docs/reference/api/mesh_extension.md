@@ -2,7 +2,7 @@
 
 [API index](index.md) · [Status and ownership](../errors.md) · [Types](../types/index.md)
 
-Format and operation registrations are local to a context. Metadata and scope objects are borrowed from the current callback. A failed output write leaves the caller’s destination unchanged.
+Format and operation registrations are local to a context. Metadata views, probe writers, and kernel scopes are callback-local borrows. Use the registration functions for the context’s work model. A failed output write leaves the caller’s destination unchanged.
 
 [Registration and callbacks](../../guides/extensions.md) · [Tolerance checks](../../guides/precision.md)
 
@@ -15,6 +15,8 @@ MeshApiStatus mesh_register_format_v2(MeshContext *ctx, const MeshFormatRegistra
 
 Register v2 import, execution and validation callbacks. The registration supplies the callback signatures and metadata. Set its v1 probe_work_upper to zero. Mesh copies the separate contract and borrows the usual user data.
 
+Requires a v2 context. Set the contract’s `version` to 2, choose its probe pricing, and supply a positive `probe_limit`. A wrong context model, missing or invalid contract, or nonzero `probe_work_upper` returns `MESH_INVALID`. Successful registration invalidates existing plans.
+
 ## mesh_register_operation_v2
 
 ```c
@@ -24,6 +26,8 @@ MeshApiStatus mesh_register_operation_v2(MeshContext *ctx, const MeshOperationRe
 
 Register a v2 primitive or conversion. Requires a v2 context and a separate pricing declaration. Set the registration's probe_work_upper to zero. Successful registration invalidates existing plans.
 
+Set the contract’s `version` to 2, choose its probe pricing, and supply a positive `probe_limit`. A wrong context model, missing or invalid contract, or nonzero `probe_work_upper` returns `MESH_INVALID`. Unregistered extension formats return `MESH_UNSUPPORTED`.
+
 ## mesh_meta_charge_v2
 
 ```c
@@ -31,6 +35,8 @@ MeshApiStatus mesh_meta_charge_v2(MeshMetaWriter *writer, size_t units);
 ```
 
 Charge a metered v2 probe before work. Failure is sticky and prevents publication even if the callback subsequently reports a match.
+
+Call only from a metered v2 probe. A null or unmetered writer returns `MESH_INVALID`. A debit beyond the declared probe limit returns `MESH_INTERNAL`. If the probe is outside an admitted scope and the context lacks work for a debit within that limit, the debit returns `MESH_BUDGET`.
 
 ## mesh_register_format
 
@@ -40,6 +46,8 @@ MeshApiStatus mesh_register_format(MeshContext *ctx, const MeshFormatRegistratio
 
 Register a format on one context. Identifiers are copied. Borrowed user data and documentation remain live until context destruction. Missing callbacks, conflicting IDs, or a wrong API version return `MESH_INVALID`. Registry capacity can return `MESH_BUDGET`. Success invalidates existing plans in this context.
 
+On a v2 context this entry point returns `MESH_UNSUPPORTED`. Use `mesh_register_format_v2` with an explicit callback contract.
+
 ## mesh_register_operation
 
 ```c
@@ -47,6 +55,8 @@ MeshApiStatus mesh_register_operation(MeshContext *ctx, const MeshOperationRegis
 ```
 
 Register a context-local primitive or conversion. The route IDs are copied and the context borrows user data, signature, and documentation. Unregistered extension formats return `MESH_UNSUPPORTED`. Duplicate or conflicting IDs and invalid registrations return `MESH_INVALID`. Success invalidates existing plans in the context. Automatic fusion patterns are built in. Request custom fused operations explicitly.
+
+On a v2 context this entry point returns `MESH_UNSUPPORTED`. Use `mesh_register_operation_v2` with an explicit callback contract.
 
 ## mesh_meta_describe
 

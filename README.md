@@ -48,7 +48,8 @@ ctest --test-dir build/cmake --output-on-failure -j1
 cmake --install build/cmake --prefix "$PWD/build/mesh-install"
 ```
 
-Use `-DBUILD_TESTING=OFF` when embedding the library without its test programs.
+Use `-DBUILD_TESTING=OFF` to omit test programs in a standalone build.
+Embedding Mesh with `add_subdirectory` already skips its tests and install rules.
 Pass `-DBUILD_SHARED_LIBS=ON` at configuration time for a shared library.
 Set the consuming project's `CMAKE_PREFIX_PATH` to the install prefix and
 link an existing application target with the exported package.
@@ -60,6 +61,12 @@ target_link_libraries(my_app PRIVATE Mesh::mesh)
 
 ## Choose an entry point
 
+Use the [selection guide](docs/getting-started/selecting-a-specialist.md)
+to start from a data structure and a requested result. The built-in
+[operation directory](docs/reference/operations/index.md) lists 252 requests
+and 394 implementations. An application can let the planner choose among
+eligible implementations or restrict the choice for a controlled comparison.
+
 | Task | Start here |
 | --- | --- |
 | Integrate a C application and manage handle lifetimes | [Integration guide](docs/getting-started/integration.md) and [application adapter](examples/application.c) |
@@ -69,7 +76,8 @@ target_link_libraries(my_app PRIVATE Mesh::mesh)
 | Reuse a factor model for several queries | [Checked trees and messages](docs/guides/combining-specialists.md#reuse-a-checked-factor-model) |
 | Find a function, status or conversion | [API reference](docs/reference/api/index.md) and [registry index](docs/reference/operations/index.md) |
 | Choose a representation and check the mathematics | [Worked examples](docs/tutorials/index.md) and [mathematics notes](docs/mathematics/index.md) |
-| Evaluate performance for a workload | [Benchmarks and comparison methods](docs/performance/benchmarking.md) |
+| Set lifetime limits and diagnose refusals | [Work policies](docs/guides/work-accounting.md) and [recovery](docs/guides/error-recovery.md) |
+| Evaluate performance for a workload | [Benchmarks and comparison methods](docs/performance/index.md) |
 | Maintain and test the library | [Developer guide](docs/development/index.md) and [release notes](RELEASE_NOTES.md) |
 
 ## Where Mesh fits

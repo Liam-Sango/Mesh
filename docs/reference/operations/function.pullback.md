@@ -16,9 +16,9 @@ Evaluate a separated observable after a shared-control XOR map.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, GF2 | `function.cp@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, GF2 | `function.cp@1` | Q | exact | Both |
 
 ## S24.walsh.pullback.v1
 
@@ -32,8 +32,8 @@ affine Boolean map, support A^T\*S, sign from b
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, GF2 | `function.walsh@1` | INTERVAL | enclosed |
-| Q, GF2 | `function.walsh@1` | Q | exact |
-| Z, GF2 | `function.walsh@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, GF2 | `function.walsh@1` | INTERVAL | enclosed | Test |
+| Q, GF2 | `function.walsh@1` | Q | exact | Both |
+| Z, GF2 | `function.walsh@1` | Z | exact | Both |

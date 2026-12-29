@@ -16,7 +16,7 @@ Expand Z or Q Walsh characters in the sparse Boolean monomial basis.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `polynomial.boolean_sparse@1` | Q | exact |
-| Z | `polynomial.boolean_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `polynomial.boolean_sparse@1` | Q | exact | Both |
+| Z | `polynomial.boolean_sparse@1` | Z | exact | Both |

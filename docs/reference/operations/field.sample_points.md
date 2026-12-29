@@ -16,9 +16,10 @@ evaluate listed coordinates
 
 **Attributes**  Required `component` (U64), `count` (U64), `points` (U64_LIST). Select an existing component label. Supply `count` points flattened in point-major order, one zero-based coordinate per axis at each point.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Z | `vector.number@1` | Z | exact | Benchmark |
 
 ## S49.field.cp.sample_points.v1
 
@@ -32,10 +33,10 @@ evaluate listed coordinates
 
 **Attributes**  Required `count` (U64), `points` (U64_LIST). Supply `count` points flattened in point-major order, one zero-based coordinate per axis at each point.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Z | `vector.number@1` | Z | exact | Both |
 
 ## S49.field.tt.sample.v1
 
@@ -49,7 +50,7 @@ evaluate listed coordinates
 
 **Attributes**  Required `count` (U64), `points` (U64_LIST). Supply `count` points flattened in point-major order, one zero-based coordinate per axis at each point. This TT route requires `allow_dense = true` and `compact_only = false`.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Z | `vector.number@1` | Z | exact | Both |

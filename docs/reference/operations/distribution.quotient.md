@@ -16,6 +16,6 @@ Verify strong lumpability and construct a Markov chain on the supplied blocks.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `distribution.markov@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `distribution.markov@1` | Q | exact | Both |

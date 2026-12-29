@@ -16,6 +16,6 @@ For nonempty signals use direct products when the lengths multiply to at most 64
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MODULAR, MODULAR | `signal.modular@1` | MODULAR | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MODULAR, MODULAR | `signal.modular@1` | MODULAR | exact | Both |

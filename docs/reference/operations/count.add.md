@@ -16,9 +16,9 @@ concatenate and merge equal exponents
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S08.add.legacy.v1
 
@@ -32,9 +32,9 @@ concatenate and merge equal exponents
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S08.add.left.v1
 
@@ -48,9 +48,9 @@ concatenate and merge equal exponents
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S08.add.right.v1
 
@@ -64,6 +64,6 @@ concatenate and merge equal exponents
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `count.dyadic_sparse@1` | Z | exact | Both |

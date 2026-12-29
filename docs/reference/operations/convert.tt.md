@@ -16,10 +16,10 @@ Encode a Boolean, natural, Z, Q or interval CP sum with tensor-train bonds.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `function.tt@1` | BOOL | exact |
-| INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| NAT | `function.tt@1` | NAT | exact |
-| Q | `function.tt@1` | Q | exact |
-| Z | `function.tt@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `function.tt@1` | BOOL | exact | Both |
+| INTERVAL | `function.tt@1` | INTERVAL | enclosed | Both |
+| NAT | `function.tt@1` | NAT | exact | Both |
+| Q | `function.tt@1` | Q | exact | Both |
+| Z | `function.tt@1` | Z | exact | Both |

@@ -5,12 +5,13 @@ The installed API is the set of public declarations under `include/mesh/`. The p
 | Task | Guide |
 | --- | --- |
 | Trace a call from adapter to kernel | [Architecture and source layout](architecture.md) |
-| Review the experimental work model | [Second-generation resource accounting](resource-accounting-v2.md) |
 | Find the implementation and a representative test | [Specialist map](coverage.md) |
 | Add an application-defined format or operation | [Extension callbacks](../guides/extensions.md) |
 | Change an existing kernel or add a route | [Implementation checklist](implementing-specialists.md) |
+| Change a charge, capacity bound or reservation phase | [Accounting review checklist](implementing-specialists.md#review-an-accounting-change) and [v2 specification](resource-accounting-v2.md) |
 | Check failure behavior and consumer builds | [Testing](testing.md) |
 | Regenerate or audit the manual | [Documentation workflow](documentation.md) |
-| Compare against a conventional implementation | [Benchmarking](../performance/benchmarking.md) |
+| Compare against a conventional implementation | [Performance and benchmarks](../performance/index.md) |
+| Qualify the timing of a change across builds | [Guarded qualification](../performance/qualification.md) |
 
 Read the [compatibility policy](../../RELEASE_NOTES.md) before changing a public name, selector, operation contract, layout or guarantee.

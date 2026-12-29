@@ -16,9 +16,10 @@ Sum the projected axes and emit the requested bounded row-major tile.
 
 **Attributes**  Required `component` (U64), `axes` (U64_LIST), `starts` (U64_LIST), `sizes` (U64_LIST). Select an existing component label. Supply distinct `axes` to sum out, then one zero-based start and extent per remaining axis in its original order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Z | `vector.number@1` | Z | exact | Benchmark |
 
 ## S49.field.cp.projected_tile.v1
 
@@ -32,10 +33,10 @@ Sum the projected axes and emit the requested bounded row-major tile.
 
 **Attributes**  Required `axes` (U64_LIST), `starts` (U64_LIST), `sizes` (U64_LIST). Supply distinct `axes` to sum out, then one zero-based start and extent per remaining axis in its original order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Z | `vector.number@1` | Z | exact | Both |
 
 ## S49.field.tt.projected_tile.v1
 
@@ -49,7 +50,7 @@ Sum the projected axes and emit the requested bounded row-major tile.
 
 **Attributes**  Required `axes` (U64_LIST), `starts` (U64_LIST), `sizes` (U64_LIST). Supply distinct `axes` to sum out, then one zero-based start and extent per remaining axis in its original order. This TT route requires `allow_dense = true` and `compact_only = false`.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Z | `vector.number@1` | Z | exact | Both |

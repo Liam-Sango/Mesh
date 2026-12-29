@@ -16,6 +16,6 @@ Bind an explicit bits width to the legacy modular affine map.
 
 **Attributes**  Required `bits` (U64). Width of the modular arithmetic, including zero.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MODULAR | `map.modular_affine@1` | MODULAR | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MODULAR | `map.modular_affine@1` | MODULAR | exact | Both |

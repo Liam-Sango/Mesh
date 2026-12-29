@@ -16,9 +16,9 @@ Check coverage, ownership and connected variable occurrences.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `inference.tree@1` | BOOL | exact |
-| MINPLUS | `inference.tree@1` | MINPLUS | exact |
-| NAT | `inference.tree@1` | NAT | exact |
-| Q | `inference.tree@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `inference.tree@1` | BOOL | exact | Both |
+| MINPLUS | `inference.tree@1` | MINPLUS | exact | Both |
+| NAT | `inference.tree@1` | NAT | exact | Both |
+| Q | `inference.tree@1` | Q | exact | Both |

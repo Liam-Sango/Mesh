@@ -16,6 +16,6 @@ List up to k feasible assignments by cost then lexicographic coordinates.
 
 **Attributes**  Required `k` (U64). Request a positive number of witnesses. Use a min-plus model with an empty cutset.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MINPLUS | `vector.u64@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MINPLUS | `vector.u64@1` | NAT | exact | Both |

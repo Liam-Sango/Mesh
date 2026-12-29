@@ -16,6 +16,6 @@ stack rows and rhs
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2 | `bool.constraints@1` | GF2 | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2 | `bool.constraints@1` | GF2 | exact | Both |

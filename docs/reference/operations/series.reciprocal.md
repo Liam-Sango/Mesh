@@ -16,6 +16,6 @@ Invert a series with nonzero constant using Newton lifting.
 
 **Attributes**  Optional `bits` (U64). The optional positive bit limit defaults to 64 and bounds rational widths.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `vector.number@1` | Q | exact | Both |

@@ -16,9 +16,9 @@ semiring matrix multiply
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL, BOOL | `relation.chain@1` | BOOL | exact |
-| MINPLUS, MINPLUS | `relation.chain@1` | MINPLUS | exact |
-| NAT, NAT | `relation.chain@1` | NAT | exact |
-| Q, Q | `relation.chain@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL, BOOL | `relation.chain@1` | BOOL | exact | Both |
+| MINPLUS, MINPLUS | `relation.chain@1` | MINPLUS | exact | Both |
+| NAT, NAT | `relation.chain@1` | NAT | exact | Both |
+| Q, Q | `relation.chain@1` | Q | exact | Both |

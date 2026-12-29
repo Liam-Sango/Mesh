@@ -16,6 +16,6 @@ linear input/output constraints -> sum disjoint per-context solution counts
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2, GF2 | `scalar.natural@1` | NAT | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2, GF2 | `scalar.natural@1` | NAT | exact | Both |

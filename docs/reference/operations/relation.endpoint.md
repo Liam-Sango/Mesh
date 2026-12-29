@@ -16,9 +16,9 @@ Return the scalar entry at row and col, or retain the relation when neither is s
 
 **Attributes**  Supply together `row` (U64), `col` (U64). An empty attribute list is also accepted. Use zero-based row and column positions for one entry. Without attributes the call returns a retained relation.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| MINPLUS | `scalar.minplus@1` | MINPLUS | exact |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| MINPLUS | `scalar.minplus@1` | MINPLUS | exact | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |

@@ -16,7 +16,7 @@ Test the empty-box marker.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.bool@1` | BOOL | exact |
-| Q | `scalar.bool@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.bool@1` | BOOL | exact | Both |
+| Q | `scalar.bool@1` | BOOL | exact | Both |

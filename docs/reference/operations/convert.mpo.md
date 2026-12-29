@@ -16,8 +16,8 @@ Encode a Kronecker sum of products as a matrix product operator.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `linear.mpo@1` | INTERVAL | enclosed |
-| Q | `linear.mpo@1` | Q | exact |
-| Z | `linear.mpo@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `linear.mpo@1` | INTERVAL | enclosed | Both |
+| Q | `linear.mpo@1` | Q | exact | Both |
+| Z | `linear.mpo@1` | Z | exact | Both |

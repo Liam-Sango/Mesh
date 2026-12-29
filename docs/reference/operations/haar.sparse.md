@@ -16,6 +16,6 @@ Construct a field from labelled coefficients with zeros omitted.
 
 **Attributes**  Required `size` (U64). Set the power-of-two grid length.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `field.haar@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `field.haar@1` | Q | exact | Both |

@@ -16,6 +16,6 @@ Run bounded preconditioned CG and certify the infinity error from the recomputed
 
 **Attributes**  Required `iterations` (U64), `jacobi` (U64). Optional `bits` (U64). Choose 1 to n iterations. Set jacobi to 0 for identity or 1 for diagonal scaling. Positive bits limits rational widths during iteration and defaults to 64.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

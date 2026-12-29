@@ -16,10 +16,10 @@ Follow the word from the start state for a deterministic machine. Weighted machi
 
 **Attributes**  Required `word` (U64_LIST). A word in input order, with each symbol below the alphabet size. An empty word is valid.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| BOOL | `scalar.natural@1` | NAT | exact |
-| MINPLUS | `scalar.minplus@1` | MINPLUS | exact |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| BOOL | `scalar.natural@1` | NAT | exact | Both |
+| MINPLUS | `scalar.minplus@1` | MINPLUS | exact | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |

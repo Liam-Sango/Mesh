@@ -16,10 +16,10 @@ apply axis convolutions to factors, preserve term count
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `field.separable_discrete@1` | INTERVAL | enclosed |
-| Q, Q | `field.separable_discrete@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `field.separable_discrete@1` | INTERVAL | enclosed | Both |
+| Q, Q | `field.separable_discrete@1` | Q | exact | Both |
 
 ## S48.filter.field.v1
 
@@ -33,7 +33,7 @@ apply axis convolutions to factors, preserve term count
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `field.separable_discrete@1` | INTERVAL | enclosed |
-| Q, Q | `field.separable_discrete@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `field.separable_discrete@1` | INTERVAL | enclosed | Both |
+| Q, Q | `field.separable_discrete@1` | Q | exact | Both |

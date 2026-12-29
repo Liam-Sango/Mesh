@@ -16,6 +16,6 @@ Differentiate the total inside weight with respect to each production weight in 
 
 **Attributes**  Required `nonterminals` (U64). Differentiate the total inside weight with respect to each production weight in row order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

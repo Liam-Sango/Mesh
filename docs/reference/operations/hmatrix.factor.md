@@ -16,6 +16,6 @@ Build a leaf from two row-major factors with the supplied column count.
 
 **Attributes**  Required `rank` (U64). Build a leaf from two row-major factors with the supplied column count.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `linear.hmatrix@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `linear.hmatrix@1` | Q | exact | Both |

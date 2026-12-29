@@ -16,9 +16,10 @@ aggregate selected axes, return compact remaining field
 
 **Attributes**  Required `component` (U64), `axes` (U64_LIST). Select an existing component label. List distinct axis IDs to sum out. An empty list keeps all axes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.cp@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.cp@1` | INTERVAL | enclosed | Both |
+| Z | `function.cp@1` | Z | exact | Benchmark |
 
 ## S49.field.component.project.tt.v1
 
@@ -32,9 +33,10 @@ aggregate selected axes, return compact remaining field
 
 **Attributes**  Required `component` (U64), `axes` (U64_LIST). Select an existing component label. List distinct axis IDs to sum out. An empty list keeps all axes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.tt@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.tt@1` | INTERVAL | enclosed | Both |
+| Z | `function.tt@1` | Z | exact | Benchmark |
 
 ## S49.field.cp.project.v1
 
@@ -48,9 +50,10 @@ aggregate selected axes, return compact remaining field
 
 **Attributes**  Required `axes` (U64_LIST). List distinct axis IDs to sum out. An empty list keeps all axes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.cp@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.cp@1` | INTERVAL | enclosed | Both |
+| Z | `function.cp@1` | Z | exact | Benchmark |
 
 ## S49.field.tt.project.v1
 
@@ -64,7 +67,8 @@ aggregate selected axes, return compact remaining field
 
 **Attributes**  Required `axes` (U64_LIST). List distinct axis IDs to sum out. An empty list keeps all axes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `function.tt@1` | INTERVAL | enclosed |
-| Q | `function.tt@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `function.tt@1` | INTERVAL | enclosed | Both |
+| Q | `function.tt@1` | Q | exact | Test |
+| Z | `function.tt@1` | Z | exact | Benchmark |

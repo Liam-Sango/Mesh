@@ -16,7 +16,7 @@ construct sum-of-products description without dense grid
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `linear.kronecker_sum@1` | INTERVAL | enclosed |
-| Q | `linear.kronecker_sum@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `linear.kronecker_sum@1` | INTERVAL | enclosed | Both |
+| Q | `linear.kronecker_sum@1` | Q | exact | Both |

@@ -16,6 +16,6 @@ Compare the composed shared-control XOR map with a third map.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2, GF2, GF2 | `tuple@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2, GF2, GF2 | `tuple@1` | Z | exact | Both |

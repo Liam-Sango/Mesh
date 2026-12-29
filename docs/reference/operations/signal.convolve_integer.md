@@ -16,6 +16,6 @@ Reconstruct the signed linear convolution under the checked coefficient bound.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z, Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z, Z | `vector.number@1` | Z | exact | Both |

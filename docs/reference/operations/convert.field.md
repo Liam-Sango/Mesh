@@ -16,10 +16,11 @@ Wrap the supplied CP or TT function as one labelled field component.
 
 **Attributes**  Required `component` (U64). Label the single component in the new wrapper. The wrapper retains the input function.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `field.cp_or_tt@1` | INTERVAL | enclosed |
-| Q | `field.cp_or_tt@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `field.cp_or_tt@1` | INTERVAL | enclosed | Test |
+| Q | `field.cp_or_tt@1` | Q | exact | Both |
+| Z | `field.cp_or_tt@1` | Z | exact | Benchmark |
 
 ## S49.field.from_tt.v1
 
@@ -33,6 +34,7 @@ Wrap the supplied CP or TT function as one labelled field component.
 
 **Attributes**  Required `component` (U64). Label the single component in the new wrapper. The wrapper retains the input function.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `field.cp_or_tt@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `field.cp_or_tt@1` | INTERVAL | enclosed | Both |
+| Z | `field.cp_or_tt@1` | Z | exact | Benchmark |

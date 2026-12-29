@@ -16,8 +16,8 @@ add summaries
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `stats.weighted_summary@1` | INTERVAL | enclosed |
-| Q, Q | `stats.weighted_summary@1` | Q | exact |
-| Z, Z | `stats.weighted_summary@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `stats.weighted_summary@1` | INTERVAL | enclosed | Both |
+| Q, Q | `stats.weighted_summary@1` | Q | exact | Both |
+| Z, Z | `stats.weighted_summary@1` | Z | exact | Both |

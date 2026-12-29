@@ -16,7 +16,7 @@ value+tangent using chain/product/quotient rules
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL, INTERVAL | `tuple@1` | INTERVAL | enclosed |
-| Q, Q, Q | `tuple@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL, INTERVAL | `tuple@1` | INTERVAL | enclosed | Both |
+| Q, Q, Q | `tuple@1` | Q | exact | Both |

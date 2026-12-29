@@ -16,6 +16,6 @@ Prepare conditional rational probabilities for repeated draws from a positive-ma
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `circuit.sampler@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `circuit.sampler@1` | Q | exact | Both |

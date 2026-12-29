@@ -16,12 +16,12 @@ index tuple -> f(x)
 
 **Attributes**  Required `indices` (U64_LIST). One zero-based coordinate per axis in declared order, each below its arity.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S18.tt.evaluate.v1
 
@@ -35,13 +35,13 @@ selected matrix-chain product
 
 **Attributes**  Required `indices` (U64_LIST). One zero-based coordinate per axis in declared order, each below its arity.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S23.boolean.evaluate.v1
 
@@ -55,11 +55,11 @@ Boolean point
 
 **Attributes**  Required `indices` (U64_LIST). One 0 or 1 per Boolean axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| GF2 | `scalar.gf2@1` | GF2 | exact |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| GF2 | `scalar.gf2@1` | GF2 | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S24.walsh.evaluate.v1
 
@@ -73,11 +73,11 @@ signed sum
 
 **Attributes**  Required `indices` (U64_LIST). One 0 or 1 per Boolean axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S26.cp.evaluate.v1
 
@@ -91,10 +91,10 @@ Supply a point in axis order. Q functions accept Q, Z or NAT coordinates. Interv
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S27.response.evaluate.v1
 
@@ -108,10 +108,10 @@ Evaluate the response or sensitivity at a sign configuration and return a vector
 
 **Attributes**  Required `configuration` (U64_LIST). One bit per rank-one parameter in input order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q | `vector.number@1` | Q | exact | Both |
 
 ## S27.observation.evaluate.v1
 
@@ -125,10 +125,10 @@ Evaluate the observable at the selected configuration and return a scalar in the
 
 **Attributes**  Required `configuration` (U64_LIST). One bit per rank-one parameter in input order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S29.layered.evaluate.v1
 
@@ -142,10 +142,10 @@ config -> response vector
 
 **Attributes**  Required `indices` (U64_LIST). One 0 or 1 per Boolean axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `vector.number@1` | Q | exact |
-| Z | `vector.number@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `vector.number@1` | Q | exact | Both |
+| Z | `vector.number@1` | Z | exact | Both |
 
 ## S32.robdd.evaluate.v1
 
@@ -159,9 +159,9 @@ Follow the supplied Boolean assignment through the ordered decision diagram.
 
 **Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
 
 ## S33.factor_graph.evaluate.v1
 
@@ -175,11 +175,11 @@ Multiply the local factor entries at the supplied assignment in the declared sem
 
 **Attributes**  Required `input` (U64_LIST). One zero-based coordinate per factor-graph axis in order, below the axis arity.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S34.tropical.evaluate.v1
 
@@ -193,9 +193,9 @@ minimum over terms
 
 **Attributes**  Required `indices` (U64_LIST). One zero-based coordinate per axis in declared order, each below its arity.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| MINPLUS | `scalar.minplus@1` | MINPLUS | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| MINPLUS | `scalar.minplus@1` | MINPLUS | exact | Both |
 
 ## S42.piecewise.evaluate.q.v1
 
@@ -209,9 +209,9 @@ locate interval and evaluate local polynomial
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S42.piecewise.evaluate.interval.v1
 
@@ -225,9 +225,9 @@ locate interval and evaluate local polynomial
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL, INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
 
 ## S48.field.eval.v1
 
@@ -241,10 +241,10 @@ sample selected point
 
 **Attributes**  Required `indices` (U64_LIST). One zero-based coordinate per axis in declared order, each below its arity.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S60.add.evaluate.v1
 
@@ -258,7 +258,7 @@ Read one exact leaf by following the supplied assignment.
 
 **Attributes**  Required `input` (U64_LIST). Supply one 0 or 1 per input axis in declared order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |

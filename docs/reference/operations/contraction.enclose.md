@@ -16,6 +16,6 @@ Return interleaved rational endpoints enclosing the unique root in the supplied 
 
 **Attributes**  Required `degree` (U64). Return interleaved rational endpoints enclosing the unique root in the supplied box.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

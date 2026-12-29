@@ -16,6 +16,6 @@ Build a dense leaf with the supplied column count.
 
 **Attributes**  Required `cols` (U64). Build a dense leaf with the supplied column count.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `linear.hmatrix@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `linear.hmatrix@1` | Q | exact | Both |

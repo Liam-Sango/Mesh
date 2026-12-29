@@ -16,6 +16,6 @@ Return one maximizing run as zero-based states in input node order.
 
 **Attributes**  Required `states` (U64). Return one maximizing run as zero-based states in input node order.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

@@ -16,6 +16,6 @@ Propose a bounded-rank train and verify its squared Frobenius error.
 
 **Attributes**  Required `rank` (U64). Propose a bounded-rank train and verify its squared Frobenius error.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `tensor.rounding@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `tensor.rounding@1` | Q | exact | Both |

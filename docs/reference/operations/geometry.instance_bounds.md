@@ -16,7 +16,7 @@ Return one enclosing box spanning all transformed instance groups.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `bounds.box@1` | INTERVAL | enclosed |
-| Q | `bounds.box@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `bounds.box@1` | INTERVAL | enclosed | Both |
+| Q | `bounds.box@1` | Q | exact | Both |

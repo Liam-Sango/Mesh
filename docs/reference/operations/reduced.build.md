@@ -16,6 +16,6 @@ Validate the bases and prepare the reduced dynamics and defect.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q, Q | `linear.reduced@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q, Q | `linear.reduced@1` | Q | exact | Both |

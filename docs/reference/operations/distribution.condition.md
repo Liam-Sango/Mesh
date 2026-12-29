@@ -16,7 +16,7 @@ Normalize on an event of positive mass. Preserve state order and length, with ze
 
 **Attributes**  Required `indices` (U64_LIST). Optional `steps` (U64). Use distinct state indices below the state count. The selected event must have proved positive probability. Omitting `steps` uses the initial distribution.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `vector.number@1` | INTERVAL | enclosed |
-| Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `vector.number@1` | INTERVAL | enclosed | Both |
+| Q | `vector.number@1` | Q | exact | Both |

@@ -16,6 +16,6 @@ Compute the reciprocal in the truncated algebra.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `algebra.jet@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `algebra.jet@1` | Q | exact | Both |

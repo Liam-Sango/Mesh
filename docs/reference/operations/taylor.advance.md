@@ -16,6 +16,6 @@ Certify the endpoint box after the specified positive number of equal signed ste
 
 **Attributes**  Required `steps` (U64). Optional `arithmetic_work` (U64). Certify the endpoint box after the specified positive number of equal signed steps. Optional positive arithmetic_work sets the per-call arithmetic allowance in work units.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q, Q | `vector.number@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q, Q | `vector.number@1` | Q | exact | Both |

@@ -16,12 +16,12 @@ all indices -> sum_r product_i sum_x a\[r,i\](x)
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S16.grouped.sum.v1
 
@@ -35,13 +35,13 @@ product over groups (sum local coefficients)^m
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Test |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Test |
+| NAT | `scalar.natural@1` | NAT | exact | Test |
+| Q | `scalar.rational@1` | Q | exact | Test |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S18.tt.sum.v1
 
@@ -55,13 +55,13 @@ product of local matrix sums
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S24.walsh.sum.v1
 
@@ -75,11 +75,11 @@ product of local matrix sums
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## S33.factor_graph.sum.v1
 
@@ -93,13 +93,13 @@ eliminate all variables (semiring)
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| BOOL | `scalar.bool@1` | BOOL | exact |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| MINPLUS | `scalar.minplus@1` | MINPLUS | exact |
-| NAT | `scalar.natural@1` | NAT | exact |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| BOOL | `scalar.bool@1` | BOOL | exact | Both |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| MINPLUS | `scalar.minplus@1` | MINPLUS | exact | Both |
+| NAT | `scalar.natural@1` | NAT | exact | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S48.field.sum.v1
 
@@ -113,10 +113,10 @@ Sum over all axes and return a scalar.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed |
-| Q | `scalar.rational@1` | Q | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| INTERVAL | `scalar.interval@1` | INTERVAL | enclosed | Both |
+| Q | `scalar.rational@1` | Q | exact | Both |
 
 ## S60.add.sum.v1
 
@@ -130,10 +130,10 @@ Sum over all Boolean assignments, counting skipped variables.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Q | `scalar.rational@1` | Q | exact |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Q | `scalar.rational@1` | Q | exact | Both |
+| Z | `scalar.bigint@1` | Z | exact | Both |
 
 ## mesh.vector.sum.v1
 
@@ -147,6 +147,6 @@ Sum the entries of an explicitly stored numeric vector.
 
 **Attributes**  No attributes.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `scalar.bigint@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `scalar.bigint@1` | Z | exact | Both |

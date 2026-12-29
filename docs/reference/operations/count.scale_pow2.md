@@ -16,9 +16,9 @@ shift exponents, checked overflow
 
 **Attributes**  Required `exponent` (U64). Shift each dyadic exponent by this amount, subject to checked U64 addition.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `count.dyadic_sparse@1` | Z | exact | Both |
 
 ## S08.scale_pow2.legacy.v1
 
@@ -32,6 +32,6 @@ shift exponents, checked overflow
 
 **Attributes**  Required `exponent` (U64). Shift each dyadic exponent by this amount, subject to checked U64 addition.
 
-| Operand domains in order | Observed format | Result domain | Guarantee |
-| --- | --- | --- | --- |
-| Z | `count.dyadic_sparse@1` | Z | exact |
+| Operand domains in order | Observed format | Result domain | Guarantee | Evidence |
+| --- | --- | --- | --- | --- |
+| Z | `count.dyadic_sparse@1` | Z | exact | Both |
