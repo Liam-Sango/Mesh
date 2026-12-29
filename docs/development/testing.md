@@ -175,7 +175,7 @@ installation, plus adapter, registry and C++ checks where available.
 ### Decide whether to distribute
 
 1. Freeze the candidate on a clean commit. Review the branch history,
-   author and committer addresses, rights notice and intended visibility.
+   author and committer addresses, MIT License and intended visibility.
    Keep generated archives, local evidence, credentials and machine settings
    outside the tracked tree.
 2. Check the declared toolchains against the [platform matrix](../getting-started/platforms.md).

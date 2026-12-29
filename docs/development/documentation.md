@@ -158,7 +158,7 @@ Normal documentation builds need only the checked-in files.
 
 ## Shipping documentation
 
-CMake installs the Markdown edition, release notes, rights notice and linked examples. HTML is a separate optional build output. The research manuscript and historical verification reports are kept separately from the library and its installed manual.
+CMake installs the Markdown edition, release notes, MIT License and linked examples. HTML is a separate optional build output. The research manuscript and historical verification reports are kept separately from the library and its installed manual.
 
 ## Regenerate linkage checks and inventories
 

@@ -61,4 +61,4 @@ imported with `linear.csc@1` is stored as `linear.csr@1`.
 
 [Mathematics](mathematics/index.md) · [Cost model](concepts/computational-complexity.md) · [Limitations](concepts/limitations.md) · [Extension callbacks](guides/extensions.md) · [Performance](performance/index.md) · [Development](development/index.md) · [Glossary](glossary.md) · [FAQ](faq.md)
 
-Private prerelease. See the [release notes](../RELEASE_NOTES.md) and [rights notice](../LICENSE).
+Private prerelease. See the [release notes](../RELEASE_NOTES.md) and [MIT License](../LICENSE).

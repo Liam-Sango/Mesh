@@ -14,8 +14,34 @@ field, projects one axis, and reads four output cells. A dense array of
 
 **Private prerelease · 1.0.0-rc.1 candidate.** See the
 [release notes](RELEASE_NOTES.md), [changelog](CHANGELOG.md), and
-[rights notice](LICENSE). All rights are reserved for this prerelease.
-An open-source release is planned once a license has been selected.
+[MIT License](LICENSE).
+
+## When to use Mesh
+
+Mesh is useful when the input already has a compact description and the
+answer can stay small. For example, a matrix supplied as two thin factors
+can act on a vector by applying the factors in sequence. Writing every
+matrix entry would lose that storage advantage.
+
+| If your application needs to… | Start with |
+| --- | --- |
+| Apply a rank-one matrix under a 4 MiB budget | [Low-rank application](examples/workflows/low_rank_apply.c) |
+| Compare two ways to count feasible assignments | [Constraint search](examples/workflows/constraint_search.c) |
+| Evaluate a loss and check its gradient | [Expression differentiation](examples/workflows/expression_loss.c) |
+| Fit ridge weights and feed them into a loss calculation | [Ridge regression](examples/workflows/ridge_fit.c) |
+| Run the same calculation on compatible replacement inputs | [Reusable graph](examples/execution/reusable_graph.c) |
+
+If you start with arbitrary dense data, account for the cost of obtaining
+a suitable representation. Mesh does not automatically factor arbitrary
+arrays. If you need every output entry, include that cost too.
+
+## Build requirements
+
+A C11 compiler and Make or CMake 3.20 or later are enough to build the
+library. The installed C library has no Python dependency. Use Python
+3.10 or later for the full test suite, benchmarks, and documentation tools.
+The [offline manual](docs/development/documentation.md) also needs a Markdown
+renderer. The commands below assume a Unix-like shell at the source root.
 
 ## Run a calculation
 
@@ -120,6 +146,22 @@ The [operation reference](docs/reference/operations/index.md) lists
 contracts and implementation IDs. An application can let the planner select
 a route or explicitly pin an implementation. See how to
 [combine specialists](docs/guides/combining-specialists.md) in a workflow.
+
+## From one call to a reusable plan
+
+1. **Choose an input format.** An adapter such as `mesh_vector_factors`
+   accepts a typed descriptor. The [import reference](docs/reference/formats/imports.md)
+   lists the descriptors available through `mesh_value_import`.
+2. **Choose a result.** Use a direct call for a single operation. For a
+   sequence, connect operations in a [graph](docs/guides/graphs-and-plans.md)
+   and compile it against representative inputs. Inspect the selected
+   route with `mesh_plan_explain`.
+3. **Check the budget.** Work and emitted bytes accumulate across calls
+   in a context. Compare `mesh_context_usage` before and after a batch.
+   If a request fails, inspect the diagnostic before issuing another call.
+4. **Release owned results.** Release values, plans, graphs, and exported
+   blobs before destroying the context. The [integration guide](docs/getting-started/integration.md)
+   covers ownership and linking.
 
 ## Evaluate and integrate
 

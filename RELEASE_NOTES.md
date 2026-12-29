@@ -2,7 +2,7 @@
 
 This is a private prerelease candidate. The C headers, linked library,
 and CMake package retain version `1.0.0`. Record the candidate label and
-source revision when reporting results. The [private rights notice](LICENSE)
+source revision when reporting results. The [MIT License](LICENSE)
 applies. See the [changelog](CHANGELOG.md) for a short summary.
 
 Mesh is an embeddable C11 library for computation with structured mathematical

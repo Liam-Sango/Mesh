@@ -1,6 +1,6 @@
 # Contributing to Mesh
 
-Mesh is a private prerelease. The [rights notice](LICENSE) applies to the
+Mesh is a private prerelease. The [MIT License](LICENSE) applies to the
 source and documentation. Use the private project channels where you have
 access, and follow the [security policy](SECURITY.md) for a suspected
 vulnerability.

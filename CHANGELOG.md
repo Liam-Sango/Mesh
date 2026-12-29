@@ -2,6 +2,7 @@
 
 ## 1.0.0-rc.1 (private prerelease candidate)
 
+- Mesh is now distributed under the [MIT License](LICENSE).
 - Both extension registration APIs now reject format IDs reserved for built-in input conversions. Check custom IDs and allow for the additional registration checks under tight work limits.
 - The C11 library exposes 100 specialists and 394 implementations across
   252 operation names. New specialist families cover factor inference,

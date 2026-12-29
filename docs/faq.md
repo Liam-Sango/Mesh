@@ -32,9 +32,11 @@ Check cumulative work and output on that context, retained handles, numerical gu
 
 Call `mesh_plan_explain` on the plan you run. Read the returned blob by byte length, then release it with `mesh_blob_release`. A one-shot `mesh_call` releases its temporary plan. To inspect the choice, build the equivalent graph and compile it with the same inputs and policy. See [inspecting plans](guides/graphs-and-plans.md).
 
-## Is Mesh already open source?
+## What license applies to Mesh?
 
-The private prerelease is covered by the [current notice](../LICENSE). An open-source release is planned after license selection.
+Mesh uses the [MIT License](../LICENSE). Include the copyright and
+permission notices when distributing copies or substantial portions of the
+software. The repository remains private during prerelease testing.
 
 ## Why are there more implementations than specialist families?
 
