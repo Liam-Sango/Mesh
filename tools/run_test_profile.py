@@ -1,6 +1,7 @@
 """Build and run a serial, registration-checked developer test profile."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -24,6 +25,50 @@ def run(*args, output=None):
         raise SystemExit(f"Failed, see {output}")
 
 
+def source_counts(report):
+    """Read gcov source rows only, excluding branch, call and header rows."""
+    lines = executed = 0
+    for row in report.splitlines():
+        fields = row.split(":", 2)
+        if len(fields) != 3 or not fields[1].strip().isdigit():
+            continue
+        count = fields[0].strip().rstrip("*")
+        if count == "-":
+            continue
+        if count.isdigit():
+            executed += int(count) > 0
+        elif count not in ("#####", "====="):
+            raise ValueError(f"Unexpected gcov counter {count!r}")
+        lines += 1
+    return {"executable_lines": lines, "executed_lines": executed}
+
+
+def specialist_coverage(build, directory):
+    """Join primary translation units to registry owners, without assigning
+    shared module execution to individual pins."""
+    from mesh_inventory import catalogue_entries
+
+    matrix = json.loads((build / "matrix.json").read_text(encoding="utf-8"))
+    owners = matrix["specialist_memory_coverage"]
+    records = {}
+    for entry in catalogue_entries():
+        ident = entry["id"]
+        source = Path("src/specialists") / entry["kernel"]
+        reports = list((directory / source).glob("*" + source.name + ".gcov"))
+        if len(reports) != 1:
+            raise ValueError(f"Expected one primary coverage report for {source}")
+        counts = source_counts(reports[0].read_text(encoding="utf-8"))
+        pins = owners[ident]["verified"]
+        if pins and not counts["executed_lines"]:
+            raise ValueError(f"{ident} has registration receipts but no primary source execution")
+        records[ident] = dict(source=source.as_posix(), **counts, **owners[ident])
+    if set(records) != set(owners):
+        raise ValueError("Specialist source and replay inventories disagree")
+    report = {"schema_version": 1, "specialists": records, "core": matrix["core_memory_coverage"]}
+    (build / "specialist-coverage.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"Matched {len(records)} specialist sources to registration coverage.")
+
+
 def coverage(build):
     # Keep reports for different translation units separate. gcov emits a
     # report for each included header, potentially sharing the same name.
@@ -40,6 +85,7 @@ def coverage(build):
             dest = directory / obj.relative_to(build / "CMakeFiles/mesh.dir").with_suffix("")
             dest.mkdir(parents=True, exist_ok=True)
             subprocess.run(["gcov", "-b", "-c", "-p", obj], cwd=dest, stdout=summary, check=True)
+    specialist_coverage(build, directory)
     print("Line and branch reports:", directory, build / "coverage.txt")
 
 
@@ -61,6 +107,9 @@ def main():
             options.extend(["-DCMAKE_C_FLAGS=-fno-pie", "-DCMAKE_CXX_FLAGS=-fno-pie",
                             "-DCMAKE_EXE_LINKER_FLAGS=-no-pie"])
     run("cmake", "-S", ROOT, "-B", build, *options)
+    # Never leave a previous profile's receipts beside a newer replay log.
+    for name in ("matrix.json", "specialist-coverage.json"):
+        (build / name).unlink(missing_ok=True)
     run("cmake", "--build", build, "--config", config, "-j1")
     if args.profile == "coverage":
         # Rebuilt test executables also emit counters. A stale checksum

@@ -93,6 +93,13 @@ reviewed case baseline and checks the specialist labels of the programs
 that exercise each pin. The matrix associates checks with their tests. One recorded combination
 cannot establish coverage of every attribute, shape or arithmetic domain.
 
+For each implementation, `memory_contract` totals the fixture, guard,
+allocation failure, adjacent budget and ownership checks. Look up a
+specialist in `specialist_memory_coverage` to find its registrations,
+including conversions. Shared core registrations have their own
+`core_memory_coverage` entry. See [interpreting the memory checks](../security/verification.md#registration-evidence)
+for the scope of this evidence and the coverage profile's source report.
+
 For a changed result, check the source, schema, fixture and expected numerical
 answer before [refreshing the reference](documentation.md#refresh-tested-results).
 The planner integration suite checks failed publication and the zero-state

@@ -23,7 +23,8 @@ ROW = re.compile(
     r"inputs=(?P<inputs>\(none\)|[0-8](?:,[0-8])*) "
     r"guards=(?P<guards>[1-9]\d*) faults=(?P<faults>[1-9]\d*) "
     r"work=(?P<work>[1-9]\d*) live_extra=(?P<live>[1-9]\d*) "
-    r"format=(?P<format>\S+) guarantee=(?P<guarantee>[0-2])"
+    r"format=(?P<format>\S+) guarantee=(?P<guarantee>[0-2]) "
+    r"ownership=(?P<ownership>[1-9]\d*)"
 )
 IMPORT_ROW = re.compile(
     r"(?:(?P<test>\d+):\s+)?import_check (?P<selector>\S+) format=(?P<format>\S+) "
@@ -367,10 +368,50 @@ def check_oracle_receipts(log, rows, parser, require_oracles=False):
     return names, receipts
 
 
-def write_matrix(path, registry, test_names, replays, receipts):
+def check_memory_evidence(rows, registry, test_names, log, parser):
+    passed = set(re.findall(r"(?m)\bTest\s+#\s*(\d+):\s+(\S+)\s+\.+\s+Passed\b", log))
+    by_pin = {pin: [] for pin in registry}
+    for row in rows:
+        test = row["test"]
+        if (test, test_names.get(test)) not in passed:
+            parser.error(f"{row['pin']} memory replay has no matching passing CTest run")
+        # The native replay checks returned ownership, independent retention
+        # and final cleanup, in addition to releasing each replay operand.
+        expected = 3 + len(ordered_inputs(row["inputs"]))
+        if int(row["ownership"]) != expected:
+            parser.error(f"{row['pin']} reported {row['ownership']} ownership checks, expected {expected}")
+        by_pin[row["pin"]].append(row)
+    summary = {}
+    for pin, replays in by_pin.items():
+        available = registry[pin]["status"] == "available"
+        if available != bool(replays):
+            parser.error(f"{pin} has unexpected memory replay coverage for status {registry[pin]['status']}")
+        summary[pin] = {
+            "fixtures": len(replays),
+            "guards": sum(int(row["guards"]) for row in replays),
+            "allocation_faults": sum(int(row["faults"]) for row in replays),
+            "work_cap_pairs": len(replays),
+            "live_cap_pairs": len(replays),
+            "ownership_checks": sum(int(row["ownership"]) for row in replays),
+        }
+    owners = {registry[pin]["specialist"] for pin, replays in by_pin.items() if replays} - {"core"}
+    print(f"Verified {sum(item['ownership_checks'] for item in summary.values())} ownership checks "
+          f"across {sum(bool(replays) for replays in by_pin.values())} registrations "
+          f"covering {len(owners)} specialists.")
+    return summary
+
+
+def write_matrix(path, registry, test_names, replays, receipts, memory_evidence):
     kinds = ("specialist", "operation", "inputs", "output", "guarantee", "status", "reason")
-    pins = {pin: {**{key: row[key] for key in kinds}, "replays": [], "oracle_receipts": []}
+    pins = {pin: {**{key: row[key] for key in kinds}, "replays": [], "oracle_receipts": [],
+                  "memory_contract": memory_evidence[pin]}
             for pin, row in sorted(registry.items())}
+    specialists = {ident: {"verified": [], "unavailable": []} for ident in REFERENCE_CASES}
+    core = {"verified": [], "unavailable": []}
+    for pin, record in pins.items():
+        owner = record["specialist"]
+        group = core if owner == "core" else specialists[owner]
+        group["verified" if record["status"] == "available" else "unavailable"].append(pin)
     for rows, section in ((replays, "replays"), (receipts, "oracle_receipts")):
         for row in rows:
             record = {"ctest": test_names.get(row["test"]),
@@ -380,15 +421,18 @@ def write_matrix(path, registry, test_names, replays, receipts):
                 record.update(case=row["case"], checks=int(row["checks"]))
             else:
                 record.update(guards=int(row["guards"]), allocation_faults=int(row["faults"]),
-                              work_cap=int(row["work"]), extra_live_bytes=int(row["live"]))
+                              work_cap=int(row["work"]), extra_live_bytes=int(row["live"]),
+                              ownership_checks=int(row["ownership"]))
             pins[row["pin"]][section].append(record)
         for routes in pins.values():
             routes[section].sort(key=lambda item: (item["ctest"] or "", item["operand_domains"],
                                                    item["result_domain"], item.get("case", "")))
     report = {
         "schema_version": 1,
-        "scope": "Common guard replays and explicit test receipts. Missing oracle receipts are unverified here.",
+        "scope": "Memory contract replays and explicit test receipts. Missing oracle receipts are unverified here.",
         "registrations": pins,
+        "specialist_memory_coverage": specialists,
+        "core_memory_coverage": core,
     }
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
@@ -503,6 +547,7 @@ def main():
         parser.error("missing or incomplete registration replay rows")
     check_route_replays(rows, registry, parser)
     test_names, receipts = check_oracle_receipts(log, rows, parser, args.require_oracles)
+    memory_evidence = check_memory_evidence(rows, registry, test_names, log, parser)
 
     imports = [IMPORT_ROW.fullmatch(line.strip()) for line in log.splitlines() if "import_check " in line]
     if not imports or None in imports:
@@ -554,7 +599,7 @@ def main():
             parser.error(str(error))
     check_manual_results(rows, registry, args.refresh_manual_results, parser)
     if args.matrix:
-        write_matrix(args.matrix, registry, test_names, rows, receipts)
+        write_matrix(args.matrix, registry, test_names, rows, receipts, memory_evidence)
 
 
 if __name__ == "__main__":

@@ -38,3 +38,36 @@ matrix does not imply complete branch coverage, arbitrary-input safety,
 or a separate safety audit of every specialist. Record revision, build
 options, failing fixture and status for repeatability. Keep potentially
 sensitive evidence in the [private reporting channel](../../SECURITY.md).
+
+## Registration evidence
+
+Use `make -j1 test-sanitize` and `make -j1 test-coverage` in a source
+checkout. The default output directories are `build/make/sanitize` and
+`build/make/coverage`. Use each profile's own registry dump and replay
+log together. Regenerate old logs when the replay format changes.
+
+1. Start with `matrix.json`. Under `specialist_memory_coverage`, select
+   the specialist and read its verified and unavailable implementation
+   IDs. The compiled registry assigns conversions to their owners.
+   Review `core_memory_coverage` separately. An unavailable entry has no
+   successful replay on that build.
+2. For each verified ID, inspect `registrations`, then `memory_contract`
+   and `replays`. The registration harness compares the runtime's live
+   and peak bytes with separately tracked allocation addresses and sizes.
+   It starts at the fixture's resident bytes and checks each previous
+   change on the next allocator callback or at trial exit. Tracking
+   records are outside the library budget and fault sequence. The same
+   accounting checks apply to the instrumented import and export trials.
+3. A successful baseline acquires a reference per operand occurrence,
+   checks result retention and release, drops the extra operand references
+   and describes the retained result. The original inputs and reference
+   result remain live. The harness checks their reference counts after
+   cleanup. This exercises reference balance and metadata lifetime.
+   Use separate tests for payload reads after destroying the last input
+   handle. Consult `oracle_receipts` for numerical evidence.
+4. In the coverage build, compare `specialist-coverage.json` with the
+   [implementation map](../development/coverage.md). Executed lines are
+   totals for the primary source across the whole suite. They cannot
+   attribute a line to one registration. Inspect the detailed gcov reports
+   under `coverage/src/specialists/` for shared modules, branches and
+   unexecuted paths. A source hit alone does not establish correctness.
