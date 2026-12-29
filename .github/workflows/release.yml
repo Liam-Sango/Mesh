@@ -10,9 +10,6 @@ concurrency:
   group: mesh-release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  MESH_CANDIDATE: 1.0.0-rc.1
-
 jobs:
   verify:
     name: Verify the committed release snapshot
@@ -22,6 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install the manual renderer
         run: |
           python3 -m venv "$RUNNER_TEMP/mesh-docs"
@@ -31,10 +29,19 @@ jobs:
           export PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH"
           python3 tools/verify_release.py --full
       - name: Check the release bundle
+        id: bundle
         run: |
-          cd build/prerelease/Mesh-"$MESH_CANDIDATE"-*
+          version="$(python3 tools/mesh_version.py --print version)"
+          distribution="$(python3 tools/mesh_version.py --print distribution)"
+          directory=build/release
+          if [[ "$distribution" == prerelease ]]; then directory=build/prerelease; fi
+          bundles=("$directory"/Mesh-"$version"-"${GITHUB_SHA:0:12}"-*)
+          test "${#bundles[@]}" -eq 1
+          echo "path=${bundles[0]}" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cd "${bundles[0]}"
           for suffix in source.zip source.tar.gz manual.zip; do
-            archive="Mesh-$MESH_CANDIDATE-$suffix"
+            archive="Mesh-$version-$suffix"
             test -s "$archive"
             sha256sum -c "$archive.sha256"
           done
@@ -42,15 +49,15 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mesh-${{ env.MESH_CANDIDATE }}-source-and-manual
+          name: mesh-${{ steps.bundle.outputs.version }}-source-and-manual
           retention-days: 14
           if-no-files-found: error
           path: |
-            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/Mesh-${{ env.MESH_CANDIDATE }}-source.zip*
-            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/Mesh-${{ env.MESH_CANDIDATE }}-source.tar.gz*
-            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/Mesh-${{ env.MESH_CANDIDATE }}-manual.zip*
-            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/SHA256SUMS
-            build/prerelease/Mesh-${{ env.MESH_CANDIDATE }}-*/manifest.json
+            ${{ steps.bundle.outputs.path }}/Mesh-${{ steps.bundle.outputs.version }}-source.zip*
+            ${{ steps.bundle.outputs.path }}/Mesh-${{ steps.bundle.outputs.version }}-source.tar.gz*
+            ${{ steps.bundle.outputs.path }}/Mesh-${{ steps.bundle.outputs.version }}-manual.zip*
+            ${{ steps.bundle.outputs.path }}/SHA256SUMS
+            ${{ steps.bundle.outputs.path }}/manifest.json
 
   package:
     name: Verify static package for ${{ matrix.platform }}
@@ -95,12 +102,17 @@ jobs:
           CMAKE_BUILD_TYPE: Release
         run: |
           test "$RUNNER_ARCH" = "$PACKAGE_ARCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python tools/mesh_version.py
           cmake -S . -B out -DBUILD_SHARED_LIBS=OFF \
             -DBUILD_TESTING=OFF -DMESH_BUILD_EXAMPLES=OFF
           cmake --build out --config Release --parallel 2
       - name: Package and test the extracted installation
+        id: package
         run: |
-          package_name="Mesh-$MESH_CANDIDATE-$PACKAGE_PLATFORM"
+          version="$(python tools/mesh_version.py --print version)"
+          version="${version%$'\r'}"
+          package_name="Mesh-$version-$PACKAGE_PLATFORM"
           cpack --config out/CPackConfig.cmake -G "$PACKAGE_GENERATOR" -C Release \
             -B packages -D "CPACK_PACKAGE_FILE_NAME=$package_name"
           archive="$package_name.$PACKAGE_EXTENSION"
@@ -108,9 +120,11 @@ jobs:
           cd packages
           echo "$GITHUB_SHA" > "$archive.commit"
           cmake -E sha256sum "$archive" > "$archive.sha256"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mesh-${{ env.MESH_CANDIDATE }}-${{ matrix.platform }}
+          name: mesh-${{ steps.package.outputs.version }}-${{ matrix.platform }}
           retention-days: 14
           if-no-files-found: error
-          path: packages/Mesh-${{ env.MESH_CANDIDATE }}-${{ matrix.platform }}.${{ matrix.extension }}*
+          path: packages/${{ steps.package.outputs.archive }}*

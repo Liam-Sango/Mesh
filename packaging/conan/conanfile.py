@@ -21,6 +21,8 @@ class MeshRecipe(ConanFile):
         source = Path(self.recipe_folder).resolve().parents[1]
         if not (source / "cmake/library.sources").is_file():
             raise ConanException("Use the Mesh recipe from a complete source checkout")
+        if (source / "VERSION").read_text(encoding="utf-8").strip() != str(self.version):
+            raise ConanException("Mesh recipe version differs from VERSION")
         documents = (
             "LICENSE", "README.md", "RELEASE_NOTES.md", "CHANGELOG.md",
             "CONTRIBUTING.md", "SECURITY.md", "SUPPORT.md", "CITATION.cff",
@@ -34,7 +36,7 @@ class MeshRecipe(ConanFile):
         ]
         library_sources = (source / "cmake/library.sources").read_text(encoding="utf-8").splitlines()
         files = (
-            "CMakeLists.txt", *documents,
+            "CMakeLists.txt", "VERSION", *documents,
             "cmake/library.sources", "cmake/MeshConfig.cmake.in", "cmake/mesh.pc.in",
             *library_sources,
             "examples/CMakeLists.txt", "examples/Makefile", "examples/README.md", "examples/catalogue.tsv",

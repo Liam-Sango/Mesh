@@ -151,6 +151,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install the manual renderer
         run: |
           python3 -m venv "$RUNNER_TEMP/mesh-docs"
@@ -172,3 +173,8 @@ jobs:
             build/prerelease/Mesh-*/*.json
             build/prerelease/Mesh-*/*.txt
             build/prerelease/Mesh-*/measurements.md
+            build/release/*.json
+            build/release/*.txt
+            build/release/Mesh-*/*.json
+            build/release/Mesh-*/*.txt
+            build/release/Mesh-*/measurements.md

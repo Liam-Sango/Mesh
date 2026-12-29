@@ -1,26 +1,31 @@
-"""Assemble checked prerelease downloads locally. This tool never uploads files."""
+"""Assemble checked release downloads locally. This tool never uploads files."""
 import argparse
 import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
-from verify_release import ROOT, VERSION, checkout_git, checksum, read_json
+from mesh_version import parse_version
+from verify_release import ROOT, checkout_git, checksum, clean_revision, read_json
 
 
-PREFIX = f'Mesh-{VERSION}-'
-SOURCES = tuple(PREFIX + name for name in ('source.zip', 'source.tar.gz', 'manual.zip'))
-BINARIES = {PREFIX + name for name in ('linux-x86_64.tar.gz', 'macos-arm64.tar.gz', 'windows-x64.zip')}
+SOURCE_SUFFIXES = ('source.zip', 'source.tar.gz', 'manual.zip')
+BINARY_SUFFIXES = ('linux-x86_64.tar.gz', 'macos-arm64.tar.gz', 'windows-x64.zip')
 
 
-def stage(bundle, destination, binaries, commit):
+def stage(bundle, destination, binaries, commit, version):
+    _, distribution = parse_version(version)
+    prefix = f'Mesh-{version}-'
+    sources = tuple(prefix + suffix for suffix in SOURCE_SUFFIXES)
+    expected_binaries = {prefix + suffix for suffix in BINARY_SUFFIXES}
     manifest = read_json(bundle / 'manifest.json')
     result = manifest['verification']
-    if (manifest['distribution'] != 'prerelease' or manifest['versions']['candidate'] != VERSION
+    if (manifest['distribution'] != distribution or manifest['versions']['candidate'] != version
             or manifest['source']['commit'] != commit or not manifest['source']['tracked_tree_clean']
-            or result['status'] != 'passed' or result['profile'] != 'full'):
+            or result['status'] != 'passed' or result['profile'] != 'full'
+            or result.get('checks', {}).get('rc1_linked_consumer') != 'passed'):
         raise ValueError('A full verified bundle matching this checkout is required')
-    if len(binaries) != len(BINARIES) or {p.name for p in binaries} != BINARIES:
+    if len(binaries) != len(expected_binaries) or {p.name for p in binaries} != expected_binaries:
         raise ValueError('Supply exactly one static package from each release runner')
     if destination.exists():
         raise FileExistsError(destination)
@@ -29,11 +34,11 @@ def stage(bundle, destination, binaries, commit):
         output = Path(scratch) / 'downloads'
         output.mkdir()
         assets = {}
-        for path in [*(bundle / name for name in SOURCES), *sorted(binaries, key=lambda p: p.name)]:
+        for path in [*(bundle / name for name in sources), *sorted(binaries, key=lambda p: p.name)]:
             copy = output / path.name
             shutil.copyfile(path, copy)
             digest = checksum(copy)
-            if path.name in SOURCES:
+            if path.name in sources:
                 expected = manifest['artifacts'][path.name]['sha256']
             else:
                 if Path(str(path) + '.commit').read_text().strip() != commit:
@@ -43,7 +48,7 @@ def stage(bundle, destination, binaries, commit):
             if digest != expected or sidecar != [digest, path.name]:
                 raise ValueError(f'Invalid checksum for {path.name}')
             assets[path.name] = {'sha256': digest, 'bytes': copy.stat().st_size}
-        public = {'tag': f'v{VERSION}', 'commit': commit, 'license': 'MIT', 'artifacts': assets}
+        public = {'tag': f'v{version}', 'commit': commit, 'license': 'MIT', 'artifacts': assets}
         record = output / 'manifest.json'
         record.write_text(json.dumps(public, indent=2) + '\n', encoding='utf-8')
         sums = ''.join(f'{checksum(p)}  {p.name}\n' for p in sorted(output.iterdir()))
@@ -55,8 +60,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bundle', type=Path)
     parser.add_argument('destination', type=Path)
-    parser.add_argument('binaries', type=Path, nargs=3)
+    parser.add_argument('binaries', type=Path, nargs=len(BINARY_SUFFIXES))
     args = parser.parse_args()
-    revision = checkout_git(ROOT)('rev-parse', '--verify', 'HEAD^{commit}').decode('ascii').strip()
-    stage(args.bundle, args.destination, args.binaries, revision)
+    git = checkout_git(ROOT)
+    revision = clean_revision(git)
+    version = git('show', f'{revision}:VERSION').decode('utf-8').removesuffix('\n').removesuffix('\r')
+    stage(args.bundle, args.destination, args.binaries, revision, version)
     print(f'Staged verified downloads in {args.destination}')

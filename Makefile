@@ -18,6 +18,7 @@ LIB_OBJECTS := $(LIB_SOURCES:src/%.c=$(OBJ_DIR)/%.o)
 TEST_SOURCES := $(wildcard tests/*/*_test.c)
 TEST_NAMES := $(TEST_SOURCES:tests/%.c=%)
 TEST_PROGRAMS := $(addprefix $(BUILD_DIR)/tests/,$(TEST_NAMES))
+ABI_OBJECT := $(OBJ_DIR)/tests/compatibility/public_abi_baseline.o
 TEST_OBJECTS := $(TEST_PROGRAMS:$(BUILD_DIR)/tests/%=$(OBJ_DIR)/tests/%.o)
 EXAMPLE_SOURCES := $(shell cut -f1 examples/catalogue.tsv | grep '^[a-z]')
 ifeq ($(strip $(EXAMPLE_SOURCES)),)
@@ -31,7 +32,7 @@ BENCHMARK_OBJECTS := $(BENCHMARK_SOURCES:%.c=$(OBJ_DIR)/%.o)
 BENCHMARK := $(BUILD_DIR)/benchmarks/mesh_benchmark
 REGISTRY_DUMP := $(BUILD_DIR)/tools/mesh_registry_dump
 ROUTE_DUMP := $(BUILD_DIR)/tools/mesh_route_dump
-DEP_FILES := $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BENCHMARK_OBJECTS:.o=.d) $(REGISTRY_DUMP).d $(ROUTE_DUMP).d
+DEP_FILES := $(ABI_OBJECT:.o=.d) $(LIB_OBJECTS:.o=.d) $(TEST_OBJECTS:.o=.d) $(EXAMPLE_OBJECTS:.o=.d) $(BENCHMARK_OBJECTS:.o=.d) $(REGISTRY_DUMP).d $(ROUTE_DUMP).d
 LIBRARY := $(LIB_DIR)/libmesh.a
 PKG_CONFIG_FILE := $(LIB_DIR)/mesh.pc
 
@@ -73,8 +74,9 @@ check-examples: examples
 	python3 tools/mesh_examples.py --check
 	@set -e; for program in $(EXAMPLES); do "$$program"; done
 
-test: corpus $(TEST_PROGRAMS) check-examples route-index-check $(REGISTRY_DUMP)
+test: corpus $(ABI_OBJECT) $(TEST_PROGRAMS) check-examples route-index-check $(REGISTRY_DUMP)
 	python3 tools/mesh_test_inventory.py
+	python3 tests/integration/version_metadata_test.py
 	python3 tests/compatibility/public_compatibility_test.py $(REGISTRY_DUMP)
 	python3 tests/integration/inventory_test.py
 	python3 tests/integration/release_snapshot_test.py
@@ -100,24 +102,27 @@ $(addprefix test-,$(TEST_SUITES)):
 
 test-integration: test-composition
 test-quick: corpus test-unit
-test-compatibility: $(REGISTRY_DUMP)
+test-compatibility: $(REGISTRY_DUMP) $(ABI_OBJECT)
+	python3 tests/integration/version_metadata_test.py
 	python3 tests/compatibility/public_compatibility_test.py $<
 
 test-full test-sanitize test-optimized test-coverage:
 	python3 tools/run_test_profile.py $(@:test-%=%) "$(BUILD_DIR)/$(@:test-%=%)"
 
-$(PKG_CONFIG_FILE): cmake/mesh.pc.in Makefile CMakeLists.txt
+$(PKG_CONFIG_FILE): cmake/mesh.pc.in Makefile VERSION include/mesh/mesh.h
+	@test "$$(cut -d- -f1 VERSION)" = "$$(awk '/^#define MESH_VERSION_STRING / {gsub(/"/, "", $$3); print $$3}' include/mesh/mesh.h)" || \
+	    { echo "Mesh header and VERSION differ. Run python3 tools/mesh_version.py --write" >&2; exit 1; }
 	@mkdir -p "$(@D)"
 	sed -e 's|@mesh_pc_prefix@|../..|' -e 's|@mesh_pc_libdir@|lib|' \
 	    -e 's|@mesh_pc_includedir@|include|' -e 's|@mesh_pc_libs@| -lm|' \
 	    -e 's|@mesh_pc_cflags@||' \
-	    -e 's|@mesh_pc_version@|$(shell awk '/^project/ {print $$3}' CMakeLists.txt)|' "$<" > "$@"
+	    -e 's|@mesh_pc_version@|$(firstword $(subst -, ,$(shell cat VERSION)))|' "$<" > "$@"
 
 install: all $(PKG_CONFIG_FILE)
 	$(INSTALL) -d "$(DESTDIR)$(PREFIX)/lib/pkgconfig" "$(DESTDIR)$(PREFIX)/include"
 	$(INSTALL) -d "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)"
 	$(INSTALL) -d "$(DESTDIR)$(DOC_INSTALL_DIR)"
-	$(INSTALL) -m 644 LICENSE "$(DESTDIR)$(DOC_INSTALL_DIR)/"
+	$(INSTALL) -m 644 VERSION LICENSE "$(DESTDIR)$(DOC_INSTALL_DIR)/"
 	$(INSTALL) -m 644 $(LIBRARY) "$(DESTDIR)$(PREFIX)/lib/libmesh.a"
 	$(INSTALL) -m 644 "$(PKG_CONFIG_FILE)" "$(DESTDIR)$(PREFIX)/lib/pkgconfig/mesh.pc"
 	cp -R include/mesh "$(DESTDIR)$(PREFIX)/include/"
@@ -222,6 +227,6 @@ include benchmarks/registrations/build.mk
 
 clean:
 	$(RM) "$(PKG_CONFIG_FILE)"
-	$(RM) $(PIN_FILES) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(BENCHMARK_OBJECTS) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
+	$(RM) $(ABI_OBJECT) $(PIN_FILES) $(BUILD_DIR)/tests/corpus $(BUILD_DIR)/tests/mesh_registry_examples.c $(LIBRARY) $(LIBRARY).tmp $(TEST_PROGRAMS) $(EXAMPLES) $(EXAMPLE_OBJECTS) $(LIB_OBJECTS) $(TEST_OBJECTS) $(BENCHMARK) $(BENCHMARK_OBJECTS) $(REGISTRY_DUMP) $(ROUTE_DUMP) $(DEP_FILES)
 
 -include $(DEP_FILES)

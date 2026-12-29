@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
-project(Mesh VERSION 1.0.0 LANGUAGES C)
-set(MESH_RELEASE_VERSION "${PROJECT_VERSION}-rc.1")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" MESH_RELEASE_VERSION)
+string(REGEX REPLACE "[\r\n]+$" "" MESH_RELEASE_VERSION "${MESH_RELEASE_VERSION}")
+if(NOT MESH_RELEASE_VERSION MATCHES "^((0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*))(-rc[.][1-9][0-9]*)?$")
+    message(FATAL_ERROR "Invalid Mesh VERSION")
+endif()
+project(Mesh VERSION "${CMAKE_MATCH_1}" LANGUAGES C)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/mesh/mesh.h" mesh_header_version REGEX "^#define MESH_VERSION_STRING ")
+if(NOT mesh_header_version STREQUAL "#define MESH_VERSION_STRING \"${PROJECT_VERSION}\"")
+    message(FATAL_ERROR "Mesh header and VERSION differ. Run python3 tools/mesh_version.py --write")
+endif()
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -138,6 +147,9 @@ if(Python3_Interpreter_FOUND)
             set_tests_properties(corpus_${specialist} PROPERTIES LABELS "specialists;corpus;${specialist}")
         endforeach()
         set_property(TARGET mesh_registry_dump PROPERTY EXCLUDE_FROM_ALL FALSE)
+        add_test(NAME version_metadata COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/integration/version_metadata_test.py")
+        set_tests_properties(version_metadata PROPERTIES LABELS "integration;compatibility")
         add_test(NAME public_compatibility COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/compatibility/public_compatibility_test.py"
             "$<TARGET_FILE:mesh_registry_dump>")
@@ -224,6 +236,8 @@ endif()
 
 if(BUILD_TESTING)
     find_package(Threads REQUIRED)
+    add_library(mesh_abi_baseline OBJECT tests/compatibility/public_abi_baseline.c)
+    target_link_libraries(mesh_abi_baseline PRIVATE Mesh::mesh)
     # Use the same membership table as Make. A shared program runs once,
     # even if it is reached by several labels in one CTest invocation.
     set(suite_map "${PROJECT_SOURCE_DIR}/tests/harness/suites.tsv")
@@ -318,7 +332,7 @@ endif()
 configure_file(cmake/mesh.pc.in "${PROJECT_BINARY_DIR}/mesh.pc" @ONLY)
 install(FILES "${PROJECT_BINARY_DIR}/mesh.pc" DESTINATION "${mesh_pc_dir}")
 install(DIRECTORY include/mesh DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-install(FILES LICENSE README.md RELEASE_NOTES.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
+install(FILES VERSION LICENSE README.md RELEASE_NOTES.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
     SUPPORT.md CITATION.cff AUTHORS.md CONTRIBUTORS.md CODE_OF_CONDUCT.md
     GOVERNANCE.md MAINTAINERS.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}")
@@ -356,6 +370,10 @@ else()
     set(CPACK_GENERATOR TGZ)
     string(TOLOWER "${CMAKE_SYSTEM_NAME}" mesh_package_platform)
 endif()
-set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-${mesh_package_platform}"
-    CACHE STRING "Base filename for the Mesh binary package")
+# Recompute the default after a VERSION change. Earlier versions cached
+# the generated default, so also recognize that legacy spelling.
+if(NOT DEFINED CPACK_PACKAGE_FILE_NAME OR
+   CPACK_PACKAGE_FILE_NAME MATCHES "^Mesh-[0-9]+[.][0-9]+[.][0-9]+(-rc[.][0-9]+)?-${mesh_package_platform}$")
+    set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-${mesh_package_platform}")
+endif()
 include(CPack)

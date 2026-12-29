@@ -8,12 +8,18 @@ and CMake package report `1.0.0`. Use the tag and commit to identify a build.
 ## Select a revision
 
 1. Start with the [maintenance checks](maintenance.md). Choose an unused tag
-   for each new release. Update the version in the release workflow, CMake
-   packaging, verification tools, manual, citation, package recipes, changelog
-   and release notes together. Keep the published candidate in the support
-   policy until its successor ships. Review any compatibility changes.
-   The current tools only stage prereleases. Stable publication
-   requires updated tooling and tests before a stable tag can be used.
+   for each new release. Edit the root `VERSION` once, using a numeric
+   release such as `1.0.0`, `1.0.1` or `1.1.0`, or a candidate such as
+   `1.0.0-rc.2`. Run `python3 tools/mesh_version.py --write` to synchronize
+   the installed header, citation and Conan and vcpkg metadata. Run
+   `python3 tools/mesh_api_docs.py` after a numeric change. Review the
+   [compatibility policy](compatibility.md), changelog, installation
+   examples and release notes. Keep the previous release in the support
+   policy until its successor ships. Verify the literals with
+   `python3 tools/mesh_version.py`. CMake and pkg-config expose the
+   numeric version. CPack, the manual and package recipes carry the full
+   distribution version. Candidate bundles go under `build/prerelease/`
+   and stable bundles under `build/release/`.
 2. After promotion, record the full `master` commit. Check the build and
    verification workflow and CodeQL for that commit. Review unresolved
    alerts and any omitted checks. Do not rely on the previous release's
@@ -29,7 +35,9 @@ Download the four artifacts from that run. Check their SHA-256
 digests against the run before extraction. Verify the source and manual
 bundle's `SHA256SUMS` from its directory. Review the full verification
 manifest, including the commit, profile, counts and results. Keep each
-native package with its `.sha256` and `.commit` sidecars.
+native package with its `.sha256` and `.commit` sidecars. Staging requires
+the Linux verification manifest to record a passing `rc1_linked_consumer`
+check. A skipped check cannot qualify the bundle.
 
 In a clean checkout of the selected commit, run the following with Python
 3.10 or later. Replace the version and paths with those of the verified
@@ -70,6 +78,16 @@ and the full build manifest out of the public downloads.
   when security is involved.
 
 ## Deploy the HTML manual
+
+Keep published editions in `tools/manual_versions.json` as version strings
+mapped to full release commits. After publication, add the new version
+and its peeled tag commit without changing previous entries. With a full
+checkout and the manual dependencies installed, run
+`python3 tools/build_pages.py`. Check `build/pages/versions.html` and
+each `versions/v<version>/index.html` before deployment. The root edition
+uses the checkout. Archived editions use documentation and example sources
+from their verified tags, rendered by the current manual builder. The
+release ZIP remains a standalone snapshot.
 
 Pages uses GitHub Actions with the `github-pages` environment restricted to
 `master`. Check the [manual build](documentation.md) and select the approved

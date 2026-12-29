@@ -10,11 +10,13 @@ import tarfile
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from mesh_version import NUMERIC, VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = """\
 cmake_minimum_required(VERSION 3.20)
 project(MeshArchiveConsumer LANGUAGES C)
-find_package(Mesh 1.0.0 EXACT CONFIG REQUIRED PATHS "${mesh_prefix}" NO_DEFAULT_PATH)
+find_package(Mesh @NUMERIC@ EXACT CONFIG REQUIRED PATHS "${mesh_prefix}" NO_DEFAULT_PATH)
 get_target_property(kind Mesh::mesh TYPE)
 if(NOT kind STREQUAL "STATIC_LIBRARY")
     message(FATAL_ERROR "Expected the static release library")
@@ -57,7 +59,7 @@ def extract(archive, folder):
 def check_pkg_config(prefix, work):
     pc, = prefix.rglob('mesh.pc')
     env = dict(os.environ, PKG_CONFIG_PATH='', PKG_CONFIG_LIBDIR=str(pc.parent))
-    subprocess.run(['pkg-config', '--exact-version=1.0.0', 'mesh'], check=True, env=env)
+    subprocess.run(['pkg-config', f'--exact-version={NUMERIC}', 'mesh'], check=True, env=env)
     flags = subprocess.check_output(['pkg-config', '--static', '--cflags', '--libs', 'mesh'],
                                     env=env, text=True)
     binary = work / 'pkg-client'
@@ -74,10 +76,15 @@ def check(archive, config):
         if expected != delivered or not expected or (prefix / 'include/internal').exists():
             raise ValueError('Package public headers differ from the source inventory')
         docs = prefix / 'share/doc/Mesh'
+        if (docs / 'VERSION').read_text(encoding='utf-8').strip() != VERSION:
+            raise ValueError('Package release identity differs from VERSION')
+        for header in expected:
+            if (prefix / 'include' / header).read_bytes() != (ROOT / 'include' / header).read_bytes():
+                raise ValueError(f'Package header differs from source: {header}')
         if (docs / 'LICENSE').read_bytes() != (ROOT / 'LICENSE').read_bytes():
             raise ValueError('Package license differs from the source license')
         shutil.copyfile(docs / 'examples/getting_started/vector_quickstart.c', work / 'main.c')
-        (work / 'CMakeLists.txt').write_text(CLIENT, encoding='utf-8')
+        (work / 'CMakeLists.txt').write_text(CLIENT.replace('@NUMERIC@', NUMERIC), encoding='utf-8')
         # Clear cached package hints so a developer install cannot hide missing files.
         env = {k: v for k, v in os.environ.items() if k not in ('Mesh_DIR', 'Mesh_ROOT', 'CMAKE_PREFIX_PATH')}
         build = work / 'build'

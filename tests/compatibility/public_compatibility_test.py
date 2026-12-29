@@ -1,6 +1,7 @@
 """Compare the current public C declarations and compiled registry to Mesh 1.0."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -9,8 +10,9 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = Path(__file__).with_name('baseline_4be3b87.json')
-MARKED_SYMBOL = re.compile(r'^(?:extern\s+)?MESH_PUBLIC\s+([^;]*);', re.M)
-TYPE_START = re.compile(r'^typedef\s+|^(?:struct|union)\s+\w+\s*\{|^enum\s*\{', re.M)
+POLICY = Path(__file__).with_name('api_1_0.json')
+MARKED_SYMBOL = re.compile(r'^[ \t]*(?:extern\s+)?MESH_PUBLIC\s+([^;]*);', re.M)
+TYPE_START = re.compile(r'^[ \t]*(?:typedef\s+|(?:struct|union)\s+\w+\s*\{|enum\s*\{)', re.M)
 CALLBACK = re.compile(r'\(\s*\*\s*(\w+)\s*\)\s*\(([^()]*)\)')
 ENUMERATOR = re.compile(r'(\w+)(?:\s*=\s*(.*))?')
 C_TYPE_WORDS = {'const', 'volatile', 'restrict', 'signed', 'unsigned', 'long', 'short',
@@ -44,7 +46,7 @@ def declarations(source):
             elif token == '}':
                 depth -= 1
             elif token == ';' and depth == 0:
-                yield source[start:end + 1]
+                yield source[start:end + 1].lstrip()
                 break
 
 
@@ -104,10 +106,12 @@ def public_declarations(headers):
                 name = re.match(r'(struct|union)\s+(\w+)', declaration)[0]
             declared = CALLBACK.sub(lambda m: f'(*{m[1]})({parameters(m[2])})', declaration)
             found[name] = canonical(declared)
-        for macro in ('MESH_API_VERSION', 'MESH_VERSION_MAJOR'):
-            constant = re.search(rf'^#\s*define\s+{macro}\s+(.+)$', source, re.M)
-            if constant:
-                found[macro] = canonical(constant[1])
+        # Exclude include guards, linkage decoration and changing release fields.
+        for macro, value in re.findall(r'^[ \t]*#[ \t]*define[ \t]+(MESH_\w+)\b(.*)$', source, re.M):
+            if not value.strip() and re.search(rf"^#ifndef {macro}$", source, re.M):
+                continue
+            if macro not in {'MESH_PUBLIC', 'MESH_VERSION_STRING', 'MESH_VERSION_MINOR', 'MESH_VERSION_PATCH'}:
+                found[macro] = canonical(value)
         if found:
             result[header] = found
     return result
@@ -152,20 +156,45 @@ def check(expected, headers, dump):
     for family in sorted(set(expected['families']) - set(actual_families)):
         yield f'Registry family {family} is missing'
     yield from differences(expected['routes'], actual_routes, 'Registry route')
+    # A compatible addition still needs an explicit stability decision.
+    for header, items in actual_headers.items():
+        for name in sorted(items.keys() - expected['headers'].get(header, {}).keys()):
+            yield f'Unclassified declaration {header} {name}'
+    for pin in sorted(actual_routes.keys() - expected['routes'].keys()):
+        yield f'Unclassified registration {pin}'
+    for family in sorted(set(actual_families) - set(expected['families'])):
+        yield f'Unclassified family {family}'
+
+
+def frozen_contract():
+    policy = json.loads(POLICY.read_text(encoding='utf-8'))
+    if policy["intended_release"] != "1.0.0" or policy["deprecated"] != []:
+        raise ValueError("Review the release scope and deprecation list before revising the 1.0 inventory")
+    raw = BASELINE.read_bytes()
+    if policy['stable_baseline'] != BASELINE.name or hashlib.sha256(raw).hexdigest() != policy['sha256']:
+        raise ValueError("The historical public API baseline has changed")
+    expected = json.loads(raw)
+    for header, additions in policy['experimental'].items():
+        stable = expected['headers'].setdefault(header, {})
+        if stable.keys() & additions.keys():
+            raise ValueError(f'Experimental declaration overlaps the stable baseline in {header}')
+        stable.update(additions)
+    return expected
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('registry_dump', type=Path)
     args = parser.parse_args()
-    expected = json.loads(BASELINE.read_text(encoding='utf-8'))
+    expected = frozen_contract()
     headers = {path.relative_to(ROOT / 'include').as_posix(): path.read_text(encoding='utf-8')
                for path in (ROOT / 'include/mesh').rglob('*.h')}
     dump = subprocess.check_output([str(args.registry_dump.resolve())], encoding='utf-8')
     failures = list(check(expected, headers, dump))
     if failures:
         parser.exit(1, '\n'.join(failures) + '\n')
-    print(f"Preserved the {expected['revision']} public declarations and {len(expected['routes'])} registry routes")
+    print(f"Checked {sum(map(len, expected['headers'].values()))} classified declarations "
+          f"and {len(expected['routes'])} registry routes for Mesh 1.0")
 
 
 if __name__ == '__main__':

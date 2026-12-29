@@ -57,7 +57,7 @@ already hold a Mesh value, use `mesh_value_describe` and look up its stored
 format in the **format matrix**. For instance, a column-compressed matrix
 imported with `linear.csc@1` is stored as `linear.csr@1`.
 
-[API by header](reference/api/index.md) · [Types and constants](reference/types/index.md) · [Configuration](reference/types/configuration.md) · [Operations](reference/operations/index.md) · [Import selectors](reference/formats/imports.md) · [Format compatibility](reference/formats/index.md) · [Conversions and fusions](reference/conversions.md) · [Status codes](reference/errors.md)
+[Compatibility and migration](development/compatibility.md) · [API by header](reference/api/index.md) · [Types and constants](reference/types/index.md) · [Configuration](reference/types/configuration.md) · [Operations](reference/operations/index.md) · [Import selectors](reference/formats/imports.md) · [Format compatibility](reference/formats/index.md) · [Conversions and fusions](reference/conversions.md) · [Status codes](reference/errors.md)
 
 ## Go further
 

@@ -25,7 +25,7 @@ ctest --test-dir build/check -j1 --output-on-failure
 | Numerical properties | `make -j1 test-properties` | `-L '^properties$'` |
 | Composition, planner and rollback | `make -j1 test-integration` | `-L '^integration$'` or `-R '^api_planner_test$'` for the focused planner program |
 | Ledger and resource checks | `make -j1 test-unit test-resources` | `-L '^(unit\|resources)$'` in a static build for internal ledger tests |
-| Compatibility and installed headers | `make -j1 test-compatibility docs-check` | `-R '^public_compatibility$'` and `-L '^headers$'` |
+| Compatibility and installed headers | `make -j1 test-compatibility docs-check` | `-L '^compatibility$'` and `-L '^headers$'` |
 | Benchmark report and registration tooling | `make -j1 benchmark-test benchmark-registration-test` | `-R '^benchmark_report$'` and the build target `mesh_pin_checks`, with `MESH_BUILD_BENCHMARKS=ON` and Python 3.10 or later |
 
 Anchor specialist labels so S10 does not also select S100. A shared
@@ -173,21 +173,21 @@ Commit the intended inputs first. The tool pins the current commit, rejects
 tracked edits and selects package files from that commit. Untracked files,
 including matching drafts, are excluded. A source ZIP can build the library
 but cannot establish Git provenance for another release.
-Omit `--full` for the quick benchmark. Both modes build an extracted source
+On Linux with glibc the full check requires the local RC.1 tag for the [linked consumer](compatibility.md#enforcing-the-baseline). Omit `--full` for the quick benchmark. Both modes build an extracted source
 archive, run the static Make tests, compile individual C11 and C++17 headers,
 link all public symbols, and test the shared CMake Release build and installed
 package. The shared build also replays registrations with independent checks.
 The export test compares the actual shared library against the public headers.
 
-After successful verification, `build/prerelease/` contains a source ZIP and matching
+After successful verification, the selected output directory contains a source ZIP and matching
 tarball, offline manual ZIP, SHA-256 checksums, replay log, coverage matrix,
 registry and benchmark JSON. Review the contents before sharing. The command
 does not contact a remote or publish anything.
 
 ### Identify the candidate
 
-Each successful run creates its own directory under `build/prerelease/`
-named after the release candidate, the first twelve commit digits and a
+Each successful run creates its own directory under `build/prerelease/` for
+candidates or `build/release/` for stable versions. Its name contains the version, the first twelve commit digits and a
 unique run ID. Use that directory as a unit. Old files at the top level
 may describe earlier implementations. Check the full commit in
 `manifest.json` against `git rev-parse HEAD`. Compare every recorded
@@ -226,7 +226,7 @@ installation, plus adapter, registry and C++ checks where available.
 2. Check the declared toolchains against the [platform matrix](../getting-started/platforms.md).
    Confirm every applicable build, test and numerical replay. Record
    unsupported configurations separately. Review uncovered error paths.
-3. Compare the compiled registry and exports with the [compatibility policy](../../RELEASE_NOTES.md#version-and-compatibility).
+3. Compare the compiled registry and exports with the [compatibility policy](compatibility.md).
    Validate the complete manual, runnable catalogue and the packaged sources.
 4. Review unresolved findings and the exact artifacts with an independent
    reviewer. Keep publishing and tagging separate from verification.

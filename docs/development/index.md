@@ -18,4 +18,4 @@ The installed API is the set of public declarations under `include/mesh/`. The p
 | Compare against a conventional implementation | [Performance and benchmarks](../performance/index.md) |
 | Qualify the timing of a change across builds | [Guarded qualification](../performance/qualification.md) |
 
-Read the [compatibility policy](../../RELEASE_NOTES.md) before changing a public name, selector, operation contract, layout or guarantee.
+Read the [compatibility policy](compatibility.md) before changing a public name, selector, operation contract, layout or guarantee.

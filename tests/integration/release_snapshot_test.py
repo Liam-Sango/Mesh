@@ -76,6 +76,7 @@ class SnapshotTest(unittest.TestCase):
         return self.git('rev-parse', 'HEAD').decode('ascii').strip()
 
     def test_committed_files_only(self):
+        self.write('VERSION', b'1.0.0-rc.1\n')
         self.write('README.md', b'committed')
         clients = ['Makefile', 'CMakeLists.txt', 'README.md', 'catalogue.tsv',
                    'common/example.h', 'integration/application.c',
@@ -95,12 +96,13 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(selected, commit)
         with self.assertRaises(ValueError):
             verify_release.checkout_git(self.root / 'examples')
-        source = verify_release.SOURCE
+        source = 'Mesh-1.0.0-rc.1-source'
         with ZipFile(archive) as package:
-            expected = [f'{source}/{name}' for name in ['README.md', '.gitattributes', *governance]]
+            expected = [f'{source}/{name}' for name in ['README.md', 'VERSION', '.gitattributes', *governance]]
             expected.extend(f'{source}/examples/{name}' for name in clients)
             self.assertCountEqual(package.namelist(), expected)
             self.assertEqual(package.read(f'{source}/README.md'), b'committed')
+            self.assertEqual(package.read(f'{source}/VERSION'), b'1.0.0-rc.1\n')
         self.write('README.md', b'uncommitted')
         with self.assertRaises(ValueError):
             verify_release.source_package(self.root, self.work)
@@ -112,58 +114,103 @@ class SnapshotTest(unittest.TestCase):
             verify_release.source_package(self.root, self.work)
 
     def test_public_staging_excludes_logs_and_rejects_mixed_revisions(self):
+        for version, distribution in (
+            ('1.0.0-rc.1', 'prerelease'), ('1.0.0-rc.2', 'prerelease'),
+            ('1.0.0', 'stable'), ('1.0.1', 'stable'), ('1.1.0', 'stable'),
+        ):
+            with self.subTest(version=version):
+                self.check_public_staging(version, distribution)
+
+    def check_public_staging(self, version, distribution):
         commit = '1' * 40
+        sources = [f'Mesh-{version}-{suffix}' for suffix in stage_release.SOURCE_SUFFIXES]
+        binary_names = [f'Mesh-{version}-{suffix}' for suffix in stage_release.BINARY_SUFFIXES]
         manifest = {
-            'versions': {'candidate': verify_release.VERSION}, 'distribution': 'prerelease',
+            'versions': {'candidate': version}, 'distribution': distribution,
             'verification': {'profile': 'full', 'status': 'passed'},
             'source': {'commit': commit, 'tracked_tree_clean': True}, 'artifacts': {},
             'build': {'internal': 'sensitive-path'},
         }
         self.write('replay.txt', b'local logs')
-        binaries = [self.root / name for name in stage_release.BINARIES]
-        for name in [*stage_release.SOURCES, *stage_release.BINARIES]:
+        binaries = [self.root / name for name in binary_names]
+        for name in [*sources, *binary_names]:
             self.write(name, name.encode())
             digest = sha256(name.encode()).hexdigest()
             self.write(name + '.sha256', f'{digest}  {name}\n'.encode())
-            if name in stage_release.BINARIES:
+            if name in binary_names:
                 self.write(name + '.commit', commit.encode())
             else:
                 manifest['artifacts'][name] = {'sha256': digest}
+        dest = self.work / f'staged-{version}'
+        for checks in ({}, {'rc1_linked_consumer': 'skipped'}):
+            manifest['verification']['checks'] = checks
+            self.write('manifest.json', json.dumps(manifest).encode())
+            with self.assertRaises(ValueError):
+                stage_release.stage(self.root, dest, binaries, commit, version)
+        manifest['verification']['checks'] = {'rc1_linked_consumer': 'passed'}
         self.write('manifest.json', json.dumps(manifest).encode())
-        dest = self.work / 'staged'
         with self.assertRaises(ValueError):
-            stage_release.stage(self.root, dest, binaries[:-1], commit)
+            stage_release.stage(self.root, dest, binaries[:-1], commit, version)
+        with self.assertRaises(ValueError):
+            stage_release.stage(self.root, dest, binaries, commit, '2.0.0')
+        manifest['distribution'] = 'prerelease' if distribution == 'stable' else 'stable'
+        self.write('manifest.json', json.dumps(manifest).encode())
+        with self.assertRaises(ValueError):
+            stage_release.stage(self.root, dest, binaries, commit, version)
+        manifest['distribution'] = distribution
+        self.write('manifest.json', json.dumps(manifest).encode())
         self.write(binaries[0].name + '.commit', b'wrong')
         with self.assertRaises(ValueError):
-            stage_release.stage(self.root, dest, binaries, commit)
+            stage_release.stage(self.root, dest, binaries, commit, version)
         self.write(binaries[0].name + '.commit', commit.encode())
         self.write(binaries[0].name, b'changed')
         with self.assertRaises(ValueError):
-            stage_release.stage(self.root, dest, binaries, commit)
+            stage_release.stage(self.root, dest, binaries, commit, version)
         self.assertFalse(dest.exists())
         self.write(binaries[0].name, binaries[0].name.encode())
-        stage_release.stage(self.root, dest, binaries, commit)
+        stage_release.stage(self.root, dest, binaries, commit, version)
         self.assertCountEqual([p.name for p in dest.iterdir()],
-                              [*stage_release.SOURCES, *stage_release.BINARIES, 'manifest.json', 'SHA256SUMS'])
+                              [*sources, *binary_names, 'manifest.json', 'SHA256SUMS'])
+        self.assertEqual(verify_release.read_json(dest / 'manifest.json')['tag'], f'v{version}')
         self.assertNotIn('sensitive-path', (dest / 'manifest.json').read_text())
         expected = [f'{sha256(p.read_bytes()).hexdigest()}  {p.name}'
                     for p in sorted(dest.iterdir()) if p.name != 'SHA256SUMS']
         self.assertEqual((dest / 'SHA256SUMS').read_text().splitlines(), expected)
         with self.assertRaises(FileExistsError):
-            stage_release.stage(self.root, dest, binaries, commit)
+            stage_release.stage(self.root, dest, binaries, commit, version)
 
     def test_bundles_only_publish_current_verified_evidence(self):
-        self.write('include/mesh/mesh.h', b'#define MESH_VERSION_STRING "1.0.0"\n'
-                                      b'#define MESH_API_VERSION 1u\n'
-                                      b'#define MESH_WORK_MODEL_V2 "mesh.work.v2"\n')
+        for version, numeric, distribution, directory in (
+            ('1.0.0-rc.1', '1.0.0', 'prerelease', 'prerelease'),
+            ('1.1.0', '1.1.0', 'stable', 'release'),
+        ):
+            with self.subTest(version=version):
+                self.check_bundles(version, numeric, distribution, directory)
+
+    def check_bundles(self, version, numeric, distribution, directory):
+        self.write('VERSION', f'{version}\n'.encode())
+        major, minor, patch_version = numeric.split('.')
+        self.write('include/mesh/mesh.h', (f'#define MESH_VERSION_MAJOR {major}u\n'
+                                          f'#define MESH_VERSION_MINOR {minor}u\n'
+                                          f'#define MESH_VERSION_PATCH {patch_version}u\n'
+                                          f'#define MESH_VERSION_STRING "{numeric}"\n'
+                                          '#define MESH_API_VERSION 1u\n'
+                                          '#define MESH_WORK_MODEL_V2 "mesh.work.v2"\n').encode())
+        self.write('CITATION.cff', f'version: {version}\n'.encode())
+        self.write('packaging/conan/conanfile.py', f'class Mesh:\n    version = "{version}"\n'.encode())
+        self.write('packaging/vcpkg/ports/mesh/vcpkg.json',
+                   f'{{\n  "version-semver": "{version}",\n  "name": "mesh"\n}}\n'.encode())
         self.write('tools/specialists.json', b'[{"id":"S01"}]')
         self.write('tests/integration/public_symbols.inc', b'if (!linked(&example)) return false;')
         self.write('examples/catalogue.tsv', b'# header\nexample.c\tS01\n')
+        self.write('.gitignore', b'/build/\n')
         commit = self.commit()
+        dest = self.root / 'build' / directory
 
-        def verify(source, work, full, source_commit, _):
+        def verify(source, work, full, source_commit, _, log_directory):
             self.assertTrue((source / 'include/mesh/mesh.h').is_file())
             self.assertEqual(source_commit, commit)
+            self.assertEqual(log_directory, dest)
             (work / 'html').mkdir()
             (work / 'html/index.html').write_text('manual', encoding='utf-8')
             (work / 'registry.txt').write_text('registry', encoding='utf-8')
@@ -177,6 +224,8 @@ class SnapshotTest(unittest.TestCase):
             (work / 'measurements.md').write_text('measurements', encoding='utf-8')
             (work / 'unused.json').write_text('{}', encoding='utf-8')
             if full:
+                if sys.platform.startswith('linux'):
+                    (work / 'consumer-rc1.txt').write_text('paired consumer', encoding='utf-8')
                 report = {'work_model': 'mesh.work.v1', 'timing_profile': 'quick', 'registrations': {
                     'pin': {'sources': {'grid': {'observations': [{}], 'references': [{}, {}]}}},
                 }}
@@ -184,7 +233,6 @@ class SnapshotTest(unittest.TestCase):
 
         with patch.object(verify_release, 'ROOT', self.root), patch.object(verify_release, 'verify', verify), \
                 patch.object(verify_release, 'build_details', return_value={'fixture': 'toolchain'}):
-            dest = self.root / 'build/prerelease'
             for index, flags in enumerate((['--full'], [], []), 1):
                 with patch.object(sys, 'argv', ['verify_release.py', *flags]):
                     verify_release.main()
@@ -192,11 +240,12 @@ class SnapshotTest(unittest.TestCase):
                 self.assertEqual(len(bundles), index)
 
             for bundle in bundles:
-                self.assertTrue(bundle.name.startswith(f'Mesh-{verify_release.VERSION}-{commit[:12]}-'))
+                self.assertTrue(bundle.name.startswith(f'Mesh-{version}-{commit[:12]}-'))
                 manifest = json.loads((bundle / 'manifest.json').read_text(encoding='utf-8'))
                 self.assertEqual(manifest['release'], bundle.name)
                 self.assertEqual(manifest['source']['commit'], commit)
-                self.assertEqual(manifest['versions']['candidate'], verify_release.VERSION)
+                self.assertEqual(manifest['versions']['candidate'], version)
+                self.assertEqual(manifest['versions']['library'], numeric)
                 verification = manifest['verification']
                 self.assertEqual(verification['status'], 'passed')
                 self.assertEqual(verification['counts']['ctest_tests_passed'], 2)
@@ -209,9 +258,8 @@ class SnapshotTest(unittest.TestCase):
                 self.assertEqual('registration_benchmarks' in verification['counts'], full)
                 artifacts = manifest['artifacts']
                 self.assertCountEqual((path.name for path in bundle.iterdir()), [*artifacts, 'manifest.json'])
-                self.assertEqual(manifest['distribution'], 'prerelease')
-                downloads = [f'{verify_release.SOURCE}.zip', f'{verify_release.SOURCE}.tar.gz',
-                             f'{verify_release.MANUAL}.zip']
+                self.assertEqual(manifest['distribution'], distribution)
+                downloads = [f'Mesh-{version}-{suffix}' for suffix in stage_release.SOURCE_SUFFIXES]
                 self.assertEqual((bundle / 'SHA256SUMS').read_text().splitlines(),
                                  [f'{artifacts[name]["sha256"]}  {name}' for name in downloads])
                 with ZipFile(bundle / downloads[0]) as source, tarfile.open(bundle / downloads[1]) as tar:
