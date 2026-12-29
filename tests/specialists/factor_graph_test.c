@@ -299,7 +299,7 @@ static void probability_oracle(size_t corner, ProbabilityOracle *out)
         const size_t l = p[0] * 3 + p[1], r = p[1] * 2 + p[2];
         const int left = probability_left[l] + (l == 2 && (corner & 1));
         const int right = probability_right[r] - (r == 1 && (corner & 2));
-        const int64_t weight = 3 * left * right; /* All products have denominator 16. */
+        const int64_t weight = INT64_C(3) * left * right; /* All products have denominator 16. */
         out->points[i] = weight;
         out->marginal[2 * p[0] + p[3]] += weight;
         out->total += weight;
