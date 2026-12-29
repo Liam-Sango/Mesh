@@ -36,7 +36,7 @@ static void weighted_case(PropertyCase *test, MeshContext *ctx, size_t *witnesse
             for (size_t c = 0; c < 2; ++c)
                 for (size_t d = 0; d < 2; ++d)
                     if (left[3 * a + b] && right[2 * b + c])
-                        total += weights[a] * weights[2 + b] * weights[5 + c] * weights[7 + d];
+                        total += (int64_t)weights[a] * weights[2 + b] * weights[5 + c] * weights[7 + d];
 
     const MeshFrontierConstraint constraints[] = {
         {2, left_axes, TABLE, left},

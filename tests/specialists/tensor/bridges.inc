@@ -63,7 +63,7 @@ static void check_cp_bridge_domains(void) {
         int64_t expected = 0;
         for (size_t t = 0; t < 2; ++t) {
           const int *f = oracle_factors + 6 * t;
-          expected += f[index[0]] * f[2 + index[1]] * f[4 + index[2]];
+          expected += (int64_t)f[index[0]] * f[2 + index[1]] * f[4 + index[2]];
         }
         if (domain == MESH_DOMAIN_BOOL) expected = expected != 0;
         total += expected;

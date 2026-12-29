@@ -7,6 +7,14 @@ typedef struct {
     MeshNumericVectorInput vector;
 } JetCase;
 
+static int64_t jet_expected(uint32_t seed)
+{
+    /* The derivative must fit the signed result returned by mesh_value_get_i64. */
+    if (seed > INT32_MAX)
+        exit(2);
+    return INT64_C(2) * seed * seed;
+}
+
 static ReductionLimit jet_bound(const void *data, bool dense)
 {
     const JetCase *c = data;
@@ -35,7 +43,7 @@ static MeshApiStatus jet_reference(const void *data, bool dense, ReductionLimit 
         const uint64_t last = *c->cells[c->d].numerator.limbs;
         result = 2 * last * last;
     }
-    if (result != 2 * c->seed * c->seed)
+    if (result != (uint64_t)jet_expected(c->seed))
         exit(2);
     return MESH_OK;
 }
@@ -78,7 +86,7 @@ static ReductionTrial jet_trial(const void *data, bool pinned, ReductionLimit ca
         int64_t answer = INT64_MIN;
         t.stage = "decode";
         t.status = mesh_value_get_i64(ctx, derivative, &answer);
-        if (t.status == MESH_OK ? answer != 2 * c->seed * c->seed : answer != INT64_MIN)
+        if (t.status == MESH_OK ? answer != jet_expected(c->seed) : answer != INT64_MIN)
             exit(2);
     }
     if (t.status != MESH_BUDGET)
@@ -110,7 +118,7 @@ static void run_s79(void)
                 c.cells[i] = reduction_number(&c.seed);
             c.vector = (MeshNumericVectorInput){MESH_DOMAIN_Q, (d + 1) * (d + 2) / 2, NULL, c.cells};
             const ScalarObservation observation = {&c, "S79.jet.derivative.v1", d, seed,
-                                                   2 * seed * seed, jet_bound, jet_reference, jet_trial};
+                                                   (uint64_t)jet_expected(c.seed), jet_bound, jet_reference, jet_trial};
             measure_observation(&observation);
         }
 }

@@ -593,7 +593,7 @@ static void test_rectangular_semiring_contraction(void)
         const bool logical = domain == MESH_DOMAIN_BOOL;
         int64_t product[6], expected = 0, ordinary_sum = 0;
         for (size_t point = 0; point < 6; ++point) {
-            product[point] = cases[i].dense_left[point] * cases[i].dense_right[point];
+            product[point] = (int64_t)cases[i].dense_left[point] * cases[i].dense_right[point];
             ordinary_sum += product[point];
             expected = logical ? expected || product[point] : ordinary_sum;
         }

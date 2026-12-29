@@ -40,16 +40,33 @@ static double scale_cpu(void)
     return 1e6 * (double)ticks / CLOCKS_PER_SEC;
 }
 
+/* Reject an unrepresentable fixture before allocating or indexing its cells. */
+static size_t scale_product(size_t a, size_t b)
+{
+    if (a && b > SIZE_MAX / a)
+        exit(2);
+    return a * b;
+}
+
+static size_t scale_sum(size_t a, size_t b)
+{
+    if (b > SIZE_MAX - a)
+        exit(2);
+    return a + b;
+}
+
 static void scale_case(unsigned id, unsigned n, unsigned variant_id, size_t budget)
 {
-    /* Each extent is bounded by the sweep in validated_scale(). */
+    /* Coordinates are also stored as signed fixture coefficients. */
+    if (!n || n > INT_MAX || variant_id > 1)
+        exit(2);
     const unsigned rank = variant_id + 1;
     size_t length[4] = {0}, count = 2;
     const char *op = NULL, *key = NULL;
     unsigned attribute = n;
     switch (id) {
     case 84:
-        length[0] = 4 + 2*n;
+        length[0] = scale_sum(4, scale_product(2, n));
         length[1] = 1;
         op = "chebyshev.evaluate";
         break;
@@ -64,13 +81,13 @@ static void scale_case(unsigned id, unsigned n, unsigned variant_id, size_t budg
         key = "degree";
         break;
     case 96:
-        length[0] = length[1] = 4*n*rank;
+        length[0] = length[1] = scale_product(4, scale_product(n, rank));
         op = "quadrature.integrate";
         key = "dimensions";
         break;
     case 97:
-        length[0] = 2*n*(n+2);
-        length[1] = n*(n+2);
+        length[1] = scale_product(n, scale_sum(n, 2));
+        length[0] = scale_product(2, length[1]);
         op = "contraction.enclose";
         key = "degree";
         attribute = 1;
@@ -86,10 +103,12 @@ static void scale_case(unsigned id, unsigned n, unsigned variant_id, size_t budg
     }
     size_t total = 0, largest = 0;
     for (size_t i = 0; i < count; ++i) {
-        total += length[i];
+        total = scale_sum(total, length[i]);
         if (length[i] > largest)
             largest = length[i];
     }
+    const size_t resident = scale_sum(scale_product(total, sizeof(ScaleCell)),
+                                      scale_product(largest, sizeof(MeshNumberInput)));
     ScaleCell *a = calloc(total, sizeof *a);
     if (!a)
         exit(2);
@@ -118,7 +137,7 @@ static void scale_case(unsigned id, unsigned n, unsigned variant_id, size_t budg
         scale_set(system + 8, 1, 1);
         scale_set(system + 9, 1, 1);
     } else if (id == 96) {
-        for (size_t i = 0; i < n*rank; ++i) {
+        for (size_t i = 0; i < length[0] / 4; ++i) {
             scale_set(a + 4*i + 1, 1, 1);
             scale_set(b + 4*i, 1, 1);
             scale_set(b + 4*i + 2, 1, 1);
@@ -146,7 +165,7 @@ static void scale_case(unsigned id, unsigned n, unsigned variant_id, size_t budg
 
     MeshConfig cfg = mesh_config_default();
     cfg.budget.work_units = budget;
-    cfg.budget.resident_bytes = total * sizeof *a + largest * sizeof(MeshNumberInput);
+    cfg.budget.resident_bytes = resident;
     MeshContext *ctx = NULL;
     CHECK(mesh_context_create(&cfg, &ctx));
     MeshGraph *graph = NULL;

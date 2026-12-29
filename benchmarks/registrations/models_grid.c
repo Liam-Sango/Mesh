@@ -156,7 +156,7 @@ static void ridge(size_t n)
         MEASURE(pin,k?"penalized_residual":"univariate_normal_equation","rows",n,16,result,{
             result=(Ratio){k!=0,1};
             for(size_t j=0;j<n;j++) {
-                int x=*a[j].numerator.limbs,b=*y[j].numerator.limbs;
+                const int64_t x=*a[j].numerator.limbs,b=*y[j].numerator.limbs;
                 if(k) result.num+=(x-b)*(x-b);
                 else {result.num+=x*b;result.den+=x*x;}
             }

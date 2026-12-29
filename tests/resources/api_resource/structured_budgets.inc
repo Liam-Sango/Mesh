@@ -309,7 +309,7 @@ static void verify_csr_budget_grid(MeshContext *ctx, MeshValue *result, const in
         int64_t column[CSR_BUDGET_ORDER] = {0};
         for (size_t i = 0; i < n; ++i) {
             for (size_t k = 0; k < n; ++k)
-                column[i] += a[i * n + k] * b[k * n + j];
+                column[i] += (int64_t)a[i * n + k] * b[k * n + j];
             nnz += column[i] != 0;
         }
         assert(column[0] == 0);

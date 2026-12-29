@@ -209,7 +209,7 @@ static void population(size_t n)
         MEASURE(pins[k],"labelled_pair_enumeration","population",2*n,sizeof sum,sum,{
             memset(sum,0,sizeof sum);
             for(size_t i=0;i<2*n;i++) for(size_t j=0;j<i;j++) {
-                int r=(i<n)+(j<n), b=2-r;
+                const int64_t r=(i<n)+(j<n), b=2-r;
                 sum[0]++; sum[3]+=r*(r-(k==0));
                 if(k==2) {sum[1]+=r;sum[2]+=b;sum[4]+=r*b;sum[5]+=b*b;}
             }
