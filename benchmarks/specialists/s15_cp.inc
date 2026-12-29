@@ -167,10 +167,10 @@ static void cp_work_cap_case(size_t n, uint32_t seed)
     const size_t routed_min_bytes = cp_mesh_minimum(&input, expected, false, fixed_work, true);
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(direct_min_bytes, routed_min_bytes), cp_cap_max(factored.bytes, explicit.bytes))};
     BenchTimes samples = {0};
-    CpWorkTrial direct;
-    CpWorkTrial routed;
-    MeshApiStatus checked1;
-    MeshApiStatus checked2;
+    CpWorkTrial direct = {.status = MESH_INTERNAL};
+    CpWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked1 = MESH_INTERNAL;
+    MeshApiStatus checked2 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, cp_mesh_at_cap(&input, expected, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, cp_mesh_at_cap(&input, expected, false, cap)),

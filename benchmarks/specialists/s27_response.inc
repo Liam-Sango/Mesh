@@ -259,10 +259,10 @@ static void response_observation_work_cap_case(size_t n, size_t k, unsigned widt
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
         const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        ResponseWorkTrial direct;
-        ResponseWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        ResponseWorkTrial direct = {.status = MESH_INTERNAL};
+        ResponseWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, response_work_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, response_work_mesh_at_cap(&test, false, cap)),

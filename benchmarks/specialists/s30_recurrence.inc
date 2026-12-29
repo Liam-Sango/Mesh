@@ -247,10 +247,10 @@ static void recurrence_work_cap_case(size_t order, size_t index, unsigned width,
     const RecurrenceWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                            recurrence_cap_max(poly.bytes, explicit.bytes))};
     BenchTimes samples = {0};
-    RecurrenceWorkTrial direct;
-    RecurrenceWorkTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    RecurrenceWorkTrial direct = {.status = MESH_INTERNAL};
+    RecurrenceWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, recurrence_mesh_at_cap(&test, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, recurrence_mesh_at_cap(&test, false, cap)),

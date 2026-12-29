@@ -120,7 +120,7 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
     MeshKind kind = MESH_KIND_AFFINE;
     size_t groups = 0, temp_bytes = 0;
     uint64_t axes = 0, axes_high = 0;
-    MeshFpModel fm;
+    MeshFpModel fm = {0};
     MeshFpGroup *fg = NULL;
     const void *arg = input;
     MeshCodePlan plan;
@@ -437,10 +437,10 @@ MeshApiStatus mesh_api_run_builtin(MeshContext *ctx, const MeshBuiltinRoute *r, 
     const MeshOperation *op = NULL;
     const MeshDecoder *dec = NULL;
     MeshFpInterval interval;
-    MeshFpMoments moments;
-    MeshIntegerAgreement ia;
-    MeshNonlinearAgreement na;
-    MeshDynamicsEventCount da;
+    MeshFpMoments moments = {0};
+    MeshIntegerAgreement ia = {0};
+    MeshNonlinearAgreement na = {0};
+    MeshDynamicsEventCount da = {0};
     const bool v2 = mesh_api_v2(ctx);
     /* V2 meters the adapter's probe as part of executing the kernel. V1
      * can reuse the envelope the planner just inferred from these inputs. */

@@ -146,12 +146,12 @@ static void relation_benchmark_profile(MeshDomain domain, size_t n, size_t fanou
     int64_t *weight = malloc(edge_count * sizeof *weight);
     if (!next || !weight)
         exit(1);
-    const size_t step = ((matrix_word(&random) >> 9) % n) | 1u;
+    const size_t stride = ((matrix_word(&random) >> 9) % n) | 1u;
     const uint32_t high = UINT32_C(1) << (width - 1);
     for (size_t row = 0; row < n; ++row)
         for (size_t k = 0; k < fanout; ++k) {
             const size_t edge = row * fanout + k;
-            size_t destination = (row + step) % n;
+            size_t destination = (row + stride) % n;
             if (!functional) {
                 destination = (matrix_word(&random) >> 9) % n;
                 for (;;) {
@@ -174,7 +174,7 @@ static void relation_benchmark_profile(MeshDomain domain, size_t n, size_t fanou
     const size_t source = (matrix_word(&random) >> 9) % n;
     size_t target = source;
     if (functional) {
-        target = (source + (size_t)(length % n) * step) % n;
+        target = (source + (size_t)(length % n) * stride) % n;
         if (seed == 3)
             target = (target + 1) % n;
     } else {

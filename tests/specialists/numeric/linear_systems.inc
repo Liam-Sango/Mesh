@@ -140,7 +140,7 @@ static void check_integer_ridge_plan(void)
     assert(mesh_value_import(ctx, "linear.design_low_rank@1", &design, sizeof design, &model) == MESH_OK);
     v[0].denominator = (MeshIntegerInput){1, 1, &two};
     assert(mesh_value_import(ctx, "linear.design_low_rank@1", &design, sizeof design, &fractional) == MESH_OK);
-    MeshValueInfo integer_info, fractional_info;
+    MeshValueInfo integer_info, fractional_info = {0};
     assert(mesh_value_describe(model, &integer_info) == MESH_OK && mesh_value_describe(fractional, &fractional_info) == MESH_OK);
     assert(integer_info.coefficient_bits_upper == fractional_info.coefficient_bits_upper);
     assert(integer_info.stored_bytes == fractional_info.stored_bytes);

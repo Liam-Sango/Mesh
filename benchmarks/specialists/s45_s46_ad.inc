@@ -160,21 +160,21 @@ static void ad_compare_caps(const AdWorkCase *test, unsigned width, uint32_t see
     for (size_t i = 0; i < count; ++i) checksum = 31 * checksum + (uint64_t)test->expected[i];
     for (size_t edge = 0; edge < 4; ++edge) {
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        const bool fixed_probe = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         const size_t emission = output - (edge == 3);
         BenchTimes samples = {0};
-        RecurrenceWorkTrial direct;
-        RecurrenceWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        RecurrenceWorkTrial direct = {.status = MESH_INTERNAL};
+        RecurrenceWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, ad_mesh_at_cap(test, true, cap, emission)),
             MEASURE_TRIAL(samples.routed, routed, ad_mesh_at_cap(test, false, cap, emission)),
             MEASURE(samples.structured, a, edge == 3 ? MESH_BUDGET : ad_reference_at_cap(test, false, cap)),
             MEASURE(samples.explicit_job, b, edge == 3 ? MESH_BUDGET : ad_reference_at_cap(test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (fixed) bench_finish_probe();
-        if ((!fixed && all != (edge == 0)) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET))) exit(2);
+        if (fixed_probe) bench_finish_probe();
+        if ((!fixed_probe && all != (edge == 0)) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET))) exit(2);
         print_times(&samples, edge == 0);
         printf("work_caps_expression%s implementation=%s model=mesh.work.v1 inputs=%zu nodes=%zu sharing_depth=%zu"
                " expanded_terms=%zu power=%u bits=%u seed=%" PRIu32 " output=%zu_i64:%zu output_cap=%zu checksum=%" PRIu64

@@ -8,7 +8,7 @@ static void check_tt_q_replay(void) {
   MeshValue *wide = tt_q_fraction_train(ctx, n, false, TT_Q_WIDER);
   MeshValue *reordered = tt_q_fraction_train(ctx, n, false, TT_Q_REORDERED);
   const MeshValue *inputs[] = {left, right};
-  MeshValueInfo a, b;
+  MeshValueInfo a, b = {0};
   assert(mesh_value_describe(left, &a) == MESH_OK && mesh_value_describe(wide, &b) == MESH_OK);
   assert(a.coefficient_bits_upper == b.coefficient_bits_upper && a.stored_bytes == b.stored_bytes);
   MeshNodeId roots[2];
@@ -324,7 +324,7 @@ static void fill_check_layout(MeshContext *ctx, const FillFixture *f, const Mesh
   const MeshMpoI64Input schema = {fill_ids[2], fill_ids[0], fill_dims[2], fill_dims[0], f->product_ranks,
                                   FILL_AXES, zeros, count};
   assert(mesh_value_import(ctx, "linear.mpo@1", &schema, sizeof schema, &layout) == MESH_OK);
-  MeshValueInfo actual, expected;
+  MeshValueInfo actual, expected = {0};
   assert(mesh_value_describe(product, &actual) == MESH_OK && mesh_value_describe(layout, &expected) == MESH_OK);
   assert(actual.rank_upper == 12 && actual.stored_bytes == expected.stored_bytes);
   mesh_value_release(layout);

@@ -260,10 +260,10 @@ static void dyadic_add_work_cap_case(size_t highest, size_t terms, unsigned widt
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
         const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        DyadicAddWorkTrial direct;
-        DyadicAddWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        DyadicAddWorkTrial direct = {.status = MESH_INTERNAL};
+        DyadicAddWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, dyadic_add_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, dyadic_add_mesh_at_cap(&test, false, cap)),

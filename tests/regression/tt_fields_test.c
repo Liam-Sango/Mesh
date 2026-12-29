@@ -5,6 +5,7 @@
 #endif
 #include <assert.h>
 #include <stdio.h>
+#include "../harness/plan_work.h"
 #include <string.h>
 
 static MeshValue *call(MeshContext *ctx, const MeshRequest *request, const MeshValue *input)
@@ -62,7 +63,7 @@ static FieldWorkTrial cp_plan_work(const MeshRequest *request, size_t cap)
             assert(((const char *)explain.data)[explain.size] == '\0');
             const char *text = strstr(explain.data, "work_upper=");
             size_t advertised = 0;
-            assert(text && sscanf(text, "work_upper=%zu", &advertised) == 1);
+            assert(mesh_test_read_work_upper(text, &advertised));
             trial.advertised_cap = compiled.charged_work + advertised;
             mesh_blob_release(ctx, &explain);
         }
@@ -211,10 +212,10 @@ static void check_projected_rank(void)
             const uint64_t point[] = {y, z};
             const MeshAttr where = {.key = "indices", .kind = MESH_ATTR_U64_LIST, .as.u64_list = {point, 2}};
             const MeshRequest eval = {"function.evaluate", &where, 1};
-            const MeshValue *values[] = {product};
+            const MeshValue *product_inputs[] = {product};
             MeshValue *scalar = NULL;
             MeshInterval actual;
-            assert(mesh_call_specialist(ctx, "S18.tt.evaluate.v1", &eval, values, 1, &policy, &scalar) == MESH_OK);
+            assert(mesh_call_specialist(ctx, "S18.tt.evaluate.v1", &eval, product_inputs, 1, &policy, &scalar) == MESH_OK);
             assert(mesh_value_get_interval(ctx, scalar, &actual) == MESH_OK && actual.lower <= expected && actual.upper >= expected);
             mesh_value_release(scalar);
         }

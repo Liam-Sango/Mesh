@@ -279,10 +279,10 @@ static void bdd_work_cap_case(size_t n, size_t active, size_t block_cap, BddWork
     const BddWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                      recurrence_cap_max(dp.bytes, explicit.bytes))};
     BenchTimes samples = {0};
-    BddWorkTrial direct;
-    BddWorkTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    BddWorkTrial direct = {.status = MESH_INTERNAL};
+    BddWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, bdd_mesh_at_cap(&test, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, bdd_mesh_at_cap(&test, false, cap)),

@@ -11,6 +11,7 @@
 #include <mesh/formats/vector.h>
 #include <mesh/mesh.h>
 #include <stdio.h>
+#include "../harness/plan_work.h"
 #include <stdlib.h>
 #include <string.h>
 

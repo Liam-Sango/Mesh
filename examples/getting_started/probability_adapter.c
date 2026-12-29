@@ -15,8 +15,8 @@ int main(void)
     MeshValue *moments = NULL;
     MeshValue *mean_value = NULL;
     MeshValue *variance_value = NULL;
-    MeshInterval mean;
-    MeshInterval variance;
+    MeshInterval mean = {0};
+    MeshInterval variance = {0};
 
     MeshApiStatus status = mesh_context_create(NULL, &context);
     if (status == MESH_OK) {

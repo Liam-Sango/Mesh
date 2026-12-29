@@ -347,10 +347,10 @@ int main(void) {
   assert(mesh_graph_add(probability_graph, &expectation, average_inputs, 2, &average) == MESH_OK);
   assert(mesh_graph_set_outputs(probability_graph, &average, 1) == MESH_OK);
   for (size_t i = 0; i < 2; ++i) {
-    MeshPolicy policy = mesh_policy_default();
-    policy.disable_fusion = i != 0;
+    MeshPolicy fusion_policy = mesh_policy_default();
+    fusion_policy.disable_fusion = i != 0;
     MeshPlan *plan = NULL;
-    MeshApiStatus compile_status = mesh_plan_compile(ctx, probability_graph, prob_args, 2, &policy, &plan);
+    MeshApiStatus compile_status = mesh_plan_compile(ctx, probability_graph, prob_args, 2, &fusion_policy, &plan);
     if (compile_status != MESH_OK)
       fprintf(stderr, "TT probability graph %zu: %s (%s)\n", i, mesh_status_string(compile_status),
               mesh_context_diagnostic(ctx).message);

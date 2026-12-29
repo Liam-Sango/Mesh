@@ -144,21 +144,21 @@ static void legacy_numeric_work_cap_case(LegacyNumericKind kind, uint64_t dimens
                            legacy_numeric_mesh_minimum(&test, false, fixed, true)));
     for (size_t edge = 0; edge < 4; ++edge) {
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        const bool fixed_probe = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         const size_t emission = sizeof(MeshInterval) - (edge == 3);
         BenchTimes samples = {0};
-        RecurrenceWorkTrial direct;
-        RecurrenceWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        RecurrenceWorkTrial direct = {.status = MESH_INTERNAL};
+        RecurrenceWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, legacy_numeric_mesh_at_cap(&test, true, cap, emission)),
             MEASURE_TRIAL(samples.routed, routed, legacy_numeric_mesh_at_cap(&test, false, cap, emission)),
             MEASURE(samples.structured, a, edge == 3 ? MESH_BUDGET : legacy_numeric_reference_at_cap(&test, false, cap)),
             MEASURE(samples.explicit_job, b, edge == 3 ? MESH_BUDGET : legacy_numeric_reference_at_cap(&test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (fixed) bench_finish_probe();
-        if ((!fixed && all != (edge == 0)) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET))) exit(2);
+        if (fixed_probe) bench_finish_probe();
+        if ((!fixed_probe && all != (edge == 0)) || (edge == 3 && (direct.status != MESH_BUDGET || routed.status != MESH_BUDGET))) exit(2);
         print_times(&samples, edge == 0);
         printf("work_caps_legacy_numeric%s implementation=%s model=mesh.work.v1 groups=%zu dimension=%" PRIu64
                " bits=%u scale_exponent=%d seed=%" PRIu32 " limit=%s work_cap=%zu byte_cap=%zu output=interval:%zu"

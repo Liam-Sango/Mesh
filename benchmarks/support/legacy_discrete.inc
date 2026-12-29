@@ -165,7 +165,7 @@ static LegacyDiscreteAnswer legacy_discrete_explicit(const LegacyDiscreteFixture
 static void legacy_discrete_term(char text[LEGACY_DISCRETE_TEXT], uint64_t coefficient, uint64_t exponent)
 {
     if (!coefficient)
-        strcpy(text, "0");
+        memcpy(text, "0", 2);
     else
         snprintf(text, LEGACY_DISCRETE_TEXT, "%" PRIu64 "*2^%" PRIu64, coefficient, exponent);
 }
@@ -177,26 +177,25 @@ static void legacy_discrete_output(char text[LEGACY_DISCRETE_TEXT], const Legacy
     if (fixture->kind == LEGACY_EVENT)
         return;
     char agree[LEGACY_DISCRETE_TEXT], differ[LEGACY_DISCRETE_TEXT];
-    strcpy(agree, text);
+    memcpy(agree, text, strlen(text) + 1);
     if (fixture->kind == LEGACY_CONTROL)
         legacy_discrete_term(differ, 16 - answer.agreement, answer.exponent);
     else if (answer.agreement && answer.exponent < fixture->width)
         snprintf(differ, sizeof differ, "-1*2^%" PRIu64 " + 1*2^%" PRIu64, answer.exponent, fixture->width);
     else
         legacy_discrete_term(differ, !answer.agreement, fixture->width);
-    const size_t length = strlen(agree) + strlen(differ);
-    if (length > LEGACY_DISCRETE_TEXT - 32)
+    const size_t a = strlen(agree), d = strlen(differ);
+    if (a + d > LEGACY_DISCRETE_TEXT - 32)
         exit(2);
     text[0] = '(';
-    strcpy(text + 1, agree);
-    strcat(text, ", ");
-    strcat(text, differ);
+    memcpy(text + 1, agree, a);
+    memcpy(text + 1 + a, ", ", 2);
+    memcpy(text + 3 + a, differ, d);
+    const size_t used = 3 + a + d;
     if (answer.witness == UINT64_MAX)
-        strcat(text, ")");
-    else {
-        const size_t inserted = strlen(text);
-        snprintf(text + inserted, LEGACY_DISCRETE_TEXT - inserted, ", %" PRIu64 ")", answer.witness);
-    }
+        memcpy(text + used, ")", 2);
+    else
+        snprintf(text + used, LEGACY_DISCRETE_TEXT - used, ", %" PRIu64 ")", answer.witness);
 }
 
 static bool legacy_discrete_enumerable(const LegacyDiscreteFixture *fixture)

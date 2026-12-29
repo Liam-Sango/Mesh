@@ -197,20 +197,20 @@ static void relation_work_cap_case(size_t states, uint64_t length, unsigned widt
                            relation_mesh_minimum(&test, false, fixed, true)));
     for (size_t edge = 0; edge < 3; ++edge) {
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        const bool fixed_probe = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        RelationWorkTrial direct;
-        RelationWorkTrial routed;
-        MeshApiStatus frontier;
-        MeshApiStatus paths;
+        RelationWorkTrial direct = {.status = MESH_INTERNAL};
+        RelationWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus frontier = MESH_INTERNAL;
+        MeshApiStatus paths = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, relation_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, relation_mesh_at_cap(&test, false, cap)),
             MEASURE(samples.structured, frontier, relation_reference_at_cap(&test, false, cap)),
             MEASURE(samples.explicit_job, paths, relation_reference_at_cap(&test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && frontier == MESH_OK && paths == MESH_OK;
-        if (fixed) bench_finish_probe();
-        if (!fixed && all != (edge == 0)) exit(2);
+        if (fixed_probe) bench_finish_probe();
+        if (!fixed_probe && all != (edge == 0)) exit(2);
         print_times(&samples, edge == 0);
         printf("work_caps_relation%s states=%zu length=%" PRIu64 " width=%u seed=%u model=mesh.work.v1"
                " limit=%s work_cap=%zu byte_cap=%zu output=i64:8 result=%" PRId64

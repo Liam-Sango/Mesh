@@ -264,7 +264,7 @@ static void matrix_limits(void)
             if (less) {
                 assert(status == MESH_BUDGET && !v);
             } else {
-                MeshValueInfo info;
+                MeshValueInfo info = {0};
                 MeshAxisGroup axis;
                 assert(status == MESH_OK && mesh_value_describe(v, &info) == MESH_OK);
                 assert(info.logical_axis_count == 0 && info.terms_upper == cases[i].terms);

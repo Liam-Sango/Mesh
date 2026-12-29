@@ -136,10 +136,10 @@ int main(void)
     MeshContext *ctx = NULL;
     assert(mesh_context_create(&cfg, &ctx) == MESH_OK);
     const uint64_t ids[] = {10, 11}, arities[] = {2, 2}, ranks[] = {1, 1, 1};
-    const uint32_t one = 1, two = 2, three = 3, four = 4;
-    const MeshNumberInput a = {.numerator = {1, 1, &one}}, b = {.numerator = {1, 1, &two}},
-                          c = {.numerator = {1, 1, &three}}, d = {.numerator = {1, 1, &four}},
-                          m = {.numerator = {-1, 1, &one}};
+    const uint32_t limb1 = 1, limb2 = 2, limb3 = 3, limb4 = 4;
+    const MeshNumberInput a = {.numerator = {1, 1, &limb1}}, b = {.numerator = {1, 1, &limb2}},
+                          c = {.numerator = {1, 1, &limb3}}, d = {.numerator = {1, 1, &limb4}},
+                          m = {.numerator = {-1, 1, &limb1}};
     const MeshNumberInput factors[] = {a, a, a, a}, stencil[] = {m, b, m};
     const int64_t offsets[] = {-1, 0, 1};
     const MeshGridKernelAxis axes[] = {

@@ -276,10 +276,10 @@ static void factor_work_cap_case(size_t n, size_t window, unsigned width, MeshDo
     const FactorWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                         recurrence_cap_max(transfer.bytes, explicit.bytes))};
     BenchTimes samples = {0};
-    FactorWorkTrial direct;
-    FactorWorkTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    FactorWorkTrial direct = {.status = MESH_INTERNAL};
+    FactorWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, factor_mesh_at_cap(&test, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, factor_mesh_at_cap(&test, false, cap)),

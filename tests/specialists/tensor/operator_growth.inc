@@ -304,7 +304,7 @@ static void check_growth_caps(MeshDomain domain, const GrowthOracle *oracle) {
           const MeshTtI64Input size_oracle = {grow_ids[2], grow_dims[2], rank, GROW_AXES, zeros, 324};
           MeshValue *layout = NULL;
           assert(mesh_value_import(ctx, "function.tt@1", &size_oracle, sizeof size_oracle, &layout) == MESH_OK);
-          MeshValueInfo result, expected;
+          MeshValueInfo result = {0}, expected;
           assert(mesh_value_describe(layout, &expected) == MESH_OK && mesh_value_describe(action, &result) == MESH_OK);
           assert(result.stored_bytes == expected.stored_bytes);
           check_growth_values(ctx, action, &policy, domain, 2, 12, oracle->action, GROW_OUTPUT, 1, 512);

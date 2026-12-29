@@ -167,7 +167,8 @@ static void low_rank_work_cap_case(size_t n, uint32_t seed)
     /* At most 64*2 products of three signed 5-bit magnitudes contribute
      * to any output; both fixed-width reference paths are exact in i64. */
     if (!n || n > LOW_RANK_CAP_DIMENSION) exit(2);
-    const size_t rank = 2, width = 5, factor = n * rank, count = 2 * factor + n;
+    const unsigned width = 5;
+    const size_t rank = 2, factor = n * rank, count = 2 * factor + n;
     MatrixInput input = matrix_input(count);
     uint32_t state = seed;
     for (size_t i = 0; i < count; ++i) matrix_entry(input, i, width, matrix_word(&state), 0, i == 0);
@@ -184,10 +185,10 @@ static void low_rank_work_cap_case(size_t n, uint32_t seed)
     if (factored.work > shared_work) shared_work = factored.work;
     const size_t encoding = low_rank_encoding_work(count);
     BenchTimes samples = {0};
-    LowRankCapTrial pinned;
-    LowRankCapTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    LowRankCapTrial pinned = {.status = MESH_INTERNAL};
+    LowRankCapTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, pinned, low_rank_mesh_at_cap(&f, expected, true, shared_work, LOW_RANK_CAP_BYTES)),
         MEASURE_TRIAL(samples.routed, routed, low_rank_mesh_at_cap(&f, expected, false, shared_work, LOW_RANK_CAP_BYTES)),
@@ -200,7 +201,7 @@ static void low_rank_work_cap_case(size_t n, uint32_t seed)
     uint64_t checksum = 0;
     for (size_t i = 0; i < n; ++i) checksum = checksum * 31 + (uint64_t)expected[i];
     print_times(&samples, true);
-    printf("work_caps_low_rank n=%zu rank=%zu width=%zu seed=%u model=mesh.work.v1 work_cap=%zu byte_cap=%d"
+    printf("work_caps_low_rank n=%zu rank=%zu width=%u seed=%u model=mesh.work.v1 work_cap=%zu byte_cap=%d"
            " output=%zu_i64:%zu checksum=%" PRIu64 " factored=ok dense=ok direct=ok routed=ok"
            " factored_upper_work=%zu dense_upper_work=%zu factored_peak_bytes=%zu dense_peak_bytes=%zu"
            " encode_upper_work=%zu direct_min_work=%zu routed_min_work=%zu direct_charged_work=%zu routed_charged_work=%zu"
@@ -223,7 +224,7 @@ static void low_rank_work_cap_case(size_t n, uint32_t seed)
         (routed_refusal.status == MESH_BUDGET) != (routed_min == shared_work) ||
         (factored_status == MESH_BUDGET) != (factored.work == shared_work) ||
         (dense_status == MESH_BUDGET) != (dense.work == shared_work))) exit(2);
-    printf("work_caps_low_rank_adjacent n=%zu rank=%zu width=%zu seed=%u work_cap=%zu byte_cap=%zu"
+    printf("work_caps_low_rank_adjacent n=%zu rank=%zu width=%u seed=%u work_cap=%zu byte_cap=%zu"
            " factored=%s dense=%s direct=%s routed=%s direct_stage=%s routed_stage=%s\n",
            n, rank, width, (unsigned)seed, adjacent, probe_bytes,
            factored_status == MESH_OK ? "ok" : "budget", dense_status == MESH_OK ? "ok" : "budget",

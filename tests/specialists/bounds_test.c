@@ -89,7 +89,7 @@ static void check_range_endpoints(MeshContext *ctx, MeshValue *box, MeshDomain d
     MeshValue *lower = endpoint(ctx, box, axis, false, policy, pinned);
     MeshValue *upper = endpoint(ctx, box, axis, true, policy, pinned);
     if (domain == MESH_DOMAIN_INTERVAL) {
-        MeshInterval lo, hi;
+        MeshInterval lo, hi = {0};
         assert(mesh_value_get_interval(ctx, lower, &lo) == MESH_OK && mesh_value_get_interval(ctx, upper, &hi) == MESH_OK);
         assert(lo.lower <= (double)minimum / denominator && hi.upper >= (double)maximum / denominator);
     }

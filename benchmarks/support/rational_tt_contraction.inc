@@ -179,9 +179,9 @@ static size_t qtc_decimal(char *out, const QtcInteger *value)
     const size_t sign = value->sign < 0;
     if (sign)
         *out = '-';
-    size_t offset = sign + (size_t)sprintf(out + sign, "%" PRIu32, value->limb[value->count - 1]);
+    size_t offset = sign + (size_t)snprintf(out + sign, 11, "%" PRIu32, value->limb[value->count - 1]);
     for (size_t i = value->count - 1; i-- > 0;)
-        offset += (size_t)sprintf(out + offset, "%09" PRIu32, value->limb[i]);
+        offset += (size_t)snprintf(out + offset, 10, "%09" PRIu32, value->limb[i]);
     return offset;
 }
 

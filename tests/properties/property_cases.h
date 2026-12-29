@@ -81,7 +81,7 @@ static inline MeshValue *property_vector(const PropertyCase *test, MeshContext *
     for (size_t i = 0; i < count; ++i) {
         if (!values[i])
             continue;
-        const uint64_t magnitude = values[i] < 0 ? -(uint64_t)values[i] : (uint64_t)values[i];
+        const uint64_t magnitude = values[i] < 0 ? UINT64_C(0) - (uint64_t)values[i] : (uint64_t)values[i];
         limbs[i][0] = (uint32_t)magnitude;
         limbs[i][1] = (uint32_t)(magnitude >> 32);
         numbers[i].numerator = (MeshIntegerInput){values[i] < 0 ? -1 : 1, limbs[i][1] ? 2 : 1, limbs[i]};

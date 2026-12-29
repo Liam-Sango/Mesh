@@ -66,6 +66,7 @@ uint64_t bench_time_ns(void)
 #endif
 }
 
+#if !defined(_WIN32) && defined(CLOCK_MONOTONIC)
 static void close_windows(void)
 {
     if (fclose(window_file)) {
@@ -74,6 +75,7 @@ static void close_windows(void)
         _Exit(2);
     }
 }
+#endif
 
 void bench_timing_windows(const BenchWindow windows[BENCH_TIMING_REPS])
 {
@@ -84,10 +86,11 @@ void bench_timing_windows(const BenchWindow windows[BENCH_TIMING_REPS])
         if (path && *path) {
 #if defined(_WIN32) || !defined(CLOCK_MONOTONIC)
             fail("MESH_BENCH_WINDOWS requires CLOCK_MONOTONIC");
-#endif
+#else
             window_file = fopen(path, "a");
             if (!window_file) fail("could not open MESH_BENCH_WINDOWS");
             if (atexit(close_windows)) fail("could not register MESH_BENCH_WINDOWS cleanup");
+#endif
         }
     }
     if (!window_file) return;
@@ -160,7 +163,11 @@ static void initialize(void)
     const uint64_t observed_tick = overhead > resolution ? overhead : resolution;
     if (observed_tick * 100 > target_batch_ns) target_batch_ns = observed_tick * 100;
     if (path && *path) {
+#ifdef _MSC_VER
+        if (fopen_s(&sample_file, path, "w")) sample_file = NULL;
+#else
         sample_file = fopen(path, "w");
+#endif
         if (!sample_file) fail("could not open MESH_BENCH_SAMPLES");
         fprintf(sample_file, "{\"type\":\"clock\",\"clock\":\"%s\",\"resolution_ns\":%" PRIu64
                 ",\"read_overhead_ns\":%" PRIu64 ",\"target_batch_ns\":%" PRIu64

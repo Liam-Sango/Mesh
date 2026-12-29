@@ -198,10 +198,10 @@ static void convolution_work_cap_case(size_t n, size_t m, unsigned width, uint32
     const ConvolutionWorkLimit cap = {work, convolution_cap_max(convolution_cap_max(direct_min_bytes, routed_min_bytes),
                                                                convolution_cap_max(ntt.bytes, explicit.bytes))};
     BenchTimes samples = {0};
-    ConvolutionWorkTrial direct;
-    ConvolutionWorkTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    ConvolutionWorkTrial direct = {.status = MESH_INTERNAL};
+    ConvolutionWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, convolution_mesh_at_cap(signals, expected, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, convolution_mesh_at_cap(signals, expected, false, cap)),

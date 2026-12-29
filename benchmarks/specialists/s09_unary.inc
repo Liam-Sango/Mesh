@@ -169,20 +169,20 @@ static void unary_fiber_work_cap_case(size_t n, size_t constants, uint32_t seed)
                            unary_fiber_mesh_minimum(&test, false, fixed_bytes, false)));
     for (size_t edge = 0; edge < 3; ++edge) {
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        const bool fixed_probe = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        CountWorkTrial direct;
-        CountWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        CountWorkTrial direct = {.status = MESH_INTERNAL};
+        CountWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, unary_fiber_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, unary_fiber_mesh_at_cap(&test, false, cap)),
             MEASURE(samples.structured, a, unary_fiber_reference_trial(&test, false, factored, cap)),
             MEASURE(samples.explicit_job, b, unary_fiber_reference_trial(&test, true, assignments, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (fixed) bench_finish_probe();
-        if (!fixed && all != (edge == 0)) exit(2);
+        if (fixed_probe) bench_finish_probe();
+        if (!fixed_probe && all != (edge == 0)) exit(2);
         print_times(&samples, edge == 0);
         printf("work_caps_unary_fiber%s axes=%zu constants=%zu width=1 seed=%" PRIu32 " consistent=%s"
                " assignments=%zu coordinate_tests=%zu model=mesh.work.v1 limit=%s work_cap=%zu byte_cap=%zu"

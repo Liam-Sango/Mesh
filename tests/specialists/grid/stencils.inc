@@ -375,11 +375,11 @@ static void check_rayleigh_distinct_axis_denominators(void)
     };
     MeshContext *ctx = NULL;
     assert(mesh_context_create_v2(&config, &ctx) == MESH_OK);
-    const uint32_t one = 1, p = 65537, q = 65539;
-    const MeshNumberInput unit = {.numerator = {1, 1, &one}};
+    const uint32_t unit_limb = 1, p = 65537, q = 65539;
+    const MeshNumberInput unit = {.numerator = {1, 1, &unit_limb}};
     const MeshNumberInput weights[] = {
-        {.numerator = {1, 1, &one}, .denominator = {1, 1, &p}},
-        {.numerator = {1, 1, &one}, .denominator = {1, 1, &q}},
+        {.numerator = {1, 1, &unit_limb}, .denominator = {1, 1, &p}},
+        {.numerator = {1, 1, &unit_limb}, .denominator = {1, 1, &q}},
     };
     const uint64_t ids[] = {0, 1}, extents[] = {2, 2};
     const int64_t offset = 0;

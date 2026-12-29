@@ -331,7 +331,7 @@ static void check_sparse_import_transpose_work(void)
 static void check_csr_axis_scan_work(void)
 {
     enum { columns = 32768 };
-    static const MeshNumberInput entries[columns];
+    static const MeshNumberInput entries[columns] = {0};
     const size_t offsets[] = {0, 0};
     const MeshCsrInput empty = {MESH_DOMAIN_GF2, 1, columns, 0, offsets, NULL, 2, 0, NULL, 0};
     const MeshNumericVectorInput x = {MESH_DOMAIN_GF2, columns, NULL, entries};

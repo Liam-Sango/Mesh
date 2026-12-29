@@ -333,7 +333,7 @@ static void check_conversion_storage(const char *format, const void *typed,
     if (capped) {
       assert(status == MESH_BUDGET && result == source);
     } else {
-      MeshValueInfo info;
+      MeshValueInfo info = {0};
       assert(status == MESH_OK && mesh_value_describe(result, &info) == MESH_OK);
       assert(info.stored_bytes > 1);
       config.budget.live_bytes = before.live_bytes + info.stored_bytes - 1;

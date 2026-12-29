@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "benchmarks"))
 import run
+from reporting.grid import value as parse_value
 
 BINARY = Path(sys.argv.pop(1)).resolve()
 
@@ -19,6 +20,14 @@ class ReportTest(unittest.TestCase):
     def setUpClass(cls):
         cls.raw = subprocess.check_output([BINARY, "--quick", "S05"], text=True)
         cls.expected = {"S05": "independent-parity-probability"}
+
+    def test_portable_hex_fingerprint(self):
+        self.assertEqual(parse_value("0x1.a000000000000p-02"), "0x1.ap-2")
+        self.assertEqual(parse_value("-0x0.0000000000000p+0"), "-0x0p+0")
+        self.assertNotEqual(parse_value("0x1.a000000000001p-2"), "0x1.ap-2")
+        padded = re.sub(r"(0x[01]\.[0-9a-f]+)(?=p)", r"\g<1>0000", self.raw)
+        self.assertNotEqual(padded, self.raw)
+        run.parse(padded, self.expected, 1)
 
     def test_isolated_pair(self):
         cases = run.parse(self.raw, self.expected, 1)["S05"]["cases"]

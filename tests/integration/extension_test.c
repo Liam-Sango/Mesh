@@ -6,6 +6,7 @@
 #include <fenv.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "../harness/plan_work.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -811,7 +812,7 @@ static DirectCost direct_cost(const MeshFormatRegistration *format, const MeshOp
             assert(mesh_plan_explain(ctx, plan, &explain) == MESH_OK);
             assert(strstr(explain.data, op->implementation_id));
             const char *work = strstr(explain.data, "work_upper=");
-            assert(work && sscanf(work, "work_upper=%zu", &upper) == 1);
+            assert(mesh_test_read_work_upper(work, &upper));
             cost.cap = after.charged_work + upper;
             mesh_blob_release(ctx, &explain);
         }

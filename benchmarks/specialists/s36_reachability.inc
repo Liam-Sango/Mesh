@@ -225,10 +225,10 @@ static void reachability_work_cap_case(size_t n, size_t groups, size_t fanout, u
     const ReachabilityCap cap = {work, reachability_cap_max(reachability_cap_max(direct_bytes, routed_bytes),
                                                             reachability_cap_max(sparse.bytes, dense.bytes))};
     BenchTimes samples = {0};
-    ReachabilityCapTrial direct;
-    ReachabilityCapTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    ReachabilityCapTrial direct = {.status = MESH_INTERNAL};
+    ReachabilityCapTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, reachability_mesh_at_cap(&test, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, reachability_mesh_at_cap(&test, false, cap)),

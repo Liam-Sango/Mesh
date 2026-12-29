@@ -317,7 +317,7 @@ static void check_high_degree_multilimb_product(void)
                 assert(status == MESH_BUDGET && answer == x && after.live_bytes == before.live_bytes &&
                        after.emitted_bytes == before.emitted_bytes);
             } else {
-                MeshValueInfo info;
+                MeshValueInfo info = {0};
                 assert(status == MESH_OK && answer != x && mesh_value_describe(answer, &info) == MESH_OK);
                 assert(info.logical_axis_count == AXES && info.terms_upper == 4 && info.coefficient_bits_upper == 133);
                 for (unsigned point = BATCH_POINTS * (batch - 1); point < BATCH_POINTS * batch; ++point) {

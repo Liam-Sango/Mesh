@@ -189,7 +189,7 @@ static void check_repeated_piecewise_partial(MeshDomain domain, bool pinned)
     uint32_t magnitudes[3];
     MeshValue *point[3] = {0};
     for (size_t i = 0; i < 3; ++i) {
-        const MeshNumberInput coordinate = piecewise_value(domain, &magnitudes[i], (int64_t)i - 1, &two);
+        const MeshNumberInput coordinate = piecewise_value(domain, &magnitudes[i], (int)i - 1, &two);
         point[i] = import_piecewise_point(ctx, domain, &coordinate);
     }
     const char *third_exact[] = {"6", "6", "18"};

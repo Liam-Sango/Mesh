@@ -20,6 +20,13 @@ def value(token):
         return int(token)
     if re.fullmatch(r"-?\d+\.\d+", token):
         return float(token)
+    # %a may print all fractional nibbles or omit trailing zeroes. Keep
+    # every significant digit, including the sign of zero, in the fingerprint.
+    hexadecimal = re.fullmatch(r"(-?0x[0-9a-f]+)(?:\.([0-9a-f]*))?p([+-]\d+)", token)
+    if hexadecimal:
+        whole, fraction, exponent = hexadecimal.groups()
+        digits = (fraction or "").rstrip("0")
+        return whole + ("." + digits if digits else "") + f"p{int(exponent):+d}"
     return token
 
 

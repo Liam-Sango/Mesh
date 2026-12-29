@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "../harness/plan_work.h"
 
 static MeshInterval vector_interval(MeshContext *ctx, const MeshValue *vector, uint64_t i)
 {
@@ -192,7 +193,7 @@ static void check_tuple_tolerance(void)
         MeshBlob explain = {0};
         assert(mesh_plan_explain(ctx, plan, &explain) == MESH_OK);
         const char *work = strstr(explain.data, "work_upper=");
-        assert(work && sscanf(work, "work_upper=%zu", &work_upper[checked]) == 1);
+        assert(mesh_test_read_work_upper(work, &work_upper[checked]));
         mesh_blob_release(ctx, &explain);
         MeshValue *results[] = {tuples[0], source};
         const MeshAccounting before = mesh_context_usage(ctx);
@@ -350,7 +351,7 @@ int main(void) {
     assert(strstr((const char *)text.data,"S01.affine.compose.v1") != NULL);
     size_t work_upper = 0;
     const char *work_text = strstr((const char *)text.data,"work_upper=");
-    assert(work_text && sscanf(work_text,"work_upper=%zu",&work_upper)==1);
+    assert(mesh_test_read_work_upper(work_text, &work_upper));
     mesh_blob_release(ctx,&text);
     MeshValue *results[3] = {NULL,NULL,NULL};
     assert(mesh_plan_run(ctx,p,args,2,results,2)==MESH_BUFFER_SMALL);

@@ -359,7 +359,7 @@ static void projection_benchmark_case(ProjectionShape shape, unsigned fill, unsi
         }
     }
     char count[CANONICAL_BYTES];
-    if (conventional.empty) strcpy(count, "0");
+    if (conventional.empty) memcpy(count, "0", 2);
     else snprintf(count, sizeof count, "1*2^%zu", keep - conventional.rank);
 
     MeshConfig config = mesh_config_default();

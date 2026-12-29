@@ -152,20 +152,20 @@ static void pgf_work_cap_case(size_t groups, size_t trials, size_t cutoff, unsig
     const size_t work = pgf_shared_work(&test, (RecurrenceWorkCap){fixed.work, bytes}, reference_work);
     for (size_t edge = 0; edge < 3; ++edge) {
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
-        const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
+        const bool fixed_probe = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        RecurrenceWorkTrial direct;
-        RecurrenceWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        RecurrenceWorkTrial direct = {.status = MESH_INTERNAL};
+        RecurrenceWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, pgf_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, pgf_mesh_at_cap(&test, false, cap)),
             MEASURE(samples.structured, a, pgf_reference_at_cap(&test, false, cap)),
             MEASURE(samples.explicit_job, b, pgf_reference_at_cap(&test, true, cap)));
         const bool all = direct.status == MESH_OK && routed.status == MESH_OK && a == MESH_OK && b == MESH_OK;
-        if (fixed) bench_finish_probe();
-        if (!fixed && all != (edge == 0)) exit(2);
+        if (fixed_probe) bench_finish_probe();
+        if (!fixed_probe && all != (edge == 0)) exit(2);
         print_times(&samples, edge == 0);
         printf("work_caps_pgf_cdf%s groups=%zu trials=%zu cutoff=%zu bits=%u seed=%u model=mesh.work.v1"
                " limit=%s work_cap=%zu byte_cap=%zu output=canonical:%zu result=%s"

@@ -225,10 +225,10 @@ static void event_count_work_cap_case(size_t width, size_t topology, uint32_t se
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
         const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        EventCountWorkTrial direct;
-        EventCountWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        EventCountWorkTrial direct = {.status = MESH_INTERNAL};
+        EventCountWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, event_count_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, event_count_mesh_at_cap(&test, false, cap)),

@@ -273,7 +273,7 @@ static void kronecker_trace_work_case(size_t axes, size_t terms, unsigned width,
                  routed_bytes = kronecker_trace_minimum(&test, false, fixed_work, true);
     const CpWorkLimit cap = {work, cp_cap_max(cp_cap_max(direct_bytes, routed_bytes), cp_cap_max(factored.bytes, explicit.bytes))};
     kronecker_trace_route(&test, search);
-    KroneckerTraceTrial direct, routed;
+    KroneckerTraceTrial direct = {.status = MESH_INTERNAL}, routed = {.status = MESH_INTERNAL};
     BenchSeries factored_time = {0}, explicit_time = {0}, matrix_time[2][3] = {0};
     MeshApiStatus status;
     MEASURE_SET(true,

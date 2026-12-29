@@ -239,10 +239,10 @@ static void newton_work_cap_case(size_t count, size_t degree, unsigned width, ui
     const NewtonWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                         recurrence_cap_max(nested.bytes, monomial.bytes))};
     BenchTimes samples = {0};
-    NewtonWorkTrial direct;
-    NewtonWorkTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    NewtonWorkTrial direct = {.status = MESH_INTERNAL};
+    NewtonWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, newton_mesh_at_cap(&test, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, newton_mesh_at_cap(&test, false, cap)),

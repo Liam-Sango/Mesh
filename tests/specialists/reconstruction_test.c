@@ -18,7 +18,7 @@ static MeshValue *vector(MeshContext *ctx, size_t n, const int64_t *a, const uin
     for (size_t i = 0; i < n; ++i) {
         if (!a[i])
             continue;
-        uint64_t v = a[i] < 0 ? -(uint64_t)a[i] : (uint64_t)a[i];
+        uint64_t v = a[i] < 0 ? UINT64_C(0) - (uint64_t)a[i] : (uint64_t)a[i];
         digits[i][0] = (uint32_t)v;
         digits[i][1] = (uint32_t)(v >> 32);
         cells[i].numerator = (MeshIntegerInput){a[i] < 0 ? -1 : 1, digits[i][1] ? 2 : 1, digits[i]};

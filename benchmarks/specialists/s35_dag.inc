@@ -181,12 +181,12 @@ static void dag_cap_adjacent(const char *label, const DagWorkCase *test, DagWork
 
 static void dag_work_cap_case(size_t fanout, size_t length, unsigned width, uint32_t seed)
 {
-    const size_t source = 0, sink = 1 + (length - 1) * fanout;
+    const size_t source = 0, sink_node = 1 + (length - 1) * fanout;
     const size_t e = 2 * fanout + (length - 2) * fanout * fanout;
     MeshNumericDagEdge *edges = malloc(e * sizeof *edges);
-    uint32_t *weights = malloc(sink * sizeof *weights);
+    uint32_t *weights = malloc(sink_node * sizeof *weights);
     if (!edges || !weights) exit(1);
-    DagWorkCase test = {.graph = {MESH_DOMAIN_NAT, sink + 1, e, 1, 1, edges, &source, &sink},
+    DagWorkCase test = {.graph = {MESH_DOMAIN_NAT, sink_node + 1, e, 1, 1, edges, &source, &sink_node},
                         .length = length, .paths = 1, .visits = 1, .expected = 1};
     uint32_t state = seed;
     const uint32_t largest = (UINT32_C(1) << width) - 1;
@@ -227,10 +227,10 @@ static void dag_work_cap_case(size_t fanout, size_t length, unsigned width, uint
     cap.bytes = recurrence_cap_max(recurrence_cap_max(pin_bytes, route_bytes),
                                    recurrence_cap_max(propagation.bytes, explicit.bytes));
     BenchTimes samples = {0};
-    MeshApiStatus checked0;
-    MeshApiStatus checked1;
-    DagWorkTrial direct;
-    DagWorkTrial routed;
+    MeshApiStatus checked0 = MESH_INTERNAL;
+    MeshApiStatus checked1 = MESH_INTERNAL;
+    DagWorkTrial direct = {.status = MESH_INTERNAL};
+    DagWorkTrial routed = {.status = MESH_INTERNAL};
     MEASURE_SET(true,
         MEASURE(samples.structured, checked0, dag_reference_trial(&test, false, propagation, cap)),
         MEASURE(samples.explicit_job, checked1, dag_reference_trial(&test, true, explicit, cap)),
@@ -248,7 +248,7 @@ static void dag_work_cap_case(size_t fanout, size_t length, unsigned width, uint
            " explicit_work_upper=%zu explicit_bytes_upper=%zu direct_work=%zu routed_work=%zu"
            " direct_peak=%zu routed_peak=%zu direct_import_work=%zu routed_import_work=%zu"
            " direct_total_work=%zu routed_total_work=%zu direct_decode_work=%zu routed_decode_work=%zu\n",
-           label, sink + 1, e, test.paths, test.visits, test.expected, cap.work, cap.bytes, propagation.work,
+           label, sink_node + 1, e, test.paths, test.visits, test.expected, cap.work, cap.bytes, propagation.work,
            propagation.bytes, explicit.work, explicit.bytes, direct.work, routed.work, direct.peak, routed.peak,
            direct.importing, routed.importing, direct.totaling, routed.totaling, direct.decoding, routed.decoding);
     bench_timing_next_row();

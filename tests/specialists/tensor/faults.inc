@@ -10,7 +10,8 @@ static void check_discrete_foreign_operands(MeshContext *ctx, const TensorFaultC
     assert(tensor_discrete_operand(foreign, domain, test->input[slot], !tensor_distribution_case(test), discrete_axes,
                                    &other) == MESH_OK);
     const MeshValue *bad[3];
-    memcpy(bad, good, count * sizeof *good);
+    for (size_t i = 0; i < count; ++i)
+      bad[i] = good[i];
     bad[slot] = other;
     MeshValue *marker = (MeshValue *)good[0];
     const MeshAccounting before = mesh_context_usage(ctx);

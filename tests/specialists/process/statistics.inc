@@ -417,7 +417,7 @@ static void check_wide_stats_allocations(void)
         MeshValue *first = NULL, *second = NULL, *merged = NULL;
         const MeshAccounting initial = mesh_context_usage(ctx);
         wide_stats_leaves(ctx, &first, &second);
-        MeshValueInfo lhs, rhs;
+        MeshValueInfo lhs, rhs = {0};
         assert(mesh_value_describe(first, &lhs) == MESH_OK && mesh_value_describe(second, &rhs) == MESH_OK);
         const MeshAccounting before = mesh_context_usage(ctx);
         const size_t headers = before.live_bytes - initial.live_bytes - lhs.stored_bytes - rhs.stored_bytes;

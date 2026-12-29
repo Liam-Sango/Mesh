@@ -127,10 +127,10 @@ static void interval_interpolation_oracle(void)
     for (unsigned corner = 0; corner < 64; ++corner) {
         int64_t xs[3], ys[3], denominator[3], numerator[4] = {0};
         for (size_t i = 0; i < 3; ++i) {
-            const double x = (corner & (1u << i)) ? node_ranges[i].upper : node_ranges[i].lower;
-            const double y = (corner & (1u << (i + 3))) ? value_ranges[i].upper : value_ranges[i].lower;
-            xs[i] = (int64_t)(4 * x);
-            ys[i] = (int64_t)(4 * y);
+            const double corner_x = (corner & (1u << i)) ? node_ranges[i].upper : node_ranges[i].lower;
+            const double corner_y = (corner & (1u << (i + 3))) ? value_ranges[i].upper : value_ranges[i].lower;
+            xs[i] = (int64_t)(4 * corner_x);
+            ys[i] = (int64_t)(4 * corner_y);
         }
         /* The source corners are integers in quarter units. Form an exact
          * Lagrange sum for the point and the three derivatives at zero. */

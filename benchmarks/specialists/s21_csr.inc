@@ -236,10 +236,10 @@ static void csr_work_cap_case(size_t rows, size_t columns, size_t support, unsig
     const CsrWorkCap cap = {work, recurrence_cap_max(recurrence_cap_max(direct_bytes, routed_bytes),
                                                      recurrence_cap_max(sparse.bytes, dense.bytes))};
     BenchTimes samples = {0};
-    CsrWorkTrial direct;
-    CsrWorkTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    CsrWorkTrial direct = {.status = MESH_INTERNAL};
+    CsrWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, csr_mesh_at_cap(&test, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, csr_mesh_at_cap(&test, false, cap)),

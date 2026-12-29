@@ -146,10 +146,10 @@ static void constraint_work_cap_case(size_t cols, size_t rows, size_t rank, uint
         RecurrenceWorkCap cap = {common.work - (edge == 1), common.bytes - (edge == 2)};
         const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        CountWorkTrial direct;
-        CountWorkTrial routed;
-        MeshApiStatus packed;
-        MeshApiStatus explicit;
+        CountWorkTrial direct = {.status = MESH_INTERNAL};
+        CountWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus packed = MESH_INTERNAL;
+        MeshApiStatus explicit = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, count_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, count_mesh_at_cap(&test, false, cap)),

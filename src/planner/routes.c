@@ -264,7 +264,7 @@ static MeshApiStatus consider_formed_route(RouteSearch *search, AggregateBound c
         return MESH_OK;
     }
     const bool metadata_ok = mesh_api_check_metadata(search->ctx, &meta) == MESH_OK;
-    AggregateBound total;
+    AggregateBound total = {0};
     const bool representable = metadata_ok &&
                                combine_aggregate_bound(search->ctx, probed_bound(search->ctx, route, bound),
                                                        conversions, &total);
@@ -364,7 +364,7 @@ static MeshApiStatus push_step(MeshContext *ctx, Conversion *path, const MeshBui
         tail->references = 1;
         tail->bytes = bytes;
         if (used)
-            memcpy(tail->steps, path->tail->steps, used * sizeof route);
+            memcpy((void *)tail->steps, path->tail->steps, used * sizeof route);
         mesh_plan_release_tail(ctx, path);
         path->tail = tail;
     }

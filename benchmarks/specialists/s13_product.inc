@@ -50,10 +50,10 @@ static void product_count_work_cap_case(size_t axes, size_t active, size_t suppo
         RecurrenceWorkCap cap = {common.work - (edge == 1), common.bytes - (edge == 2)};
         const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        CountWorkTrial direct;
-        CountWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        CountWorkTrial direct = {.status = MESH_INTERNAL};
+        CountWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, count_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, count_mesh_at_cap(&test, false, cap)),

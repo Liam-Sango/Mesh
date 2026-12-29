@@ -43,7 +43,7 @@ static MeshValue *check_import(MeshContext *ctx, MeshValue *sentinel, const char
     assert(status == expected);
     assert(mesh_context_diagnostic(ctx).code == expected);
     if (status == MESH_OK) {
-        MeshValueInfo info;
+        MeshValueInfo info = {0};
         assert(value != sentinel && mesh_value_describe(value, &info) == MESH_OK);
         assert(strcmp(info.format_id, format) == 0);
         return value;

@@ -351,7 +351,7 @@ static void compiled_case(CompiledJob job, size_t n, size_t seed)
     cap.bytes = recurrence_cap_max(bytes, recurrence_cap_max(specialized.bytes, dense.bytes));
     BenchTimes times = {0};
     CompiledTrial direct = {0}, routed = {0};
-    MeshApiStatus structured, explicit_status;
+    MeshApiStatus structured = MESH_INTERNAL, explicit_status = MESH_INTERNAL;
     BenchSeries phases[2][2] = {0};
     MEASURE_SET(true,
         MEASURE_PHASES(&times.direct, phases[0], job == DRAW ? 2 : 0, direct, direct.status,

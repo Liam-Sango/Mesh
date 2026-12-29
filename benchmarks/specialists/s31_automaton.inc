@@ -184,10 +184,10 @@ static void automaton_work_cap_case(size_t states, size_t alphabet, size_t lengt
     const AutomatonWorkLimit cap = {work, automaton_cap_max(automaton_cap_max(direct_min_bytes, routed_min_bytes),
                                                           automaton_cap_max(cycle.bytes, explicit.bytes))};
     BenchTimes samples = {0};
-    AutomatonWorkTrial direct;
-    AutomatonWorkTrial routed;
-    MeshApiStatus checked2;
-    MeshApiStatus checked3;
+    AutomatonWorkTrial direct = {.status = MESH_INTERNAL};
+    AutomatonWorkTrial routed = {.status = MESH_INTERNAL};
+    MeshApiStatus checked2 = MESH_INTERNAL;
+    MeshApiStatus checked3 = MESH_INTERNAL;
     MEASURE_SET(true,
         MEASURE_TRIAL(samples.direct, direct, automaton_mesh_at_cap(&f, &model, &request, expected, true, cap)),
         MEASURE_TRIAL(samples.routed, routed, automaton_mesh_at_cap(&f, &model, &request, expected, false, cap)),

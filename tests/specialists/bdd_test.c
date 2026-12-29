@@ -259,7 +259,7 @@ static void check_binary_growth(bool at_cap)
         assert(bdd_call(ctx, &disjunction, b, a, NULL, &either) == MESH_OK);
         assert(bdd_call(ctx, &condition, both, NULL, NULL, &fixed) == MESH_OK);
         assert(bdd_call(ctx, &negate, fixed, NULL, "S32", &negative) == MESH_OK);
-        MeshValueInfo ai, result;
+        MeshValueInfo ai, result = {0};
         assert(mesh_value_describe(a, &ai) == MESH_OK && mesh_value_describe(both, &result) == MESH_OK);
         assert(result.terms_upper > ai.terms_upper && result.terms_upper <= 32);
         bool all[256], any[256], fixed_complement[256];

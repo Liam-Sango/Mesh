@@ -190,7 +190,7 @@ static void check_geometry_plan_bound(MeshDomain domain)
         assert(mesh_plan_explain(ctx, plan, &explain) == MESH_OK);
         const char *bound = strstr(explain.data, "work_upper=");
         size_t admitted = 0;
-        assert(bound && sscanf(bound, "work_upper=%zu", &admitted) == 1);
+        assert(mesh_test_read_work_upper(bound, &admitted));
         mesh_blob_release(ctx, &explain);
         mesh_graph_release(graph);
         const MeshAccounting before = mesh_context_usage(ctx);
@@ -1083,7 +1083,7 @@ static size_t check_multi_component_b10(bool tensor)
     }
     assert(mesh_value_import(ctx, format, &input, sizeof input, &replacement) == MESH_OK);
     memset(labels, 0, sizeof labels);
-    memset(components, 0, sizeof components);
+    for (size_t i = 0; i < GEOMETRIC_FIELD_COMPONENTS; ++i) components[i] = NULL;
     for (size_t i = 0; i < GEOMETRIC_FIELD_COMPONENTS; ++i) mesh_value_release(source[i]);
 
     const MeshValue *initial[] = {field}, *reordered[] = {replacement};

@@ -227,10 +227,10 @@ static void sparse_polynomial_work_cap_case(size_t degree, size_t terms, unsigne
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
         const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        SparsePolynomialWorkTrial direct;
-        SparsePolynomialWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        SparsePolynomialWorkTrial direct = {.status = MESH_INTERNAL};
+        SparsePolynomialWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, sparse_polynomial_mesh_at_cap(&test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, sparse_polynomial_mesh_at_cap(&test, false, cap)),

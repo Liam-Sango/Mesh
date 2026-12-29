@@ -238,10 +238,10 @@ static void legacy_compare_work_case(const LegacyCompareWorkCase *test, size_t p
         RecurrenceWorkCap cap = {work - (edge == 1), bytes - (edge == 2)};
         const bool fixed = edge == 1 && bench_fixed_limits(&cap.work, &cap.bytes);
         BenchTimes samples = {0};
-        LegacyCompareWorkTrial direct;
-        LegacyCompareWorkTrial routed;
-        MeshApiStatus a;
-        MeshApiStatus b;
+        LegacyCompareWorkTrial direct = {.status = MESH_INTERNAL};
+        LegacyCompareWorkTrial routed = {.status = MESH_INTERNAL};
+        MeshApiStatus a = MESH_INTERNAL;
+        MeshApiStatus b = MESH_INTERNAL;
         MEASURE_SET(edge == 0,
             MEASURE_TRIAL(samples.direct, direct, legacy_compare_mesh_at_cap(test, true, cap)),
             MEASURE_TRIAL(samples.routed, routed, legacy_compare_mesh_at_cap(test, false, cap)),
