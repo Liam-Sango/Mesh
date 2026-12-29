@@ -20,7 +20,7 @@ mesh_value_release(moments);
 mesh_value_release(model);
 ```
 
-The [complete program](../../examples/grouped_moments.c) also decodes the result and destroys the context. A successful call transfers a result reference. A failed handle-producing call leaves the destination untouched. Use a fresh output slot so an earlier live reference cannot be lost.
+The [complete program](../../examples/getting_started/probability_request.c) also decodes the result and destroys the context. A successful call transfers a result reference. A failed handle-producing call leaves the destination untouched. Use a fresh output slot so an earlier live reference cannot be lost.
 
 ## Supply attributes
 

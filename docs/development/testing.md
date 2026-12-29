@@ -19,6 +19,7 @@ ctest --test-dir build/check -j1 --output-on-failure
 | Change or question | Make from the source root | CTest selector or CMake target |
 | --- | --- | --- |
 | Fast reference and unit checks | `make -j1 test-quick` | `-L '^(unit\|corpus)$'` |
+| Runnable clients and catalogue | `make -j1 check-examples` | `-L '^examples$'` with `MESH_BUILD_EXAMPLES=ON` |
 | One specialist, including assigned shared tests | `make -j1 test-specialist SPECIALIST=S97` | `-L '^S97$'` |
 | One reference workflow | `make -j1 corpus SPECIALIST=S97` | `-R '^corpus_S97$'` |
 | Numerical properties | `make -j1 test-properties` | `-L '^properties$'` |

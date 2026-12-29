@@ -38,3 +38,5 @@ before attempting another call on the same context.
 Leave all allocator callbacks null for the library defaults, or provide `alloc`, `realloc` and `free` together. Partial callback sets are invalid. Keep the user state alive through context destruction. Use compatible allocation, resizing and deallocation semantics across all three callbacks. An allocation failure and a resource refusal have different statuses.
 
 [Ownership reference](../reference/errors.md) · [Host integration](application-adapter.md) · [Concurrency](concurrency.md)
+
+Runnable example — [Track allocations across context destruction](../../examples/integration/allocator.c).

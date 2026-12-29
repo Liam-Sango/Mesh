@@ -9,6 +9,20 @@ static int matches_output(const uint64_t point[4])
     return (point[0] ^ point[1]) == 1 && point[2] == 0;
 }
 
+/* The free variables must be bits too. Copy out of the byte buffer
+ * without assuming native integer alignment. */
+static int valid_witness(const MeshBlob *bits, size_t count)
+{
+    uint64_t point[128];
+    if ((count != 4 && count != 128) || bits->size != count * sizeof *point)
+        return 0;
+    memcpy(point, bits->data, bits->size);
+    for (size_t i = 0; i < count; ++i)
+        if (point[i] > 1)
+            return 0;
+    return count == 4 ? matches_output(point) : point[0] == 1;
+}
+
 static int bdd_search(MeshContext *ctx, const uint64_t axes[4], unsigned expected)
 {
     /* The output is (x0 XOR x1, x2). The search target is (1, 0), so we
@@ -50,8 +64,7 @@ static int bdd_search(MeshContext *ctx, const uint64_t axes[4], unsigned expecte
         status = mesh_int_witness(ctx, accepted, NULL, &witness);
     if (status == MESH_OK)
         status = mesh_value_export(ctx, witness, "array/row-major-u64", NULL, 0, &bits);
-    const int ok = status == MESH_OK && valid && total == expected && bits.size == 4 * sizeof(uint64_t) &&
-                   matches_output(bits.data);
+    const int ok = status == MESH_OK && valid && total == expected && valid_witness(&bits, 4);
     if (ok)
         printf("BDD search: %lld solutions and valid witness (16 assignments checked)\n", (long long)total);
     else
@@ -89,13 +102,11 @@ int main(void)
     for (unsigned i = 0; i < 16; ++i)
         if ((((i >> 0) ^ (i >> 1)) & 1) && !((i >> 2) & 1))
             ++brute;
-    int ok = s == MESH_OK && n == brute && bits.size == 4 * sizeof(uint64_t);
-    if (ok)
-        ok = matches_output(bits.data);
+    int ok = s == MESH_OK && n == brute && valid_witness(&bits, 4);
     if (ok)
         printf("solutions = %lld (checked by enumeration)\n", (long long)n);
     else
-        fprintf(stderr, "search failed: %s\n", mesh_status_string(s));
+        fprintf(stderr, "search failed: %s\n", s == MESH_OK ? "reference mismatch" : mesh_status_string(s));
     mesh_blob_release(c, &bits);
     mesh_value_release(witness);
     mesh_value_release(count);
@@ -114,7 +125,7 @@ static int large_search(void)
         variables[i] = i;
     const MeshConstraintsInput model = {1, 128, variables, &equation, matrix, &rhs};
     MeshConfig cfg = mesh_config_default();
-    cfg.budget.work_units = SIZE_MAX;
+    cfg.budget.work_units = 600000000;
     MeshContext *c = NULL;
     MeshValue *v = NULL, *count = NULL, *witness = NULL;
     MeshBlob text = {0}, bits = {0};
@@ -130,10 +141,11 @@ static int large_search(void)
     if (s == MESH_OK)
         s = mesh_value_export(c, witness, "array/row-major-u64", NULL, 0, &bits);
     /* Exactly half of all 128-bit assignments have bit zero set. */
-    int ok = s == MESH_OK && !strcmp(text.data, "1*2^127") && bits.size == 128 * sizeof(uint64_t) &&
-             ((const uint64_t *)bits.data)[0] == 1;
-    if (s != MESH_OK)
-        fprintf(stderr, "large search: %s\n", mesh_status_string(s));
+    const char expected[] = "1*2^127";
+    int ok = s == MESH_OK && text.size == sizeof expected - 1 &&
+             !memcmp(text.data, expected, text.size) && valid_witness(&bits, 128);
+    if (!ok)
+        fprintf(stderr, "large search: %s\n", s == MESH_OK ? "reference mismatch" : mesh_status_string(s));
     if (ok)
         puts("128-bit search: 2^127 solutions and valid witness");
     mesh_blob_release(c, &bits);

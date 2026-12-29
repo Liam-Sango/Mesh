@@ -41,12 +41,15 @@ check_document_link(README.md docs/development/index.md)
 check_document_link(docs/index.md reference/api/index.md)
 check_document_link(docs/index.md reference/formats/imports.md)
 check_document_link(docs/index.md reference/operations/index.md)
+check_document_link(examples/README.md catalogue.tsv)
+check_document_link(examples/README.md CMakeLists.txt)
+check_document_link(examples/README.md Makefile)
 file(STRINGS "${mesh_source}/tests/fixtures/specialists.def" inventory REGEX "^CASE")
 foreach(row IN LISTS inventory)
     string(REGEX MATCH "S[0-9]+" id "${row}")
     check_document_link(docs/specialists/index.md "${id}.md")
 endforeach()
-check_document_link(docs/benchmark-results.md performance/benchmarking.md)
+check_document_link(docs/benchmark-results.md performance/index.md)
 if(mesh_python)
     run("${mesh_python}" "${mesh_source}/tools/mesh_api_docs.py" --check-installed "${document_root}")
 endif()
@@ -66,23 +69,10 @@ if(IS_ABSOLUTE "${relative_config}" OR relative_config MATCHES "^[.][.](/|$)")
     message(FATAL_ERROR "Mesh resolved outside the test installation: ${actual_config}")
 endif()
 ]=])
-file(GLOB examples "${mesh_source}/examples/*.c")
-list(FILTER examples EXCLUDE REGEX "/vector_adapter\\.c$")
-foreach(example IN LISTS examples)
-    get_filename_component(filename "${example}" NAME)
-    get_filename_component(target "${filename}" NAME_WE)
-    configure_file("${prefix}/${mesh_docdir}/examples/${filename}" "${source}/${filename}" COPYONLY)
-    file(APPEND "${source}/CMakeLists.txt"
-        "add_executable(${target} ${filename})\n"
-        "target_link_libraries(${target} PRIVATE Mesh::mesh)\n"
-        "add_test(NAME installed_${target} COMMAND ${target})\n")
-endforeach()
-foreach(adapter_file vector_adapter.c vector_adapter.h)
-    configure_file("${document_root}/examples/${adapter_file}" "${source}/${adapter_file}" COPYONLY)
-endforeach()
+# Build from the clean install itself. Files from an earlier copy of the
+# examples must not mask a missing source, header or build rule.
 file(APPEND "${source}/CMakeLists.txt" [=[
-target_sources(application PRIVATE vector_adapter.c)
-set_tests_properties(installed_vector_quickstart installed_application PROPERTIES PASS_REGULAR_EXPRESSION "dot = 21")
+add_subdirectory("${installed_examples}" examples)
 ]=])
 
 configure_file("${mesh_source}/tests/integration/adapters_test.c" "${source}/adapter_contracts.c" COPYONLY)
@@ -129,7 +119,8 @@ if(mesh_toolset)
 endif()
 run("${CMAKE_COMMAND}" -S "${source}" -B "${build}" ${generator}
     ${compilers} "-DCMAKE_BUILD_TYPE=${mesh_config}"
-    "-Dtest_prefix=${prefix}" -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
+    "-Dtest_prefix=${prefix}" "-Dinstalled_examples=${document_root}/examples"
+    -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
     -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF)
 run("${CMAKE_COMMAND}" --build "${build}" ${config})
 

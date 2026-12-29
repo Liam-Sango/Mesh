@@ -19,7 +19,8 @@ NAV = {
         ("Manual", "index"), ("Install", "getting-started/installation"),
         ("First calculation", "getting-started/first-calculation"),
         ("Select a specialist", "getting-started/selecting-a-specialist"),
-        ("Link a project", "getting-started/integration"), ("Tutorials", "tutorials/index")],
+        ("Link a project", "getting-started/integration"), ("Tutorials", "tutorials/index"),
+        ("Runnable examples", "tutorials/examples")],
     "Concepts": [
         ("Structured computation", "concepts/structured-computation"),
         ("Execution model", "concepts/execution-model"),

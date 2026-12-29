@@ -114,7 +114,7 @@ and reuse the bounded solver for half-space inputs with finite bounds.
 ## Changes for embedding
 
 - The library is the only installed runtime target. The former demo executable
-  has been removed. Runnable C examples live under `examples/`.
+  has been removed. The [runnable C examples](examples/README.md) now cover all 100 specialist families. The [index](docs/tutorials/examples.md) links each task to its source and result check.
 - Make places its archive at `build/make/lib/libmesh.a` by default. Consumers
   using the installed package can continue linking `Mesh::mesh`.
 - Each specialist has a named C implementation under `src/specialists/`.

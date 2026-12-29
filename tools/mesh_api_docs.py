@@ -365,6 +365,7 @@ def check_installed(root):
     paths = [path for path in (root / 'docs').rglob('*')
              if path.suffix in ('.md', '.html')]
     paths.extend(root.glob("*.md"))
+    paths.append(root / "examples/README.md")
     if not (root / 'docs/index.md').is_file():
         raise ValueError(f'Missing installed guide under {root}')
     documents = {path: document_references(path) for path in paths}

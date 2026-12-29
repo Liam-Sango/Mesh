@@ -60,3 +60,5 @@ For a work refusal with `MESH_BUDGET`, check the attempted operation’s `reques
 4. Repeat in a fresh context with the other policy if both are relevant. Establish work limits from measured calls across representative sizes and context lifetimes, including failures and repeated execution. Keep the model, policy, and build in the measurement record.
 
 [Resource limits and memory admission](resource-budgets.md) · [V2 specification](../development/resource-accounting-v2.md) · [Historical captures](../development/accounting-history.md)
+
+Runnable example — [Compare the three accounting modes and reproduce a work refusal](../../examples/resources/work_policies.c).

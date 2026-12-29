@@ -2,6 +2,8 @@
 
 Run these examples from a source checkout. The programs are C clients built for learning and testing. The installed runtime is the library. Use [installation](../getting-started/installation.md) for prerequisites.
 
+Browse the [complete runnable catalogue](examples.md) for every specialist. The [combination guide](../guides/combining-specialists.md) explains how to pass results between operations.
+
 | Question | Example | Independent check |
 | --- | --- | --- |
 | How do I import my own factors? | [First calculation](../getting-started/first-calculation.md) and [host adapter](../guides/application-adapter.md) | Dot product 21 |

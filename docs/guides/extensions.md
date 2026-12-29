@@ -63,3 +63,5 @@ Use `mesh_register_format_v2` and `mesh_register_operation_v2` on a v2 context. 
 The callback still returns a finite `MeshEnvelope`. Its work allowance covers both execution and validation, including one unit at each entry. Scratch allocation consumes one allocation attempt plus two visits for linking and eventual cleanup. An explicit free also pays for each inspected list entry. Include the scratch header in the byte ceiling. Outstanding scratch remains live during validation.
 
 The first scope failure survives an ignored callback return. An overrun of a declared work allowance reports `MESH_INTERNAL`. A budget too small to start the callback can instead return `MESH_BUDGET`. Metering depends on the callback accurately declaring and charging its own work. Avoid external side effects until the operation has succeeded.
+
+Runnable example — [Register and use a custom scalar operation](../../examples/integration/extension.c).

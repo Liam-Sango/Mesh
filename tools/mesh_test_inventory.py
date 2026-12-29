@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import re
 
+from mesh_examples import catalogue
+
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 HARNESS = TESTS / "harness"
@@ -39,6 +41,13 @@ def inventory():
         if entry["id"] not in labels.get(Path(entry["test"]).stem, set()):
             raise ValueError(f"Missing catalogue test for {entry['id']}")
     return programs, labels
+
+
+def example_inventory():
+    # Keep clients separate from the native tests required for oracle evidence.
+    clients, _ = catalogue()
+    return {f"example_{Path(source).stem}": (source[:-2], set(ids))
+            for source, (ids, _, _) in clients.items()}
 
 
 def check_evidence(registry, names, replays, receipts, log):
@@ -94,9 +103,10 @@ def main():
     if args.select is not None:
         if not re.fullmatch(r"S[0-9]+", args.select):
             parser.error("use a specialist ID such as S97")
-        matches = [programs[key] for key, ids in labels.items() if args.select in ids]
+        matches = ["tests/" + programs[key] for key, ids in labels.items() if args.select in ids]
         if not matches:
             parser.error(f"unknown specialist {args.select}")
+        matches.extend("examples/" + path for path, ids in example_inventory().values() if args.select in ids)
         print(" ".join(matches))
     else:
         print(f"Checked {len(labels)} test assignments")

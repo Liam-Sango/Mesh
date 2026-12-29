@@ -19,9 +19,13 @@ TEST_SOURCES := $(wildcard tests/*/*_test.c)
 TEST_NAMES := $(TEST_SOURCES:tests/%.c=%)
 TEST_PROGRAMS := $(addprefix $(BUILD_DIR)/tests/,$(TEST_NAMES))
 TEST_OBJECTS := $(TEST_PROGRAMS:$(BUILD_DIR)/tests/%=$(OBJ_DIR)/tests/%.o)
-EXAMPLE_NAMES := grouped_moments vector_quickstart reusable_graph workflow_fields workflow_simulation workflow_learning workflow_search workflow_software application
+EXAMPLE_SOURCES := $(shell cut -f1 examples/catalogue.tsv | grep '^[a-z]')
+ifeq ($(strip $(EXAMPLE_SOURCES)),)
+$(error Missing or empty examples/catalogue.tsv)
+endif
+EXAMPLE_NAMES := $(EXAMPLE_SOURCES:.c=)
 EXAMPLES := $(addprefix $(BUILD_DIR)/examples/,$(EXAMPLE_NAMES))
-EXAMPLE_OBJECTS := $(EXAMPLES:$(BUILD_DIR)/examples/%=$(OBJ_DIR)/examples/%.o) $(OBJ_DIR)/examples/vector_adapter.o
+EXAMPLE_OBJECTS := $(EXAMPLES:$(BUILD_DIR)/examples/%=$(OBJ_DIR)/examples/%.o) $(OBJ_DIR)/examples/integration/vector_adapter.o
 BENCHMARK_SOURCES := benchmarks/suite.c benchmarks/workloads.c $(wildcard benchmarks/harness/*.c benchmarks/workflows/*.c benchmarks/stress/*.c)
 BENCHMARK_OBJECTS := $(BENCHMARK_SOURCES:%.c=$(OBJ_DIR)/%.o)
 BENCHMARK := $(BUILD_DIR)/benchmarks/mesh_benchmark
@@ -52,14 +56,19 @@ $(BUILD_DIR)/tests/corpus: tests/harness/corpus.c $(wildcard tests/fixtures/*) $
 	python3 tools/mesh_registry_docs.py --examples-c $(@D)/mesh_registry_examples.c
 	$(CC) $(CPPFLAGS) -Iinclude -I$(@D) $(CFLAGS) $(FPFLAGS) $(LDFLAGS) -o $@ $< $(LIBRARY) $(LDLIBS) -lm
 
-test: corpus $(TEST_PROGRAMS) $(EXAMPLES) route-index-check $(REGISTRY_DUMP)
+.PHONY: examples check-examples
+examples: $(EXAMPLES)
+check-examples: examples
+	python3 tools/mesh_examples.py --check
+	@set -e; for program in $(EXAMPLES); do "$$program"; done
+
+test: corpus $(TEST_PROGRAMS) check-examples route-index-check $(REGISTRY_DUMP)
 	python3 tools/mesh_test_inventory.py
 	python3 tests/compatibility/public_compatibility_test.py $(REGISTRY_DUMP)
 	python3 tests/integration/inventory_test.py
 	python3 tests/integration/release_snapshot_test.py
 	python3 tools/check_layout.py
 	@set -e; for program in $(TEST_PROGRAMS); do "$$program"; done
-	@set -e; for program in $(EXAMPLES); do "$$program"; done
 
 # Focused runs build only the requested executables. Keep selection out of
 # normal library builds so consumers do not acquire a Python dependency.
@@ -71,7 +80,7 @@ ifeq ($(strip $(SELECTED)),)
 $(error Provide a valid SPECIALIST such as S97)
 endif
 endif
-test-specialist: corpus $(addprefix $(BUILD_DIR)/tests/,$(SELECTED))
+test-specialist: corpus $(addprefix $(BUILD_DIR)/,$(SELECTED))
 	@set -e; for program in $(filter-out corpus,$^); do echo "Running $$program"; "$$program"; done
 
 $(foreach suite,$(TEST_SUITES),$(eval test-$(suite): $(filter $(BUILD_DIR)/tests/$(suite)/%,$(TEST_PROGRAMS))))
@@ -93,7 +102,10 @@ install: all
 	$(INSTALL) -m 644 LICENSE "$(DESTDIR)$(DOC_INSTALL_DIR)/"
 	$(INSTALL) -m 644 $(LIBRARY) "$(DESTDIR)$(PREFIX)/lib/libmesh.a"
 	cp -R include/mesh "$(DESTDIR)$(PREFIX)/include/"
-	$(INSTALL) -m 644 examples/*.c examples/*.h "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)/"
+	@set -e; for file in $(EXAMPLE_SOURCES) integration/vector_adapter.c integration/vector_adapter.h common/example.h README.md catalogue.tsv CMakeLists.txt Makefile; do \
+	    $(INSTALL) -d "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)/$$(dirname "$$file")"; \
+	    $(INSTALL) -m 644 "examples/$$file" "$(DESTDIR)$(EXAMPLE_INSTALL_DIR)/$$file"; \
+	done
 
 benchmark: $(BENCHMARK)
 
@@ -121,6 +133,7 @@ docs: docs-check
 	python3 tools/build_manual.py --output "$(BUILD_DIR)/docs/html"
 
 docs-check: $(REGISTRY_DUMP) route-index-check
+	python3 tools/mesh_examples.py --check
 	python3 tools/mesh_registry_docs.py $(REGISTRY_DUMP) --check
 	python3 tools/mesh_api_docs.py --check
 	python3 tools/mesh_api_docs.py --check-installed .
@@ -128,6 +141,7 @@ docs-check: $(REGISTRY_DUMP) route-index-check
 	python3 tools/check_layout.py
 
 registry-docs: $(REGISTRY_DUMP)
+	python3 tools/mesh_examples.py
 	python3 tools/mesh_registry_docs.py $(REGISTRY_DUMP)
 
 $(BENCHMARK): $(BENCHMARK_OBJECTS) $(LIBRARY)
@@ -157,7 +171,7 @@ $(EXAMPLES): $(BUILD_DIR)/examples/%: $(OBJ_DIR)/examples/%.o $(LIBRARY)
 	@mkdir -p $(@D)
 	$(CC) $(LDFLAGS) -o $@ $(filter %.o,$^) $(LIBRARY) $(LDLIBS) -lm
 
-$(BUILD_DIR)/examples/application: $(OBJ_DIR)/examples/vector_adapter.o
+$(BUILD_DIR)/examples/integration/application: $(OBJ_DIR)/examples/integration/vector_adapter.o
 
 $(OBJ_DIR)/examples/%.o: examples/%.c
 	@mkdir -p $(@D)
@@ -172,8 +186,8 @@ THREADFLAGS ?=
 else
 THREADFLAGS ?= -pthread
 endif
-$(BUILD_DIR)/tests/integration/portability_test $(BUILD_DIR)/tests/stress/plan_reuse_stress_test: LDLIBS += $(THREADFLAGS)
-$(OBJ_DIR)/tests/integration/portability_test.o $(OBJ_DIR)/tests/stress/plan_reuse_stress_test.o: CPPFLAGS += $(THREADFLAGS)
+$(BUILD_DIR)/examples/integration/workers $(BUILD_DIR)/tests/integration/portability_test $(BUILD_DIR)/tests/stress/plan_reuse_stress_test: LDLIBS += $(THREADFLAGS)
+$(OBJ_DIR)/examples/integration/workers.o $(OBJ_DIR)/tests/integration/portability_test.o $(OBJ_DIR)/tests/stress/plan_reuse_stress_test.o: CPPFLAGS += $(THREADFLAGS)
 
 $(OBJ_DIR)/tests/unit/context_test.o: CPPFLAGS += -Iinclude/internal
 

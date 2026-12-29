@@ -30,6 +30,9 @@ def row(*values):
 def registry_pages(entries, registry, schemas, cases, reference_sections):
     from mesh_manual_evidence import evidence
 
+    from mesh_examples import catalogue
+
+    _, clients = catalogue()
     details = manual_entries()
     results = json.loads((ROOT / 'tools/manual_results.json').read_text(encoding='utf-8'))
     if set(results) != set(schemas) or not all(results.values()):
@@ -158,6 +161,9 @@ def registry_pages(entries, registry, schemas, cases, reference_sections):
                             f'`{out}` {precision}', observed, f'`{pin}`'))
         page += ['', '## Use the result', '', workflow_links(ident, item['workflow']), '',
                  '[Result accessors and export](../guides/extracting-results.md) · [Format compatibility](../reference/formats/index.md)', '',
+                 '### Runnable C examples', '',
+                 *(f'- [{title}](../../examples/{path})' for path, title in clients[ident]),
+                 '', '[Build instructions](../../examples/README.md) · [All calculations](../tutorials/examples.md)', '',
                  *ref, '## Verify and measure', '', entry['acceptance_oracle'], '',
                  '**Boundary check**  ' + item['boundary_check'], '',
                  f'- `make -j1 corpus SPECIALIST={ident}` checks the shared mathematical fixture.',

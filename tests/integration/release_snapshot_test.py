@@ -35,14 +35,22 @@ class SnapshotTest(unittest.TestCase):
             git('init', '-q')
             readme = root / 'README.md'
             readme.write_bytes(b'committed')
-            git('add', 'README.md')
+            clients = ['Makefile', 'CMakeLists.txt', 'README.md', 'catalogue.tsv',
+                       'common/example.h', 'integration/application.c',
+                       'integration/vector_adapter.c', 'integration/vector_adapter.h']
+            for name in clients:
+                path = root / 'examples' / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'client')
+            git('add', 'README.md', 'examples')
             git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                 'commit', '--no-gpg-sign', '-qm', 'fixture')
             (root / 'tools').mkdir()
             (root / 'tools/draft.json').write_bytes(b'private')
             with ZipFile(source_package(root, work)) as package:
-                self.assertEqual(package.namelist(), [SOURCE + '/README.md'])
-                self.assertEqual(package.read(package.namelist()[0]), b'committed')
+                expected = [SOURCE + '/README.md'] + [SOURCE + '/examples/' + name for name in clients]
+                self.assertCountEqual(package.namelist(), expected)
+                self.assertEqual(package.read(SOURCE + '/README.md'), b'committed')
             readme.write_bytes(b'uncommitted')
             with self.assertRaises(ValueError):
                 source_package(root, work)

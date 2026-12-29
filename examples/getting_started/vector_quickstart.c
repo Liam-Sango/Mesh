@@ -30,5 +30,6 @@ int main(void)
     mesh_value_release(vx);
     if (ctx && mesh_context_destroy(ctx) != MESH_OK)
         return EXIT_FAILURE;
+    /* The second vector is all ones. The two axis sums give (1+2)*(3+4). */
     return s == MESH_OK && dot == 21 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

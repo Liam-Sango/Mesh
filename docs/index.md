@@ -8,6 +8,7 @@ Mesh is a C11 library for computing with known mathematical structure. A host ap
 
 | If you want to | Read |
 | --- | --- |
+| Run a checked C client | [Browse calculations by task and specialist](tutorials/examples.md) and [build a client](../examples/README.md) |
 | Pick an algorithm for existing data | [Select a specialist](getting-started/selecting-a-specialist.md) and [follow a calculation](concepts/execution-model.md) |
 | Reuse a calculation safely | [Graph lifetime](guides/graphs-and-plans.md), [memory](guides/memory-management.md) and [concurrency](guides/concurrency.md) |
 | Investigate a refused call | [Recover by status](guides/error-recovery.md), [work accounting](guides/work-accounting.md) and [configuration](reference/types/configuration.md) |

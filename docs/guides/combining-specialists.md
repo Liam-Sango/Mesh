@@ -2,6 +2,23 @@
 
 Start with the requested output and work backward. Write down the required format for every operand of the last operation. Use the [format matrix](../reference/formats/index.md) to find producers. Confirm the full signature, arithmetic domain, labels and dimensions for each edge.
 
+## Follow a handle through a pipeline
+
+In [weighted scheduling](../../examples/inference/weighted_schedules.c),
+`frontier.compile` turns local constraints into a circuit. Two requests
+borrow that same handle. One computes the total weight and the other builds
+a sampler. The sampler needs an input tape. The example checks the response
+to a short tape before supplying enough bits. A total weight alone could
+never recover the individual assignments.
+
+In [finite population scoring](../../examples/models/finite_population_transfer.c),
+`population.moments` returns a table consumed by `moments.apply`. The order
+limits which output moments can be queried. Keep the joint terms when the
+score mixes correlated counts. Multiplying marginal means would discard
+that dependence.
+
+See [more pipelines](../../examples/README.md) and the [task index](../tutorials/examples.md).
+
 ## Filter, project and extract
 
 The [field example](../tutorials/fields.md) starts with a CP field and a separable kernel. The table shows one possible sequence through the registry. Inspect the actual plan to see which alternatives the planner chose.

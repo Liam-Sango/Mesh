@@ -1,11 +1,11 @@
 # Count solutions and validate a witness
 
 ```sh
-make -j1 build/make/examples/workflow_search
-./build/make/examples/workflow_search
+make -j1 build/make/examples/workflows/constraint_search
+./build/make/examples/workflows/constraint_search
 ```
 
-The [search client](../../examples/workflow_search.c) checks a small constraint count by enumeration and separately validates a decision diagram over 16 assignments. Both report four solutions. A count and a witness answer different questions. Validate the returned assignment against the original predicate.
+The [search client](../../examples/workflows/constraint_search.c) checks a small constraint count by enumeration and separately validates a decision diagram over 16 assignments. Both report four solutions. A count and a witness answer different questions. Validate the returned assignment against the original predicate.
 
 The two packed rows are 3 and 4. The set bits of 3 select variables 0
 and 1, and the set bit of 4 selects variable 2. The right-hand side word 1

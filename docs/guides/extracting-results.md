@@ -55,7 +55,7 @@ For native binary64 output, pass `array/row-major-f64` to `mesh_value_export` wi
 
 ## Symbolic counts
 
-`constraints.count` can return `count.dyadic_sparse@1`, a sum of signed terms `coefficient * 2^exponent`. Export with `text/canonical` to display the expression or use `count.add`, `count.subtract`, and `count.compare` to keep working with compact values. The 128-bit search example verifies the compact text `1*2^127`. [Search example](../../examples/workflow_search.c) · [Count arithmetic and bounds](../mathematics/arithmetic.md)
+`constraints.count` can return `count.dyadic_sparse@1`, a sum of signed terms `coefficient * 2^exponent`. Export with `text/canonical` to display the expression or use `count.add`, `count.subtract`, and `count.compare` to keep working with compact values. The 128-bit search example verifies the compact text `1*2^127`. [Search example](../../examples/workflows/constraint_search.c) · [Count arithmetic and bounds](../mathematics/arithmetic.md)
 
 For explicit integer arithmetic, call `count.materialize` with the count as its only operand and no attributes. Start with `mesh_policy_default()`, set `compact_only = false` and `allow_dense = true`, and release the returned `scalar.bigint@1` after use. For a native `int64_t`, `mesh_value_get_i64` can narrow a count or integer when it fits.
 

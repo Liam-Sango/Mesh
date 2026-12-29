@@ -24,5 +24,7 @@ int main(void)
         printf("dot = %" PRId64 "\n", dot);
     else
         fprintf(stderr, "Mesh: %s\n", mesh_status_string(status));
-    return status == MESH_OK && dot == 21 ? EXIT_SUCCESS : EXIT_FAILURE;
+    /* Expanding the two factors of the left vector gives [3,4,6,8].
+     * The right vector is all ones, so its dot product sums those entries. */
+    return status == MESH_OK && dot == 3 + 4 + 6 + 8 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

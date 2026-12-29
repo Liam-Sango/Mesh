@@ -168,3 +168,18 @@ After changing specialist metadata or reference pins, the `--contracts-only`
 step also regenerates the private registry ID list and both test and benchmark
 manifests. Commit the generated files alongside their inputs so ordinary
 library builds can continue without Python.
+
+## Maintain runnable examples
+
+Add a C program in a task directory under `examples/`. Give it a unique
+basename and a deterministic check that runs even with `NDEBUG`. Add one
+tab-separated row to the [catalogue](../../examples/catalogue.tsv) with the
+relative path, comma-separated specialist IDs, calculation and check.
+Use `-` for a host extension without a built-in specialist. Keep each group
+together. List the families actually used, including both sides of a comparison.
+
+Run `make -j1 registry-docs` to update the [task index](../tutorials/examples.md)
+and links on the specialist pages. Run `make -j1 check-examples docs-check`
+to execute the clients and validate the inventory, generated pages and links.
+The catalogue describes family coverage. The separate registry corpus and
+benchmarks address individual implementations.

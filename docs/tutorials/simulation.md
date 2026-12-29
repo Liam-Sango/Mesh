@@ -1,11 +1,12 @@
 # Observe a response family and a grid
 
 ```sh
-make -j1 build/make/examples/workflow_simulation
-./build/make/examples/workflow_simulation
+make -j1 build/make/examples/simulation/response_family build/make/examples/simulation/grid_action
+./build/make/examples/simulation/response_family
+./build/make/examples/simulation/grid_action
 ```
 
-The [simulation client](../../examples/workflow_simulation.c) contains two separate calculations. Follow each from its input description through the final scalar.
+Run the [response family](../../examples/simulation/response_family.c) and [grid action](../../examples/simulation/grid_action.c) separately. Follow each from its input description through the final scalar.
 
 ## Parameter family
 

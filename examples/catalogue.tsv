@@ -1,0 +1,69 @@
+# source	specialists	calculation	check
+getting_started/vector_quickstart.c	S15	Compute a dot product from factors	Multiply the two axis sums to obtain 21
+getting_started/probability_request.c	S02	Request grouped moments through the generic API	Check interval containment of 2.5 and 2.25
+getting_started/probability_adapter.c	S02	Use the probability adapter on the same data	Check the mean and variance of three weighted trials
+integration/application.c	S15	Bridge host vectors through a local adapter	Compare the result with the sum of four entries
+integration/allocator.c	S15	Track allocations over the context lifetime	Check a squared norm of 25 and zero allocations after destruction
+integration/extension.c	-	Register a bounded scalar format and operation	Double 21 and read 42 from the native payload
+integration/workers.c	S15	Isolate concurrent requests in separate contexts	Verify two squared norms, 25 and 41
+execution/reusable_graph.c	S18	Compile once for compatible replacements	Check sums of 5 and 6
+execution/recompile.c	S18	Recover from a changed shape and inspect the result	Check the exact sum of a three-entry replacement
+execution/plan_outputs.c	S18,S48,S49	Expose an intermediate and compare fusion choices	Compare all three tiles and the exposed projection with [10, 30]
+resources/output_refusal.c	S18,S49	Reject a tile under a one-byte output limit	Check the destination and emitted bytes after refusal
+resources/work_policies.c	S15,S18	Compare lifetime accounting and reproduce a work refusal	Check the sum 12 under three policies and inspect both v2 refusals
+simulation/response_family.c	S27	Observe extrema and maximum energy	Solve the two scalar endpoint systems directly
+simulation/grid_action.c	S47,S15	Apply a stencil and contract the result	Sum four cells of value 2
+workflows/large_field.c	S18,S48,S49	Filter a logical 1 TiB field and project four pixels	Check analytic values and interval widths
+workflows/ridge_fit.c	S50	Solve for weights and evaluate ridge loss	Check the two fitted weights and compare the minimum with 5/11
+workflows/expression_loss.c	S45,S46	Evaluate and differentiate a squared error	Compare with the analytic gradient (-28, -8)
+workflows/low_rank_apply.c	S20	Apply a rank-one matrix within 4 MiB	Check every row against a conventional factor loop
+workflows/constraint_search.c	S11,S32	Compare linear and diagram searches, then scale to 128 bits	Enumerate the small predicate and check a symbolic count and witness
+probability/bernoulli_counts.c	S05,S38	Query a grouped Bernoulli count distribution	Enumerate all eight outcomes to check the exact PMF and CDF and the odd-count enclosure
+probability/markov_quotient.c	S37,S62	Evolve a reduced Markov chain	Multiply the original transition rows directly and check both full and aggregated state probabilities
+probability/batch_covariance.c	S39	Merge sensor batch statistics	Check the exact mean and covariance against centered readings
+discrete/modular_pipeline.c	S01,S08	Count agreement between counter transformations	Enumerate the eight-bit domain, validate a disagreement witness and add both counts
+discrete/controlled_routes.c	S04,S11,S12	Count restricted inputs to a controlled XOR stage	Enumerate all six-bit inputs and check both the legacy difference count and the constrained count
+discrete/event_horizons.c	S06,S08	Count first hits at several horizons	Simulate the eight contexts to build the independent sparse references
+discrete/walsh_pipeline.c	S09,S10,S23,S24	Pull a Walsh score back through a Boolean map	Evaluate all eight assignments through the explicit map and original score
+discrete/binary_words.c	S14,S30,S31	Count binary words with no adjacent ones	Enumerate all length-eight words and check counts by last symbol and in total
+discrete/route_costs.c	S35,S36	Find minimum-cost and minimum-hop paths	Check both returned paths and their costs against the two possible routes
+discrete/independent_choices.c	S13,S15,S16	Count eligible equipment configurations	Enumerate every slot assignment and check membership, unweighted and weighted totals
+discrete/setup_cost.c	S33,S34	Minimize a setup cost with a shared mode	Enumerate all eight choices and check the optimum and separated witness
+tensors/local_operator.c	S03,S15,S17,S18,S19	Apply a two-site operator in two tensor formats	Check both exact contractions and the Rayleigh enclosure against a dense four-entry calculation
+tensors/tridiagonal_load.c	S21,S22	Solve a tridiagonal load and apply the sparse operator	Check the three exact solution entries and recover the original load by sparse application
+tensors/product_response.c	S07,S25,S26	Check relative and integrated product responses	Expand the diagonal polynomial and integrate the individual factors over the unit box
+tensors/switched_response.c	S28,S29	Solve a switched load in fixed and symbolic forms	Use back substitution to check both solutions and compute the exact mean over switch assignments
+fields/calibration_curve.c	S40,S42	Calibrate a curve and integrate a piecewise response	Check the quadratic at 3/2 and add the exact areas under two cells
+fields/modular_convolution.c	S41	Convolve finite sequences over a prime field	Compare every coefficient against direct products and check an NTT round trip
+fields/transformed_bounds.c	S43,S44	Transform and clip a three-dimensional bounding box	Check all six endpoints against the coordinate transform and workspace limits
+inference/junction_tree.c	S51,S52,S54	Validate and reuse junction tree messages	Check both marginals and the normalized additive statistic by summing joint weights
+inference/optimal_assignments.c	S53,S55	Condition on an axis and rank minimum-cost assignments	Check an optimal witness and the ordered top three against the eight assignment costs
+inference/set_families.c	S58	Combine two equipment set families	Check the intersection count and all five members of the union
+inference/weighted_schedules.c	S56,S57,S59	Compile and sample weighted scheduling constraints	Check mass against five feasible schedules and verify the draw from a fixed bit tape
+linear_algebra/block_basis.c	S64,S71	Solve in a verified block basis and by fraction-free elimination	Check both exact solutions by direct substitution and both determinants against the block factors
+linear_algebra/certified_nonsymmetric.c	S70,S74	Certify and solve a nonsymmetric system	Check the trial residual and contraction bound, then verify the GMRES result by back-substitution
+linear_algebra/interface_condensation.c	S72	Condense a coupled interface and recover interiors	Check the reduced equation and all coordinates against scalar substitution
+linear_algebra/resistor_network.c	S75	Observe a grounded series resistor network	Check potential, energy and resistance from the series circuit
+linear_algebra/sparse_line_fit.c	S68	Fit a line with sparse rational QR	Check squared column norms and the exact least-squares solution against the residual orthogonality equations
+linear_algebra/sparse_positive_definite.c	S66,S67,S69	Measure sparse fill, factor a matrix and certify CG	Check fill by eliminating the center and verify both solutions and the CG residual certificate
+linear_algebra/sylvester_loads.c	S73	Solve two matrix equations with prepared eigensystems	Recover two prescribed matrices from their independently formed Sylvester right-hand sides
+models/finite_population_transfer.c	S65,S91	Transfer correlated finite population moments	Check factorial and transformed moments against all ten equally likely draws
+models/symmetric_configurations.c	S60,S61,S63	Compare labelled configurations and permutation orbits	Check two exact pair totals and the four orbits determined by the active count
+polynomials/reciprocal_sampling.c	S76,S77	Sample and recover a truncated reciprocal series	Check direct values of the finite geometric sum and all interpolated coefficients
+polynomials/integer_convolution.c	S78	Apply a signed integer filter	Check each convolution coefficient against the signed pairwise products
+polynomials/mixed_derivatives.c	S79	Extract a mixed derivative from a formal reciprocal	Use the cubic binomial coefficient and verify the constant and mixed terms of the reciprocal product
+polynomials/directional_curvature.c	S45,S46,S86	Differentiate an expression along its curvature direction	Check the gradient, Hessian-vector product and forward tangent against the analytic quadratic
+reduction/haar_denoising.c	S80	Filter a signal and certify its squared loss	Check the reconstructed pair averages, a single sample and the sum of squared changes
+reduction/tensor_rounding.c	S18,S81	Compress a tensor train under an exact error limit	Check the rounded rank, all four tensor values and the squared error of dropping the small diagonal entry
+reduction/block_projection.c	S82,S83	Apply a hierarchical matrix and certify a projection	Check a direct block product, the retained coordinates and the squared residual
+reduction/trajectory_defect.c	S85	Bound the defect of a reduced linear trajectory	Check the lifted two-step state and compare the defect bound with the direct full trajectory
+validated/chebyshev_quadrature.c	S84,S96	Enclose a Chebyshev series and a separable integral	Check point and integral endpoints from the retained terms and an independent geometric tail bound
+validated/implicit_sensitivity.c	S87,S97	Certify a square root and differentiate its branch	Check the exact root and tangent against the closed-form positive square root
+validated/taylor_enclosure.c	S98	Enclose one step of a nonlinear flow	Check both rational endpoints and containment of the closed-form trajectory
+optimization/proximal_certificate.c	S88,S90	Certify a bounded proximal minimizer	Check the clipped minimizer, its normal multiplier and the shifted quadratic objective
+optimization/affine_support.c	S89,S99	Query an affine image by pulling back its direction	Check the maximizing vertex and support values against the three explicit points
+combinatorics/weighted_parsing.c	S92	Count and differentiate weighted parses	Check parse multiplicity, total weight, rule derivatives and a minimum-cost witness
+combinatorics/tree_automaton.c	S93	Score all state assignments on a small tree	Check the sum, maximum and maximizing witness against the eight explicit run weights
+combinatorics/subset_counts.c	S94	Convert exact option counts to availability totals	Enumerate submasks independently and check recovery of every input count
+combinatorics/spanning_forest.c	S95	Choose profitable links with a graphic matroid	Check the edge masks for the best forest and the best spanning tree
+combinatorics/fair_bit_estimation.c	S100	Check a finite Monte Carlo confidence bound	Use binomial tape multiplicities and direct sample means to verify the observed failure mass

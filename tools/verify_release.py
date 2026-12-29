@@ -17,7 +17,9 @@ MANUAL = 'Mesh-manual'
 PATTERNS = (
     '.clang-format', '.gitignore', 'README.md', 'LICENSE', 'Makefile', 'RELEASE_NOTES.md',
     'CMakeLists.txt', 'cmake/*.cmake', 'cmake/*.in', 'cmake/*.sources',
-    'include/**/*.h', 'src/**/*.c', 'docs/**/*.md', 'examples/*.c', 'examples/*.h',
+    'include/**/*.h', 'src/**/*.c', 'docs/**/*.md', 'examples/*/*.c',
+    'examples/common/example.h', 'examples/integration/vector_adapter.h',
+    'examples/catalogue.tsv', 'examples/README.md', 'examples/CMakeLists.txt', 'examples/Makefile',
     'tests/README.md', 'tests/fuzz/README.md', 'tests/*/*.h', 'tests/*/*.c', 'tests/*/*.cpp', 'tests/*/*.inc', 'tests/*/*.def',
     'tests/*/*.py', 'tests/*/*.tsv', 'tests/compatibility/*.json', 'tests/*/*/*.inc', 'benchmarks/README.md', 'benchmarks/results-linux-x86_64.txt',
     'benchmarks/*.def', 'benchmarks/*.c', 'benchmarks/*.py', 'benchmarks/*/*.inc',
@@ -87,6 +89,10 @@ def verify(source, work, full):
     run(py, 'tools/check_layout.py')
     run(py, 'tools/check_abi.py', '--cc', 'cc', '--cxx', 'c++')
     run('make', '-j1', 'BUILD_DIR=build/static', 'test', 'docs-check')
+    # Exercise the standalone Makefile against only the delivered static package.
+    prefix = work / 'make-prefix'
+    run('make', '-j1', 'BUILD_DIR=build/static', f'PREFIX={prefix}', 'install')
+    run('make', '-j1', '-C', prefix / 'share/doc/Mesh/examples', f'PREFIX={prefix}', 'check')
     run('c++', '-std=c++17', '-O2', '-Iinclude', 'tests/integration/headers_test.cpp',
         'build/static/lib/libmesh.a', '-lm', '-o', work / 'static_headers')
     run(work / 'static_headers')

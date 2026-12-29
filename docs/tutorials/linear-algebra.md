@@ -1,11 +1,11 @@
 # Apply a low-rank operator
 
 ```sh
-make -j1 build/make/examples/workflow_learning
-./build/make/examples/workflow_learning
+make -j1 build/make/examples/workflows/low_rank_apply
+./build/make/examples/workflows/low_rank_apply
 ```
 
-Open [check_large_operator in the learning example](../../examples/workflow_learning.c). The operator has 1,024 rows and 1,024 columns. Its dense binary64 or 64-bit integer array alone would occupy 8 MiB. The example sets a 4 MiB live cap and checks a factored calculation against a direct low-rank loop.
+Open [the low-rank application](../../examples/workflows/low_rank_apply.c). The operator has 1,024 rows and 1,024 columns. Its dense binary64 or 64-bit integer array alone would occupy 8 MiB. The example sets a 4 MiB live cap and checks a factored calculation against a direct low-rank loop.
 
 Here U, V and x are all columns of ones. The inner product `Vᵀx` is
 1,024, so every output entry must be 1,024. The program checks the whole

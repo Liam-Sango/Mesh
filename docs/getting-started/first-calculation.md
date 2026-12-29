@@ -5,11 +5,11 @@ Two vectors each describe a two-by-two grid. The first has factors `[1, 2]` and 
 ## Run the program
 
 ```sh
-make -j1 build/make/examples/vector_quickstart
-./build/make/examples/vector_quickstart
+make -j1 build/make/examples/getting_started/vector_quickstart
+./build/make/examples/getting_started/vector_quickstart
 ```
 
-Expected output is `dot = 21`. Open the [complete C program](../../examples/vector_quickstart.c). It checks both the status and the result and returns failure if either check fails.
+Expected output is `dot = 21`. Open the [complete C program](../../examples/getting_started/vector_quickstart.c). It checks both the status and the result and returns failure if either check fails.
 
 ## Follow the data
 

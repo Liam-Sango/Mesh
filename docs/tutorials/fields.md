@@ -7,12 +7,15 @@ pipeline would build a volume, filter every cell, sum along depth and crop the
 image. With Mesh, first ask which inputs are already factored and which
 intermediates the application must actually read.
 
-The [field program](../../examples/workflow_fields.c) includes a small exact
-comparison and a large interval calculation. Build it from the source root.
+Compare [three exact plans](../../examples/execution/plan_outputs.c), run a
+[large interval calculation](../../examples/workflows/large_field.c) and check
+[output admission](../../examples/resources/output_refusal.c). Build from the source root.
 
 ```sh
-make -j1 build/make/examples/workflow_fields
-./build/make/examples/workflow_fields
+make -j1 build/make/examples/workflows/large_field build/make/examples/execution/plan_outputs build/make/examples/resources/output_refusal
+./build/make/examples/workflows/large_field
+./build/make/examples/execution/plan_outputs
+./build/make/examples/resources/output_refusal
 ```
 
 ## Start with a two-axis check
@@ -72,7 +75,7 @@ returns its storage to the context. See the [annotated plan](../guides/graphs-an
 
 ## Check refusal before publication
 
-`check_output_ceiling` gives a separate context one byte of output budget,
+The output admission example gives a separate context one byte of output budget,
 then asks for a two-entry tile. The call returns `MESH_BUDGET`, leaves the
 destination unchanged and emits zero bytes. Releasing the input is still
 the caller’s responsibility.

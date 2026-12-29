@@ -74,8 +74,10 @@ if(NOT CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     return()
 endif()
 
-set(mesh_examples grouped_moments vector_quickstart reusable_graph workflow_fields
-    workflow_simulation workflow_learning workflow_search workflow_software application)
+option(MESH_BUILD_EXAMPLES "Build the worked public C clients" ${BUILD_TESTING})
+if(MESH_BUILD_EXAMPLES)
+    add_subdirectory(examples)
+endif()
 
 add_executable(mesh_registry_dump EXCLUDE_FROM_ALL tools/mesh_registry_dump.c)
 target_link_libraries(mesh_registry_dump PRIVATE Mesh::mesh)
@@ -136,7 +138,8 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME test_inventory COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tools/mesh_test_inventory.py")
         add_test(NAME test_selection COMMAND "${Python3_EXECUTABLE}"
-            "${PROJECT_SOURCE_DIR}/tests/integration/selection_test.py" "${CMAKE_CTEST_COMMAND}" "$<CONFIG>")
+            "${PROJECT_SOURCE_DIR}/tests/integration/selection_test.py" "${CMAKE_CTEST_COMMAND}" "$<CONFIG>"
+            "$<BOOL:${MESH_BUILD_EXAMPLES}>")
         set_tests_properties(test_inventory test_selection PROPERTIES LABELS "reference;integration")
         add_test(NAME source_layout COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/check_layout.py")
         add_test(NAME inventory_boundary COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/inventory_test.py")
@@ -176,7 +179,13 @@ if(Python3_Interpreter_FOUND)
         add_library(mesh_registry_examples OBJECT EXCLUDE_FROM_ALL "${registry_example_source}")
     endif()
     target_link_libraries(mesh_registry_examples PRIVATE Mesh::mesh)
+    set(example_catalogue "${PROJECT_SOURCE_DIR}/tools/mesh_examples.py")
+    if(BUILD_TESTING)
+        add_test(NAME example_catalogue COMMAND "${Python3_EXECUTABLE}" "${example_catalogue}" --check)
+        set_tests_properties(example_catalogue PROPERTIES LABELS "examples;documentation")
+    endif()
     add_custom_target(mesh_manual
+        COMMAND "${Python3_EXECUTABLE}" "${example_catalogue}" --check
         COMMAND "${Python3_EXECUTABLE}" "${registry_generator}" "$<TARGET_FILE:mesh_registry_dump>" --check
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/mesh_api_docs.py" --check
         COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/build_manual.py"
@@ -185,6 +194,7 @@ if(Python3_Interpreter_FOUND)
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
         VERBATIM)
     add_custom_target(mesh_registry_docs
+        COMMAND "${Python3_EXECUTABLE}" "${example_catalogue}"
         COMMAND "${Python3_EXECUTABLE}" "${registry_generator}" "$<TARGET_FILE:mesh_registry_dump>"
         DEPENDS mesh_registry_dump mesh_registry_examples
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
@@ -246,15 +256,6 @@ if(BUILD_TESTING)
     if(TARGET plan_reuse_stress_test)
         target_link_libraries(plan_reuse_stress_test PRIVATE Threads::Threads)
     endif()
-    foreach(example IN LISTS mesh_examples)
-        add_executable(mesh_example_${example} "examples/${example}.c")
-        if(example STREQUAL "application")
-            target_sources(mesh_example_${example} PRIVATE examples/vector_adapter.c)
-        endif()
-        target_link_libraries(mesh_example_${example} PRIVATE Mesh::mesh)
-        add_test(NAME example_${example} COMMAND mesh_example_${example})
-        set_tests_properties(example_${example} PROPERTIES LABELS integration)
-    endforeach()
     include(CheckLanguage)
     check_language(CXX)
     if(CMAKE_CXX_COMPILER)
@@ -298,6 +299,19 @@ install(DIRECTORY include/mesh DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
 install(FILES LICENSE README.md RELEASE_NOTES.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 install(DIRECTORY docs/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs"
     FILES_MATCHING PATTERN "*.md")
-install(DIRECTORY examples/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/examples"
-    FILES_MATCHING PATTERN "*.c" PATTERN "*.h")
+# Deliver sources even when the build omits clients. Never copy local builds
+# or unrelated drafts from the examples directory into the installation.
+set(example_dir "${CMAKE_INSTALL_DOCDIR}/examples")
+install(FILES examples/README.md examples/catalogue.tsv examples/CMakeLists.txt examples/Makefile
+    DESTINATION "${example_dir}")
+install(FILES examples/common/example.h DESTINATION "${example_dir}/common")
+install(FILES examples/integration/vector_adapter.c examples/integration/vector_adapter.h
+    DESTINATION "${example_dir}/integration")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "examples/catalogue.tsv")
+file(STRINGS "examples/catalogue.tsv" example_rows REGEX "^[a-z]")
+foreach(row IN LISTS example_rows)
+    string(REGEX MATCH "^[^\t]+" file "${row}")
+    get_filename_component(group "${file}" DIRECTORY)
+    install(FILES "examples/${file}" DESTINATION "${example_dir}/${group}")
+endforeach()
 install(FILES tests/integration/extension_test.c DESTINATION "${CMAKE_INSTALL_DOCDIR}/tests/integration")

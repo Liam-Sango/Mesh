@@ -25,3 +25,5 @@ A copied pointer or a serialized native payload does not transfer context
 ownership.
 
 For implementation review, see `src/api/context.c`, `src/api/value.c` and `tests/integration/portability_test.c`. See also [precision](precision.md).
+
+Runnable example — [Give each worker its own context](../../examples/integration/workers.c).

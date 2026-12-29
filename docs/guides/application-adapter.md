@@ -7,8 +7,8 @@ refusals and where to store the result.
 
 ## A factored vector adapter
 
-Read [the application](../../examples/application.c), [its data type](../../examples/vector_adapter.h)
-and [the adapter](../../examples/vector_adapter.c) together. This caller supplies
+Read [the application](../../examples/integration/application.c), [its data type](../../examples/integration/vector_adapter.h)
+and [the adapter](../../examples/integration/vector_adapter.c) together. This caller supplies
 two products of one-dimensional vectors. Each product is one rank-one term.
 The adapter also accepts sums by using the caller’s rank.
 The adapter fills a `MeshCpI64Input` for each argument.
@@ -38,9 +38,9 @@ whether the host should report that error or accept another result format.
 
 | Interface | Use it when | Working example |
 | --- | --- | --- |
-| Typed adapters | Your application already stores factors, groups or a supported matrix layout | [Vector dot product](../../examples/vector_quickstart.c) |
-| `mesh_value_import` and `mesh_call` | You need a specific format or attributes beyond the adapter | [Grouped moments](../../examples/grouped_moments.c) |
-| `mesh_graph_add` and `mesh_plan_compile` | Several operations share an intermediate or the same structure recurs | [Reusable sum](../../examples/reusable_graph.c) |
+| Typed adapters | Your application already stores factors, groups or a supported matrix layout | [Vector dot product](../../examples/getting_started/vector_quickstart.c) |
+| `mesh_value_import` and `mesh_call` | You need a specific format or attributes beyond the adapter | [Grouped moments](../../examples/getting_started/probability_request.c) |
+| `mesh_graph_add` and `mesh_plan_compile` | Several operations share an intermediate or the same structure recurs | [Reusable sum](../../examples/execution/reusable_graph.c) |
 | `mesh_call_specialist` | You are testing a particular registered implementation with matching inputs | [Specialist reference cases](../reference/operations/index.md) |
 
 For grouped moments, import `MeshGroupedBernoulliInput` under

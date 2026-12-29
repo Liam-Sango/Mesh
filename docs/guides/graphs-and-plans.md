@@ -36,11 +36,11 @@ too little work for compilation.
 ## Reuse a graph when values change
 
 ```sh
-make -j1 build/make/examples/reusable_graph
-./build/make/examples/reusable_graph
+make -j1 build/make/examples/execution/reusable_graph
+./build/make/examples/execution/reusable_graph
 ```
 
-The [example](../../examples/reusable_graph.c) adds one input slot and a
+The [example](../../examples/execution/reusable_graph.c) adds one input slot and a
 `function.sum` node. It compiles with factors `[2, 3]`, releases the graph,
 then runs the plan on the original input and a new value `[3, 3]`.
 The expected output is `sums = 5, 6`.
@@ -114,3 +114,5 @@ node=2 operand=0 step=0 conversion=B05.cp_to_tt.v1
 A selected F06 calculates the tile while reducing the projected axes. An alternative can leave the two operations separate. Treat the explanation as diagnostic text. Plan choices depend on input metadata, policy and available resources.
 
 [Graph API](../reference/api/mesh.md#mesh_graph_create) · [Plan limits](../reference/types/configuration.md)
+
+Runnable example — [Recompile when the input shape changes](../../examples/execution/recompile.c).

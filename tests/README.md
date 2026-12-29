@@ -29,6 +29,7 @@ ctest --test-dir build/check -j1 -L '^S10$' --output-on-failure
 
 Use anchored label expressions. An unanchored S10 also matches S100.
 `python3 tools/mesh_test_inventory.py --select S97` lists the focused C programs.
+With examples enabled, the same selection also runs the matching [public clients](../examples/README.md). Run `make -j1 check-examples` or use the CTest label `^examples$` for all clients.
 Selections include the reference case and every assigned focused, property,
 resource and workflow program. Cross-specialist programs run in full so
 their setup, downstream observations and cleanup are preserved. The reference

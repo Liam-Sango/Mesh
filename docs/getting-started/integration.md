@@ -11,12 +11,12 @@ ctest --test-dir build/cmake --output-on-failure
 cmake --install build/cmake --prefix /path/to/mesh-prefix
 ```
 
-For a dependency build, configure with `-DBUILD_TESTING=OFF`. For a shared
+For a library-only build, configure with `-DBUILD_TESTING=OFF -DMESH_BUILD_EXAMPLES=OFF`. For a shared
 library, add `-DBUILD_SHARED_LIBS=ON` and arrange for the host to find the
 installed runtime library. Keep the public include root at `<prefix>/include`.
 The application does not need the Mesh source tree or Python.
 
-Copy [application.c](../../examples/application.c), [vector_adapter.c](../../examples/vector_adapter.c) and [vector_adapter.h](../../examples/vector_adapter.h) alongside the consuming project’s `CMakeLists.txt`. The installed package supplies Mesh's headers and link requirements.
+Copy [application.c](../../examples/integration/application.c), [vector_adapter.c](../../examples/integration/vector_adapter.c) and [vector_adapter.h](../../examples/integration/vector_adapter.h) alongside the consuming project’s `CMakeLists.txt`. The installed package supplies Mesh's headers and link requirements.
 
 ```cmake
 cmake_minimum_required(VERSION 3.16)
@@ -26,7 +26,7 @@ add_executable(consumer application.c vector_adapter.c)
 target_link_libraries(consumer PRIVATE Mesh::mesh)
 ```
 
-Configure the consumer with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/mesh-prefix`, then build it with `cmake --build build`. Native builds without sanitizers include the `installed_consumer` test. It builds all nine C examples against the installed package and adds the C++17 public-header consumer when a C++ compiler is available.
+Configure the consumer with `cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/mesh-prefix`, then build it with `cmake --build build`. Native builds without sanitizers include the `installed_consumer` test. It builds the entire [C example catalogue](../tutorials/examples.md) against the installed package and adds the C++17 public-header consumer when a C++ compiler is available.
 
 ## Embed a source checkout
 
@@ -44,7 +44,7 @@ installs the archive, public headers, notice and example sources. A Unix
 application can compile directly against that prefix.
 
 ```sh
-cc -std=c11 -Ibuild/prefix/include examples/application.c examples/vector_adapter.c \
+cc -std=c11 -Ibuild/prefix/include examples/integration/application.c examples/integration/vector_adapter.c \
     build/prefix/lib/libmesh.a -lm -o build/application
 ./build/application
 ```

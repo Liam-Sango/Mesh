@@ -75,3 +75,5 @@ a successful emission.
 For a failure other than resource admission, use the [recovery guide](error-recovery.md) to interpret the status and determine which state to keep.
 
 [Default limits](../reference/types/configuration.md) · [Measurement protocol](../performance/methodology.md)
+
+Runnable example — [Check a refused tile and its output accounting](../../examples/resources/output_refusal.c).

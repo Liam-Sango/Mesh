@@ -1,19 +1,19 @@
 # Compute moments of repeated trials
 
 ```sh
-make -j1 build/make/examples/grouped_moments build/make/examples/workflow_software
-./build/make/examples/grouped_moments
-./build/make/examples/workflow_software
+make -j1 build/make/examples/getting_started/probability_request build/make/examples/getting_started/probability_adapter
+./build/make/examples/getting_started/probability_request
+./build/make/examples/getting_started/probability_adapter
 ```
 
-In [grouped_moments.c](../../examples/grouped_moments.c) the random variable is one plus twice the number of successes among three independent trials, each with probability 1/4. Supply one group with count three, weight two and probability 0.25, then set bias one.
+In [probability_request.c](../../examples/getting_started/probability_request.c) the random variable is one plus twice the number of successes among three independent trials, each with probability 1/4. Supply one group with count three, weight two and probability 0.25, then set bias one.
 
 - The mean is `1 + 3 × 2 × 0.25 = 2.5`.
 - The variance is `3 × 2² × 0.25 × 0.75 = 2.25`. A constant shift changes the mean alone.
 
 Import `legacy.fp_groups@1` and request [distribution.moments12](../reference/operations/distribution.moments12.md) with enclosed precision. Decode the mean and variance at tuple positions zero and one. Each lookup acquires a reference. The intervals printed in hexadecimal floating-point notation should contain the two values above.
 
-[workflow_software.c](../../examples/workflow_software.c) shows the application-facing version. Its `mesh_probability_groups` and `mesh_probability_moments` calls wrap the import and operation. The tuple layout and ownership are the same.
+[probability_adapter.c](../../examples/getting_started/probability_adapter.c) shows the application-facing version. Its `mesh_probability_groups` and `mesh_probability_moments` calls wrap the import and operation. The tuple layout and ownership are the same.
 
 ## Choose a probability query
 

@@ -28,7 +28,8 @@ For a multi-configuration generator, select `--config Release` when building and
 | CMake setting | Effect |
 | --- | --- |
 | `BUILD_SHARED_LIBS=ON` | Build the shared library. Arrange runtime loader paths on the host. |
-| `BUILD_TESTING=OFF` | Omit test and example executables. |
+| `BUILD_TESTING=OFF` | Omit tests. Example builds default to off in a new configuration. |
+| `MESH_BUILD_EXAMPLES=ON` | Build the [runnable clients](../tutorials/examples.md) independently of the test setting. The initial default follows `BUILD_TESTING`. |
 | `MESH_BUILD_BENCHMARKS=ON` | Build the optional comparative runner. |
 | `MESH_CHECK_REGISTRATIONS=ON` | Replay registrations in the test build. |
 | `MESH_WARNINGS_AS_ERRORS=ON` | Reject compiler warnings. |

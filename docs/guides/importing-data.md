@@ -4,7 +4,7 @@ Use an [adapter](../reference/api/index.md#standard-adapters) if its signature a
 
 ## Example with grouped observations
 
-This excerpt from [grouped_moments.c](../../examples/grouped_moments.c) assumes a live `MeshContext *context` and includes `<mesh/formats/legacy.h>`.
+This excerpt from [probability_request.c](../../examples/getting_started/probability_request.c) assumes a live `MeshContext *context` and includes `<mesh/formats/legacy.h>`.
 
 ```c
 const MeshGroupedBernoulli group = { .count = 3, .weight = 2, .probability = 0.25 };
