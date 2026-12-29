@@ -213,9 +213,12 @@ static void expect_fraction(MeshContext *ctx, const MeshValue *value, int64_t nu
 
 static int64_t enumerate_dag(const unsigned weights[][4], const bool *sinks, size_t vertex)
 {
+    /* The fixture numbers its four vertices in topological order. Count
+       paths ending here as well as paths continuing to a later sink. */
+    assert(vertex < 4);
     int64_t paths = sinks[vertex];
-    for (size_t to = vertex + 1; to < 4; to++) {
-        if (weights[vertex][to])
+    for (size_t to = 0; to < 4; to++) {
+        if (to > vertex && weights[vertex][to])
             paths += weights[vertex][to] * enumerate_dag(weights, sinks, to);
     }
     return paths;
