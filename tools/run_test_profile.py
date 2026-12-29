@@ -91,24 +91,29 @@ def coverage(build):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=("full", "sanitize", "coverage"))
+    parser.add_argument("profile", choices=("full", "sanitize", "optimized", "coverage"))
     parser.add_argument("build", type=Path)
     args = parser.parse_args()
     build = args.build.resolve()
-    config = "Release" if args.profile == "full" else "Debug"
+    instrumented = args.profile in ("sanitize", "optimized")
+    config = {"full": "Release", "optimized": "RelWithDebInfo"}.get(args.profile, "Debug")
     options = ["-DBUILD_TESTING=ON", "-DMESH_CHECK_REGISTRATIONS=ON", "-DMESH_WARNINGS_AS_ERRORS=ON",
-               "-DMESH_BUILD_BENCHMARKS=ON", f"-DCMAKE_BUILD_TYPE={config}",
-               "-DMESH_SANITIZE=" + ("ON" if args.profile == "sanitize" else "OFF"),
+               "-DMESH_BUILD_BENCHMARKS=" + ("OFF" if args.profile == "optimized" else "ON"),
+               f"-DCMAKE_BUILD_TYPE={config}",
+               "-DMESH_SANITIZE=" + ("ON" if instrumented else "OFF"),
                "-DMESH_COVERAGE=" + ("ON" if args.profile == "coverage" else "OFF")]
-    if args.profile == "sanitize":
-        os.environ.setdefault("ASAN_OPTIONS", "detect_leaks=1:halt_on_error=1")
-        os.environ.setdefault("UBSAN_OPTIONS", "halt_on_error=1")
+    if instrumented:
+        # Retain local diagnostic preferences but keep failures fatal even
+        # when the caller already supplied sanitizer options.
+        for key, required in (("ASAN_OPTIONS", "detect_leaks=1:halt_on_error=1"),
+                              ("UBSAN_OPTIONS", "halt_on_error=1")):
+            os.environ[key] = ":".join(filter(None, (os.environ.get(key), required)))
         if sys.platform.startswith("linux"):
             options.extend(["-DCMAKE_C_FLAGS=-fno-pie", "-DCMAKE_CXX_FLAGS=-fno-pie",
                             "-DCMAKE_EXE_LINKER_FLAGS=-no-pie"])
     run("cmake", "-S", ROOT, "-B", build, *options)
     # Never leave a previous profile's receipts beside a newer replay log.
-    for name in ("matrix.json", "specialist-coverage.json"):
+    for name in ("matrix.json", "specialist-coverage.json", "memory-coverage.json", "memory-coverage.md"):
         (build / name).unlink(missing_ok=True)
     run("cmake", "--build", build, "--config", config, "-j1")
     if args.profile == "coverage":
@@ -124,8 +129,11 @@ def main():
         dump = build / config / binary
     run(dump, output=registry)
     run("ctest", "--test-dir", build, "-C", config, "-j1", "-V", "--no-tests=error", output=replay)
+    checks = ["--require-oracles"]
+    if instrumented:
+        checks.append("--require-sanitizers")
     run(sys.executable, "tools/mesh_registration_checks.py", registry, replay,
-        "--require-oracles", "--matrix", build / "matrix.json")
+        *checks, "--matrix", build / "matrix.json")
     if args.profile == "coverage":
         coverage(build)
 

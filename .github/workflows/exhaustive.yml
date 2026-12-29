@@ -13,6 +13,77 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  optimized-sanitizers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make -j1 test-optimized
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mesh-optimized
+          retention-days: 14
+          path: |
+            build/make/optimized/registry.txt
+            build/make/optimized/replay.txt
+            build/make/optimized/matrix.json
+            build/make/optimized/memory-coverage.*
+
+  focused-verification:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: thread
+            os: ubuntu-latest
+            cc: gcc
+          - profile: memory
+            os: ubuntu-latest
+            cc: clang
+          - profile: strict32
+            os: ubuntu-latest
+            cc: gcc
+          - profile: windows-address
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install x86 multilib
+        if: matrix.profile == 'strict32'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib
+      - name: Run focused Linux checks
+        if: runner.os == 'Linux'
+        env:
+          CC: ${{ matrix.cc }}
+          PROFILE: ${{ matrix.profile }}
+        run: python3 tools/mesh_verification.py "$PROFILE" build/focused
+      - name: Run focused Windows checks with the MSVC ASan runtime on PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "No MSVC installation" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          $env:CMAKE_GENERATOR = 'Ninja'
+          $env:CC = 'cl'
+          python tools/mesh_verification.py windows-address build/focused
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mesh-${{ matrix.profile }}
+          retention-days: 14
+          path: build/focused/verification.log
+
   linux-coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -29,6 +100,11 @@ jobs:
           path: |
             build/make/coverage/coverage.txt
             build/make/coverage/coverage
+            build/make/coverage/registry.txt
+            build/make/coverage/replay.txt
+            build/make/coverage/specialist-coverage.json
+            build/make/coverage/matrix.json
+            build/make/coverage/memory-coverage.*
 
   benchmark-oracles:
     runs-on: ubuntu-latest

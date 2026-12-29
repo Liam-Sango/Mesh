@@ -24,12 +24,12 @@ ROW = re.compile(
     r"guards=(?P<guards>[1-9]\d*) faults=(?P<faults>[1-9]\d*) "
     r"work=(?P<work>[1-9]\d*) live_extra=(?P<live>[1-9]\d*) "
     r"format=(?P<format>\S+) guarantee=(?P<guarantee>[0-2]) "
-    r"ownership=(?P<ownership>[1-9]\d*)"
+    r"ownership=(?P<ownership>[1-9]\d*)(?: instrumentation=(?P<instrumentation>asan-ubsan))?"
 )
 IMPORT_ROW = re.compile(
     r"(?:(?P<test>\d+):\s+)?import_check (?P<selector>\S+) format=(?P<format>\S+) "
     r"domain=(?P<domain>[0-8]) size=(?P<size>[1-9]\d*) "
-    r"guards=3 faults=(?P<faults>[1-9]\d*) work=[1-9]\d* live_extra=[1-9]\d*"
+    r"guards=3 faults=(?P<faults>[1-9]\d*) work=(?P<work>[1-9]\d*) live_extra=(?P<live>[1-9]\d*)"
 )
 ORACLE_ROW = re.compile(
     r"(?P<test>\d+):\s+registration_oracle (?P<pin>\S+) "
@@ -37,7 +37,7 @@ ORACLE_ROW = re.compile(
     r"case=(?P<case>[a-z][a-z0-9-]*) checks=(?P<checks>[1-9]\d*)"
 )
 EXPORT_ROW = re.compile(
-    r"(?:\d+:\s+)?export_check (?P<format>\S+) target=(?P<target>\S+) domain=(?P<domain>[0-8]) "
+    r"(?:(?P<test>\d+):\s+)?export_check (?P<format>\S+) target=(?P<target>\S+) domain=(?P<domain>[0-8]) "
     r"bytes=(?P<bytes>\d+) guards=3 faults=(?P<faults>[1-9]\d*) edge=(?P<edge>[01])"
 )
 REGISTRY_ROW = re.compile(
@@ -368,13 +368,19 @@ def check_oracle_receipts(log, rows, parser, require_oracles=False):
     return names, receipts
 
 
-def check_memory_evidence(rows, registry, test_names, log, parser):
-    passed = set(re.findall(r"(?m)\bTest\s+#\s*(\d+):\s+(\S+)\s+\.+\s+Passed\b", log))
+def passing_tests(log):
+    return set(re.findall(r"(?m)\bTest\s+#\s*(\d+):\s+(\S+)\s+\.+\s+Passed\b", log))
+
+
+def check_memory_evidence(rows, registry, test_names, log, parser, require_sanitizers=False):
+    passed = passing_tests(log)
     by_pin = {pin: [] for pin in registry}
     for row in rows:
         test = row["test"]
         if (test, test_names.get(test)) not in passed:
             parser.error(f"{row['pin']} memory replay has no matching passing CTest run")
+        if require_sanitizers and row["instrumentation"] != "asan-ubsan":
+            parser.error(f"{row['pin']} in {test_names[test]} lacks ASan and UBSan evidence")
         # The native replay checks returned ownership, independent retention
         # and final cleanup, in addition to releasing each replay operand.
         expected = 3 + len(ordered_inputs(row["inputs"]))
@@ -435,6 +441,120 @@ def write_matrix(path, registry, test_names, replays, receipts, memory_evidence)
         "core_memory_coverage": core,
     }
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def check_transfer_evidence(imports, exports, test_names, log, parser):
+    passed = passing_tests(log)
+    selectors, formats = {}, {}
+    for rows, kind, key in ((imports, "import", "selector"), (exports, "export", "target")):
+        for row in rows:
+            name = test_names.get(row["test"])
+            if (row["test"], name) not in passed:
+                parser.error(f"{row[key]} {kind} replay has no matching passing CTest run")
+            # Both transfer replay paths check resource cleanup and ownership.
+            fixture = {"ctest": name, "domain": int(row["domain"]), "guards": 3,
+                       "cleanup": "exercised", "ownership": "exercised",
+                       "allocation_faults": int(row["faults"])}
+            if kind == "import":
+                fixture.update(descriptor_bytes=int(row["size"]), work_cap=int(row["work"]),
+                               extra_live_bytes=int(row["live"]), work_cap_pairs=1, live_cap_pairs=1)
+                group = selectors.setdefault(row["selector"], {"format": row["format"], "fixtures": []})
+                group["fixtures"].append(fixture)
+            else:
+                fixture.update(output_bytes=int(row["bytes"]), output_cap_pairs=int(row["edge"]))
+                group = formats.setdefault(row["target"], {}).setdefault(row["format"], [])
+                group.append(fixture)
+    for group in selectors.values():
+        group["fixtures"].sort(key=lambda row: (row["ctest"], row["domain"], row["descriptor_bytes"]))
+    for targets in formats.values():
+        for fixtures in targets.values():
+            fixtures.sort(key=lambda row: (row["ctest"], row["domain"], row["output_bytes"]))
+    return selectors, formats
+
+
+def write_memory_coverage(directory, matrix, replays, imports, exports, ctest_total, test_names):
+    registrations = matrix["registrations"]
+    groups = {owner: {"exercised": [], "unavailable": [], "missing": []}
+              for owner in (*matrix["specialist_memory_coverage"], "core")}
+    instrumented = {}
+    by_test = {}
+    for row in replays:
+        if row["instrumentation"] == "asan-ubsan":
+            instrumented[row["pin"]] = instrumented.get(row["pin"], 0) + 1
+            counts = by_test.setdefault(row["pin"], {})
+            name = test_names[row["test"]]
+            counts[name] = counts.get(name, 0) + 1
+    coverage = {}
+    for pin, item in registrations.items():
+        counts = item["memory_contract"]
+        state = "unavailable" if item["status"] == "unavailable" else "missing"
+        if counts["fixtures"]:
+            state = "exercised"
+        asan_ubsan = instrumented.get(pin, 0)
+        sanitizer_state = "unverified"
+        if asan_ubsan:
+            sanitizer_state = "exercised" if asan_ubsan == counts["fixtures"] else "partial"
+        coverage[pin] = {"owner": item["specialist"], "state": state, "reason": item["reason"],
+                         "cleanup": "exercised" if counts["fixtures"] else "unverified", **counts,
+                         "sanitizers": {"state": sanitizer_state, "asan_ubsan_fixtures": asan_ubsan,
+                                        "asan_ubsan_by_ctest": by_test.get(pin, {})},
+                         "fixtures_by_ctest": item["replays"]}
+        groups[item["specialist"]][state].append(pin)
+    core = groups.pop("core")
+
+    report = {
+        "schema_version": 1,
+        "scope": "Contract fixtures in one passing verbose CTest run.",
+        "ctest_passed": ctest_total,
+        "unverified_dimensions": ["fuzzing", "composition"],
+        "registrations": coverage,
+        "specialists": groups,
+        "core": core,
+        "imports": imports,
+        "exports": exports,
+    }
+    (directory / "memory-coverage.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                                                     encoding="utf-8")
+    exercised = sum(item["state"] == "exercised" for item in coverage.values())
+    unavailable = sum(item["state"] == "unavailable" for item in coverage.values())
+    lines = ["# Memory contract coverage", "", report["scope"], "",
+             f"{ctest_total} passing CTest tests, {len(groups)} specialists, and {len(coverage)} pins "
+             f"({exercised} exercised, {unavailable} unavailable, {len(coverage) - exercised - unavailable} missing).",
+             "", "Sanitizer coverage counts fixtures that explicitly report ASan and UBSan instrumentation. "
+             "Fuzzing and composition are unverified by these receipts.", "",
+             "Zero counts indicate absent fixture evidence. Empty exports have no adjacent output-cap pair.", "",
+             "## Specialist and core coverage", "", "| Owner | Exercised pins | Unavailable pins | Missing pins |",
+             "| --- | ---: | ---: | ---: |"]
+    for owner, group in (*groups.items(), ("core", core)):
+        lines.append(f"| {owner} | {len(group['exercised'])} | {len(group['unavailable'])} | {len(group['missing'])} |")
+    lines.extend(["", "## Registration evidence", "",
+                  "| Pin | Owner | State | Fixtures | Guards | Allocation faults | Work cap pairs | "
+                  "Live cap pairs | Ownership checks | Cleanup | ASan + UBSan |",
+                  "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |"])
+    for pin, item in coverage.items():
+        state = f"{item['state']} ({item['reason']})" if item["reason"] else item["state"]
+        lines.append(f"| `{pin}` | {item['owner']} | {state} | {item['fixtures']} | {item['guards']} | "
+                     f"{item['allocation_faults']} | {item['work_cap_pairs']} | {item['live_cap_pairs']} | "
+                     f"{item['ownership_checks']} | {item['cleanup']} | {item['sanitizers']['state']} |")
+
+    lines.extend(["", "## Typed import evidence", "", "Each fixture exercises ownership and cleanup.", "",
+                  "| Selector | Canonical format | Fixtures | Guards | Allocation faults | Work cap pairs | Live cap pairs |",
+                  "| --- | --- | ---: | ---: | ---: | ---: | ---: |"])
+    for selector, item in sorted(imports.items()):
+        fixtures = item["fixtures"]
+        faults = sum(row["allocation_faults"] for row in fixtures)
+        lines.append(f"| `{selector}` | `{item['format']}` | {len(fixtures)} | {3 * len(fixtures)} | "
+                     f"{faults} | {len(fixtures)} | {len(fixtures)} |")
+    lines.extend(["", "## Export evidence", "", "Each fixture exercises ownership and cleanup.", "",
+                  "| Target | Source format | Fixtures | Guards | Allocation faults | Output cap pairs |",
+                  "| --- | --- | ---: | ---: | ---: | ---: |"])
+    for target, formats in sorted(exports.items()):
+        for format_id, fixtures in sorted(formats.items()):
+            faults = sum(row["allocation_faults"] for row in fixtures)
+            pairs = sum(row["output_cap_pairs"] for row in fixtures)
+            lines.append(f"| `{target}` | `{format_id}` | {len(fixtures)} | {3 * len(fixtures)} | {faults} | {pairs} |")
+    (directory / "memory-coverage.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def check_route_replays(rows, registry, parser):
@@ -531,8 +651,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("registry", type=Path, help="mesh_registry_dump output from the tested build")
     parser.add_argument("ctest", type=Path, help="complete output from ctest -V")
-    parser.add_argument("--matrix", type=Path, help="write the per-registration evidence as JSON")
+    parser.add_argument("--matrix", type=Path, help="write the JSON matrix and companion memory coverage reports")
     parser.add_argument("--require-oracles", action="store_true", help="require an oracle receipt for every replayed signature")
+    parser.add_argument("--require-sanitizers", action="store_true",
+                        help="require the ASan and UBSan build marker on every registration fixture")
     parser.add_argument("--refresh-manual-results", action="store_true",
                         help="replace manual result examples from a complete verified replay")
     args = parser.parse_args()
@@ -540,14 +662,15 @@ def main():
         parser.error("--refresh-manual-results requires --require-oracles")
     registry = read_registry(args.registry, parser)
     log = args.ctest.read_text(encoding="utf-8")
-    if not passing_test_count(log):
+    ctest_total = passing_test_count(log)
+    if not ctest_total:
         parser.error("CTest did not report a complete passing run")
     rows = [ROW.fullmatch(line.strip()) for line in log.splitlines() if "registration_check " in line]
     if not rows or None in rows:
         parser.error("missing or incomplete registration replay rows")
     check_route_replays(rows, registry, parser)
     test_names, receipts = check_oracle_receipts(log, rows, parser, args.require_oracles)
-    memory_evidence = check_memory_evidence(rows, registry, test_names, log, parser)
+    memory_evidence = check_memory_evidence(rows, registry, test_names, log, parser, args.require_sanitizers)
 
     imports = [IMPORT_ROW.fullmatch(line.strip()) for line in log.splitlines() if "import_check " in line]
     if not imports or None in imports:
@@ -586,6 +709,7 @@ def main():
         parser.error(f"missing nonempty export format/target evidence {sorted(required_pairs - observed_pairs)}")
     if any(int(match["edge"]) != (int(match["bytes"]) > 0) for match in exports):
         parser.error("nonempty export lacks an adjacent output cap pair")
+    import_evidence, export_evidence = check_transfer_evidence(imports, exports, test_names, log, parser)
     signatures = {(match["format"], match["target"], match["domain"]) for match in exports}
     faults = sum(int(match["faults"]) for match in exports)
     edges = sum(int(match["edge"]) for match in exports)
@@ -599,7 +723,10 @@ def main():
             parser.error(str(error))
     check_manual_results(rows, registry, args.refresh_manual_results, parser)
     if args.matrix:
-        write_matrix(args.matrix, registry, test_names, rows, receipts, memory_evidence)
+        if args.matrix.name in {"memory-coverage.json", "memory-coverage.md"}:
+            parser.error("matrix path collides with a companion memory coverage report")
+        matrix = write_matrix(args.matrix, registry, test_names, rows, receipts, memory_evidence)
+        write_memory_coverage(args.matrix.parent, matrix, rows, import_evidence, export_evidence, ctest_total, test_names)
 
 
 if __name__ == "__main__":

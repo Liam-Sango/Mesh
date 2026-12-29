@@ -544,9 +544,13 @@ MeshApiStatus mesh_test_call_specialist(MeshContext *ctx, const char *pin, const
         fputs("(none)", stdout);
     for (size_t i = 0; i < arity; ++i)
         printf("%s%u", i ? "," : "", (unsigned)input_domains[i]);
-    printf(" guards=%zu faults=%zu work=%zu live_extra=%zu format=%s guarantee=%d ownership=%zu\n",
+    printf(" guards=%zu faults=%zu work=%zu live_extra=%zu format=%s guarantee=%d ownership=%zu",
            verified_guards, baseline.allocations, work, live - fixture.live,
            (*out)->meta.info.format_id, (int)(*out)->meta.info.guarantee, ownership);
+#ifdef MESH_REPLAY_ASAN_UBSAN
+    fputs(" instrumentation=asan-ubsan", stdout);
+#endif
+    putchar('\n');
     return status;
 }
 

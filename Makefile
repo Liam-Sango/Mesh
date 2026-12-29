@@ -38,7 +38,7 @@ PKG_CONFIG_FILE := $(LIB_DIR)/mesh.pc
 # Check development commands before compiling. Library builds and installs
 # remain usable on machines without Python.
 PYTHON_GOALS := test test-quick test-specialist test-compatibility test-full test-sanitize \
-                test-coverage corpus check-examples docs docs-check registry-docs route-index-check benchmark-%
+                test-optimized test-coverage corpus check-examples docs docs-check registry-docs route-index-check benchmark-%
 ifneq ($(filter $(PYTHON_GOALS),$(MAKECMDGOALS)),)
 ifneq ($(shell python3 -c 'import sys; print(int(sys.version_info >= (3, 10)))'),1)
 $(error Mesh development tools require Python 3.10 or later on PATH as python3)
@@ -84,7 +84,7 @@ test: corpus $(TEST_PROGRAMS) check-examples route-index-check $(REGISTRY_DUMP)
 # Focused runs build only the requested executables. Keep selection out of
 # normal library builds so consumers do not acquire a Python dependency.
 TEST_SUITES := unit specialists integration regression resources properties composition fuzz stress
-.PHONY: test-specialist test-quick test-full test-sanitize test-coverage test-compatibility $(addprefix test-,$(TEST_SUITES))
+.PHONY: test-specialist test-quick test-full test-sanitize test-optimized test-coverage test-compatibility $(addprefix test-,$(TEST_SUITES))
 ifneq ($(filter test-specialist,$(MAKECMDGOALS)),)
 SELECTED := $(shell python3 tools/mesh_test_inventory.py --select "$(SPECIALIST)")
 ifeq ($(strip $(SELECTED)),)
@@ -103,7 +103,7 @@ test-quick: corpus test-unit
 test-compatibility: $(REGISTRY_DUMP)
 	python3 tests/compatibility/public_compatibility_test.py $<
 
-test-full test-sanitize test-coverage:
+test-full test-sanitize test-optimized test-coverage:
 	python3 tools/run_test_profile.py $(@:test-%=%) "$(BUILD_DIR)/$(@:test-%=%)"
 
 $(PKG_CONFIG_FILE): cmake/mesh.pc.in Makefile CMakeLists.txt

@@ -14,6 +14,25 @@ import mesh_test_inventory as selection
 from mesh_route_index import stable_pivot
 from check_layout import check_storage
 from run_test_profile import source_counts, specialist_coverage
+from mesh_verification import CASES, verify_selection
+
+
+class FocusedProfileTest(unittest.TestCase):
+    def test_profile_membership(self):
+        for profile, cases in CASES.items():
+            with self.subTest(profile=profile):
+                self.assertEqual(len(cases), len(set(cases)))
+                lines = [f"Test #{i}: {case} .... Passed 0.01 sec" for i, case in enumerate(cases, 1)]
+                log = "\n".join(lines)
+                if "registry_examples" in cases:
+                    with self.assertRaisesRegex(ValueError, "Incomplete specialist"):
+                        verify_selection(log, cases)
+                    log += "\n1: 100 specialist contracts passed independent checks"
+                verify_selection(log, cases)
+                with self.assertRaisesRegex(ValueError, "observed passing"):
+                    verify_selection(log.replace("Passed", "Skipped", 1), cases)
+                with self.assertRaisesRegex(ValueError, "observed passing"):
+                    verify_selection(log + "\n" + lines[0], cases)
 
 
 class StorageBoundaryTest(unittest.TestCase):
@@ -123,10 +142,45 @@ class RegistrationMemoryEvidenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ownership checks, expected 4"):
             replay.check_memory_evidence([row], self.registry, {"1": "registry_test"}, self.log, self.parser)
         row = replay.ROW.fullmatch(self.receipt)
+        with self.assertRaisesRegex(ValueError, "lacks ASan and UBSan evidence"):
+            replay.check_memory_evidence([row], self.registry, {"1": "registry_test"}, self.log,
+                                         self.parser, require_sanitizers=True)
         with self.assertRaisesRegex(ValueError, "no matching passing CTest run"):
             replay.check_memory_evidence([row], self.registry, {"1": "another_test"}, self.log, self.parser)
         with self.assertRaisesRegex(ValueError, "unexpected memory replay coverage"):
             replay.check_memory_evidence([], self.registry, {}, self.log, self.parser)
+
+    def test_memory_coverage_reports_keep_profile_evidence(self):
+        names = {"1": "registry_test"}
+        row = replay.ROW.fullmatch(self.receipt + " instrumentation=asan-ubsan")
+        imported = replay.IMPORT_ROW.fullmatch(
+            "1: import_check function.cp@1 format=function.cp@1 domain=4 size=16 "
+            "guards=3 faults=2 work=12 live_extra=32")
+        exported = replay.EXPORT_ROW.fullmatch(
+            "1: export_check function.cp@1 target=array/row-major-i64 domain=4 bytes=0 guards=3 faults=2 edge=0")
+        imports, exports = replay.check_transfer_evidence([imported], [exported], names, self.log, self.parser)
+        with self.assertRaisesRegex(ValueError, "export replay has no matching passing CTest run"):
+            replay.check_transfer_evidence([], [exported], {}, self.log, self.parser)
+        with TemporaryDirectory() as directory:
+            directory = Path(directory)
+            for rows, state in (([row], "exercised"),
+                                ([replay.ROW.fullmatch(self.receipt)], "unverified"),
+                                ([row, replay.ROW.fullmatch(self.receipt)], "partial")):
+                summary = replay.check_memory_evidence(rows, self.registry, names, self.log, self.parser)
+                matrix = replay.write_matrix(directory / "matrix.json", self.registry, names, rows, [], summary)
+                replay.write_memory_coverage(directory, matrix, rows, imports, exports, 1, names)
+                report = json.loads((directory / "memory-coverage.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["registrations"]["B05.cp_to_tt.v1"]["sanitizers"]["state"], state)
+                counts = report["registrations"]["B05.cp_to_tt.v1"]["sanitizers"]["asan_ubsan_by_ctest"]
+                self.assertEqual(counts, {} if state == "unverified" else {"registry_test": 1})
+                self.assertNotIn("sanitizers", matrix["registrations"]["B05.cp_to_tt.v1"])
+            text = (directory / "memory-coverage.md").read_text(encoding="utf-8")
+        self.assertEqual(len(report["specialists"]), 100)
+        self.assertEqual(report["registrations"]["S02.moments.v1"]["state"], "unavailable")
+        self.assertEqual(report["imports"]["function.cp@1"]["fixtures"][0]["ctest"], "registry_test")
+        self.assertEqual(report["exports"]["array/row-major-i64"]["function.cp@1"][0]["output_cap_pairs"], 0)
+        self.assertIn("S02.moments.v1", text)
+        self.assertIn("ASan + UBSan", text)
 
 
 class PublishedInventoryTest(unittest.TestCase):

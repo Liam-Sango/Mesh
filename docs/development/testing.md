@@ -47,13 +47,51 @@ after a rejected call.
 | --- | --- |
 | `make -j1 test-full` | Release CMake build with registration replay and warning checks |
 | `make -j1 test-sanitize` | Debug build with ASan and UBSan on a supported GNU-compatible toolchain. Use for ownership, partial initialization and cleanup. |
+| `make -j1 test-optimized` | RelWithDebInfo build with ASan and UBSan, leak detection on supported hosts and full registration replay. Excludes benchmark targets. |
 | `make -j1 test-coverage` | Debug build with GCC and matching gcov. Use a single-configuration generator. Read `coverage.txt` and `coverage/`. |
 
-Each profile writes `registry.txt`, `replay.txt` and `matrix.json` under
+Each profile writes `registry.txt`, `replay.txt`, `matrix.json` and
+[memory coverage reports](../security/verification.md#reading-the-reports) under
 its own subdirectory of `BUILD_DIR`. The sanitizer and coverage builds
 omit the external installed-consumer test. Use an uninstrumented optimized
 build for performance measurements. A change in the benchmark harness also
 needs the optional benchmark checks in the matrix above.
+
+## Run focused platform checks
+
+Use a separate build directory for each toolchain. Run the following
+commands on Linux with GCC, Clang and x86 multilib installed as appropriate.
+
+```sh
+CC=gcc python3 tools/mesh_verification.py thread build/thread
+CC=clang python3 tools/mesh_verification.py memory build/memory
+CC=gcc python3 tools/mesh_verification.py strict32 build/strict32-cmake
+```
+
+The thread profile uses ThreadSanitizer with independent contexts. The
+memory profile uses MemorySanitizer with origin tracking. Use a compatible
+Clang runtime and instrumented dependencies where required. Strict32
+requires a host able to run i386 executables. It builds the C library
+and its C clients with the same x86 alignment settings and traps
+alignment errors. The thread profile runs the portability and plan reuse
+programs. The other profiles include the 100 reference examples and
+selected lifecycle tests. Their exact membership is in
+`tools/mesh_verification.py`.
+
+On Windows, use an x64 MSVC developer shell with the AddressSanitizer
+component, its runtime on PATH and Ninja installed. In PowerShell run
+
+```powershell
+$env:CMAKE_GENERATOR = "Ninja"
+$env:CC = "cl"
+python tools/mesh_verification.py windows-address build/windows-address
+```
+
+Inspect `verification.log` in each build directory. A missing sanitizer
+runtime or skipped test cannot produce a passing profile. These focused
+runs complement the full registration replay. The weekly exhaustive
+workflow runs them separately and retains their logs. Use workflow
+dispatch for a manual run on a hosted revision.
 
 ## Verify the result tables
 

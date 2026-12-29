@@ -89,12 +89,16 @@ Use a Python-enabled build for a release.
 
 The full run uses Release in `build/make/full/` by default. The sanitizer
 and gcov runs use Debug in `build/make/sanitize/` and `build/make/coverage/`.
-All three retain `registry.txt`, `replay.txt` and `matrix.json` in their
-profile directory.
+The optimized sanitizer run uses RelWithDebInfo in `build/make/optimized/`.
+All four retain `registry.txt`, `replay.txt`, `matrix.json`,
+`memory-coverage.md` and `memory-coverage.json` in their profile directory.
+See the [focused platform checks](../docs/development/testing.md#run-focused-platform-checks)
+for separate concurrency, uninitialized memory, alignment and Windows runs.
 
 ```sh
 make -j1 test-full
 make -j1 test-sanitize
+make -j1 test-optimized
 make -j1 test-coverage
 ```
 

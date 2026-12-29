@@ -71,3 +71,31 @@ log together. Regenerate old logs when the replay format changes.
    attribute a line to one registration. Inspect the detailed gcov reports
    under `coverage/src/specialists/` for shared modules, branches and
    unexecuted paths. A source hit alone does not establish correctness.
+
+## Reading the reports
+
+After a successful registration check with `--matrix`, open
+`memory-coverage.md` beside the requested matrix. It groups specialist
+and core registrations by availability, then lists the allocation,
+budget, ownership and cleanup checks. The import and export sections
+describe separate transfer fixtures. Keep both reports together with
+the registry dump and verbose CTest log from the same run.
+
+In `memory-coverage.json`, look up a pin under `registrations`. Compare
+`fixtures_by_ctest` with `sanitizers.asan_ubsan_by_ctest`. Only fixtures
+from a build configured with `MESH_SANITIZE` carry the ASan and UBSan
+marker. Partial coverage means only some fixtures have that marker.
+Both sanitizer profiles pass `--require-sanitizers` to the checker,
+which rejects a missing marker on any registration fixture.
+The marker does not attest to a separate LeakSanitizer run, the host
+runtime settings, numerical correctness or coverage of every path.
+Composition and fuzzing have no per-registration attribution here.
+
+Two persistent regression cases exercise behavior beyond individual pins.
+`implicit_pipeline_test` composes S97 and S87, checks exact outputs after
+releasing the original handles, and retries after allocation refusals
+during construction, execution and export. `plan_reuse_stress_test`
+runs independent contexts under legacy accounting and both v2 policies,
+checks duplicate outputs and reads results across repeated executions.
+Keep these cases in their normal suites so the same assertions run on
+ordinary builds and the applicable instrumented builds.
