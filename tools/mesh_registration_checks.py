@@ -12,6 +12,12 @@ from mesh_registry_docs import BRIDGE_CONTRACTS, REFERENCE_CASES, ROUTE_CONTRACT
 from mesh_request_schemas import registry_schemas
 
 
+def passing_test_count(log):
+    """Accept both CTest success summaries, with and without the zero failure count."""
+    totals = re.findall(r"^100% tests passed(?:, 0 tests failed)? out of ([1-9]\d*)[ \t\r]*$", log, re.M)
+    return int(totals[0]) if len(totals) == 1 else 0
+
+
 ROW = re.compile(
     r"(?:(?P<test>\d+):\s+)?registration_check (?P<pin>\S+) op=(?P<operation>\S+) domain=(?P<domain>[0-8]) "
     r"inputs=(?P<inputs>\(none\)|[0-8](?:,[0-8])*) "
@@ -490,7 +496,7 @@ def main():
         parser.error("--refresh-manual-results requires --require-oracles")
     registry = read_registry(args.registry, parser)
     log = args.ctest.read_text(encoding="utf-8")
-    if not re.search(r"(?m)^100% tests passed, 0 tests failed out of [1-9]\d*\s*$", log):
+    if not passing_test_count(log):
         parser.error("CTest did not report a complete passing run")
     rows = [ROW.fullmatch(line.strip()) for line in log.splitlines() if "registration_check " in line]
     if not rows or None in rows:

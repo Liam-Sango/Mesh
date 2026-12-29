@@ -1469,8 +1469,10 @@ def verify_typed_inputs():
 
 def c_string(value):
     # Byte escapes keep catalogue text independent of the compiler's charset.
-    return '"' + ''.join(chr(b) if 32 <= b <= 126 and b not in (34, 92)
+    literal = '"' + ''.join(chr(b) if 32 <= b <= 126 and b not in (34, 92)
                          else f'\\{b:03o}' for b in value.encode('utf-8')) + '"'
+    # Keep decimal digits separate from octal byte escapes on MSVC.
+    return re.sub(r'(\\[0-7]{3})(?=[0-9])', r'\1""', literal)
 
 
 def contract_header(contracts):

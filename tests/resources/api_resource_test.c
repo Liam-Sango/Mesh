@@ -30,7 +30,14 @@ typedef struct {
 
 typedef union {
     size_t bytes;
+#ifdef _MSC_VER
+    long double floating;
+    uint64_t integer;
+    void *pointer;
+    void (*function)(void);
+#else
     max_align_t alignment;
+#endif
 } Allocation;
 
 static void *test_alloc(void *user, size_t bytes)

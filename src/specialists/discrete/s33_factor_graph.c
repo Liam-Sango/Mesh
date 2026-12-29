@@ -950,8 +950,8 @@ static MeshApiStatus factor_graph_run(MeshContext *c, const MeshBuiltinRoute *r,
                                       const MeshRequest *req, MeshValue **out)
 {
     const MeshMetadata *mi[] = {&in[0]->meta, r->input_count == 2 ? &in[1]->meta : NULL};
-    MeshMetadata mo;
-    MeshApiBound bound;
+    MeshMetadata mo = {0};
+    MeshApiBound bound = {0};
     const bool v2 = mesh_api_v2(c);
     if (v2)
         mesh_api_work_stage(c, "factor_graph_setup");

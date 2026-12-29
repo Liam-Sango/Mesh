@@ -299,7 +299,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshMetadata meta;
     MeshApiBound bound;
     Plan plan;
-    const MeshNum *data, *word;
+    const MeshNum *data = NULL, *word = NULL;
     void *storage = NULL;
     MeshApiStatus s = plan_parse(route, in, req, &meta, &bound, &plan);
     if (s == MESH_OK)

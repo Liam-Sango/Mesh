@@ -376,8 +376,8 @@ MeshApiStatus mesh_process_run_numeric_stats(MeshContext *ctx, const MeshBuiltin
         }
         MeshValue *v[2] = {NULL, NULL};
         MeshMetadata vm;
-        uint64_t *ids;
-        MeshNum *mean, *cov;
+        uint64_t *ids = NULL;
+        MeshNum *mean = NULL, *cov = NULL;
         s = mesh_vector_metadata(
             domain, d, domain == MESH_DOMAIN_INTERVAL ? 64 : in[0]->meta.info.coefficient_bits_upper * 8 + 16,
             &vm);
@@ -468,8 +468,8 @@ MeshApiStatus mesh_process_run_stats(MeshContext *ctx, const MeshBuiltinRoute *r
         }
         MeshValue *v[2] = {NULL, NULL};
         MeshMetadata vm;
-        uint64_t *ids;
-        MeshNum *mean, *cov;
+        uint64_t *ids = NULL;
+        MeshNum *mean = NULL, *cov = NULL;
         MeshNum w = {0};
         s = mesh_num_i64(ctx, MESH_DOMAIN_Q, p->data[0], &w);
         if (s != MESH_OK)

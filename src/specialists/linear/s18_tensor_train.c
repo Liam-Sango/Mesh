@@ -544,7 +544,7 @@ MeshApiStatus mesh_tensor_run_contract(MeshContext *ctx, const MeshValue *v, con
     } else {
         mesh_api_work_stage(ctx, "tensor transfer setup");
     }
-    size_t maxpair, bytes;
+    size_t maxpair = 0, bytes = 0;
     MeshNum *a = NULL, *c = NULL, p = {0}, q = {0}, t = {0};
     MeshDomain d = v->meta.info.domain;
     s = tensor_step(ctx, 2);
@@ -1070,7 +1070,7 @@ MeshApiStatus mesh_tensor_probe_tt_distribution(MeshContext *ctx, const MeshBuil
     size_t n = in[0]->layout[MESH_TRAIN_AXES], c = in[0]->layout[MESH_TRAIN_CELLS],
            rank = in[0]->layout[MESH_TRAIN_MAX_RANK],
            orank = expectation ? in[1]->layout[MESH_TRAIN_MAX_RANK] : 1, bits = 64, transfer_bits = 64,
-           mass_bits = 0, numerator_bits = 64, ops, sw, scratch, heap, tmp;
+           mass_bits = 0, numerator_bits = 64, ops, sw, scratch, heap = 0, tmp;
     if (result == MESH_DOMAIN_Q) {
         numerator_bits = in[0]->info.coefficient_bits_upper;
         if ((!reuse_mass && !mesh_tensor_tt_effective_bits(in[0], &mass_bits)) ||

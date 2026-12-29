@@ -256,14 +256,14 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, p.steps);
-    const MeshNum *data, *weights;
+    const MeshNum *data = NULL, *weights = NULL;
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &data);
     if (s == MESH_OK)
         s = dense_entries(inputs[1], &weights);
     MeshValue *result = NULL;
-    MeshNum *answer;
-    uint64_t *ids;
+    MeshNum *answer = NULL;
+    uint64_t *ids = NULL;
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, &meta, &result, &ids, &answer);
     if (s != MESH_OK)

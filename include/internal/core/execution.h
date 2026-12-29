@@ -4,8 +4,22 @@
 /* A v1 kernel pays its work ceiling once. Subsequent charges draw from that reservation.
  * Reservations cannot nest and ending one does not refund unused units. */
 
+#include <stddef.h>
 #include <mesh/core/core.h>
 #include <mesh/mesh.h>
+
+/* MSVC's C headers omit max_align_t. Cover the scalar and pointer types
+ * stored after allocation headers without requiring over-aligned storage. */
+#ifdef _MSC_VER
+typedef union {
+    long double floating;
+    uint64_t integer;
+    void *pointer;
+    void (*function)(void);
+} MeshMaxAlign;
+#else
+typedef max_align_t MeshMaxAlign;
+#endif
 
 struct MeshWorkLedger;
 

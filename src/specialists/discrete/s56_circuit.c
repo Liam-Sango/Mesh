@@ -188,7 +188,7 @@ static MeshApiStatus smooth(MeshContext *ctx, Circuit *m)
     if (work == SIZE_MAX)
         return MESH_BUDGET;
     MeshApiStatus s = mesh_api_charge(ctx, work);
-    void *storage;
+    void *storage = NULL;
     if (s == MESH_OK)
         s = mesh_api_alloc(ctx, bytes, &storage);
     if (s != MESH_OK)

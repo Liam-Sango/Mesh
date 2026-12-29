@@ -180,7 +180,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s != MESH_OK)
         return s;
     const size_t length = in[0]->layout[MESH_VECTOR_LENGTH], cells = in[1]->layout[MESH_VECTOR_LENGTH];
-    const MeshNum *pairs, *pieces;
+    const MeshNum *pairs = NULL, *pieces = NULL;
     s = mesh_api_charge(ctx, length + cells);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &pairs);

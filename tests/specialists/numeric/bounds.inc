@@ -131,7 +131,7 @@ static void spectral_output_caps(void)
             config.budget.output_bytes = cap;
             MeshContext *ctx = NULL;
             assert(mesh_context_create(&config, &ctx) == MESH_OK);
-            MeshValue *a = signal(ctx, values, i ? 2 : 4);
+            MeshValue *a = import_modular_signal(ctx, values, i ? 2 : 4);
             const MeshValue *args[] = {a, a};
             MeshValue *result = numeric_call(ctx, ids[i], &requests[i], args, i + 1, NULL);
             MeshBlob blob = {0};
@@ -171,7 +171,7 @@ static void convolution_padding_and_output_caps(void)
                 MeshConfig config = mesh_config_default();
                 config.budget.output_bytes = cap;
                 assert(mesh_context_create(&config, &ctx) == MESH_OK);
-                MeshValue *left = signal(ctx, a, HALF + 1), *right = signal(ctx, b, right_length);
+                MeshValue *left = import_modular_signal(ctx, a, HALF + 1), *right = import_modular_signal(ctx, b, right_length);
                 const MeshValue *args[] = {left, right};
                 MeshValue *result = numeric_call(ctx, routed ? NULL : "S41.convolve.v1", &convolve, args, 2, NULL);
                 mesh_value_release(right);
@@ -218,8 +218,8 @@ static void convolution_maximum_degree(void)
     config.budget.output_bytes = limit * sizeof(uint32_t);
     MeshContext *ctx = NULL;
     assert(mesh_context_create(&config, &ctx) == MESH_OK);
-    MeshValue *left = signal(ctx, samples, left_length), *right = signal(ctx, short_values, 3),
-              *over = signal(ctx, samples, left_length + 1);
+    MeshValue *left = import_modular_signal(ctx, samples, left_length), *right = import_modular_signal(ctx, short_values, 3),
+              *over = import_modular_signal(ctx, samples, left_length + 1);
     free(samples);
     const MeshRequest convolve = {.operation_id = "signal.convolve"};
     const MeshValue *bad[] = {over, right};
@@ -261,7 +261,7 @@ static void spectral_typed_refusals(void)
     const MeshModularSignalInput data = {4, values};
     MeshContext *ctx = NULL, *other = NULL;
     assert(mesh_context_create(NULL, &ctx) == MESH_OK && mesh_context_create(NULL, &other) == MESH_OK);
-    MeshValue *owned = signal(ctx, values, 4), *foreign = signal(other, values, 4);
+    MeshValue *owned = import_modular_signal(ctx, values, 4), *foreign = import_modular_signal(other, values, 4);
     numeric_bad_import(ctx, "signal.modular@1", &data, sizeof data - 1, owned, MESH_INVALID);
     numeric_bad_import(ctx, "signal.modular@1", NULL, sizeof data, owned, MESH_INVALID);
     values[3] = ntt_prime;

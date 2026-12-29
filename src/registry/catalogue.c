@@ -326,7 +326,7 @@ static MeshApiStatus describe(MeshContext *ctx, const char *id, MeshBlob *out)
     MeshApiStatus status = describe_routes(ctx, id, interval_environment, &text);
 
     /* Admit both live buffers. V1 prepays the write pass. V2 meters it in place. */
-    size_t work, live;
+    size_t work = 0, live = 0;
     if (status == MESH_OK && (!mesh_api_mul_size(text.size, 2, &live) || !mesh_api_add_size(live, 1, &work) ||
                               !mesh_api_add_size(work, sizeof(OwnedBlob), &live)))
         status = MESH_BUDGET;

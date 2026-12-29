@@ -18,6 +18,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 if sys.version_info < (3, 10):
     raise SystemExit("Mesh development tools require Python 3.10 or later.")
 
+from mesh_registration_checks import passing_test_count
 from release_benchmarks import summary
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -240,7 +241,7 @@ def evidence_counts(source, work, full):
     replays = [item for pin in registrations.values() for item in pin['replays']]
     receipts = [item for pin in registrations.values() for item in pin['oracle_receipts']]
     ctest = (work / 'replay.txt').read_text(encoding='utf-8')
-    test_total = re.search(r'^100% tests passed, 0 tests failed out of (\d+)$', ctest, re.MULTILINE)
+    test_total = passing_test_count(ctest)
     if not test_total:
         raise ValueError('Missing successful CTest summary')
     benchmark = read_json(work / 'benchmark.json')
@@ -250,7 +251,7 @@ def evidence_counts(source, work, full):
     counts = {
         'specialists': len(read_json(source / 'tools/specialists.json')),
         'examples': sum(bool(line.strip()) and not line.lstrip().startswith('#') for line in examples),
-        'ctest_tests_passed': int(test_total[1]),
+        'ctest_tests_passed': test_total,
         'public_headers': len(list((source / 'include/mesh').rglob('*.h'))),
         'public_symbols': (source / 'tests/integration/public_symbols.inc').read_text(
             encoding='utf-8').count('linked(&'),

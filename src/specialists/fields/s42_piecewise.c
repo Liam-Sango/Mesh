@@ -228,7 +228,7 @@ MeshApiStatus mesh_piecewise_probe(const MeshBuiltinRoute *r, const MeshMetadata
                 !mesh_api_mul_size(ops, cells_plus, &ops))
                 return MESH_RANGE;
             if (d == MESH_DOMAIN_Q) {
-                size_t np, generic_bits, integral_bits;
+                size_t np, generic_bits = 0, integral_bits = 0;
                 const bool generic = mesh_api_add_size(n, 1, &np) &&
                                      mesh_api_mul_size(bits, np, &generic_bits);
                 bool integral_bound = false;

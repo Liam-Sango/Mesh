@@ -222,7 +222,7 @@ static void solve(Flow *f, const MeshNum *state, size_t steps, MeshNum *out)
             MeshNum center = magnitude(out[2 * i]);
             assign(f, &tmp, mesh_num_add, &center, &error);
             assign(f, &tmp, mesh_num_add, &tmp, &motion);
-            int cmp;
+            int cmp = 0;
             if (f->status == MESH_OK)
                 f->status = mesh_num_compare(f->ctx, Q, &tmp, box, &cmp);
             if (f->status == MESH_OK && cmp > 0)

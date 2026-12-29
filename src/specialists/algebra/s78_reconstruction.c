@@ -145,8 +145,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     const int mode = variant(route);
     const MeshMetadata *meta[] = {&in[0]->meta, &in[1]->meta};
     MeshMetadata result;
-    MeshApiBound bound;
-    size_t length;
+    MeshApiBound bound = {0};
+    size_t length = 0;
     MeshApiStatus s = req->attr_count ? MESH_INVALID : plan(meta, mode, &result, &bound, &length);
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
@@ -154,7 +154,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = mesh_api_begin_kernel(ctx, bound.work);
     if (s != MESH_OK)
         return s;
-    Input a, b;
+    Input a, b = {0};
     s = inspect(in[0], &a);
     if (s == MESH_OK)
         s = inspect(in[1], &b);
@@ -169,8 +169,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     const size_t bytes = 3 * length * sizeof(uint32_t);
     uint32_t *buf = NULL;
     MeshValue *v = NULL;
-    uint64_t *ids;
-    MeshNum *values;
+    uint64_t *ids = NULL;
+    MeshNum *values = NULL;
     if (s == MESH_OK)
         s = mesh_api_alloc(ctx, bytes, (void **)&buf);
     if (s == MESH_OK)

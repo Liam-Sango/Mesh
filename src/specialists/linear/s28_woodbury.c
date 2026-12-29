@@ -61,7 +61,7 @@ MeshApiStatus mesh_structured_numeric_wood_import(MeshContext *ctx, const void *
             s = mesh_num_import(ctx, MESH_DOMAIN_Q, &parts[i][j], &a[pos++]);
     MeshNum *u = a + n * n, *v = u + n * r, *c = v + n * r, *f = c + r * r, *w = f + n, *x = w + n * r;
     /* Residuals alone do not prove the base operator invertible. */
-    size_t factor_count, factor_bytes;
+    size_t factor_count = 0, factor_bytes = 0;
     MeshNum *factor = NULL;
     if (s == MESH_OK && (!mesh_api_add_size(n * n, n, &factor_count) ||
                          !mesh_api_mul_size(factor_count, sizeof(MeshNum), &factor_bytes)))

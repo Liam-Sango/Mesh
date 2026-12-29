@@ -157,7 +157,7 @@ MeshApiStatus mesh_structured_numeric_interp_import(MeshContext *ctx, const void
     if (!mesh_api_mul_size(n, n, &comparisons))
         return MESH_BUDGET;
     MeshApiStatus s = mesh_api_charge(ctx, comparisons);
-    MeshMetadata meta;
+    MeshMetadata meta = {0};
     if (s == MESH_OK)
         s = interp_meta(p->domain, n, 0, &meta);
     MeshValue *v = NULL;
@@ -202,8 +202,8 @@ static MeshApiStatus interp_make(MeshContext *ctx, const MeshValue *const *in, c
                                  MeshValue **out)
 {
     size_t n, ny;
-    const uint64_t *ids, *id2;
-    const MeshNum *nodes, *values;
+    const uint64_t *ids, *id2 = NULL;
+    const MeshNum *nodes, *values = NULL;
     MeshApiStatus s = mesh_vector_view(in[0], &n, &ids, &nodes);
     if (s == MESH_OK)
         s = mesh_vector_view(in[1], &ny, &id2, &values);

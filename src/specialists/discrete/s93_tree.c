@@ -269,7 +269,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     const size_t n = in[1]->layout[MESH_VECTOR_LENGTH];
     const size_t width = route != routes && s > 1 ? 2 : 1;
     const size_t cells = width * (n * s + 1);
-    const MeshNum *data, *tree;
+    const MeshNum *data = NULL, *tree = NULL;
     status = mesh_api_charge(ctx, m + n + cells);
     if (status == MESH_OK)
         status = dense_entries(inputs[0], &data);

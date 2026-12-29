@@ -209,9 +209,9 @@ static MeshApiStatus import_symbolic(MeshContext *ctx, const char *id, const voi
             mesh_value_release(v);
             goto done;
         }
-        size_t bits = mesh_num_bits(p->domain, &mesh_symbolic_coeff(p)[i]);
-        if (bits > v->meta.info.coefficient_bits_upper)
-            v->meta.info.coefficient_bits_upper = bits;
+        size_t coefficient_bits = mesh_num_bits(p->domain, &mesh_symbolic_coeff(p)[i]);
+        if (coefficient_bits > v->meta.info.coefficient_bits_upper)
+            v->meta.info.coefficient_bits_upper = coefficient_bits;
         if (p->domain == MESH_DOMAIN_Q)
             mesh_num_denominator_add(&denominator, &mesh_symbolic_coeff(p)[i]);
     }
@@ -650,10 +650,10 @@ static MeshApiStatus probe_walsh(const MeshBuiltinRoute *r, const MeshMetadata *
         return MESH_UNSUPPORTED;
     if (noise) {
         const MeshAttr *a = mesh_native_attr(req, "numerator", MESH_ATTR_I64),
-                       *b = mesh_native_attr(req, "denominator", MESH_ATTR_U64);
-        if (req->attr_count != 2 || !a || !b || !b->as.u64)
+                       *denominator_attr = mesh_native_attr(req, "denominator", MESH_ATTR_U64);
+        if (req->attr_count != 2 || !a || !denominator_attr || !denominator_attr->as.u64)
             return MESH_INVALID;
-        if (in[0]->info.domain == MESH_DOMAIN_Z && b->as.u64 != 1)
+        if (in[0]->info.domain == MESH_DOMAIN_Z && denominator_attr->as.u64 != 1)
             return MESH_UNSUPPORTED;
     } else if (req->attr_count)
         return MESH_INVALID;

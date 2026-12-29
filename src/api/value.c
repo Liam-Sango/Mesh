@@ -430,7 +430,7 @@ static MeshApiStatus mesh_value_get_i64_impl(MeshContext *ctx, const MeshValue *
     }
     mesh_api_clear_diagnostic(ctx);
     MeshApiStatus status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? 1 : 32);
-    int64_t result;
+    int64_t result = 0;
     if (status == MESH_OK) {
         status = scalar_i64(ctx, value, &result);
     }

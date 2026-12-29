@@ -217,8 +217,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     s = differentiate(ctx, data[0], length, (size_t)req->attrs[0].as.u64, data[1], n, data[2], p,
                       jac, rhs, residual);
     MeshValue *result = NULL;
-    MeshNum *x;
-    uint64_t *ids;
+    MeshNum *x = NULL;
+    uint64_t *ids = NULL;
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, &meta, &result, &ids, &x);
     for (size_t i = 0; s == MESH_OK && i < n * n; ++i) {

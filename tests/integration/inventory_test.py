@@ -12,6 +12,17 @@ import mesh_test_inventory as selection
 from mesh_route_index import stable_pivot
 
 
+class CTestSummaryTest(unittest.TestCase):
+    def test_passing_summaries(self):
+        for middle in ("", ", 0 tests failed"):
+            summary = f"100% tests passed{middle} out of 272"
+            self.assertEqual(replay.passing_test_count(f"log\n{summary}\r\ntimes"), 272)
+        for invalid in ("", "99% tests passed out of 272", "100% tests passed out of 0",
+                        "100% tests passed, 1 tests failed out of 272",
+                        "100% tests passed out of 2\n100% tests passed out of 2"):
+            self.assertEqual(replay.passing_test_count(invalid), 0)
+
+
 class PublishedInventoryTest(unittest.TestCase):
     def test_specialists_have_independent_contracts(self):
         entries = catalogue_entries()

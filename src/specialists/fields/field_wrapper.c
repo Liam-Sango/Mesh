@@ -141,7 +141,7 @@ MeshApiStatus mesh_field_wrapper_import(MeshContext *c, const void *data, size_t
                 return MESH_INVALID;
         }
         for (size_t j = 0; j < v->meta.layout[MESH_AXIS_COUNT]; ++j) {
-            MeshAxisGroup a, b;
+            MeshAxisGroup a = {0}, b = {0};
             s = visit(c, 1);
             if (s == MESH_OK)
                 s = mesh_value_axis_group(first, "domain", j, &a);
@@ -398,7 +398,7 @@ MeshApiStatus mesh_field_component_run(MeshContext *c, const MeshBuiltinRoute *r
 {
     const MeshMetadata *im[] = {&in[0]->meta};
     MeshMetadata om;
-    MeshApiBound b;
+    MeshApiBound b = {0};
     /* The selected implementation probes and admits the actual component.
      * Keep the aggregate preflight for v1 accounting only. */
     const bool v2 = mesh_api_v2(c);

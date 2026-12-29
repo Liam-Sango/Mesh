@@ -263,7 +263,7 @@ static MeshApiStatus child(MeshContext *ctx, const MeshNum *total, const MeshNum
     return s;
 }
 
-static const MeshNum zero;
+static const MeshNum zero = {0};
 
 static MeshApiStatus lookup(MeshContext *ctx, const Coefficient *a, size_t count, size_t label,
                             const MeshNum **out)
@@ -290,7 +290,7 @@ static MeshApiStatus point(MeshContext *ctx, const Coefficient *a, size_t count,
 {
     MeshNum sum = {0}, two = {0};
     MeshApiStatus s = mesh_num_u64(ctx, Q, 2, &two);
-    const MeshNum *detail;
+    const MeshNum *detail = NULL;
     if (s == MESH_OK)
         s = lookup(ctx, a, count, 0, &detail);
     if (s == MESH_OK)
@@ -433,7 +433,7 @@ static MeshApiStatus threshold(MeshContext *ctx, const Haar *src, size_t count, 
         else
             s = discard(ctx, &magnitude, length, &loss);
     }
-    MeshMetadata meta;
+    MeshMetadata meta = {0};
     if (s == MESH_OK)
         s = field_meta(n, retained, plan->layout[MESH_HAAR_COEFFICIENT_BITS],
                        plan->layout[MESH_HAAR_ERROR_BITS], plan->integer_entries, &meta);

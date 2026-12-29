@@ -259,7 +259,7 @@ static MeshApiStatus run_plan(MeshContext *c, const MeshPlan *p, const MeshValue
 {
     MeshApiStatus status;
     const bool v2 = mesh_api_v2(c);
-    MeshApiBound overhead;
+    MeshApiBound overhead = {0};
     if (v2)
         mesh_api_work_phase(c, UINT32_MAX, "signatures");
     if (!v2 && !mesh_plan_overhead(p, p->nodes, &overhead))

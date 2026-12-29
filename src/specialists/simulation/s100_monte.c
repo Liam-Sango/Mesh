@@ -70,7 +70,7 @@ static MeshApiStatus sufficient(MeshContext *ctx, const MeshNum *range, const Me
         s = mesh_num_add(ctx, Q, draws, draws, &twice);
     if (s == MESH_OK)
         s = mesh_num_mul(ctx, Q, &twice, &tolerance, &lhs);
-    int cmp;
+    int cmp = 0;
     if (s == MESH_OK)
         s = mesh_num_compare(ctx, Q, &lhs, &rhs, &cmp);
     mesh_num_clear(ctx, &log_bound);
@@ -92,7 +92,7 @@ static MeshApiStatus estimate(MeshContext *ctx, const MeshNum *model, size_t n, 
     const MeshNum *lo = table, *hi = table;
     MeshNum one = {0}, range = {0}, sum = {0};
     MeshApiStatus s = mesh_num_i64(ctx, Q, 1, &one);
-    int cmp;
+    int cmp = 0;
     if (s == MESH_OK)
         s = mesh_num_compare(ctx, Q, delta, &one, &cmp);
     if (s == MESH_OK && cmp >= 0)
@@ -155,7 +155,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     const size_t count = in[0]->layout[MESH_VECTOR_LENGTH], length = in[1]->layout[MESH_VECTOR_LENGTH];
-    const MeshNum *model, *bits;
+    const MeshNum *model = NULL, *bits = NULL;
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, count + length);
     if (s == MESH_OK)

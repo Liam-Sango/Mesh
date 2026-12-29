@@ -219,7 +219,7 @@ static MeshApiStatus import_moments(MeshContext *ctx, const char *format, const 
     if (transfer)
         width = moment_add(width, mesh_api_ceil_log2(d + 1));
     size_t bits = factors ? moment_add(log_den, moment_mul(factors, width)) : 1;
-    MeshMetadata meta;
+    MeshMetadata meta = {0};
     if (s == MESH_OK)
         s = moment_metadata(transfer ? MESH_KIND_TRANSFER : MESH_KIND_MOMENTS, d, k, bits,
                             log_den, &meta);

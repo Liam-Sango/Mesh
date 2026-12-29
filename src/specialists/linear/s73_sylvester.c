@@ -176,8 +176,8 @@ static MeshApiStatus solve(MeshContext *ctx, const MeshValue *const *inputs, con
         d[k] = quotient;
     }
     MeshValue *result = NULL;
-    uint64_t *ids;
-    MeshNum *x;
+    uint64_t *ids = NULL;
+    MeshNum *x = NULL;
     if (s == MESH_OK)
         s = product(ctx, a, a, b, u->basis, d, tmp);
     if (s == MESH_OK)

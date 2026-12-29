@@ -123,14 +123,14 @@ static MeshApiStatus compile_single_state(MeshPlan *plan, const MeshValue *const
                 visit = mesh_plan_v2_charge(ctx, 1);
                 if (visit != MESH_OK)
                     return visit;
-                const Node *consumer = &plan->nodes[k];
-                if (!consumer->used)
+                const Node *later_node = &plan->nodes[k];
+                if (!later_node->used)
                     continue;
-                visit = mesh_plan_v2_charge(ctx, consumer->ninputs);
+                visit = mesh_plan_v2_charge(ctx, later_node->ninputs);
                 if (visit != MESH_OK)
                     return visit;
-                for (size_t h = 0; h < consumer->ninputs; ++h)
-                    if (consumer->inputs[h] == j)
+                for (size_t h = 0; h < later_node->ninputs; ++h)
+                    if (later_node->inputs[h] == j)
                         last = k;
             }
             if (last == i)

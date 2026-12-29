@@ -169,7 +169,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     const size_t len = in[0]->layout[MESH_VECTOR_LENGTH];
-    const MeshNum *model, *point;
+    const MeshNum *model = NULL, *point = NULL;
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, len + 1);
     if (s == MESH_OK)
@@ -180,9 +180,9 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         return s;
 
     const size_t n = (len - CHEB_HEADER) / 2;
-    MeshNum radius = {0}, center = {0}, *cells;
+    MeshNum radius = {0}, center = {0}, *cells = NULL;
     MeshValue *result = NULL;
-    uint64_t *ids;
+    uint64_t *ids = NULL;
     s = mesh_chebyshev_radius(ctx, model, model + CHEB_HEADER, n, &radius);
     if (s == MESH_OK)
         s = clenshaw(ctx, model, n, point, &center);

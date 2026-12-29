@@ -198,7 +198,7 @@ static MeshApiStatus feasible(MeshContext *ctx, const MeshLpPlan *plan, const Me
     const size_t d = plan->dimension;
     *ok = false;
     for (size_t i = 0; i < plan->rows; ++i) {
-        int cmp;
+        int cmp = 0;
         MeshApiStatus s;
         if (i < 2 * d) {
             const MeshNum *coordinate = x + (i % d) * (d + 1);
@@ -223,7 +223,7 @@ MeshApiStatus mesh_lp_solve(MeshContext *ctx, const MeshLpPlan *plan, const Mesh
                             const MeshNum *direction, MeshNum *value, MeshNum *vertex)
 {
     const size_t d = plan->dimension;
-    const MeshNum *data;
+    const MeshNum *data = NULL;
     MeshApiStatus s = mesh_api_charge(ctx, plan->steps);
     if (s == MESH_OK)
         s = dense_entries(problem, &data);
@@ -334,12 +334,12 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     MeshApiStatus s = lp_probe(ctx, route, in, req, &meta, &bound, &plan);
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
-    const MeshNum *direction;
+    const MeshNum *direction = NULL;
     if (s == MESH_OK)
         s = dense_entries(inputs[1], &direction);
     MeshValue *result = NULL;
     MeshNum score = {0}, *vertex = NULL;
-    uint64_t *ids;
+    uint64_t *ids = NULL;
     if (s == MESH_OK && meta.kind == MESH_KIND_NUM_VECTOR)
         s = mesh_vector_new(ctx, &meta, &result, &ids, &vertex);
     if (s == MESH_OK)

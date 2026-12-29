@@ -50,7 +50,7 @@ static void spectral_oracle_and_guards(void)
         for (size_t i = 0; i < n; ++i)
             input[i] = (uint32_t)((ntt_prime - 1 - i * i * 723) % ntt_prime);
         memcpy(original, input, n * sizeof *input);
-        MeshValue *source = signal(ctx, input, n);
+        MeshValue *source = import_modular_signal(ctx, input, n);
         input[0] = 0;
         direct_transform(original, forward, n, false);
         direct_transform(original, backward, n, true);
@@ -76,7 +76,7 @@ static void spectral_oracle_and_guards(void)
         for (size_t i = 0; i < n; ++i)
             for (size_t j = 0; j < m; ++j)
                 product[i + j] = (uint32_t)(((uint64_t)a[i] * b[j] + product[i + j]) % ntt_prime);
-        MeshValue *left = signal(ctx, n ? a : NULL, n), *right = signal(ctx, b, m);
+        MeshValue *left = import_modular_signal(ctx, n ? a : NULL, n), *right = import_modular_signal(ctx, b, m);
         const MeshValue *args[] = {left, right};
         MeshValue *output = numeric_call(ctx, "S41.convolve.v1", &convolution, args, 2, NULL);
         mesh_value_release(right);
@@ -87,12 +87,12 @@ static void spectral_oracle_and_guards(void)
     puts("registration_oracle S41.ntt.v1 inputs=5 domain=5 case=direct-forward-and-inverse-dft checks=126");
     puts("registration_oracle S41.convolve.v1 inputs=5,5 domain=5 case=schoolbook-convolution checks=32");
     const uint32_t coefficients[] = {1, 0, 2}, outside[] = {998244353};
-    MeshValue *odd = signal(ctx, coefficients, 3), *empty = signal(ctx, NULL, 0);
+    MeshValue *odd = import_modular_signal(ctx, coefficients, 3), *empty = import_modular_signal(ctx, NULL, 0);
     const MeshValue *only[] = {odd};
     numeric_rejected(ctx, "S41.ntt.v1", &transform, only, 1, NULL, odd, MESH_INVALID);
     only[0] = empty;
     numeric_rejected(ctx, "S41.ntt.v1", &transform, only, 1, NULL, empty, MESH_INVALID);
-    MeshValue *even = signal(ctx, coefficients, 2);
+    MeshValue *even = import_modular_signal(ctx, coefficients, 2);
     only[0] = even;
     const MeshAttr unsupported[] = {
         {.key = "modulus", .kind = MESH_ATTR_U64, .as.u64 = 17},
@@ -111,7 +111,7 @@ static void spectral_oracle_and_guards(void)
     numeric_bad_import(ctx, "signal.modular@17", &out_of_field, sizeof out_of_field, even, MESH_UNSUPPORTED);
     MeshContext *external = NULL;
     assert(mesh_context_create(NULL, &external) == MESH_OK);
-    MeshValue *foreign = signal(external, coefficients, 2);
+    MeshValue *foreign = import_modular_signal(external, coefficients, 2);
     const MeshValue *mixed[] = {even, foreign};
     numeric_rejected(ctx, "S41.convolve.v1", &convolution, mixed, 2, NULL, even, MESH_INVALID);
     mesh_value_release(foreign);
@@ -133,7 +133,7 @@ static void spectral_size_limits(void)
      * the maximal transform. */
     config.budget.work_units = (size_t)1 << 28;
     assert(mesh_context_create(&config, &ctx) == MESH_OK);
-    MeshValue *long_signal = signal(ctx, samples, max_length + 1);
+    MeshValue *long_signal = import_modular_signal(ctx, samples, max_length + 1);
     const MeshRequest transform = {.operation_id = "spectral.ntt"};
     const MeshRequest convolution = {.operation_id = "signal.convolve"};
     const MeshValue *args[] = {long_signal};
@@ -142,11 +142,11 @@ static void spectral_size_limits(void)
     samples[0] = 2;
     samples[1] = ntt_prime - 1;
     samples[max_length / 2] = 3;
-    long_signal = signal(ctx, samples, max_length);
+    long_signal = import_modular_signal(ctx, samples, max_length);
     args[0] = long_signal;
     numeric_rejected(ctx, "S41.ntt.v1", &transform, args, 1, NULL, long_signal, MESH_BUDGET);
     const uint32_t pair[] = {1, 2};
-    MeshValue *short_signal = signal(ctx, pair, 2);
+    MeshValue *short_signal = import_modular_signal(ctx, pair, 2);
     const MeshValue *too_long[] = {long_signal, short_signal};
     numeric_rejected(ctx, "S41.convolve.v1", &convolution, too_long, 2, NULL, long_signal, MESH_NO_ROUTE);
     mesh_value_release(short_signal);
@@ -156,7 +156,7 @@ static void spectral_size_limits(void)
     config.budget.work_units = SIZE_MAX;
     config.budget.output_bytes = max_length * sizeof *samples;
     assert(mesh_context_create(&config, &ctx) == MESH_OK);
-    long_signal = signal(ctx, samples, max_length);
+    long_signal = import_modular_signal(ctx, samples, max_length);
     assert(mesh_context_usage(ctx).charged_work >= 14 * max_length);
     free(samples);
     args[0] = long_signal;
@@ -183,7 +183,7 @@ static void spectral_size_limits(void)
      * exceed one context's cumulative work allowance. */
     MeshContext *inverse_ctx = NULL;
     assert(mesh_context_create(&config, &inverse_ctx) == MESH_OK);
-    MeshValue *inverse_input = signal(inverse_ctx, coefficients, max_length);
+    MeshValue *inverse_input = import_modular_signal(inverse_ctx, coefficients, max_length);
     mesh_blob_release(ctx, &values);
     mesh_value_release(spectrum);
     assert(mesh_context_destroy(ctx) == MESH_OK);
@@ -239,7 +239,7 @@ static void spectral_work_caps(void)
                 config.budget.work_units = trial == 0 ? SIZE_MAX : work - (trial == 2);
                 MeshContext *ctx = NULL;
                 assert(mesh_context_create(&config, &ctx) == MESH_OK);
-                MeshValue *first = signal(ctx, a, n), *second = m ? signal(ctx, b, m) : NULL;
+                MeshValue *first = import_modular_signal(ctx, a, n), *second = m ? import_modular_signal(ctx, b, m) : NULL;
                 const MeshValue *inputs[] = {first, second};
                 if (trial == 2) {
                     numeric_rejected(ctx, pin, &queries[k], inputs, count, NULL, first, MESH_BUDGET);

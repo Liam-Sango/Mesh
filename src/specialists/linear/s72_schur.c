@@ -323,8 +323,8 @@ MeshApiStatus mesh_schur_run(MeshContext *ctx, const MeshBuiltinRoute *route, co
             meta.retained_bytes = retained;
         }
     }
-    MeshNum *entries;
-    uint64_t *ids;
+    MeshNum *entries = NULL;
+    uint64_t *ids = NULL;
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, &meta, out, &ids, &entries);
     if (s == MESH_OK) {

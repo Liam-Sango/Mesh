@@ -583,7 +583,7 @@ static MeshApiStatus tensor_run_tt_scalar(MeshContext *ctx, const MeshBuiltinRou
     MeshApiStatus s = tensor_probe(route, im, req, &m, &b);
     if (s != MESH_OK)
         return s;
-    size_t n = v->meta.layout[MESH_TRAIN_AXES], maxrank = v->meta.layout[MESH_TRAIN_MAX_RANK], bytes;
+    size_t n = v->meta.layout[MESH_TRAIN_AXES], maxrank = v->meta.layout[MESH_TRAIN_MAX_RANK], bytes = 0;
     const MeshAttr *axes = mesh_native_attr(req, "axes", MESH_ATTR_U64_LIST);
     const MeshAttr *indices = mesh_native_attr(req, "indices", MESH_ATTR_U64_LIST);
     const MeshAttr *ix = axes ? NULL : indices;

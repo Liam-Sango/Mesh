@@ -152,7 +152,7 @@ static MeshApiStatus mesh_plan_explain_impl(MeshContext *c, const MeshPlan *p, M
         const Node *node = &p->nodes[i];
         if (!node->used || node->input)
             continue;
-        MeshNodeId producer_id;
+        MeshNodeId producer_id = 0;
         const char *reason = NULL;
         const char *pattern = unfused > 1 && !node->fusion
                                   ? mesh_plan_skipped_fusion(p, node, &producer_id, &reason, &alloc_status)

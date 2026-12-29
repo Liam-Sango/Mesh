@@ -140,7 +140,7 @@ static MeshApiStatus project_cp_term(MeshContext *c, MeshDomain domain, const Me
     MeshApiStatus s = mesh_num_i64(c, domain, 1, &scale);
     size_t offset = 0;
     for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-        bool removed;
+        bool removed = false;
         s = visit(c, 2);
         if (s == MESH_OK)
             s = contains(c, axes, ids[i], &removed);
@@ -168,7 +168,7 @@ static MeshApiStatus project_cp_term(MeshContext *c, MeshDomain domain, const Me
         /* One surviving factor carries the scale for the entire term. */
         bool first = true;
         for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-            bool removed;
+            bool removed = false;
             s = visit(c, 2);
             if (s == MESH_OK)
                 s = contains(c, axes, ids[i], &removed);
@@ -231,7 +231,7 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
     if (s != MESH_OK)
         return s;
     for (size_t i = 0; i < n; ++i) {
-        bool removed;
+        bool removed = false;
         s = visit(c, 1);
         if (s == MESH_OK)
             s = contains(c, axes, ids[i], &removed);
@@ -287,7 +287,7 @@ MeshApiStatus mesh_field_cp_run(MeshContext *c, const MeshBuiltinRoute *route, c
         goto cleanup;
     size_t j = 0;
     for (size_t i = 0; s == MESH_OK && i < n; ++i) {
-        bool removed;
+        bool removed = false;
         s = visit(c, 1);
         if (s == MESH_OK)
             s = contains(c, axes, ids[i], &removed);
@@ -428,9 +428,9 @@ MeshApiStatus mesh_field_tile_run(MeshContext *c, const MeshBuiltinRoute *r, con
     s = mesh_separated_cp_view(in[0], &n, &rank, &sum, &ids, &dims, &f);
     if (s != MESH_OK)
         return s;
-    size_t scans, factor = project ? axes->as.u64_list.length : 1, t;
-    if (!mesh_api_add_size(n, factor, &t) || !mesh_api_add_size(t, 1, &t) ||
-        !mesh_api_mul_size(t, factor, &scans) || scans > b.work)
+    size_t scans, factor = project ? axes->as.u64_list.length : 1, scan_width;
+    if (!mesh_api_add_size(n, factor, &scan_width) || !mesh_api_add_size(scan_width, 1, &scan_width) ||
+        !mesh_api_mul_size(scan_width, factor, &scans) || scans > b.work)
         return MESH_RANGE;
     s = mesh_api_admit(c, mesh_api_v2(c) ? 0 : b.work, b.live_bytes);
     if (s == MESH_OK && !mesh_api_v2(c))

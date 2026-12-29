@@ -127,7 +127,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s == MESH_OK)
         s = mesh_api_admit(ctx, bound.work, bound.live_bytes);
     const size_t len = in[0]->layout[MESH_VECTOR_LENGTH], length = in[1]->layout[MESH_VECTOR_LENGTH];
-    const MeshNum *headers, *pairs;
+    const MeshNum *headers = NULL, *pairs = NULL;
     if (s == MESH_OK)
         s = mesh_api_charge(ctx, len + length);
     if (s == MESH_OK)

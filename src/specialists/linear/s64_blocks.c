@@ -41,7 +41,7 @@ static MeshApiStatus certify(MeshValue *value, const MeshNum *a, MeshNum *au)
     for (size_t i = 0; s == MESH_OK && i < n; ++i)
         for (size_t j = 0; s == MESH_OK && j < n; ++j) {
             MeshNum x = {0};
-            int cmp;
+            int cmp = 0;
             s = dot(ctx, n, view.v + i * n, view.u + j, n, &x);
             if (s == MESH_OK)
                 s = mesh_num_compare(ctx, MESH_DOMAIN_Q, &x, i == j ? &one : &zero, &cmp);

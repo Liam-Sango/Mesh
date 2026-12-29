@@ -232,7 +232,7 @@ static MeshApiStatus probe(const MeshBuiltinRoute *route, const MeshMetadata *co
         } else if (req->attr_count)
             return MESH_INVALID;
     }
-    MeshMetadata rhs, solution;
+    MeshMetadata rhs, solution = {0};
     MeshApiStatus s = mesh_vector_metadata(Q, n, bits, &rhs);
     if (s == MESH_OK)
         s = mesh_ldlt_probe(&solve_route, (const MeshMetadata *[]){in[0], &rhs},
@@ -269,8 +269,8 @@ static MeshApiStatus make_load(MeshContext *ctx, const MeshValue *load, size_t a
     MeshApiStatus s = mesh_vector_metadata(Q, n, load ? load->meta.info.coefficient_bits_upper : 1, &meta);
     if (s == MESH_OK && load)
         s = mesh_vector_view(load, &length, &labels, &b);
-    MeshNum *f, sum = {0};
-    uint64_t *ids;
+    MeshNum *f = NULL, sum = {0};
+    uint64_t *ids = NULL;
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, &meta, rhs, &ids, &f);
     for (size_t i = 0; s == MESH_OK && i <= n; ++i) {
@@ -312,7 +312,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         s = make_load(ctx, load, anchor, source, sink, n, &rhs);
     if (s == MESH_OK)
         s = mesh_ldlt_run(ctx, &solve_route, (const MeshValue *[]){net->factor, rhs}, &solve_request, &x);
-    const MeshNum *values, *f;
+    const MeshNum *values = NULL, *f;
     const uint64_t *ids;
     MeshNum answer = {0};
     if (s == MESH_OK)

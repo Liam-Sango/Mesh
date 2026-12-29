@@ -539,8 +539,8 @@ static MeshApiStatus sample_response(MeshContext *ctx, const MeshValue *input, c
         }
     }
     MeshValue *value = NULL;
-    MeshNum *entries;
-    uint64_t *ids;
+    MeshNum *entries = NULL;
+    uint64_t *ids = NULL;
     if (status == MESH_OK)
         status = mesh_vector_new(ctx, meta, &value, &ids, &entries);
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {

@@ -67,7 +67,7 @@ struct MeshMetaWriter {
 
 typedef union Scratch Scratch;
 union Scratch {
-    max_align_t alignment;
+    MeshMaxAlign alignment;
     struct {
         Scratch *next;
         size_t bytes;
@@ -241,8 +241,8 @@ static MeshApiStatus register_format(MeshContext *ctx, const MeshFormatRegistrat
     Format *format = storage;
     *format = (Format){.callbacks = *registration,
                        .kind = (MeshKind)(MESH_KIND_LIMIT + ctx->extensions->format_count)};
-    strcpy(format->id, registration->format_id);
-    strcpy(format->semantic_kind, registration->semantic_kind);
+    memcpy(format->id, registration->format_id, strlen(registration->format_id) + 1);
+    memcpy(format->semantic_kind, registration->semantic_kind, strlen(registration->semantic_kind) + 1);
     format->callbacks.format_id = format->id;
     format->callbacks.semantic_kind = format->semantic_kind;
     if (contract) {
@@ -350,9 +350,9 @@ static MeshApiStatus register_operation(MeshContext *ctx, const MeshOperationReg
     }
     Operation *operation = storage;
     *operation = (Operation){.callbacks = *registration, .format = output};
-    strcpy(operation->specialist, registration->specialist_id);
-    strcpy(operation->implementation, registration->implementation_id);
-    strcpy(operation->operation, registration->operation_id);
+    memcpy(operation->specialist, registration->specialist_id, strlen(registration->specialist_id) + 1);
+    memcpy(operation->implementation, registration->implementation_id, strlen(registration->implementation_id) + 1);
+    memcpy(operation->operation, registration->operation_id, strlen(registration->operation_id) + 1);
     operation->callbacks.specialist_id = operation->specialist;
     operation->callbacks.implementation_id = operation->implementation;
     operation->callbacks.operation_id = operation->operation;

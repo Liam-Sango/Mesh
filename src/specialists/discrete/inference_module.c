@@ -214,7 +214,7 @@ static MeshApiStatus run(MeshContext *c, const MeshBuiltinRoute *r, const MeshVa
     Operation op = (Operation)(r - routes);
     MeshMetadata result;
     MeshApiBound bound;
-    size_t index;
+    size_t index = 0;
     MeshApiStatus s = probe(r, &input, req, &result, &bound);
     if (s == MESH_OK)
         s = options(op, m, req, &index);

@@ -364,8 +364,8 @@ static MeshApiStatus sample_output(MeshContext *ctx, const MeshMetadata *meta, c
     MeshNum *b = number_array(ctx, rank, 1, &s);
     uint64_t *coordinates = points ? NULL : array(ctx, query->kept, sizeof *coordinates, &s);
     MeshValue *result = NULL;
-    MeshNum *values;
-    uint64_t *labels;
+    MeshNum *values = NULL;
+    uint64_t *labels = NULL;
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, meta, &result, &labels, &values);
     for (size_t j = 0; s == MESH_OK && j < query->rows; ++j) {

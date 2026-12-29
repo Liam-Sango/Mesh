@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-static MeshValue *signal(MeshContext *ctx, const uint32_t *a, size_t n)
+static MeshValue *import_modular_signal(MeshContext *ctx, const uint32_t *a, size_t n)
 {
     MeshValue *v = NULL;
     MeshModularSignalInput x = {n, a};
@@ -78,7 +78,7 @@ int main(void)
     c.budget.work_units = SIZE_MAX;
     assert(mesh_context_create(&c, &ctx) == MESH_OK);
     const uint32_t a[] = {1, 2, 3}, b[] = {4, 5}, expected[] = {4, 13, 22, 15};
-    MeshValue *x = signal(ctx, a, 3), *y = signal(ctx, b, 2), *z = NULL;
+    MeshValue *x = import_modular_signal(ctx, a, 3), *y = import_modular_signal(ctx, b, 2), *z = NULL;
     MeshRequest conv = {"signal.convolve", NULL, 0};
     const MeshValue *in[] = {x, y};
     assert(mesh_call_specialist(ctx, "S41", &conv, in, 2, NULL, &z) == MESH_OK);
@@ -105,7 +105,7 @@ int main(void)
         for (size_t j = 0; j < 13; j++)
             reference[i + j] =
                 (uint32_t)(((uint64_t)reference[i + j] + (uint64_t)long_a[i] * long_b[j]) % 998244353);
-    MeshValue *lx = signal(ctx, long_a, 17), *ly = signal(ctx, long_b, 13), *lz = NULL;
+    MeshValue *lx = import_modular_signal(ctx, long_a, 17), *ly = import_modular_signal(ctx, long_b, 13), *lz = NULL;
     const MeshValue *long_in[] = {lx, ly};
     assert(mesh_call_specialist(ctx, "S41", &conv, long_in, 2, NULL, &lz) == MESH_OK);
     check(ctx, lz, reference, 29);

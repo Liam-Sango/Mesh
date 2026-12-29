@@ -140,7 +140,7 @@ static MeshApiStatus import_frontier(MeshContext *ctx, const char *format, const
     }
     size_t *scope = f->base + n + 1;
     s = copy_tables(x, f, scope, (void *)(scope + incidences));
-    size_t bits;
+    size_t bits = 0;
     if (s == MESH_OK)
         s = circuit_weights(ctx, n, f->ids, f->arity, x->weights, f->weight, &bits);
     if (s == MESH_OK) {

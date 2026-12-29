@@ -184,8 +184,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
                 status = mesh_expression_propagate_forward(ctx, Q, node, x, direction, i, dx);
         }
         MeshValue *result = NULL;
-        uint64_t *labels;
-        MeshNum *output;
+        uint64_t *labels = NULL;
+        MeshNum *output = NULL;
         if (status == MESH_OK)
             status = mesh_vector_new(ctx, &meta, &result, &labels, &output);
         if (status == MESH_OK && slots)

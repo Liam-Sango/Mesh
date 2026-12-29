@@ -330,7 +330,7 @@ MeshApiStatus mesh_polynomial_probe_continuous(const MeshBuiltinRoute *route, co
     uint64_t degree = a->exponent_upper;
     MeshApiBound local = {0};
     if (product || derivative) {
-        MeshMetadata left, right, transformed;
+        MeshMetadata left, right, transformed = {0};
         MeshApiStatus status = mesh_polynomial_poly_meta(domain, per, bits, degree, &left);
         if (status == MESH_OK && product)
             status = mesh_polynomial_poly_meta(domain, b->layout[MESH_CONTINUOUS_TERMS],

@@ -272,7 +272,7 @@ static MeshApiStatus evolve(MeshContext *ctx, const MeshValue *const *in, size_t
 {
     size_t n = in[0]->meta.layout[FULL], r = in[0]->meta.layout[REDUCED];
     const MeshNum *kappa = in[0]->data.native.payload, *v = kappa + 1, *d = v + n * r;
-    const MeshNum *ar = d + n * r, *x, *z;
+    const MeshNum *ar = d + n * r, *x, *z = NULL;
     MeshApiStatus s = coordinates(in[1], &x);
     if (s == MESH_OK)
         s = coordinates(in[2], &z);

@@ -332,8 +332,8 @@ MeshApiStatus mesh_bareiss_run(MeshContext *ctx, const MeshBuiltinRoute *route, 
         if (s == MESH_OK && solve && !view.det->numerator.sign)
             s = MESH_GUARANTEE;
         MeshValue *v = NULL;
-        uint64_t *labels;
-        MeshNum *x;
+        uint64_t *labels = NULL;
+        MeshNum *x = NULL;
         if (s == MESH_OK)
             s = mesh_vector_new(ctx, &meta, &v, &labels, &x);
         if (s == MESH_OK) {

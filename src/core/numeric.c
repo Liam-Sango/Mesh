@@ -1195,7 +1195,7 @@ MeshApiStatus mesh_num_enclose(MeshContext *ctx, const MeshNum *v, MeshInterval 
         return MESH_RANGE;
     const bool tiny = b > a && b - a > 1076;
     const int scale = tiny ? -1077 : a >= b ? (int)(a - b) : -(int)(b - a);
-    MeshFpInterval left, right;
+    MeshFpInterval left, right = {0};
     status = mantissa(ctx, &v->numerator, a, &left);
     if (status == MESH_OK)
         status = mantissa(ctx, d, b, &right);

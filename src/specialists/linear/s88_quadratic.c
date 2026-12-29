@@ -121,7 +121,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s != MESH_OK)
         return s;
     const size_t n = (size_t)req->attrs[0].as.u64, m = in[1]->layout[MESH_VECTOR_LENGTH] - n;
-    const MeshNum *h, *x;
+    const MeshNum *h = NULL, *x = NULL;
     s = mesh_api_charge(ctx, in[0]->layout[MESH_VECTOR_LENGTH] + n + m);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &h);
@@ -136,7 +136,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     for (size_t i = 0; s == MESH_OK && i < m; ++i) {
         const MeshNum *row = a + i * (n + 1);
         MeshNum lhs = {0};
-        int cmp;
+        int cmp = 0;
         s = dense_dot(ctx, n, row, 1, x, 1, &lhs);
         if (s == MESH_OK)
             s = mesh_num_compare(ctx, Q, &lhs, row + n, &cmp);

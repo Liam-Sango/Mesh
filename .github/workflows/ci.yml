@@ -44,7 +44,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Configure
@@ -68,7 +68,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Build and run a host that embeds Mesh
@@ -81,7 +81,7 @@ jobs:
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Configure
@@ -100,7 +100,7 @@ jobs:
             "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles --matrix out/matrix.json
       - name: Retain test evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mesh-registration-evidence
           retention-days: 7
@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Install the x86 multilib toolchain
@@ -141,11 +141,11 @@ jobs:
     env:
       MESH_CFLAGS: -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Exercise the minimum development Python version
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.10'
       - name: Compile each public header independently
@@ -169,7 +169,7 @@ jobs:
         run: |
           PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH" make -j1 CFLAGS="$MESH_CFLAGS" docs
           test -s build/make/docs/html/index.html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mesh-html-manual
           retention-days: 7
@@ -185,7 +185,7 @@ jobs:
           make -j1 CFLAGS="$MESH_CFLAGS" benchmark-test
           python3 benchmarks/run.py --quick --json "$RUNNER_TEMP/quick.json"
           python3 benchmarks/inventory/catalogue.py --registry-dump build/make/tools/mesh_registry_dump --report "$RUNNER_TEMP/quick.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mesh-quick-benchmark
           retention-days: 7

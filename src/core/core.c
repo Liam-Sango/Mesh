@@ -12,7 +12,7 @@ struct MeshCode {
     const MeshFormat *format;
     size_t size;
     size_t references;
-    _Alignas(max_align_t) unsigned char data[];
+    _Alignas(MeshMaxAlign) unsigned char data[];
 };
 
 typedef struct {

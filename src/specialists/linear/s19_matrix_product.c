@@ -921,7 +921,7 @@ MeshApiStatus mesh_tensor_run_mpo_transfer(MeshContext *ctx, const MeshValue *co
     } else {
         mesh_api_work_stage(ctx, "tensor transfer setup");
     }
-    size_t rank, bytes;
+    size_t rank = 0, bytes = 0;
     MeshNum *incoming = NULL, *outgoing = NULL;
     MeshDomain d = u->meta.info.domain;
     s = tensor_step(ctx, 3);

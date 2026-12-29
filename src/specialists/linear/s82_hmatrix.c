@@ -187,7 +187,7 @@ static MeshApiStatus copy_cells(MeshContext *ctx, MeshNum *dst, const MeshNum *s
 
 static MeshApiStatus leaf(MeshContext *ctx, const MeshValue *a, const MeshValue *b, MeshValue *result)
 {
-    const MeshNum *u, *v;
+    const MeshNum *u, *v = NULL;
     MeshApiStatus s = coordinates(a, &u);
     if (s == MESH_OK && b)
         s = coordinates(b, &v);

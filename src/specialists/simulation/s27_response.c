@@ -444,7 +444,7 @@ static MeshApiStatus solve_family(MeshContext *ctx, const MeshValue *value, cons
     status = dot(ctx, d, u, direction, n, v);
     bool zero_direction = true;
     for (size_t i = 0; status == MESH_OK && i < n; ++i) {
-        bool zero;
+        bool zero = false;
         status = rank_work(ctx, 1);
         if (status == MESH_OK)
             status = rank_zero(ctx, d, &u[i], &zero);
@@ -574,8 +574,8 @@ static MeshApiStatus evaluate_rank(MeshContext *ctx, const MeshValue *value, con
     } else if (status == MESH_OK) {
         const size_t n = value->meta.layout[MESH_RESPONSE_DIMENSION];
         MeshValue *result = NULL;
-        MeshNum *entries;
-        uint64_t *ids;
+        MeshNum *entries = NULL;
+        uint64_t *ids = NULL;
         MeshNum square = {0};
         if (model->derivative)
             status = mesh_num_mul(ctx, d, &denominator, &denominator, &square);
@@ -1063,7 +1063,7 @@ static MeshApiStatus run_rank(MeshContext *ctx, const MeshBuiltinRoute *route, c
 {
     const MeshMetadata *inputs[] = {&in[0]->meta, route->input_count == 2 ? &in[1]->meta : NULL};
     MeshMetadata meta;
-    MeshApiBound bound;
+    MeshApiBound bound = {0};
     const bool v2 = mesh_api_v2(ctx);
     mesh_api_work_stage(ctx, "rank-one kernel setup");
     MeshApiStatus status = rank_work(ctx, 1);

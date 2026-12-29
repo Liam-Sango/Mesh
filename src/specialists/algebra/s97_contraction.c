@@ -279,7 +279,7 @@ static MeshApiStatus certify_row(MeshContext *ctx, Plan p, size_t i, const MeshN
         mesh_num_clear(ctx, &residual);
         mesh_num_clear(ctx, &limit);
     }
-    int cmp;
+    int cmp = 0;
     if (s == MESH_OK)
         s = mesh_num_compare(ctx, Q, &norm, &one, &cmp);
     if (s == MESH_OK && cmp >= 0)
@@ -325,7 +325,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s != MESH_OK)
         return s;
     const size_t n = p.n, bytes = (p.cells - 20) * sizeof(MeshNum);
-    const MeshNum *data, *box;
+    const MeshNum *data = NULL, *box = NULL;
     s = mesh_api_charge(ctx, (p.rows + n) * (n + 2) + p.rows * n * n + n * n * n);
     if (s == MESH_OK)
         s = dense_entries(inputs[0], &data);
@@ -343,8 +343,8 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     if (s == MESH_OK)
         s = linearize(ctx, p, data, center, outer, f, jac, variation);
     MeshValue *result = NULL;
-    MeshNum *entries;
-    uint64_t *ids;
+    MeshNum *entries = NULL;
+    uint64_t *ids = NULL;
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, &meta, &result, &ids, &entries);
     for (size_t i = 0; s == MESH_OK && i < n; ++i)

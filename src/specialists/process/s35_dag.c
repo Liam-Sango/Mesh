@@ -209,7 +209,7 @@ static MeshApiStatus dag_import(MeshContext *c, const char *id, const void *arg,
         (*out)->meta.retained_bytes += z;
     }
     if (s == MESH_OK && width_per_edge) {
-        size_t width;
+        size_t width = 0;
         s = mesh_api_charge(c, width_work);
         if (s == MESH_OK) {
             const bool within_range =

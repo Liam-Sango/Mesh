@@ -418,7 +418,7 @@ static int minplus_cost(const int costs[12], const uint64_t *word, size_t length
 static void minplus_text(char text[64], int cost)
 {
     if (cost == BLOCKED_PATH) {
-        strcpy(text, "+inf");
+        memcpy(text, "+inf", sizeof "+inf");
         return;
     }
     char absolute[64];

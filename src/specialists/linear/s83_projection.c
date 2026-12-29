@@ -136,7 +136,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         return s;
     const size_t n = (size_t)req->attrs[0].as.u64, length = in[1]->layout[MESH_VECTOR_LENGTH];
     const size_t r = in[0]->layout[MESH_VECTOR_LENGTH] / n, m = length / n;
-    const MeshNum *q, *a;
+    const MeshNum *q = NULL, *a = NULL;
     mesh_api_work_stage(ctx, "projection input validation");
     s = mesh_api_v2(ctx) ? MESH_OK : mesh_api_charge(ctx, n * r + length);
     if (s == MESH_OK)
