@@ -24,10 +24,24 @@ and CMake package report `1.0.0`. Use the tag and commit to identify a build.
    verification workflow and CodeQL for that commit. Review unresolved
    alerts and any omitted checks. Do not rely on the previous release's
    [platform evidence](../getting-started/platforms.md).
-3. Dispatch **Mesh release artifacts** from `master`. Match its commit to
+3. Wait for **Mesh build and verification** to pass on the branch push.
+   Dispatch **Mesh release artifacts** from `master`. Match its commit to
    the selected revision. Require full snapshot verification and successful
    package consumer checks on Linux x86-64, macOS ARM64 and Windows x64.
    If the selected revision changes, repeat verification and packaging.
+
+For a rehearsal on `development`, use the same sequence on that branch.
+The release workflow checks the latest `ci.yml` push run for the exact
+branch and commit. Missing, pending, failed or cancelled CI prevents a
+qualified source bundle. Successful native packages alone cannot qualify
+the release. Inspect the push run for omitted checks and review CodeQL
+separately on the pull request and promoted revision.
+
+Only **Mesh release artifacts** runs full source verification. It also
+retains a separate `mesh-release-evidence` artifact for review. **Mesh
+exhaustive verification** covers sanitizers, portability, coverage and
+benchmark campaigns independently. Check those results on the selected
+revision before stable promotion.
 
 ## Evaluate a candidate before stable promotion
 
@@ -54,9 +68,14 @@ revision. A local packaging rehearsal cannot replace those checks.
 
 ## Stage the downloads
 
-Download the four artifacts from that run. Check their SHA-256
+Download the source and manual bundle and three native artifacts from
+the same successful release workflow run. Keep the diagnostic evidence
+separate. Check their SHA-256
 digests against the run before extraction. Verify the source and manual
-bundle's `SHA256SUMS` from its directory. Review the full verification
+bundle's `SHA256SUMS` from its directory. Keep `hosted-ci.json` in that
+directory for staging. Match its branch, commit, run ID and attempt to
+the successful push run on GitHub. The receipt records the CI result at
+packaging time. Check again before publication. Review the full verification
 manifest, including the commit, profile, counts and results. Keep each
 native package with its `.sha256` and `.commit` sidecars. Staging requires
 all full Linux checks to pass, including `rc1_linked_consumer`. It checks

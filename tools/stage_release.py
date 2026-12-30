@@ -43,6 +43,16 @@ def check_qualification(result):
         raise ValueError('Incomplete specialist or registration evidence')
 
 
+def check_hosted_ci(run, commit, branch=None):
+    """Check the push workflow independently of the Linux package manifest."""
+    if (not isinstance(run, dict) or run.get('path') != '.github/workflows/ci.yml'
+            or run.get('event') != 'push' or run.get('head_sha') != commit
+            or not run.get('head_branch') or (branch is not None and run['head_branch'] != branch)
+            or run.get('status') != 'completed' or run.get('conclusion') != 'success'
+            or any(type(run.get(k)) is not int or run[k] < 1 for k in ('id', 'run_attempt'))):
+        raise ValueError('A successful ci.yml push run for the selected revision is required')
+
+
 def stage(bundle, destination, binaries, commit, version):
     _, distribution = parse_version(version)
     prefix = f'Mesh-{version}-'
@@ -55,6 +65,10 @@ def stage(bundle, destination, binaries, commit, version):
             or result['status'] != 'passed' or result['profile'] != 'full'):
         raise ValueError('A full verified bundle matching this checkout is required')
     check_qualification(result)
+    receipt = bundle / 'hosted-ci.json'
+    if not receipt.is_file():
+        raise ValueError('Missing hosted-ci.json from the release workflow')
+    check_hosted_ci(read_json(receipt), commit)
     if len(binaries) != len(expected_binaries) or {p.name for p in binaries} != expected_binaries:
         raise ValueError('Supply exactly one static package from each release runner')
     if destination.exists():

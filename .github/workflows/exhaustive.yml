@@ -142,39 +142,3 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
           path: ${{ runner.temp }}/mesh-benchmarks
-
-  release-verification:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Install the manual renderer
-        run: |
-          python3 -m venv "$RUNNER_TEMP/mesh-docs"
-          "$RUNNER_TEMP/mesh-docs/bin/python" -m pip install -r tools/manual/requirements.txt
-      - name: Verify the release from a clean checkout
-        run: |
-          test -z "$(git status --porcelain)"
-          export PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH"
-          python3 tools/verify_release.py --full
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: mesh-release-evidence
-          retention-days: 14
-          if-no-files-found: ignore
-          path: |
-            build/prerelease/*.json
-            build/prerelease/*.txt
-            build/prerelease/Mesh-*/*.json
-            build/prerelease/Mesh-*/*.txt
-            build/prerelease/Mesh-*/measurements.md
-            build/release/*.json
-            build/release/*.txt
-            build/release/Mesh-*/*.json
-            build/release/Mesh-*/*.txt
-            build/release/Mesh-*/measurements.md

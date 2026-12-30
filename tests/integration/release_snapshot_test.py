@@ -76,6 +76,9 @@ class SnapshotTest(unittest.TestCase):
         return self.git('rev-parse', 'HEAD').decode('ascii').strip()
 
     def test_committed_files_only(self):
+        # Exercise Git for Windows checkout conversion on every host. The
+        # archive must obey the distribution's attributes even for VERSION.
+        self.git('config', 'core.autocrlf', 'true')
         self.write('VERSION', b'1.0.0-rc.1\n')
         self.write('README.md', b'committed')
         clients = ['Makefile', 'CMakeLists.txt', 'README.md', 'catalogue.tsv',
@@ -87,7 +90,7 @@ class SnapshotTest(unittest.TestCase):
                       'packaging/vcpkg/ports/mesh/vcpkg.json', 'packaging/vcpkg/ports/mesh/portfile.cmake']
         for name in [*governance, *(f'examples/{name}' for name in clients)]:
             self.write(name, b'distribution input')
-        self.write('.gitattributes', b'*.md text eol=lf\n')
+        self.write('.gitattributes', (Path(__file__).resolve().parents[2] / '.gitattributes').read_bytes())
         self.write('.github/workflows/ci.yml', b'private workflow')
         commit = self.commit()
         self.write('tools/draft.json', b'private')
@@ -159,6 +162,24 @@ class SnapshotTest(unittest.TestCase):
                 stage_release.stage(self.root, dest, binaries, commit, version)
             self.assertFalse(dest.exists())
 
+        receipt = 'hosted-ci.json'
+        (self.root / receipt).unlink(missing_ok=True)
+        reject_partial()  # Full local checks alone do not qualify a hosted release.
+        ci = {
+            'id': 42, 'run_attempt': 1, 'event': 'push', 'head_sha': commit,
+            'head_branch': 'development', 'path': '.github/workflows/ci.yml',
+            'status': 'completed', 'conclusion': 'success',
+        }
+        for field, wrong in (('head_sha', '2' * 40), ('event', 'pull_request'),
+                             ('path', '.github/workflows/release.yml'), ('status', 'in_progress'),
+                             ('conclusion', 'failure'), ('conclusion', 'cancelled'),
+                             ('conclusion', 'skipped'), ('id', None), ('run_attempt', 0)):
+            self.write(receipt, json.dumps({**ci, field: wrong}).encode())
+            reject_partial()
+        with self.assertRaises(ValueError):
+            stage_release.check_hosted_ci(ci, commit, 'master')
+        stage_release.check_hosted_ci({**ci, 'head_branch': 'master'}, commit, 'master')
+        self.write(receipt, json.dumps(ci).encode())
         del checks['rc1_linked_consumer']
         reject_partial()
         checks['rc1_linked_consumer'] = 'passed'

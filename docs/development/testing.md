@@ -93,7 +93,9 @@ Inspect `verification.log` in each build directory. A missing sanitizer
 runtime or skipped test cannot produce a passing profile. These focused
 runs complement the full registration replay. The weekly exhaustive
 workflow runs them separately and retains their logs. Use workflow
-dispatch for a manual run on a hosted revision.
+dispatch for a manual run on a hosted revision. For full source archive
+verification and native packages, use the separate
+[release workflow](release-process.md#select-a-revision).
 
 ## Verify the result tables
 

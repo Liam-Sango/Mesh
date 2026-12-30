@@ -12,7 +12,10 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify the committed release snapshot
+    name: Check push CI and verify the committed release snapshot
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -20,6 +23,26 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Require successful push CI for this branch and commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_TYPE" = branch
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f event=push -f branch="$GITHUB_REF_NAME" -f head_sha="$GITHUB_SHA" \
+            --jq '.workflow_runs | max_by(.run_number) |
+              {id, run_attempt, path, event, head_sha, head_branch, status, conclusion}' \
+            > "$RUNNER_TEMP/hosted-ci.json"
+          PYTHONPATH=tools python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from stage_release import check_hosted_ci
+          run = json.loads((Path(os.environ['RUNNER_TEMP']) / 'hosted-ci.json').read_text())
+          check_hosted_ci(run, os.environ['GITHUB_SHA'], os.environ['GITHUB_REF_NAME'])
+          url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run['id']}"
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print(f"Passed [push CI]({url}) for `{run['head_sha']}`. Review CodeQL and candidate feedback separately before promotion.", file=summary)
+          PY
       - name: Install the manual renderer
         run: |
           python3 -m venv "$RUNNER_TEMP/mesh-docs"
@@ -46,6 +69,7 @@ jobs:
             sha256sum -c "$archive.sha256"
           done
           test -s manifest.json
+          cp "$RUNNER_TEMP/hosted-ci.json" .
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -58,6 +82,24 @@ jobs:
             ${{ steps.bundle.outputs.path }}/Mesh-${{ steps.bundle.outputs.version }}-manual.zip*
             ${{ steps.bundle.outputs.path }}/SHA256SUMS
             ${{ steps.bundle.outputs.path }}/manifest.json
+            ${{ steps.bundle.outputs.path }}/hosted-ci.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mesh-release-evidence
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            build/prerelease/*.json
+            build/prerelease/*.txt
+            build/prerelease/Mesh-*/*.json
+            build/prerelease/Mesh-*/*.txt
+            build/prerelease/Mesh-*/measurements.md
+            build/release/*.json
+            build/release/*.txt
+            build/release/Mesh-*/*.json
+            build/release/Mesh-*/*.txt
+            build/release/Mesh-*/measurements.md
 
   package:
     name: Verify static package for ${{ matrix.platform }}
