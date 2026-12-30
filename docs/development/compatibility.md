@@ -1,8 +1,7 @@
 # Compatibility and migration for Mesh 1.x
 
-This is the proposed 1.0 contract. The published RC.1 remains a prerelease.
-Use its exact revision when reproducing a result. The stable commitment begins
-when 1.0.0 is released.
+This contract applies from Mesh 1.0.0 onward. RC.1 is a prerelease.
+Use its exact revision when reproducing a result.
 
 ## Which interfaces can an application use?
 
@@ -10,7 +9,7 @@ when 1.0.0 is released.
 | --- | --- | --- |
 | Stable for 1.x | All installed C declarations, public callbacks, formats, adapters, constants and built-in registrations in the 1.0 inventory except the opt-in group below | Existing supported calls keep their documented meanings within major version 1. |
 | Experimental | The v2 work model, its diagnostic and pricing types and its entry points listed below | Pin the version, recompile and rerun accounting and admission checks on upgrade. |
-| Deprecated | None in the proposed baseline | A future notice must name the replacement or explain its absence. |
+| Deprecated | None in the 1.0 baseline | A future notice must name the replacement or explain its absence. |
 
 The experimental functions are `mesh_context_create_v2`,
 `mesh_context_work_diagnostic_v2`, `mesh_register_format_v2`,

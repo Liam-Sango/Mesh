@@ -26,14 +26,12 @@ You can submit a report before all the details are known.
 
 ## Supported revisions
 
-Mesh is in prerelease. The current published candidate is
-[`v1.0.0-rc.1`](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
-at commit `88bfa78`.
-Report issues affecting that candidate or the current `development` branch.
-There is no stable release series or long-term backport commitment. If you use
-a different revision, include it so the maintainer can assess whether it is
-affected. The C and CMake version alone may not identify the candidate.
-See the [release notes](RELEASE_NOTES.md).
+Report issues affecting the latest stable Mesh 1.x release or the current
+`development` branch. The first stable release is
+[`v1.0.0`](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0).
+Include the exact tag or commit. RC.1 also reports numeric version 1.0.0.
+Upgrade prerelease builds to the stable release. There is no long-term
+backport commitment. See the [release notes](RELEASE_NOTES.md).
 
 The maintainer uses the private thread to acknowledge and assess reports,
 coordinate any fix or mitigation, and agree on disclosure and credit. See

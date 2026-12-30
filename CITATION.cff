@@ -5,6 +5,6 @@ title: Mesh
 authors:
   - given-names: Liam
     family-names: Sango
-version: 1.0.0-rc.2
+version: 1.0.0
 license: MIT
 repository-code: https://github.com/Liam-Sango/Mesh

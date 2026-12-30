@@ -36,7 +36,7 @@ Call `mesh_plan_explain` on the plan you run. Read the returned blob by byte len
 
 Mesh uses the [MIT License](../LICENSE). Include the copyright and
 permission notices when distributing copies or substantial portions of the
-software. The [release notes](../RELEASE_NOTES.md) describe prerelease
+software. The [release notes](../RELEASE_NOTES.md) describe release
 compatibility.
 
 ## Where can I get help or report a problem?

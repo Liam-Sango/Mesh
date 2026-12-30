@@ -1,11 +1,15 @@
-# Mesh v1.0.0-rc.2
+# Mesh v1.0.0
 
-This prerelease candidate is pending verification and publication. The
-C headers, linked library and CMake package report `1.0.0`. Identify
-the candidate by its distribution version and exact source commit when
-reporting results. Mesh is an embeddable C11 library released under the
-[MIT License](LICENSE). See the [changelog](CHANGELOG.md) and the
-[published RC.1 release notes](https://github.com/Liam-Sango/Mesh/blob/v1.0.0-rc.1/RELEASE_NOTES.md).
+Mesh is an embeddable C11 library for structured mathematical computation.
+This first stable release includes 100 specialists, 394 registered
+implementations across 252 operations and 68 runnable examples. Use the
+[installation guide](docs/getting-started/installation.md) to link the
+library and the [example catalogue](docs/tutorials/examples.md) to explore
+combinations. Mesh is distributed under the [MIT License](LICENSE).
+
+The package, headers and library use version `1.0.0`. Earlier candidate
+builds also report that numeric library version. Record the distribution
+tag and source commit when comparing results. See the [changelog](CHANGELOG.md).
 
 ## Upgrading from RC.1
 
@@ -40,14 +44,14 @@ reporting results. Mesh is an embeddable C11 library released under the
   [storage ownership](docs/security/ownership.md) and
   [private reporting](SECURITY.md).
 
-## Proposed Mesh 1.x compatibility
+## Mesh 1.x compatibility
 
 The [compatibility policy](docs/development/compatibility.md) defines the
-proposed stable C declarations, callbacks, formats, adapters and built-in
+stable C declarations, callbacks, formats, adapters and built-in
 registrations. It records no deprecations. The stable commitment begins
 with the final 1.0.0 release. The opt-in v2 work model and its related
 entry points remain experimental. `mesh_context_create` uses
-`mesh.work.v1`. Pin the candidate and recheck admission and accounting
+`mesh.work.v1`. Pin the release and recheck admission and accounting
 when upgrading an experimental v2 integration.
 
 The `VERSION` file supplies the distribution version for CPack, the
@@ -71,9 +75,11 @@ the exercised fixtures. See the [verification guide](docs/security/verification.
 for their scope and the [benchmark guide](docs/performance/benchmarking.md)
 for how to compare resource usage between builds.
 
-The [release process](docs/development/release-process.md) requires full
-snapshot verification, the RC.1-linked consumer check and native package
-consumer checks on Linux x86-64, macOS ARM64 and Windows x64. Record the
-selected commit and its verification runs before publishing. The
-[published RC.1 evidence](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
-applies to the preceding candidate.
+The fixed-input smoke test exercises expression DAG, circuit and
+tensor-train descriptors. Coverage-guided testing across every public
+input family remains future work. Use the [memory safety contract](docs/security/memory-safety.md)
+when integrating caller-owned storage and callbacks.
+
+[Release downloads and verification links](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0)
+include source archives, the offline manual, native static packages for
+Linux x86-64, macOS ARM64 and Windows x64, a manifest and SHA-256 checksums.

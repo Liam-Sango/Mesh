@@ -30,6 +30,15 @@ def archive_source(version, commit, directory):
 
 def main():
     versions = json.loads((ROOT / "tools/manual_versions.json").read_text(encoding="utf-8"))
+    # A release cannot embed its own commit ID. Include the current edition
+    # at its permanent URL when the release tag points to this checkout.
+    if VERSION not in versions:
+        tag = f"v{VERSION}"
+        tags = subprocess.check_output(["git", "tag", "--points-at", "HEAD", "--list", tag],
+                                       cwd=ROOT, text=True).splitlines()
+        if tag in tags:
+            versions[VERSION] = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     site = ROOT / "build/pages"
     # Publish only a complete new site. Do not carry removed files across builds.
     site.parent.mkdir(exist_ok=True)

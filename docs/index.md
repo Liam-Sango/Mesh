@@ -65,8 +65,8 @@ imported with `linear.csc@1` is stored as `linear.csr@1`.
 
 [Contribute to Mesh](contributing/index.md) · [Report a security concern privately](security/index.md) · [Maintain the project](development/maintenance.md)
 
-This edition documents the v1.0.0-rc.2 checkout. The published
-[v1.0.0-rc.1 candidate](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+This edition documents Mesh 1.0.0. The
+[stable release](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0)
 includes an offline manual for that revision. See the
 [release notes](../RELEASE_NOTES.md), [MIT License](../LICENSE) and
 [support guide](../SUPPORT.md).

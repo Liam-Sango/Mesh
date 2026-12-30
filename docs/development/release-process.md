@@ -1,7 +1,7 @@
 # Release and manual publication
 
 The [maintainer](../../MAINTAINERS.md) decides when to publish a release or
-deploy the manual. The [published candidate](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+deploy the manual. The [original candidate](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
 is immutable. Its tag `v1.0.0-rc.1` points to `88bfa78`. The headers, runtime
 and CMake package report `1.0.0`. Use the tag and commit to identify a build.
 
@@ -47,7 +47,7 @@ revision before stable promotion.
 
 Keep candidate and stable decisions separate. For each candidate, record the
 commit, toolchains, logs, unresolved issues and owner of each follow-up.
-Before promoting 1.0.0, review the following with an independent reviewer.
+Before promoting a stable release, review the following with an independent reviewer.
 
 - Reconcile the public [compatibility contract](compatibility.md), migration
   notes and examples with the headers, library and installed packages.
@@ -89,9 +89,9 @@ bundle. The output directory must be new.
 
 ```sh
 python3 tools/stage_release.py path/to/bundle path/to/staged-release \
-  path/to/linux/Mesh-1.0.0-rc.2-linux-x86_64.tar.gz \
-  path/to/macos/Mesh-1.0.0-rc.2-macos-arm64.tar.gz \
-  path/to/windows/Mesh-1.0.0-rc.2-windows-x64.zip
+  path/to/linux/Mesh-1.0.0-linux-x86_64.tar.gz \
+  path/to/macos/Mesh-1.0.0-macos-arm64.tar.gz \
+  path/to/windows/Mesh-1.0.0-windows-x64.zip
 (cd path/to/staged-release && sha256sum -c SHA256SUMS)
 ```
 
@@ -123,8 +123,10 @@ and the full build manifest out of the public downloads.
 ## Deploy the HTML manual
 
 Keep published editions in `tools/manual_versions.json` as version strings
-mapped to full release commits. After publication, add the new version
-and its peeled tag commit without changing previous entries. With a full
+mapped to full release commits. When the release tag points to the current
+checkout the builder includes it automatically. Pin the version and its
+peeled tag commit before deploying a later revision, keeping all previous
+entries. With a full
 checkout and the manual dependencies installed, run
 `python3 tools/build_pages.py`. Check `build/pages/versions.html` and
 each `versions/v<version>/index.html` before deployment. The root edition
@@ -141,4 +143,4 @@ Open the [hosted manual](https://liam-sango.github.io/Mesh/) while signed
 out. Check a nested operation, a worked example, search results and the
 repository's About link. Test offline search from the extracted manual ZIP
 too. The hosted manual follows the last successful deployment. Use the
-release ZIP for documentation pinned to a specific candidate.
+release ZIP for documentation pinned to a specific version.

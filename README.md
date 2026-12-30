@@ -2,7 +2,7 @@
 
 [![Build and verification](https://github.com/Liam-Sango/Mesh/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Liam-Sango/Mesh/actions/workflows/ci.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Prerelease v1.0.0-rc.1](https://img.shields.io/badge/prerelease-v1.0.0--rc.1-orange)](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
+[![Mesh v1.0.0](https://img.shields.io/badge/release-v1.0.0-blue)](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0)
 
 Mesh is an embeddable C11 library for computation on data with known
 mathematical structure. Supply factors, sparse terms, repeated groups, or
@@ -16,12 +16,11 @@ The [field example](examples/workflows/large_field.c) represents an
 field, projects one axis, and reads four output cells. A dense array of
 64-bit cells for the same input would occupy 1 TiB.
 
-This checkout prepares **v1.0.0-rc.2**. Builds use `1.0.0-rc.2` as the full
-package version. The C library, headers and CMake package report the numeric
-version `1.0.0`. See the [release notes](RELEASE_NOTES.md) and [changelog](CHANGELOG.md).
-
-The published [v1.0.0-rc.1 release](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
-is available at commit `88bfa78`.
+**Mesh 1.0.0** is the first stable release. [Download the source, offline
+manual or a native package](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0).
+See the [release notes](RELEASE_NOTES.md), [changelog](CHANGELOG.md) and
+[1.x compatibility policy](docs/development/compatibility.md). The default
+work model is v1. The opt-in v2 accounting APIs remain experimental.
 
 [Read the published Mesh manual](https://liam-sango.github.io/Mesh/).
 

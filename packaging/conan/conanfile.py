@@ -9,7 +9,7 @@ from conan.tools.files import copy
 
 class MeshRecipe(ConanFile):
     name = "mesh"
-    version = "1.0.0-rc.2"
+    version = "1.0.0"
     description = "Mesh C11 numerical library"
     license = "MIT"
     package_type = "library"

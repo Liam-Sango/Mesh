@@ -1,6 +1,6 @@
 {
   "name": "mesh",
-  "version-semver": "1.0.0-rc.2",
+  "version-semver": "1.0.0",
   "description": "Mesh C11 numerical library",
   "license": "MIT",
   "dependencies": [

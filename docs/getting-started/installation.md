@@ -50,13 +50,13 @@ cpack --config build/package/CPackConfig.cmake -C Release -B build/packages
 ```
 
 The local archive name uses the full version from `VERSION`. This checkout
-produces `Mesh-1.0.0-rc.2-linux.tar.gz`, `Mesh-1.0.0-rc.2-macos.tar.gz`
-or `Mesh-1.0.0-rc.2-windows.zip` by default. Select the archive format with
-`-G TGZ` or `-G ZIP`. Add `-D CPACK_PACKAGE_FILE_NAME=Mesh-1.0.0-rc.2-linux-x86_64`
+produces `Mesh-1.0.0-linux.tar.gz`, `Mesh-1.0.0-macos.tar.gz`
+or `Mesh-1.0.0-windows.zip` by default. Select the archive format with
+`-G TGZ` or `-G ZIP`. Add `-D CPACK_PACKAGE_FILE_NAME=Mesh-1.0.0-linux-x86_64`
 to the CPack invocation to name an architecture-specific archive. The CMake
 package and pkg-config module report the numeric version `1.0.0`.
-The published [RC.1 archives](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0-rc.1)
-come from the RC.1 tag.
+The [v1.0.0 downloads](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0)
+include architecture-specific static packages.
 
 ## Use the local vcpkg overlay
 
@@ -80,7 +80,7 @@ In a separate CMake application, add a `conanfile.txt` with the dependency and g
 
 ```ini
 [requires]
-mesh/1.0.0-rc.2
+mesh/1.0.0
 
 [generators]
 CMakeDeps
