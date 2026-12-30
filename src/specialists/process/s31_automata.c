@@ -284,7 +284,7 @@ MeshApiStatus mesh_process_run_weighted_automaton(MeshContext *ctx, const MeshBu
     size_t n = p->n, cells = n * n, bytes = 3 * cells * sizeof(MeshNum);
     MeshDomain domain = p->domain;
     MeshNum *mem = NULL;
-    s = mesh_api_alloc(ctx, bytes, (void **)&mem);
+    mem = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         goto weighted_run_end;
     memset(mem, 0, bytes);

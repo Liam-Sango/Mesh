@@ -9,7 +9,8 @@ The library and installed package contain no benchmark instrumentation.
 
 ## Build and select
 
-Use a fresh optimized build and run from the repository root. These targets
+Use a fresh optimized build and run from the repository root with a C11
+compiler and Python 3.10 or later. These targets
 compile separate executables for the independent oracle programs and the
 additional scale grids. The initial build takes longer than an ordinary
 family benchmark. Later captures can reuse the binaries.
@@ -294,7 +295,9 @@ preparation and reuse costs use the family and `--workflows` runs. Use
 
 ## Maintaining the inventory
 
-Add the registration and an independent test receipt first. Update
+Use the [contributor guide](../../CONTRIBUTING.md) when submitting fixture
+or registration changes. Add the registration and an independent test receipt
+first. Update
 [the inventory](../inventory/README.md) and run
 `python3 benchmarks/registrations/sources.py` to refresh `sources.list`.
 When oracle shapes change, review the affected entries in
@@ -311,12 +314,13 @@ Update the integration inventory counts for new sources.
 Run a fresh complete report and check it against the actual registry.
 
 ```sh
+cmake --build build/pins-cmake --target mesh_registry_dump -j1
 python3 benchmarks/inventory/catalogue.py --registry-dump build/pins-cmake/mesh_registry_dump \
   --registration-report build/pins-cmake/all.json
 ```
 
-Build `mesh_registry_dump` first if needed. The inventory check rejects a
-filtered report as evidence of complete coverage. The dedicated comparison
+The inventory check rejects a filtered report as evidence of complete
+coverage. The dedicated comparison
 tests exercise selection, refusal, corruption and capture reuse.
 
 ## Experimental work accounting

@@ -208,7 +208,7 @@ MeshApiStatus mesh_api_import_builtin(MeshContext *ctx, const char *id, const vo
         if (s != MESH_OK)
             goto done;
         if (groups) {
-            s = mesh_api_alloc(ctx, temp_bytes, (void **)&fg);
+            fg = mesh_api_alloc_storage(ctx, temp_bytes, &s);
             if (s != MESH_OK)
                 goto done;
             for (size_t i = 0; i < groups; ++i) {

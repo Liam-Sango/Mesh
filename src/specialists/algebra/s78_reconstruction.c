@@ -172,7 +172,7 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
     uint64_t *ids = NULL;
     MeshNum *values = NULL;
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, bytes, (void **)&buf);
+        buf = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s == MESH_OK)
         s = mesh_vector_new(ctx, &result, &v, &ids, &values);
     if (s == MESH_OK) {

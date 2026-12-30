@@ -1,4 +1,7 @@
 # Contributors
 
-Liam Sango is credited in the source history. See [AUTHORS.md](AUTHORS.md)
-for authorship and the repository's commit history for individual changes.
+- Liam Sango ([@Liam-Sango](https://github.com/Liam-Sango)).
+
+The [repository history](https://github.com/Liam-Sango/Mesh/commits)
+records individual commits, including automated dependency updates. See
+[AUTHORS.md](AUTHORS.md) for project authorship.

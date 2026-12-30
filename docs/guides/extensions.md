@@ -1,5 +1,7 @@
 # Register a custom format and operation
 
+Read the [callback lifetime and concurrency rules](../security/trust-boundaries.md) before registering an extension.
+
 Extensions are trusted C callbacks registered on a context. Include `<mesh/mesh_extension.h>`. The complete [extension test](../../tests/integration/extension_test.c) registers an exact scalar format and a bounded doubling operation, checks the result against `2 * input`, uses scratch storage, and tests plan invalidation and failure cleanup. Build and run it from the source tree.
 
 ```sh

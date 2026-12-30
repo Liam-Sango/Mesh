@@ -4,6 +4,13 @@ if(NOT EXISTS "${mesh_source}/cmake/library.sources")
     message(FATAL_ERROR "Use the Mesh overlay from a complete source checkout")
 endif()
 
+file(STRINGS "${mesh_source}/VERSION" mesh_release LIMIT_COUNT 1)
+file(READ "${CMAKE_CURRENT_LIST_DIR}/vcpkg.json" mesh_manifest)
+string(JSON mesh_port_version GET "${mesh_manifest}" version-semver)
+if(NOT mesh_release STREQUAL mesh_port_version)
+    message(FATAL_ERROR "Mesh port version differs from VERSION")
+endif()
+
 string(COMPARE EQUAL "${VCPKG_LIBRARY_LINKAGE}" "dynamic" mesh_shared)
 # A static package has no runtime loader paths to rewrite.
 if(NOT mesh_shared)

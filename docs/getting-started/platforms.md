@@ -15,12 +15,13 @@ one explicitly, pass `-DPython3_EXECUTABLE=/path/to/python3` when configuring.
 Without a compatible interpreter, CMake can still build the library and
 native tests, but the generated corpus and Python checks are unavailable.
 
-## Candidate verification scope
+## Release verification scope
 
-All 11 jobs passed for source revision `3ce1694`. The table describes
-coverage from that revision. [Build and verification run](https://github.com/Liam-Sango/Mesh/actions/runs/52490545953)
+See the [v1.0.0 release](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0)
+for the revision, workflow runs and native packages. The table summarizes
+the standard CI matrix. Run checks for the exact revision you distribute.
 
-| Target | Checks in that run |
+| Target | Verification |
 | --- | --- |
 | Linux x86-64, GCC | Static and shared CMake builds, installed and embedded consumers, Make, registration replay and sanitizers |
 | Linux i386, GCC with SSE2 | Focused static portability and strict-alignment tests |

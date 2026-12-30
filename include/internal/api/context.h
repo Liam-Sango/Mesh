@@ -78,6 +78,18 @@ static inline size_t mesh_api_ceil_log2(size_t count)
 MeshApiStatus mesh_api_from_core(MeshStatus status);
 MeshApiStatus mesh_api_alloc(MeshContext *ctx, size_t size, void **out);
 void mesh_api_free(MeshContext *ctx, void *data, size_t bytes);
+
+/* Assign the return value to a fresh typed pointer. C converts void * to
+ * object pointers, but writing through a cast from T ** to void ** would
+ * access an incompatible pointer object. Zero bytes also return NULL, so
+ * use the status to distinguish that case from a refused allocation. */
+static inline void *mesh_api_alloc_storage(MeshContext *ctx, size_t bytes, MeshApiStatus *status)
+{
+    void *storage = NULL;
+    *status = mesh_api_alloc(ctx, bytes, &storage);
+    return storage;
+}
+
 #ifdef MESH_BENCH_RECOUNT
 /* Static development build only. The independent observer lives in the
  * registration harness and never contributes to the enforcement ledger. */

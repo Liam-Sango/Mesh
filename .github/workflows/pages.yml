@@ -28,6 +28,7 @@ jobs:
           test "$visibility" = public
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Install the manual renderer
         run: |
@@ -36,10 +37,11 @@ jobs:
       - name: Build and check the manual
         run: |
           PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH" make -j1 docs
-          test -s build/make/docs/html/index.html
+          PATH="$RUNNER_TEMP/mesh-docs/bin:$PATH" python3 tools/build_pages.py
+          test -s build/pages/versions.html
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: build/make/docs/html
+          path: build/pages
 
   deploy:
     needs: build

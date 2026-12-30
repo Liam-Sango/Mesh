@@ -121,7 +121,7 @@ Charge work inside the callback’s admitted allowance. An overrun records `MESH
 MeshApiStatus mesh_scope_alloc(MeshKernelScope *scope, size_t bytes, void **out);
 ```
 
-Allocate positive-sized scratch tied to the callback scope. The scratch charge includes bookkeeping. V1 charges one unit per allocated byte including overhead. V2 charges one allocation attempt and two visits for linking and reclamation. A scratch limit refusal returns `MESH_BUDGET`. Work overruns follow mesh_scope_charge. Allocation failure returns `MESH_NOMEM`. Use `mesh_scope_free` to release scratch before validation.
+Allocate positive-sized scratch tied to the callback scope. The scratch charge includes bookkeeping. V1 charges one unit per allocated byte including overhead. V2 charges one allocation attempt and two visits for linking and reclamation. A scratch limit refusal returns `MESH_BUDGET`. Work overruns follow mesh_scope_charge. Allocation failure returns `MESH_NOMEM`. A null output or zero size records `MESH_INVALID` on a live scope. Failed requests leave the output unchanged. The first recorded scope failure prevents publication, even if a callback ignores it. Use `mesh_scope_free` to release scratch before validation.
 
 ## mesh_scope_free
 

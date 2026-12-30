@@ -10,9 +10,9 @@ from urllib.parse import urlsplit, unquote
 
 from markdown_it import MarkdownIt
 
+from mesh_version import VERSION, DISTRIBUTION
 from mesh_api_docs import ROOT, HtmlReferences, check_installed
 
-DOCS = ROOT / "docs"
 ASSETS = ROOT / "tools/manual"
 NAV = {
     "Getting started": [
@@ -48,6 +48,7 @@ NAV = {
     ],
     "Support": [
         ("Troubleshooting", "troubleshooting"), ("Glossary", "glossary"), ("FAQ", "faq"),
+        ("Contributing", "contributing/index"), ("Security", "security/index"),
         ("Development", "development/index")],
 }
 
@@ -70,14 +71,14 @@ def slug(title, used):
     return anchor
 
 
-def destination(source):
-    if source.is_relative_to(DOCS):
-        return source.relative_to(DOCS).with_suffix(".html")
-    return Path("files") / (source.relative_to(ROOT).as_posix() + ".html")
+def destination(source, source_root):
+    if source.is_relative_to(source_root / "docs"):
+        return source.relative_to(source_root / "docs").with_suffix(".html")
+    return Path("files") / (source.relative_to(source_root).as_posix() + ".html")
 
 
-def render(md, source, queue, index):
-    page = destination(source)
+def render(md, source, queue, index, source_root, label, editions):
+    page = destination(source, source_root)
     prefix = "../" * (len(page.parts) - 1)
     content = source.read_text(encoding="utf-8")
     if source.suffix != ".md":
@@ -122,10 +123,10 @@ def render(md, source, queue, index):
             if not link.path or link.scheme or link.netloc:
                 continue
             target = (source.parent / unquote(link.path)).resolve()
-            if not target.is_relative_to(ROOT) or not target.is_file():
+            if not target.is_relative_to(source_root) or not target.is_file():
                 raise ValueError(f"Invalid manual link in {source}: {target}")
             queue.add(target)
-            name = local(destination(target), page.parent)
+            name = local(destination(target, source_root), page.parent)
             child.attrSet("href", name + ("#" + link.fragment if link.fragment else ""))
     record()
     if not title:
@@ -135,10 +136,13 @@ def render(md, source, queue, index):
     nav = []
     for group, items in NAV.items():
         nav.append(f'<h2>{group}</h2>')
-        for label, path in items:
+        for chapter, path in items:
+            if source_root != ROOT and not (source_root / "docs" / (path + ".md")).is_file():
+                continue
             path += ".html"
             current = ' aria-current="page"' if page.as_posix() == path else ''
-            nav.append(f'<a href="{prefix}{path}"{current}>{label}</a>')
+            nav.append(f'<a href="{prefix}{path}"{current}>{chapter}</a>')
+    edition_link = f'<a href="{prefix}versions.html">Versions</a>' if editions else ""
     trail = ' / '.join(p.replace('-', ' ').title() for p in page.parent.parts) or "Library guide"
     sidebar = '<aside><h2>On this page</h2>' + ''.join(toc) + '</aside>' if toc else ''
     return f'''<!doctype html>
@@ -149,31 +153,31 @@ def render(md, source, queue, index):
 <header><button id="menu" aria-controls="chapters" aria-expanded="false">Menu</button>
 <a class="brand" href="{prefix}index.html">Mesh <small>C11 library</small></a>
 <div class="search"><input id="query" type="search" aria-label="Search the manual" placeholder="Search functions, formats, tasks…    /" autocomplete="off">
-<div id="results" aria-live="polite" hidden></div></div><span class="release">v1.0.0-rc.1 prerelease</span></header>
+<div id="results" aria-live="polite" hidden></div></div><span class="release">{escape(label)}</span></header>
 <div class="layout"><nav aria-label="Chapters" id="chapters">{''.join(nav)}</nav>
 <main id="content"><div class="trail">{escape(trail)}</div>{body}
-<footer><a href="{prefix}index.html">Manual home</a><a href="#content">Back to top ↑</a></footer></main>{sidebar}</div></body></html>'''
+<footer><a href="{prefix}index.html">Manual home</a>{edition_link}<a href="#content">Back to top ↑</a></footer></main>{sidebar}</div></body></html>'''
 
 
-def build(root):
-    if check_installed(ROOT):
+def build(root, *, source_root=ROOT, label=f"v{VERSION} {DISTRIBUTION}", editions=False):
+    if check_installed(source_root):
         raise SystemExit(1)
     root = root.resolve()
-    if root.is_relative_to(DOCS) or root == ROOT:
+    if root.is_relative_to(source_root / "docs") or root == source_root:
         raise ValueError("Choose a separate output directory")
     root.mkdir(parents=True, exist_ok=True)
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
-    queue = set(DOCS.rglob("*.md"))
+    queue = set((source_root / "docs").rglob("*.md"))
     index, rendered = [], {}
     for asset in ("manual.css", "manual.js"):
         shutil.copyfile(ASSETS / asset, root / asset)
     while queue:
         source = min(queue)
         queue.remove(source)
-        output = root / destination(source)
+        output = root / destination(source, source_root)
         if output in rendered:
             continue
-        data = render(md, source, queue, index)
+        data = render(md, source, queue, index, source_root, label, editions)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(data, encoding="utf-8")
         parsed = HtmlReferences()
@@ -181,6 +185,9 @@ def build(root):
         rendered[output] = parsed
     (root / "search-index.js").write_text("const meshIndex=" + json.dumps(index, ensure_ascii=False) + ";\n",
                                            encoding="utf-8")
+    if editions:
+        # The site builder writes a version directory in every edition.
+        rendered[root / "versions.html"] = HtmlReferences()
     for file, parsed in rendered.items():
         for href in parsed.links:
             url = urlsplit(href)

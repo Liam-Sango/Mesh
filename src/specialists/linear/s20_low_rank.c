@@ -298,7 +298,7 @@ MeshApiStatus mesh_matrix_run_low_rank(MeshContext *ctx, const MeshBuiltinRoute 
                 goto done;
             }
             if (cross_bytes) {
-                s = mesh_api_alloc(ctx, cross_bytes, (void **)&cross);
+                cross = mesh_api_alloc_storage(ctx, cross_bytes, &s);
                 if (s != MESH_OK)
                     goto done;
                 memset(cross, 0, cross_bytes);

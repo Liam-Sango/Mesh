@@ -67,7 +67,7 @@ MeshApiStatus mesh_structured_numeric_wood_import(MeshContext *ctx, const void *
                          !mesh_api_mul_size(factor_count, sizeof(MeshNum), &factor_bytes)))
         s = MESH_BUDGET;
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, factor_bytes, (void **)&factor);
+        factor = mesh_api_alloc_storage(ctx, factor_bytes, &s);
     if (s == MESH_OK) {
         memset(factor, 0, factor_bytes);
         for (size_t i = 0; s == MESH_OK && i < n * n; i++)
@@ -219,7 +219,7 @@ MeshApiStatus mesh_structured_numeric_wood_run(MeshContext *ctx, const MeshBuilt
                   *f = c + r * r, *w = f + n, *x0 = w + n * r;
     size_t count = 2 * r * r + 2 * r + n, bytes = count * sizeof(MeshNum);
     MeshNum *tmp = NULL;
-    s = mesh_api_alloc(ctx, bytes, (void **)&tmp);
+    tmp = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s == MESH_OK) {
         memset(tmp, 0, bytes);
         MeshNum *vw = tmp, *mat = vw + r * r, *g = mat + r * r, *rhs = g + r, *x = rhs + r;

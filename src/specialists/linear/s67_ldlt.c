@@ -248,7 +248,7 @@ MeshApiStatus mesh_ldlt_run(MeshContext *ctx, const MeshBuiltinRoute *route, con
     if (route->output == MESH_KIND_LDLT) {
         size_t bytes = (3 * (m.layout[PATTERN_N] + 1) + 2 * m.layout[PATTERN_EDGES]) * sizeof(size_t);
         size_t *scratch = NULL;
-        s = mesh_api_alloc(ctx, bytes, (void **)&scratch);
+        scratch = mesh_api_alloc_storage(ctx, bytes, &s);
         if (s == MESH_OK)
             s = mesh_native_new(ctx, &m, m.info.stored_bytes, &v);
         if (s == MESH_OK)

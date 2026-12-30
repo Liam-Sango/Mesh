@@ -8,12 +8,17 @@ MeshApiStatus mesh_native_new(MeshContext *ctx, const MeshMetadata *meta, size_t
 {
     MeshValue *value = NULL;
     MeshApiStatus status = mesh_api_new_value(ctx, meta, &value);
+    if (status != MESH_OK)
+        return status;
+    /* A backing allocation or debit can fail before payload ownership transfers. */
+    value->data.native.payload = NULL;
+    value->data.native.bytes = 0;
     void *payload = NULL;
     /* Empty arrays still have valid aligned backing storage. */
     if (bytes == 0)
         bytes = 1;
     const bool v2 = mesh_api_v2(ctx);
-    if (status == MESH_OK && !v2)
+    if (!v2)
         status = mesh_api_charge(ctx, bytes);
     if (status == MESH_OK)
         status = mesh_api_alloc(ctx, bytes, &payload);

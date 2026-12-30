@@ -399,7 +399,7 @@ static MeshApiStatus threshold(MeshContext *ctx, const Haar *src, size_t count, 
     size_t retained = 0;
     MeshApiStatus s = mesh_num_u64(ctx, Q, limit, &cutoff);
     if (s == MESH_OK && count)
-        s = mesh_api_alloc(ctx, count, (void **)&keep);
+        keep = mesh_api_alloc_storage(ctx, count, &s);
     if (s == MESH_OK)
         s = mesh_num_copy(ctx, &src->squared_error, &loss);
     size_t length = n, next = 2;

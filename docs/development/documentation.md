@@ -60,7 +60,7 @@ make -j1 test
 
 Review generated differences. The registry tool also tracks `include/internal/registry/contracts.h`. A change to the operation contracts can affect library behavior. Treat such a change as a library change and follow the [specialist checklist](implementing-specialists.md). For prose-only changes, verify the header stays unchanged. Do not edit generated reference files directly.
 
-`docs-check` compares registered signatures, type inventories and generated content, then checks local links, reachability from the manual index and the source map. In a native CMake test build without sanitizers, `installed_consumer` compiles consumer examples and checks the installed manual links when Python is available. The [test guide](testing.md) covers registration replay. Link checks cannot verify the meaning of a sentence, the tightness of a cost bound or a promised thread-safety guarantee. Review those against the relevant implementation and tests.
+`docs-check` compares registered signatures, type inventories and generated content, then checks local links, reachability from the manual index and the source map. For a prose edit, run the source-tree link and reachability checks directly with `python3 tools/mesh_api_docs.py --check-installed .`. In a native CMake test build with `MESH_SANITIZE` and `MESH_COVERAGE` both disabled, `installed_consumer` compiles consumer examples and checks the installed manual links when Python is available. The [test guide](testing.md) covers registration replay. Link checks cannot verify the meaning of a sentence, the tightness of a cost bound or a promised thread-safety guarantee. Review those against the relevant implementation and tests.
 
 ## First replay for a new specialist
 

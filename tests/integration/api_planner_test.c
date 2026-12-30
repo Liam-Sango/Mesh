@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "../harness/plan_work.h"
 
 static MeshInterval vector_interval(MeshContext *ctx, const MeshValue *vector, uint64_t i)
@@ -298,6 +299,102 @@ static void test_partial_request_cleanup(void)
     assert(mesh_context_destroy(ctx) == MESH_OK);
 }
 
+typedef struct {
+    size_t calls, fail_at;
+} PlannerAllocator;
+
+static void *planner_alloc(void *user, size_t bytes)
+{
+    PlannerAllocator *allocator = user;
+    return ++allocator->calls == allocator->fail_at ? NULL : malloc(bytes);
+}
+
+static void *planner_realloc(void *user, void *storage, size_t bytes)
+{
+    PlannerAllocator *allocator = user;
+    return ++allocator->calls == allocator->fail_at ? NULL : realloc(storage, bytes);
+}
+
+static void planner_free(void *user, void *storage)
+{
+    (void)user;
+    free(storage);
+}
+
+static void test_plan_allocation_failures(MeshWorkPolicy policy)
+{
+    const bool v2 = policy != 0;
+    PlannerAllocator allocator = {0};
+    MeshConfig config = mesh_config_default();
+    config.allocator = (MeshAllocator){&allocator, planner_alloc, planner_realloc, planner_free};
+    const MeshContextConfigV2 config_v2 = {MESH_CONTEXT_CONFIG_V2_VERSION, config, MESH_WORK_MODEL_V2,
+                                          policy, config.budget.work_units};
+    MeshContext *ctx = NULL;
+    assert((v2 ? mesh_context_create_v2(&config_v2, &ctx) : mesh_context_create(&config, &ctx)) == MESH_OK);
+
+    MeshValue *input = NULL;
+    const MeshIntegerAffine data = {2, 1};
+    const MeshRequest compose = {"map.compose", NULL, 0};
+    MeshGraph *graph = NULL;
+    MeshNodeId source, pair, root;
+    assert(mesh_value_import(ctx, "legacy.integer_affine@1", &data, sizeof data, &input) == MESH_OK);
+    assert(mesh_graph_create(ctx, &graph) == MESH_OK);
+    assert(mesh_graph_input(graph, 0, &source) == MESH_OK);
+    const MeshNodeId duplicate_inputs[] = {source, source};
+    assert(mesh_graph_add(graph, &compose, duplicate_inputs, 2, &pair) == MESH_OK);
+    const MeshNodeId pair_inputs[] = {pair, pair};
+    assert(mesh_graph_add(graph, &compose, pair_inputs, 2, &root) == MESH_OK);
+    const MeshNodeId roots[] = {root, source, root};
+    assert(mesh_graph_set_outputs(graph, roots, 3) == MESH_OK);
+
+    /* Reject oversized and failed replacements before losing the live output list. */
+    const size_t graph_bytes = mesh_context_usage(ctx).live_bytes;
+    assert(mesh_graph_set_outputs(graph, &root, SIZE_MAX) == MESH_INVALID);
+    allocator.fail_at = allocator.calls + 1;
+    assert(mesh_graph_set_outputs(graph, &root, 1) == MESH_NOMEM);
+    allocator.fail_at = 0;
+    assert(mesh_context_usage(ctx).live_bytes == graph_bytes);
+
+    const MeshValue *inputs[] = {input};
+    MeshPlan *plan = NULL;
+    size_t start = allocator.calls;
+    assert(mesh_plan_compile(ctx, graph, inputs, 1, NULL, &plan) == MESH_OK);
+    const size_t compile_allocations = allocator.calls - start;
+    const size_t compiled_bytes = mesh_context_usage(ctx).live_bytes;
+    assert(compile_allocations && mesh_plan_output_count(plan) == 3);
+    for (size_t failure = 1; failure <= compile_allocations; ++failure) {
+        MeshPlan *unchanged = plan;
+        allocator.fail_at = allocator.calls + failure;
+        assert(mesh_plan_compile(ctx, graph, inputs, 1, NULL, &unchanged) == MESH_NOMEM);
+        assert(unchanged == plan && mesh_context_usage(ctx).live_bytes == compiled_bytes);
+    }
+    allocator.fail_at = 0;
+    mesh_graph_release(graph);
+
+    const MeshAccounting resident = mesh_context_usage(ctx);
+    MeshValue *outputs[3] = {NULL};
+    start = allocator.calls;
+    assert(mesh_plan_run(ctx, plan, inputs, 1, outputs, 3) == MESH_OK);
+    const size_t run_allocations = allocator.calls - start;
+    assert(run_allocations && outputs[0] == outputs[2] && outputs[1] == input);
+    for (size_t i = 0; i < 3; ++i)
+        mesh_value_release(outputs[i]);
+    for (size_t failure = 1; failure <= run_allocations; ++failure) {
+        MeshValue *unchanged[3] = {input, NULL, input};
+        allocator.fail_at = allocator.calls + failure;
+        assert(mesh_plan_run(ctx, plan, inputs, 1, unchanged, 3) == MESH_NOMEM);
+        assert(unchanged[0] == input && !unchanged[1] && unchanged[2] == input);
+        const MeshAccounting after = mesh_context_usage(ctx);
+        assert(after.live_bytes == resident.live_bytes && after.emitted_bytes == resident.emitted_bytes);
+        if (v2)
+            assert(mesh_context_work_diagnostic_v2(ctx).reserved_work == 0);
+    }
+    allocator.fail_at = 0;
+    mesh_plan_release(plan);
+    mesh_value_release(input);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 /* The pin scan precedes argument validation. A null result pointer
  * isolates its charge, including the last byte at the length limit. */
 static void check_pin_scan_budget(void)
@@ -324,6 +421,9 @@ static void check_pin_scan_budget(void)
 int main(void) {
     check_pin_scan_budget();
     test_partial_request_cleanup();
+    test_plan_allocation_failures(0);
+    test_plan_allocation_failures(MESH_WORK_GUARANTEED);
+    test_plan_allocation_failures(MESH_WORK_INCREMENTAL);
     check_compact_enclosure_tolerance();
     check_tuple_tolerance();
     MeshContext *ctx = NULL; assert(mesh_context_create(NULL, &ctx) == MESH_OK);

@@ -241,8 +241,11 @@ MeshApiStatus mesh_discrete_run_linear(MeshContext *ctx, const MeshBuiltinRoute 
                 s = MESH_INVALID;
                 goto done;
             }
-        if (len && (s = mesh_api_alloc(ctx, len, (void **)&v)) != MESH_OK)
-            goto done;
+        if (len) {
+            v = mesh_api_alloc_storage(ctx, len, &s);
+            if (s != MESH_OK)
+                goto done;
+        }
         for (size_t i = 0; i < x.m; i++) {
             uint64_t z = mesh_discrete_bit_at(x.b, i);
             for (size_t j = 0; j < x.n; j++)
@@ -310,8 +313,11 @@ MeshApiStatus mesh_discrete_run_linear(MeshContext *ctx, const MeshBuiltinRoute 
          * discarded pivots describe the projected constraints. */
         size_t keep = q->as.u64_list.length, order_bytes = x.n * sizeof(size_t);
         size_t *order = NULL;
-        if (order_bytes && (s = mesh_api_alloc(ctx, order_bytes, (void **)&order)) != MESH_OK)
-            goto cleanup;
+        if (order_bytes) {
+            order = mesh_api_alloc_storage(ctx, order_bytes, &s);
+            if (s != MESH_OK)
+                goto cleanup;
+        }
         for (size_t i = 0; i < keep; i++) {
             size_t j = 0;
             while (j < x.n && x.ids[j] != q->as.u64_list.data[i])
@@ -371,8 +377,11 @@ MeshApiStatus mesh_discrete_run_linear(MeshContext *ctx, const MeshBuiltinRoute 
         }
     size_t bytes = x.n * 8;
     uint64_t *v = NULL;
-    if (bytes && (s = mesh_api_alloc(ctx, bytes, (void **)&v)) != MESH_OK)
-        goto cleanup;
+    if (bytes) {
+        v = mesh_api_alloc_storage(ctx, bytes, &s);
+        if (s != MESH_OK)
+            goto cleanup;
+    }
     if (bytes)
         memset(v, 0, bytes);
     for (size_t i = 0; i < rank; i++)

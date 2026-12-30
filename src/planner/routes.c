@@ -184,7 +184,7 @@ static MeshApiStatus load_conversions(RouteSearch *search)
     MeshApiStatus status = mesh_plan_charge_pass(ctx, search->conversion_bytes);
     if (status != MESH_OK)
         return status;
-    search->conversions = mesh_plan_alloc(ctx, search->conversion_bytes, &status);
+    search->conversions = mesh_api_alloc_storage(ctx, search->conversion_bytes, &status);
     if (!search->conversions)
         return status;
     for (size_t i = 0;; ++i) {
@@ -358,7 +358,7 @@ static MeshApiStatus push_step(MeshContext *ctx, Conversion *path, const MeshBui
         MeshApiStatus status = mesh_plan_charge_pass(ctx, bytes);
         if (status != MESH_OK)
             return status;
-        ConversionTail *tail = mesh_plan_alloc(ctx, bytes, &status);
+        ConversionTail *tail = mesh_api_alloc_storage(ctx, bytes, &status);
         if (!tail)
             return status;
         tail->references = 1;
@@ -373,16 +373,17 @@ static MeshApiStatus push_step(MeshContext *ctx, Conversion *path, const MeshBui
     return MESH_OK;
 }
 
-/* Explore only paths of this length. The mutable path belongs to one operand;
- * when it reaches its target, enumerate choices for the next operand. */
+/* Each frame consumes one step and a finished path advances one operand. At most
+ * MESH_API_INPUTS * MAX_CONVERSION_STEPS conversion frames can be active, plus
+ * MESH_API_INPUTS + 1 operand frames. Store only the finished metadata in the path. */
 static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand, size_t depth,
-                                             AggregateBound previous)
+                                             const MeshMetadata *input_meta, AggregateBound previous)
 {
     Conversion *path = &search->option.conversions[operand];
     const MeshKind target = search->option.route->inputs[operand];
     /* The merged conversion table groups each source kind in the previous
      * implementation-ID tie order. Skip unrelated kinds without probing. */
-    const MeshKind source = path->meta.kind;
+    const MeshKind source = input_meta->kind;
     size_t first = 0, last = search->conversion_count;
     while (first < last) {
         MeshApiStatus status = mesh_api_charge(search->ctx, mesh_api_v2(search->ctx) ? 1 : 8);
@@ -414,7 +415,7 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
         status = charge_probe(search);
         if (status != MESH_OK || search->limited)
             return status;
-        const MeshMetadata *input[] = {&path->meta};
+        const MeshMetadata *input[] = {input_meta};
         const MeshRequest request = {.operation_id = route->operation_id};
         MeshMetadata meta;
         MeshApiBound bound;
@@ -428,7 +429,6 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
             !precision_ok(search->policy->precision, meta.info.guarantee) ||
             mesh_api_check_metadata(search->ctx, &meta) != MESH_OK)
             continue;
-        const MeshMetadata original = path->meta;
         const AggregateBound earlier = {path->bound, path->work_overflow};
         AggregateBound combined;
         if (!combine_aggregate_bound(search->ctx, earlier, probed_bound(search->ctx, route, bound), &combined)) {
@@ -442,14 +442,15 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
         status = push_step(search->ctx, path, route, depth);
         if (status != MESH_OK)
             return status;
-        path->meta = meta;
         path->bound = combined.bound;
         path->work_overflow = combined.work_overflow;
         if (depth > 1) {
-            status = search_conversion_depth(search, operand, depth - 1, previous);
+            /* The parent frame keeps the step metadata alive while its descendants search. */
+            status = search_conversion_depth(search, operand, depth - 1, &meta, previous);
         } else {
             AggregateBound total;
             if (combine_aggregate_bound(search->ctx, previous, combined, &total)) {
+                path->meta = meta;
                 search->formed[operand] = &path->meta;
                 status = search_operands(search, operand + 1, total);
             } else if (mesh_api_v2(search->ctx)) {
@@ -461,7 +462,6 @@ static MeshApiStatus search_conversion_depth(RouteSearch *search, size_t operand
         --path->count;
         if (path->count == INLINE_CONVERSION_STEPS)
             mesh_plan_release_tail(search->ctx, path);
-        path->meta = original;
         path->bound = earlier.bound;
         path->work_overflow = earlier.work_overflow;
         if (status != MESH_OK || search->limited)
@@ -492,7 +492,7 @@ static MeshApiStatus search_operands(RouteSearch *search, size_t operand, Aggreg
     if (max_depth > search->conversion_count)
         max_depth = search->conversion_count;
     for (size_t depth = 1; depth <= max_depth; ++depth) {
-        const MeshApiStatus status = search_conversion_depth(search, operand, depth, previous);
+        const MeshApiStatus status = search_conversion_depth(search, operand, depth, input, previous);
         if (status != MESH_OK || search->limited)
             return status;
     }

@@ -316,7 +316,8 @@ static MeshApiStatus interp_monomial(MeshContext *ctx, const MeshValue *v, MeshV
     MeshDomain d = v->meta.info.domain;
     MeshNum *p = NULL;
     MeshPolynomialTermInput *terms = NULL;
-    MeshApiStatus s = mesh_api_alloc(ctx, bytes, (void **)&p);
+    MeshApiStatus s;
+    p = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         return s;
     memset(p, 0, bytes);
@@ -351,7 +352,7 @@ static MeshApiStatus interp_monomial(MeshContext *ctx, const MeshValue *v, MeshV
         degree++;
     }
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, termbytes, (void **)&terms);
+        terms = mesh_api_alloc_storage(ctx, termbytes, &s);
     if (s == MESH_OK) {
         size_t used = 0;
         memset(terms, 0, termbytes);

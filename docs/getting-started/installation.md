@@ -12,7 +12,7 @@ make -j1 test
 make install PREFIX="$PWD/build/mesh-prefix"
 ```
 
-The archive is `build/make/lib/libmesh.a`. The prefix receives `include/mesh/`, `lib/libmesh.a`, `lib/pkgconfig/mesh.pc`, example sources and the notice. Use a new `BUILD_DIR` when changing compiler flags. Keep the strict floating-point options in the Makefile.
+The archive is `build/make/lib/libmesh.a`. The prefix receives `include/mesh/`, `lib/libmesh.a`, `lib/pkgconfig/mesh.pc`, example sources, the license and the full release identifier in `share/doc/Mesh/VERSION`. Use a new `BUILD_DIR` when changing compiler flags. Keep the strict floating-point options in the Makefile.
 
 Use **CMake** for an installed package, a shared library or integration into a larger build.
 
@@ -49,7 +49,14 @@ cmake --build build/package --config Release --parallel 1
 cpack --config build/package/CPackConfig.cmake -C Release -B build/packages
 ```
 
-The default names for this candidate are `Mesh-1.0.0-rc.1-linux.tar.gz`, `Mesh-1.0.0-rc.1-macos.tar.gz` and `Mesh-1.0.0-rc.1-windows.zip`. Select the archive format with `-G TGZ` or `-G ZIP`. Add `-D CPACK_PACKAGE_FILE_NAME=Mesh-1.0.0-rc.1-linux-x86_64` to name an architecture-specific archive. The CMake package and pkg-config module report the numeric version `1.0.0`.
+The local archive name uses the full version from `VERSION`. This checkout
+produces `Mesh-1.0.0-linux.tar.gz`, `Mesh-1.0.0-macos.tar.gz`
+or `Mesh-1.0.0-windows.zip` by default. Select the archive format with
+`-G TGZ` or `-G ZIP`. Add `-D CPACK_PACKAGE_FILE_NAME=Mesh-1.0.0-linux-x86_64`
+to the CPack invocation to name an architecture-specific archive. The CMake
+package and pkg-config module report the numeric version `1.0.0`.
+The [v1.0.0 downloads](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0)
+include architecture-specific static packages.
 
 ## Use the local vcpkg overlay
 
@@ -69,11 +76,11 @@ With Conan 2 and a configured default profile, create the package from the Mesh 
 conan create packaging/conan -s build_type=Release
 ```
 
-In a separate CMake application, add a `conanfile.txt` with the dependency and generators below.
+In a separate CMake application, add a `conanfile.txt` with the dependency and generators below. Use the full version from `VERSION` in the checkout you packaged.
 
 ```ini
 [requires]
-mesh/1.0.0-rc.1
+mesh/1.0.0
 
 [generators]
 CMakeDeps

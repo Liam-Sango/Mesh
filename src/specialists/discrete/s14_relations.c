@@ -401,12 +401,18 @@ MeshApiStatus mesh_discrete_run_relation(MeshContext *ctx, const MeshBuiltinRout
     else {
         size_t cells = x.m * x.n, bytes = cells * sizeof(MeshNum);
         MeshNum *base = NULL, *tmp = NULL;
-        if (bytes && (s = mesh_api_alloc(ctx, bytes, (void **)&base)) != MESH_OK)
-            goto power_done;
+        if (bytes) {
+            base = mesh_api_alloc_storage(ctx, bytes, &s);
+            if (s != MESH_OK)
+                goto power_done;
+        }
         if (bytes)
             memset(base, 0, bytes);
-        if (bytes && (s = mesh_api_alloc(ctx, bytes, (void **)&tmp)) != MESH_OK)
-            goto power_done;
+        if (bytes) {
+            tmp = mesh_api_alloc_storage(ctx, bytes, &s);
+            if (s != MESH_OK)
+                goto power_done;
+        }
         if (bytes)
             memset(tmp, 0, bytes);
         for (size_t i = 0; s == MESH_OK && i < cells; i++) {

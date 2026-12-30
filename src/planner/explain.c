@@ -57,7 +57,7 @@ static MeshApiStatus mesh_plan_explain_impl(MeshContext *c, const MeshPlan *p, M
     alloc_status = mesh_plan_charge_pass(c, bytes);
     if (alloc_status != MESH_OK)
         return alloc_status;
-    char *buf = mesh_plan_alloc(c, size, &alloc_status);
+    char *buf = mesh_api_alloc_storage(c, size, &alloc_status);
     if (!buf)
         return alloc_status;
     size_t pos = 0;

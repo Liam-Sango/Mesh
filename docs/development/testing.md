@@ -25,7 +25,7 @@ ctest --test-dir build/check -j1 --output-on-failure
 | Numerical properties | `make -j1 test-properties` | `-L '^properties$'` |
 | Composition, planner and rollback | `make -j1 test-integration` | `-L '^integration$'` or `-R '^api_planner_test$'` for the focused planner program |
 | Ledger and resource checks | `make -j1 test-unit test-resources` | `-L '^(unit\|resources)$'` in a static build for internal ledger tests |
-| Compatibility and installed headers | `make -j1 test-compatibility docs-check` | `-R '^public_compatibility$'` and `-L '^headers$'` |
+| Compatibility and installed headers | `make -j1 test-compatibility docs-check` | `-L '^compatibility$'` and `-L '^headers$'` |
 | Benchmark report and registration tooling | `make -j1 benchmark-test benchmark-registration-test` | `-R '^benchmark_report$'` and the build target `mesh_pin_checks`, with `MESH_BUILD_BENCHMARKS=ON` and Python 3.10 or later |
 
 Anchor specialist labels so S10 does not also select S100. A shared
@@ -47,13 +47,55 @@ after a rejected call.
 | --- | --- |
 | `make -j1 test-full` | Release CMake build with registration replay and warning checks |
 | `make -j1 test-sanitize` | Debug build with ASan and UBSan on a supported GNU-compatible toolchain. Use for ownership, partial initialization and cleanup. |
+| `make -j1 test-optimized` | RelWithDebInfo build with ASan and UBSan, leak detection on supported hosts and full registration replay. Excludes benchmark targets. |
 | `make -j1 test-coverage` | Debug build with GCC and matching gcov. Use a single-configuration generator. Read `coverage.txt` and `coverage/`. |
 
-Each profile writes `registry.txt`, `replay.txt` and `matrix.json` under
+Each profile writes `registry.txt`, `replay.txt`, `matrix.json` and
+[memory coverage reports](../security/verification.md#reading-the-reports) under
 its own subdirectory of `BUILD_DIR`. The sanitizer and coverage builds
 omit the external installed-consumer test. Use an uninstrumented optimized
 build for performance measurements. A change in the benchmark harness also
 needs the optional benchmark checks in the matrix above.
+
+## Run focused platform checks
+
+Use a separate build directory for each toolchain. Run the following
+commands on Linux with Python 3.10 or later and with GCC, Clang or x86
+multilib installed as required by the selected profile.
+
+```sh
+CC=gcc python3 tools/mesh_verification.py thread build/thread
+CC=clang python3 tools/mesh_verification.py memory build/memory
+CC=gcc python3 tools/mesh_verification.py strict32 build/strict32-cmake
+```
+
+The thread profile uses ThreadSanitizer with independent contexts. The
+memory profile uses MemorySanitizer with origin tracking. Use a compatible
+Clang runtime and instrumented dependencies where required. Strict32
+requires a host able to run i386 executables. It builds the C library
+and its C clients with the same x86 alignment settings and traps
+alignment errors. The thread profile runs the portability and plan reuse
+programs. The other profiles include the 100 reference examples and
+selected lifecycle tests. Their exact membership is in
+`tools/mesh_verification.py`.
+
+On Windows, use an x64 MSVC developer shell with the AddressSanitizer
+component, its runtime on PATH, Python 3.10 or later and Ninja installed.
+In PowerShell run
+
+```powershell
+$env:CMAKE_GENERATOR = "Ninja"
+$env:CC = "cl"
+python tools/mesh_verification.py windows-address build/windows-address
+```
+
+Inspect `verification.log` in each build directory. A missing sanitizer
+runtime or skipped test cannot produce a passing profile. These focused
+runs complement the full registration replay. The weekly exhaustive
+workflow runs them separately and retains their logs. Use workflow
+dispatch for a manual run on a hosted revision. For full source archive
+verification and native packages, use the separate
+[release workflow](release-process.md#select-a-revision).
 
 ## Verify the result tables
 
@@ -93,6 +135,13 @@ reviewed case baseline and checks the specialist labels of the programs
 that exercise each pin. The matrix associates checks with their tests. One recorded combination
 cannot establish coverage of every attribute, shape or arithmetic domain.
 
+For each implementation, `memory_contract` totals the fixture, guard,
+allocation failure, adjacent budget and ownership checks. Look up a
+specialist in `specialist_memory_coverage` to find its registrations,
+including conversions. Shared core registrations have their own
+`core_memory_coverage` entry. See [interpreting the memory checks](../security/verification.md#registration-evidence)
+for the scope of this evidence and the coverage profile's source report.
+
 For a changed result, check the source, schema, fixture and expected numerical
 answer before [refreshing the reference](documentation.md#refresh-tested-results).
 The planner integration suite checks failed publication and the zero-state
@@ -128,21 +177,21 @@ Commit the intended inputs first. The tool pins the current commit, rejects
 tracked edits and selects package files from that commit. Untracked files,
 including matching drafts, are excluded. A source ZIP can build the library
 but cannot establish Git provenance for another release.
-Omit `--full` for the quick benchmark. Both modes build an extracted source
+On Linux with glibc the full check requires the local RC.1 tag for the [linked consumer](compatibility.md#enforcing-the-baseline). Omit `--full` for the quick benchmark. Both modes build an extracted source
 archive, run the static Make tests, compile individual C11 and C++17 headers,
 link all public symbols, and test the shared CMake Release build and installed
 package. The shared build also replays registrations with independent checks.
 The export test compares the actual shared library against the public headers.
 
-After successful verification, `build/prerelease/` contains a source ZIP and matching
+After successful verification, the selected output directory contains a source ZIP and matching
 tarball, offline manual ZIP, SHA-256 checksums, replay log, coverage matrix,
 registry and benchmark JSON. Review the contents before sharing. The command
 does not contact a remote or publish anything.
 
 ### Identify the candidate
 
-Each successful run creates its own directory under `build/prerelease/`
-named after the release candidate, the first twelve commit digits and a
+Each successful run creates its own directory under `build/prerelease/` for
+candidates or `build/release/` for stable versions. Its name contains the version, the first twelve commit digits and a
 unique run ID. Use that directory as a unit. Old files at the top level
 may describe earlier implementations. Check the full commit in
 `manifest.json` against `git rev-parse HEAD`. Compare every recorded
@@ -181,7 +230,7 @@ installation, plus adapter, registry and C++ checks where available.
 2. Check the declared toolchains against the [platform matrix](../getting-started/platforms.md).
    Confirm every applicable build, test and numerical replay. Record
    unsupported configurations separately. Review uncovered error paths.
-3. Compare the compiled registry and exports with the [compatibility policy](../../RELEASE_NOTES.md#version-and-compatibility).
+3. Compare the compiled registry and exports with the [compatibility policy](compatibility.md).
    Validate the complete manual, runnable catalogue and the packaged sources.
 4. Review unresolved findings and the exact artifacts with an independent
    reviewer. Keep publishing and tagging separate from verification.

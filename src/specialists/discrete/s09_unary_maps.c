@@ -93,8 +93,11 @@ MeshApiStatus mesh_discrete_run_unary(MeshContext *ctx, const MeshBuiltinRoute *
                 goto done;
             }
             uint64_t *tmp = NULL;
-            if (bytes && (s = mesh_api_alloc(ctx, bytes, (void **)&tmp)) != MESH_OK)
-                goto done;
+            if (bytes) {
+                tmp = mesh_api_alloc_storage(ctx, bytes, &s);
+                if (s != MESH_OK)
+                    goto done;
+            }
             for (size_t i = 0; i < n; i++)
                 tmp[i] = (tab[i] >> a->as.u64_list.data[i]) & 1;
             s = mesh_native_u64_vector(ctx, tmp, n, out);

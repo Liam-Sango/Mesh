@@ -173,7 +173,8 @@ static MeshApiStatus aggregate(MeshContext *ctx, const Partition *p, Markov *q)
     const size_t n = source->n, k = q->n, bytes = k * sizeof(MeshNum);
     const size_t *first = p->block + n;
     MeshNum *scratch = NULL;
-    MeshApiStatus s = mesh_api_alloc(ctx, bytes, (void **)&scratch);
+    MeshApiStatus s;
+    scratch = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s != MESH_OK)
         return s;
     memset(scratch, 0, bytes);

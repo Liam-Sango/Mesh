@@ -47,6 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ runner.os == 'Linux' && matrix.shared == 'ON' && '0' || '1' }}
       - name: Configure
         env:
           CMAKE_BUILD_TYPE: ${{ matrix.config }}
@@ -55,6 +56,10 @@ jobs:
         run: cmake --build out --config ${{ matrix.config }} --parallel 2
       - name: Test the library, examples and clean installation
         run: ctest --test-dir out -C ${{ matrix.config }} --output-on-failure
+
+      - name: Run the previously linked release candidate consumer
+        if: runner.os == 'Linux' && matrix.shared == 'ON'
+        run: python3 tools/check_consumer.py --current-build-dir out
 
   embedded-consumer:
     strategy:
@@ -99,7 +104,7 @@ jobs:
           cmake --build out --target mesh_registry_dump
           out/mesh_registry_dump > "$RUNNER_TEMP/mesh-registry.txt"
           python3 tools/mesh_registration_checks.py "$RUNNER_TEMP/mesh-registry.txt" \
-            "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles --matrix out/matrix.json
+            "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles --require-sanitizers --matrix out/matrix.json
       - name: Retain test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -108,6 +113,9 @@ jobs:
           retention-days: 7
           path: |
             out/matrix.json
+            out/memory-coverage.json
+            out/memory-coverage.md
+            ${{ runner.temp }}/mesh-registry.txt
             ${{ runner.temp }}/mesh-registration-test.txt
 
   linux-32-bit:
@@ -123,11 +131,17 @@ jobs:
           sudo apt-get install -y --no-install-recommends gcc-multilib
       - name: Run portability and strict-alignment checks on i386
         run: |
+          gcc -std=c11 -m32 -Iinclude -fsyntax-only tests/compatibility/public_abi_baseline.c
+          gcc -std=c11 -m32 -malign-double -Iinclude -fsyntax-only tests/compatibility/public_abi_baseline.c
           dir=build/strict32
           flags="-std=c11 -O1 -m32 -msse2 -mfpmath=sse -malign-double"
           flags="$flags -fsanitize=alignment -fsanitize-undefined-trap-on-error"
           programs=(
             "$dir/tests/integration/portability_test"
+            "$dir/tests/integration/adapters_test"
+            "$dir/tests/integration/extension_test"
+            "$dir/tests/composition/implicit_pipeline_test"
+            "$dir/tests/stress/plan_reuse_stress_test"
             "$dir/tests/specialists/factor_graph_test"
             "$dir/tests/specialists/dag_test"
             "$dir/tests/specialists/circuit_test"

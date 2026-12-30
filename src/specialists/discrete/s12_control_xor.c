@@ -101,8 +101,11 @@ MeshApiStatus mesh_discrete_import_control(MeshContext *ctx, const void *arg, si
     }
     size_t scratch = x->k * (x->n + 1);
     uint8_t *a = NULL;
-    if (scratch && (s = mesh_api_alloc(ctx, scratch, (void **)&a)) != MESH_OK)
-        goto done;
+    if (scratch) {
+        a = mesh_api_alloc_storage(ctx, scratch, &s);
+        if (s != MESH_OK)
+            goto done;
+    }
     for (size_t i = 0; i < x->k; i++) {
         for (size_t j = 0; j < x->n; j++)
             a[i * (x->n + 1) + j] = (uint8_t)mesh_discrete_bit_at(x->control + i * w, j);
@@ -200,8 +203,11 @@ MeshApiStatus mesh_discrete_run_control(MeshContext *ctx, const MeshBuiltinRoute
         }
         size_t bytes = outer.n * 8;
         uint64_t *v = NULL;
-        if (bytes && (s = mesh_api_alloc(ctx, bytes, (void **)&v)) != MESH_OK)
-            goto done;
+        if (bytes) {
+            v = mesh_api_alloc_storage(ctx, bytes, &s);
+            if (s != MESH_OK)
+                goto done;
+        }
         for (size_t j = 0; j < outer.n; j++)
             v[j] = a->as.u64_list.data[j] ^ mesh_discrete_bit_at(outer.masks + context * outer.w, j);
         s = mesh_native_u64_vector(ctx, v, outer.n, out);
@@ -235,9 +241,9 @@ MeshApiStatus mesh_discrete_run_control(MeshContext *ctx, const MeshBuiltinRoute
             uint8_t *a = NULL;
             uint64_t *witness = NULL;
             if (size)
-                s = mesh_api_alloc(ctx, size, (void **)&a);
+                a = mesh_api_alloc_storage(ctx, size, &s);
             if (s == MESH_OK && vbytes)
-                s = mesh_api_alloc(ctx, vbytes, (void **)&witness);
+                witness = mesh_api_alloc_storage(ctx, vbytes, &s);
             if (s == MESH_OK) {
                 for (size_t i = 0; i < outer.k; i++) {
                     for (size_t j = 0; j < outer.n; j++)
@@ -366,8 +372,11 @@ static MeshApiStatus run_control_constraints(MeshContext *ctx, const MeshValue *
     }
     size_t rows = c.k + x.m + y.m, stride = c.n + 1, bytes = rows * stride;
     uint8_t *a = NULL;
-    if (bytes && (s = mesh_api_alloc(ctx, bytes, (void **)&a)) != MESH_OK)
-        goto done;
+    if (bytes) {
+        a = mesh_api_alloc_storage(ctx, bytes, &s);
+        if (s != MESH_OK)
+            goto done;
+    }
     MeshNum total = {0};
     s = mesh_num_u64(ctx, MESH_DOMAIN_NAT, 0, &total);
     for (size_t context = 0; s == MESH_OK && context < c.contexts; context++) {
@@ -487,9 +496,9 @@ static MeshApiStatus run_control_fused(MeshContext *ctx, const MeshValue *const 
         uint8_t *a = NULL;
         uint64_t *witness = NULL;
         if (size)
-            s = mesh_api_alloc(ctx, size, (void **)&a);
+            a = mesh_api_alloc_storage(ctx, size, &s);
         if (s == MESH_OK && vbytes)
-            s = mesh_api_alloc(ctx, vbytes, (void **)&witness);
+            witness = mesh_api_alloc_storage(ctx, vbytes, &s);
         if (s == MESH_OK) {
             for (size_t i = 0; i < outer.k; i++) {
                 for (size_t j = 0; j < outer.n; j++)

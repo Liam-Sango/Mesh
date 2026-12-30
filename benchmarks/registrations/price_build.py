@@ -12,7 +12,8 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-INPUTS = ('Makefile', 'cmake', 'src', 'include', 'benchmarks', 'tests', 'tools')
+# Make reads the catalogue at parse time, including for benchmark-only targets.
+INPUTS = ('Makefile', 'cmake', 'examples/catalogue.tsv', 'src', 'include', 'benchmarks', 'tests', 'tools')
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,7 @@ VARIABLE = {
     },
     "src/planner/compile.c": {
         39: Tariff('mesh_plan_v2_charge', 'node->ninputs', 'node->ninputs', (0, ('status = mesh_plan_v2_charge(plan->ctx, node->ninputs);',))),
-        129: Tariff('mesh_plan_v2_charge', 'consumer->ninputs', 'consumer->ninputs', (0, ('visit = mesh_plan_v2_charge(ctx, consumer->ninputs);',))),
+        129: Tariff('mesh_plan_v2_charge', 'later_node->ninputs', 'later_node->ninputs', (0, ('visit = mesh_plan_v2_charge(ctx, later_node->ninputs);',))),
         194: Tariff('mesh_plan_v2_charge', 'WORDS(p->count * sizeof(Node))', 'mesh_api_byte_work(node_bytes)', (0, ('s = mesh_plan_v2_charge(c, mesh_api_byte_work(node_bytes));',))),
         204: Tariff('mesh_plan_v2_charge', 'WORDS(sizeof(MeshNodeId) * p->noutputs)', 'mesh_api_byte_work(p->noutputs * sizeof *p->outputs)', (0, ('s = mesh_plan_v2_charge(c, mesh_api_byte_work(p->noutputs * sizeof *p->outputs));',))),
         212: Tariff('mesh_plan_v2_charge', '1 + WORDS(sizeof p->nodes[i].inputs)', '1 + mesh_api_byte_work(sizeof p->nodes[i].inputs)', (0, ('s = mesh_plan_v2_charge(c, 1 + mesh_api_byte_work(sizeof p->nodes[i].inputs));',))),

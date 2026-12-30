@@ -178,7 +178,7 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
         if (!inputs[i] || inputs[i]->context != c)
             return MESH_INVALID;
     }
-    MeshPlan *p = mesh_plan_alloc(c, sizeof *p, &s);
+    MeshPlan *p = mesh_api_alloc_storage(c, sizeof *p, &s);
     if (!p)
         return s;
     *p = (MeshPlan){.ctx = c,
@@ -194,11 +194,12 @@ static MeshApiStatus compile_variant(MeshContext *c, const MeshGraph *g, const M
     s = mesh_plan_v2_charge(c, mesh_api_byte_work(node_bytes));
     if (s != MESH_OK)
         goto fail;
-    p->nodes = mesh_plan_alloc(c, node_bytes, &s);
+    p->nodes = mesh_api_alloc_storage(c, node_bytes, &s);
     if (!p->nodes)
         goto fail;
-    memset(p->nodes, 0, node_bytes);
-    p->outputs = mesh_plan_alloc(c, p->noutputs * sizeof *p->outputs, &s);
+    for (size_t i = 0; i < p->count; ++i)
+        p->nodes[i] = (Node){0};
+    p->outputs = mesh_api_alloc_storage(c, p->noutputs * sizeof *p->outputs, &s);
     if (!p->outputs)
         goto fail;
     s = mesh_plan_v2_charge(c, mesh_api_byte_work(p->noutputs * sizeof *p->outputs));

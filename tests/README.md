@@ -15,6 +15,7 @@ build directories when changing compilers, flags or instrumentation.
 | All normal checks | `make -j1 test` | `ctest -j1 --output-on-failure` |
 | Mathematical properties | `make -j1 test-properties` | `ctest -L '^properties$'` |
 | Multi-operation workflows | `make -j1 test-composition` | `ctest -L '^composition$'` |
+| Fixed-input public API fuzz smoke | `make -j1 test-fuzz` | `ctest -L '^fuzz$'` |
 | Extended verification | `make -j1 test-full` | See the [verification guide](../docs/development/testing.md) |
 
 For CTest use the build directory or add `--test-dir build/check` after
@@ -28,8 +29,10 @@ ctest --test-dir build/check -j1 -L '^S10$' --output-on-failure
 ```
 
 Use anchored label expressions. An unanchored S10 also matches S100.
-`python3 tools/mesh_test_inventory.py --select S97` lists the focused C programs.
-With examples enabled, the same selection also runs the matching [public clients](../examples/README.md). Run `make -j1 check-examples` or use the CTest label `^examples$` for all clients.
+`python3 tools/mesh_test_inventory.py --select S97` lists the focused C tests
+and matching [public clients](../examples/README.md) used by Make. CTest
+includes matching clients when examples are enabled. Run `make -j1 check-examples`
+or use the CTest label `^examples$` for all clients.
 Selections include the reference case and every assigned focused, property,
 resource and workflow program. Cross-specialist programs run in full so
 their setup, downstream observations and cleanup are preserved. The reference
@@ -40,15 +43,18 @@ Make also supports `test-unit`, `test-specialists`, `test-integration`,
 `test-regression`, `test-resources`, `test-compatibility`, `test-fuzz` and
 `test-stress`. The integration target includes composition. CMake adds public
 header and installed-consumer checks where supported. Python-free CMake builds
-retain the native suites but omit the generated examples and Python checks.
+retain the native suites and worked C clients, and skip the generated registry
+corpus and Python checks.
 Use a Python-enabled build for a release.
 
 ## How the evidence fits together
 
 - `fixtures/specialists.def` selects a distinct mathematical example per family
   from S01 through S100. The harness runs the published helper first by family
-  and then by exact implementation in fresh contexts. Only pinned calls issue
-  receipts. Missing operands and foreign ownership are checked separately.
+  and then by exact implementation in fresh contexts. With
+  `MESH_CHECK_REGISTRATIONS=ON`, the aggregate CTest corpus reports receipts from
+  exact implementation calls. Missing operands and foreign ownership are
+  checked separately.
 - `specialists/` contains C tests that call the public API without the example
   generator. Larger programs collect related private cases in a directory
   beside the driver. Reusable numerical helpers live in headers.
@@ -83,13 +89,18 @@ Use a Python-enabled build for a release.
 
 ## Verification profiles
 
-Each profile configures a separate CMake tree under `build/make/` by default.
-The full run uses Release. The sanitizer and gcov runs use Debug. All three
-retain `registry.txt`, `replay.txt` and `matrix.json` in their profile directory.
+The full run uses Release in `build/make/full/` by default. The sanitizer
+and gcov runs use Debug in `build/make/sanitize/` and `build/make/coverage/`.
+The optimized sanitizer run uses RelWithDebInfo in `build/make/optimized/`.
+All four retain `registry.txt`, `replay.txt`, `matrix.json`,
+`memory-coverage.md` and `memory-coverage.json` in their profile directory.
+See the [focused platform checks](../docs/development/testing.md#run-focused-platform-checks)
+for separate concurrency, uninitialized memory, alignment and Windows runs.
 
 ```sh
 make -j1 test-full
 make -j1 test-sanitize
+make -j1 test-optimized
 make -j1 test-coverage
 ```
 
@@ -121,6 +132,9 @@ done
 ```
 
 ## Add or change a case
+
+See the [contributor guide](../CONTRIBUTING.md) for pull requests and the
+[security policy](../SECURITY.md) for reporting suspected vulnerabilities privately.
 
 1. Add the native `*_test.c` driver or extend its related cases. Keep driver
    names unique. Assign the program in `harness/suites.tsv`, separating the

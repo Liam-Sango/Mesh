@@ -347,9 +347,10 @@ MeshApiStatus mesh_symbolic_canonicalize_candidates(MeshContext *ctx, Symbolic *
     const size_t mask_bytes = value->words * sizeof(uint64_t);
     size_t *order = NULL;
     uint64_t *mask = NULL;
-    MeshApiStatus status = mesh_api_alloc(ctx, index_bytes, (void **)&order);
+    MeshApiStatus status;
+    order = mesh_api_alloc_storage(ctx, index_bytes, &status);
     if (status == MESH_OK && mask_bytes)
-        status = mesh_api_alloc(ctx, mask_bytes, (void **)&mask);
+        mask = mesh_api_alloc_storage(ctx, mask_bytes, &status);
     if (status == MESH_OK) {
         sort_supports(value, order, mask);
         status = merge_supports(ctx, value);
@@ -484,13 +485,13 @@ MeshApiStatus mesh_symbolic_run_cp(MeshContext *ctx, const MeshBuiltinRoute *r, 
     if (s != MESH_OK)
         return s;
     if (fb) {
-        s = mesh_api_alloc(ctx, fb, (void **)&f);
+        f = mesh_api_alloc_storage(ctx, fb, &s);
         if (s != MESH_OK)
             goto done;
         memset(f, 0, fb);
     }
     if (ab) {
-        s = mesh_api_alloc(ctx, ab, (void **)&arity);
+        arity = mesh_api_alloc_storage(ctx, ab, &s);
         if (s != MESH_OK)
             goto done;
         for (size_t i = 0; i < p->n; i++)

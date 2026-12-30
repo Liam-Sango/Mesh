@@ -14,7 +14,7 @@ inside the application boundary. Its second source file is
 ## From a source checkout
 
 Run these commands from the repository root. The default Make target
-continues to build only the library.
+builds the library alone.
 
 ```sh
 make -j1 build/make/examples/execution/recompile
@@ -23,15 +23,21 @@ make -j1 check-examples
 ```
 
 The single program and `make -j1 examples` need a C11 compiler.
-The checked target also uses Python 3.10 or later to compare the catalogue with
-the specialist inventory. With CMake, examples follow `BUILD_TESTING` by
-default. Enable them explicitly to build clients without the test suite.
+`check-examples` uses Python 3.10 or later to validate the catalogue and its
+generated manual page, then runs every example. With CMake, examples follow
+`BUILD_TESTING` by default. Enable testing to run the clients with CTest.
 
 ```sh
-cmake -S . -B build/clients -DMESH_BUILD_EXAMPLES=ON
+cmake -S . -B build/clients -DBUILD_TESTING=ON -DMESH_BUILD_EXAMPLES=ON
 cmake --build build/clients --target mesh_examples --parallel 1
-ctest --test-dir build/clients -L '^examples$' --output-on-failure
+ctest --test-dir build/clients -L '^examples$' --output-on-failure --no-tests=error
 ```
+
+Use `-DBUILD_TESTING=OFF -DMESH_BUILD_EXAMPLES=ON` to build the clients alone.
+For contributions, keep `catalogue.tsv` in sync with changed example sources
+and follow the [contributor guide](https://github.com/Liam-Sango/Mesh/blob/development/CONTRIBUTING.md). The
+[published example catalogue](https://liam-sango.github.io/Mesh/tutorials/examples.html)
+groups the clients by application task.
 
 ## From an installed package
 

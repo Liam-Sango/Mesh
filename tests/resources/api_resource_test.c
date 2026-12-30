@@ -1,3 +1,4 @@
+#include <mesh/formats/arithmetic.h>
 #include <mesh/formats/bounds.h>
 #include <mesh/formats/discrete.h>
 #include <mesh/formats/legacy.h>
@@ -425,6 +426,76 @@ static size_t check_certificates(void)
     return checked;
 }
 
+static void check_publication_boundaries(MeshWorkPolicy policy)
+{
+    FaultAllocator allocator = {0};
+    MeshConfig config = mesh_config_default();
+    config.budget.output_bytes = sizeof(int64_t);
+    config.allocator = (MeshAllocator){&allocator, test_alloc, test_realloc, test_free};
+    MeshContext *ctx = NULL, *foreign = NULL;
+    if (policy) {
+        const MeshContextConfigV2 v2 = {MESH_CONTEXT_CONFIG_V2_VERSION, config, MESH_WORK_MODEL_V2,
+                                       policy, config.budget.work_units};
+        assert(mesh_context_create_v2(&v2, &ctx) == MESH_OK);
+    } else {
+        assert(mesh_context_create(&config, &ctx) == MESH_OK);
+    }
+    assert(mesh_context_create(NULL, &foreign) == MESH_OK);
+
+    const int64_t number = 42;
+    MeshValue *value = NULL, *foreign_value = NULL;
+    assert(mesh_value_import(ctx, "scalar.i64@1", &number, sizeof number, &value) == MESH_OK);
+    assert(mesh_value_import(foreign, "scalar.i64@1", &number, sizeof number, &foreign_value) == MESH_OK);
+    const MeshValue *const bad_inputs[] = {value, foreign_value};
+    const MeshValue *const good_inputs[] = {value, value};
+    const MeshRequest add = {.operation_id = "math.add"};
+    const MeshAttr attr = {.key = "unused", .kind = MESH_ATTR_U64};
+    const size_t impossible_count = SIZE_MAX / sizeof attr + 1;
+    const MeshRequest oversized = {.operation_id = "math.add", .attrs = &attr, .attr_count = impossible_count};
+    MeshValue *result = value;
+    const MeshAccounting before = mesh_context_usage(ctx);
+    const size_t calls = allocator.calls;
+    allocator.fail_on = calls + 1;
+    assert(mesh_call(ctx, &add, bad_inputs, 2, NULL, &result) == MESH_INVALID);
+    assert(mesh_call_specialist(ctx, "S08", &add, bad_inputs, 2, NULL, &result) == MESH_INVALID);
+    assert(mesh_call(ctx, &oversized, good_inputs, 2, NULL, &result) == MESH_INVALID);
+    assert(allocator.calls == calls && result == value);
+    assert(mesh_call(ctx, &add, good_inputs, 2, NULL, &result) == MESH_NOMEM);
+    assert(result == value && mesh_context_usage(ctx).live_bytes == before.live_bytes);
+
+    const MeshU64VectorInput empty_vector = {0};
+    allocator.fail_on = allocator.calls + 2; /* Value header succeeds before backing allocation fails. */
+    assert(mesh_value_import(ctx, "vector.u64@1", &empty_vector, sizeof empty_vector, &result) == MESH_NOMEM);
+    assert(result == value && mesh_context_usage(ctx).live_bytes == before.live_bytes);
+    allocator.fail_on = 0;
+    MeshValue *empty = NULL;
+    assert(mesh_value_import(ctx, "vector.u64@1", &empty_vector, sizeof empty_vector, &empty) == MESH_OK);
+    MeshBlob blob = {0};
+    assert(mesh_value_export(ctx, empty, "array/row-major-u64", NULL, 0, &blob) == MESH_OK);
+    assert(blob.size == 0 && mesh_context_usage(ctx).emitted_bytes == 0);
+    mesh_blob_release(ctx, &blob);
+    mesh_value_release(empty);
+
+    assert(mesh_value_export(ctx, value, "array/row-major-i64", NULL, 0, &blob) == MESH_OK);
+    const MeshBlob original = blob;
+    assert(mesh_value_export(ctx, value, "array/row-major-i64", &attr, impossible_count, &blob) == MESH_INVALID);
+    mesh_blob_release(foreign, &blob);
+    assert(blob.data == original.data && blob.size == original.size && blob._owned == original._owned);
+    assert(blob.size == sizeof number && (uintptr_t)blob.data % _Alignof(int64_t) == 0);
+    int64_t decoded = 0;
+    memcpy(&decoded, blob.data, sizeof decoded);
+    assert(decoded == number);
+    assert(mesh_context_usage(ctx).emitted_bytes == sizeof number);
+    mesh_blob_release(ctx, &blob);
+    assert(!blob.data && !blob.size && !blob._owned);
+    assert(mesh_context_usage(ctx).live_bytes == before.live_bytes);
+    mesh_value_release(foreign_value);
+    mesh_value_release(value);
+    assert(mesh_context_destroy(foreign) == MESH_OK);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+    assert(allocator.bytes == 0);
+}
+
 #include "api_resource/operation_fixtures.inc"
 #include "api_resource/work_and_live.inc"
 #include "api_resource/bridges.inc"
@@ -434,6 +505,9 @@ static size_t check_certificates(void)
 
 int main(void)
 {
+    check_publication_boundaries(0);
+    check_publication_boundaries(MESH_WORK_GUARANTEED);
+    check_publication_boundaries(MESH_WORK_INCREMENTAL);
     const size_t train_allocations = check_tt_operation_budgets();
     check_csr_compose_budget();
     graph_growth();

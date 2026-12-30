@@ -320,7 +320,8 @@ static MeshApiStatus factorize(MeshContext *ctx, const MeshValue *a, const MeshV
     const size_t n = meta->layout[COLS], m = meta->layout[ROWS], nz = a->meta.layout[MESH_CSR_NNZ];
     size_t bytes = 2 * (n + m + nz + meta->layout[FILL]) * sizeof(size_t);
     size_t *work = NULL;
-    MeshApiStatus s = mesh_api_alloc(ctx, bytes, (void **)&work);
+    MeshApiStatus s;
+    work = mesh_api_alloc_storage(ctx, bytes, &s);
     if (s == MESH_OK)
         s = mesh_native_new(ctx, meta, meta->info.stored_bytes, v);
     if (s == MESH_OK) {

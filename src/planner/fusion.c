@@ -235,7 +235,7 @@ MeshApiStatus mesh_plan_try_fusion(MeshPlan *plan, MeshNodeId producer_id, Node 
         return status;
     if (retained) {
         status = mesh_plan_charge_pass(plan->ctx, sizeof(FusedRequest));
-        FusedRequest *entry = status == MESH_OK ? mesh_plan_alloc(plan->ctx, sizeof *entry, &status) : NULL;
+        FusedRequest *entry = status == MESH_OK ? mesh_api_alloc_storage(plan->ctx, sizeof *entry, &status) : NULL;
         if (!entry) {
             mesh_plan_free_request(plan->ctx, &copied);
             return status;

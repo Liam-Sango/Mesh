@@ -151,14 +151,14 @@ static MeshApiStatus import_network(MeshContext *ctx, const char *id, const void
     Contribution *a = NULL;
     MeshValue *matrix = NULL, *pattern = NULL, *factor = NULL;
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, scratch, (void **)&a);
+        a = mesh_api_alloc_storage(ctx, scratch, &s);
     if (s == MESH_OK)
         s = assemble(ctx, p, a, (size_t *)(void *)((unsigned char *)a + bytes), &matrix);
     mesh_api_free(ctx, a, scratch);
 
     uint64_t *order = NULL;
     if (s == MESH_OK)
-        s = mesh_api_alloc(ctx, order_bytes, (void **)&order);
+        order = mesh_api_alloc_storage(ctx, order_bytes, &s);
     if (s == MESH_OK) {
         for (size_t i = 0; i < n; ++i)
             order[i] = i;

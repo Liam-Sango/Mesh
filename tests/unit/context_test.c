@@ -337,6 +337,30 @@ static void intersection_bound(void)
     assert(mesh_discrete_probe_product(&route, inputs, &request, &out, &unequal) == MESH_RANGE);
 }
 
+static void allocation_boundaries(void)
+{
+    size_t result = 42;
+    assert(!mesh_api_add_size(SIZE_MAX, 1, &result) && result == 42);
+    assert(!mesh_api_mul_size(SIZE_MAX, 2, &result) && result == 42);
+    assert(!mesh_execution_code_bytes(SIZE_MAX, &result) && result == 42);
+    assert(mesh_api_mul_size(SIZE_MAX, 0, &result) && result == 0);
+    assert(mesh_api_add_size(SIZE_MAX - 1, 1, &result) && result == SIZE_MAX);
+
+    MeshContext *ctx = NULL;
+    assert(mesh_context_create(NULL, &ctx) == MESH_OK);
+    const size_t baseline = mesh_context_usage(ctx).live_bytes;
+    MeshApiStatus status;
+    assert(!mesh_api_alloc_storage(ctx, 0, &status) && status == MESH_OK);
+    assert(!mesh_api_alloc_storage(ctx, SIZE_MAX, &status) && status == MESH_BUDGET);
+    assert(mesh_context_usage(ctx).live_bytes == baseline);
+    MeshMaxAlign *slot = mesh_api_alloc_storage(ctx, sizeof *slot, &status);
+    assert(status == MESH_OK && slot && (uintptr_t)slot % _Alignof(MeshMaxAlign) == 0);
+    assert(mesh_context_usage(ctx).live_bytes == baseline + sizeof *slot);
+    mesh_api_free(ctx, slot, sizeof *slot);
+    assert(mesh_context_usage(ctx).live_bytes == baseline);
+    assert(mesh_context_destroy(ctx) == MESH_OK);
+}
+
 static void work_state(const MeshContext *ctx, size_t consumed, size_t reserved, size_t available)
 {
     const MeshWorkDiagnosticV2 diagnostic = mesh_context_work_diagnostic_v2(ctx);
@@ -596,6 +620,7 @@ int main(void)
     (void)incremental;
 #ifndef MESH_SHARED
     enrollment_tree(0, sizeof work_pins / sizeof *work_pins, 6, initial_work);
+    allocation_boundaries();
     intersection_bound();
     nested_work(initial_work);
     destroy_after_overrun();

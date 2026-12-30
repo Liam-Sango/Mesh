@@ -1,5 +1,6 @@
 """Check the source manifest and specialist index without compiling the library."""
 
+import argparse
 from pathlib import Path
 import re
 from mesh_inventory import catalogue_entries, synchronize
@@ -7,7 +8,37 @@ from mesh_inventory import catalogue_entries, synchronize
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def check_layout():
+# This lexical check enforces the allocation boundary in project sources.
+# It deliberately does not try to infer ownership through arbitrary callbacks.
+NON_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S)
+RAW_STORAGE = re.compile(r'\b(?:malloc|calloc|realloc|free|aligned_alloc|alloca|strdup|strndup)\s*\('
+                         r'|(?:\.|->)\s*alloc\s*\(')
+POINTER_CAST = re.compile(r'\(\s*void\s*\*\s*\*\s*\)')
+MEMORY_SITE = re.compile(
+    r'\bmesh_(?:api_(?:alloc(?:_storage)?|free|new_value|(?:make_)?blob)|execution_(?:allocate|free)|'
+    r'scope_(?:alloc|free)|[a-z0-9_]+_(?:new|retain|release|destroy)|native_tuple|num_clear|'
+    r'plan_(?:free|retain|release)_[a-z_]+)\s*\(')
+ALLOCATOR_FILES = {'src/api/context.c', 'src/core/core.c'}
+
+
+def check_storage(name, text, report=False):
+    # Keep line numbers stable for the optional review index.
+    code = NON_CODE.sub(lambda match: ' ' + '\n' * match[0].count('\n'), text)
+    for pattern, reason in ((POINTER_CAST, 'use mesh_api_alloc_storage for typed pointers'),
+                            (RAW_STORAGE, 'allocate through the runtime allocator')):
+        if pattern is RAW_STORAGE and name in ALLOCATOR_FILES:
+            continue
+        match = pattern.search(code)
+        if match:
+            line = code.count('\n', 0, match.start()) + 1
+            raise ValueError(f'{name}:{line}: {reason}')
+    if report:
+        for line, source in enumerate(code.splitlines(), 1):
+            if MEMORY_SITE.search(source) or RAW_STORAGE.search(source):
+                print(f'{name}:{line}: {source.strip()}')
+
+
+def check_layout(memory=False):
     src = ROOT / "src"
     manifest = (ROOT / "cmake/library.sources").read_text(encoding="utf-8").splitlines()
     files = {p.relative_to(ROOT).as_posix() for p in src.rglob("*.c")}
@@ -32,9 +63,11 @@ def check_layout():
             for name in re.findall(r'^\s*#\s*include\s*[<"]([^">]+)', path.read_text(encoding="utf-8"), re.M):
                 if "internal" in Path(name).parts or (private / name).is_file():
                     raise ValueError(f"Public header {path} depends on {name}")
-    for path in [*src.rglob("*.c"), *private.rglob("*.h"),
+    for path in [*sorted(src.rglob("*.c")), *sorted(private.rglob("*.h")),
                  ROOT / "tests/harness/registration_checks.c"]:
         text = path.read_text(encoding="utf-8")
+        if src in path.parents or private in path.parents:
+            check_storage(path.relative_to(ROOT).as_posix(), text, memory)
         if "specialists" in path.relative_to(ROOT).parts and re.search(
                 r"\b(?:MESH_BENCH_RECOUNT|mesh_recount_\w+)\b", text):
             raise ValueError(f"Keep specialist observers in benchmarks/registrations/observers.inc: {path}")
@@ -69,4 +102,6 @@ def check_layout():
 
 
 if __name__ == "__main__":
-    check_layout()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--memory', action='store_true', help='list storage and ownership primitives')
+    check_layout(parser.parse_args().memory)

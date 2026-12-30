@@ -22,18 +22,16 @@ if sys.version_info < (3, 10):
     raise SystemExit("Mesh development tools require Python 3.10 or later.")
 
 from mesh_registration_checks import passing_test_count
+from mesh_version import check_metadata, parse_version, read_version
 from release_benchmarks import summary
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.0-rc.1'
-SOURCE = f'Mesh-{VERSION}-source'
-MANUAL = f'Mesh-{VERSION}-manual'
 # Include only the distribution's inputs. Git history, papers, local runs,
 # caches and CI credentials are never needed to consume the library.
 PATTERNS = (
-    '.clang-format', '.gitattributes', '.gitignore', 'README.md', 'LICENSE', 'Makefile', 'RELEASE_NOTES.md',
+    '.clang-format', '.gitattributes', '.gitignore', 'README.md', 'LICENSE', 'Makefile', 'RELEASE_NOTES.md', 'VERSION',
     'SECURITY.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SUPPORT.md', 'CITATION.cff',
-    'AUTHORS.md', 'CONTRIBUTORS.md', 'CODE_OF_CONDUCT.md',
+    'AUTHORS.md', 'CONTRIBUTORS.md', 'CODE_OF_CONDUCT.md', 'GOVERNANCE.md', 'MAINTAINERS.md',
     'packaging/conan/conanfile.py', 'packaging/vcpkg/ports/mesh/vcpkg.json',
     'packaging/vcpkg/ports/mesh/portfile.cmake',
     'CMakeLists.txt', 'cmake/*.cmake', 'cmake/*.in', 'cmake/*.sources',
@@ -125,12 +123,17 @@ def checkout_git(root):
     return git
 
 
+def clean_revision(git):
+    commit = git('rev-parse', '--verify', 'HEAD^{commit}').decode('ascii').strip()
+    if git('diff', '--cached', '--name-only', '-z', commit, '--') or git('diff', '--name-only', '-z', '--'):
+        raise ValueError('Commit tracked changes before preparing a release')
+    return commit
+
+
 def source_package(root, work):
     """Pin a commit before selecting files. Never glob the live checkout."""
     git = checkout_git(root)
-    commit = git('rev-parse', '--verify', 'HEAD^{commit}').decode('ascii').strip()
-    if git('diff', '--cached', '--name-only', '-z', commit, '--') or git('diff', '--name-only', '-z', '--'):
-        raise ValueError('Commit tracked changes before building a release candidate')
+    commit = clean_revision(git)
     print('Source commit', commit, flush=True)
     snapshot = work / 'snapshot'
     with ZipFile(BytesIO(git('archive', '--format=zip', commit))) as tree:
@@ -138,18 +141,20 @@ def source_package(root, work):
             if stat.S_ISLNK(info.external_attr >> 16):
                 raise ValueError(f'Unexpected link in source tree: {info.filename}')
         tree.extractall(snapshot)
-    package = archive(work, snapshot, SOURCE, (p for pattern in PATTERNS for p in snapshot.glob(pattern)))
+    version = read_version(snapshot)
+    package = archive(work, snapshot, f'Mesh-{version}-source',
+                      (p for pattern in PATTERNS for p in snapshot.glob(pattern)))
     return commit, package
 
 
-def verify(source, work, full, commit, failure_prefix):
+def verify(source, work, full, commit, failure_prefix, log_directory):
     def run(*command, output=None, env=None):
         print('+', *command, flush=True)
         if output:
             with output.open('wb') as log:
                 result = subprocess.run(command, cwd=source, env=env, stdout=log, stderr=subprocess.STDOUT)
             if result.returncode:
-                failure = work.parent / f'failed-{failure_prefix}-{output.name}'
+                failure = log_directory / f'failed-{failure_prefix}-{output.name}'
                 output.replace(failure)
                 print('Full failure log:', failure, file=sys.stderr)
                 result.check_returncode()
@@ -184,6 +189,11 @@ def verify(source, work, full, commit, failure_prefix):
         *(f'-D{name}={value}' for name, value in SHARED_OPTIONS.items()))
     run('cmake', '--build', build, '-j1')
     run('cmake', '--build', build, '--target', 'mesh_registry_dump', '-j1')
+    if full and sys.platform.startswith('linux'):
+        # Only the checkout has the immutable tag. Test the binary from the
+        # extracted candidate, using the consumer source in this clean checkout.
+        run(py, ROOT / 'tools/check_consumer.py', '--current-build-dir', build,
+            output=work / 'consumer-rc1.txt')
     run(build / 'mesh_registry_dump', output=work / 'registry.txt')
     run('ctest', '--test-dir', build, '-j1', '--no-tests=error', '-V', output=work / 'replay.txt')
     run(py, 'tools/mesh_registration_checks.py', work / 'registry.txt', work / 'replay.txt',
@@ -224,13 +234,15 @@ def read_json(path):
 
 
 def version_details(source):
+    version = read_version(source)
+    numeric, _ = parse_version(version)
     header = (source / 'include/mesh/mesh.h').read_text(encoding='utf-8')
     library = re.search(r'^#define MESH_VERSION_STRING "([^"]+)"$', header, re.MULTILINE)[1]
     abi = int(re.search(r'^#define MESH_API_VERSION (\d+)u$', header, re.MULTILINE)[1])
     work_v2 = re.search(r'^#define MESH_WORK_MODEL_V2 "([^"]+)"$', header, re.MULTILINE)[1]
-    if VERSION.split('-', 1)[0] != library:
-        raise ValueError(f'Candidate {VERSION} does not match library version {library}')
-    return {'candidate': VERSION, 'library': library, 'c_api': abi, 'work_models': ['mesh.work.v1', work_v2]}
+    if numeric != library:
+        raise ValueError(f'Release {version} does not match library version {library}')
+    return {'candidate': version, 'library': library, 'c_api': abi, 'work_models': ['mesh.work.v1', work_v2]}
 
 
 def build_details(source, build):
@@ -332,6 +344,8 @@ def publish_bundle(source, work, dest, release_name, commit, versions, package, 
                  *(work / name for name in ('registry.txt', 'replay.txt', 'matrix.json', 'benchmark.json', 'measurements.md'))]
     if full:
         artifacts.append(work / 'registrations.json')
+        if sys.platform.startswith('linux'):
+            artifacts.append(work / 'consumer-rc1.txt')
     evidence = {path.name: {'sha256': checksum(path), 'bytes': path.stat().st_size} for path in artifacts}
     for path in (package, manual):
         with ZipFile(path) as zip_file:
@@ -340,7 +354,7 @@ def publish_bundle(source, work, dest, release_name, commit, versions, package, 
     manifest = {
         'schema_version': 1,
         'release': release_name,
-        'distribution': 'prerelease',
+        'distribution': parse_version(versions['candidate'])[1],
         'versions': versions,
         'source': {'commit': commit, 'tracked_tree_clean': True, 'scope': 'committed distribution allowlist'},
         'created_utc': datetime.now(timezone.utc).isoformat(),
@@ -356,6 +370,7 @@ def publish_bundle(source, work, dest, release_name, commit, versions, package, 
                 'readme_calculation': 'passed',
                 'static_make_and_installed_examples': 'passed',
                 'static_c_and_cxx_headers': 'passed',
+                'rc1_linked_consumer': 'passed' if full and sys.platform.startswith('linux') else 'skipped',
                 'shared_ctest_and_installed_consumer': 'passed',
                 'registry_and_oracle_replay': 'passed',
                 'family_benchmarks': 'passed',
@@ -385,23 +400,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--full', action='store_true', help='run all benchmark seeds')
     args = parser.parse_args()
-    dest = ROOT / 'build/prerelease'
-    dest.mkdir(parents=True, exist_ok=True)
+    build = ROOT / 'build'
+    build.mkdir(exist_ok=True)
     # Verify the extracted archive and stage a complete bundle before publishing it.
-    with tempfile.TemporaryDirectory(prefix='.verify-', dir=dest) as temp:
+    with tempfile.TemporaryDirectory(prefix='.verify-', dir=build) as temp:
         work = Path(temp)
         commit, package = source_package(ROOT, work)
         run_id = work.name.removeprefix('.verify-')
-        release_name = f'Mesh-{VERSION}-{commit[:12]}-{run_id}'
         with ZipFile(package) as source_zip:
             source_zip.extractall(work)
-        source = work / SOURCE
+        source = work / package.stem
         versions = version_details(source)
-        verify(source, work, args.full, commit, release_name)
+        version = versions['candidate']
+        distribution = parse_version(version)[1]
+        dest = build / ('prerelease' if distribution == 'prerelease' else 'release')
+        dest.mkdir(exist_ok=True)
+        release_name = f'Mesh-{version}-{commit[:12]}-{run_id}'
+        check_metadata(source)
+        verify(source, work, args.full, commit, release_name, dest)
         html = work / 'html'
-        manual = archive(work, html, MANUAL, (p for p in html.rglob('*') if p.is_file()))
+        manual = archive(work, html, f'Mesh-{version}-manual', (p for p in html.rglob('*') if p.is_file()))
         bundle = publish_bundle(source, work, dest, release_name, commit, versions, package, manual, args.full)
-    print('Verified release candidate in', bundle)
+    print('Verified release in', bundle)
 
 
 if __name__ == '__main__':

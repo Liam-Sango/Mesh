@@ -4,7 +4,6 @@
 #include "specialists/discrete/discrete.h"
 #include "specialists/linear/tensor.h"
 #include "specialists/algebra/symbolic.h"
-#include <string.h>
 
 static void signature_spaces(const MeshMetadata *meta, InputSignature *signature)
 {
@@ -72,10 +71,11 @@ MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *
     MeshApiStatus status = mesh_plan_charge_pass(ctx, bytes);
     if (status != MESH_OK)
         return status;
-    plan->signatures = mesh_plan_alloc(ctx, bytes, &status);
+    plan->signatures = mesh_api_alloc_storage(ctx, bytes, &status);
     if (!plan->signatures)
         return status;
-    memset(plan->signatures, 0, bytes);
+    for (size_t i = 0; i < plan->slots; ++i)
+        plan->signatures[i] = (InputSignature){0};
     for (size_t i = 0; i < plan->slots; ++i) {
         status = mesh_plan_v2_charge(ctx, 2);
         if (status != MESH_OK)
@@ -88,6 +88,7 @@ MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *
         if (mesh_source_bound_kind(inputs[i]->meta.kind)) {
             /* Bind variable-length partitions, scopes and certificates to this exact input.
              * Retention also rules out address reuse during the lifetime of the plan. */
+            signature->source = NULL;
             status = mesh_value_retain((MeshValue *)inputs[i]);
             if (status != MESH_OK)
                 return status;
@@ -105,7 +106,7 @@ MeshApiStatus mesh_plan_copy_signatures(MeshPlan *plan, const MeshValue *const *
         status = mesh_api_charge(ctx, mesh_api_v2(ctx) ? groups : signature->bytes);
         if (status != MESH_OK)
             return status;
-        signature->axes = mesh_plan_alloc(ctx, signature->bytes, &status);
+        signature->axes = mesh_api_alloc_storage(ctx, signature->bytes, &status);
         if (!signature->axes)
             return status;
         for (size_t j = 0; j < groups; ++j) {

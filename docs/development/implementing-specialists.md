@@ -1,5 +1,10 @@
 # Implement a specialist
 
+Review the [memory safety contract](../security/memory-safety.md) and
+[verification checklist](../security/verification.md) before adding storage,
+changing borrowed input lifetimes or introducing input-dependent recursion.
+
+
 ## Preserve the execution contract
 
 - **Inputs.** Validate lengths, pointer/count pairs, domains and axis labels

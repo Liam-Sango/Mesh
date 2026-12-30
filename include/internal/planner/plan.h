@@ -149,13 +149,6 @@ static inline MeshApiStatus mesh_plan_v2_charge(MeshContext *ctx, size_t events)
     return mesh_api_v2(ctx) ? mesh_api_charge(ctx, events) : MESH_OK;
 }
 
-static inline void *mesh_plan_alloc(MeshContext *c, size_t n, MeshApiStatus *status)
-{
-    void *p = NULL;
-    *status = mesh_api_alloc(c, n, &p);
-    return p;
-}
-
 /* Publish a diagnostic for every fallible public graph and plan operation. */
 static inline MeshApiStatus mesh_plan_finish(MeshContext *c, MeshApiStatus status)
 {

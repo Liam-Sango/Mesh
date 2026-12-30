@@ -452,15 +452,15 @@ static MeshApiStatus run(MeshContext *ctx, const MeshBuiltinRoute *route, const 
         if (s == MESH_OK)
             s = mesh_api_charge(ctx, ws.charge);
         if (s == MESH_OK)
-            s = mesh_api_alloc(ctx, ws.floating, (void **)&data);
+            data = mesh_api_alloc_storage(ctx, ws.floating, &s);
         if (s == MESH_OK)
-            s = mesh_api_alloc(ctx, ws.ranks, (void **)&ranks);
+            ranks = mesh_api_alloc_storage(ctx, ws.ranks, &s);
         if (s == MESH_OK)
             s = propose(ctx, &a, cap, data, ranks, &p->train);
         mesh_api_free(ctx, ranks, ws.ranks);
         mesh_api_free(ctx, data, ws.floating);
         if (s == MESH_OK)
-            s = mesh_api_alloc(ctx, ws.transfers, (void **)&space);
+            space = mesh_api_alloc_storage(ctx, ws.transfers, &s);
         if (s == MESH_OK) {
             memset(space, 0, ws.transfers);
             s = certify(ctx, &a, p, &limit, space, r * r);

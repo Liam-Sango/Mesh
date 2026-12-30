@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.0.0
+
+The first stable release retains the 100 specialists and 394 registrations
+from RC.1. The following changes apply when upgrading from that candidate.
+
+- Check allocation extents and alignment across the runtime, planner and
+  specialist implementations. Preserve caller output slots on failure and
+  unwind temporary storage and references before returning.
+- Preserve the first extension scratch failure under both work models.
+  A failed `mesh_scope_alloc` prevents the callback from publishing a result.
+- Document the Mesh 1.x compatibility contract and add compiled
+  ABI checks and an RC.1-linked shared consumer check on Linux with glibc.
+- Expand fault injection, lifecycle and strict-alignment testing. Report
+  allocation and ownership evidence by registration and identify the
+  fixtures exercised under ASan and UBSan.
+- Use the root `VERSION` for release artifacts and package metadata.
+  The manual supports archived editions pinned to release commits.
+
+See the [release notes](RELEASE_NOTES.md) for migration details and
+verification scope.
+
 ## v1.0.0-rc.1 (prerelease candidate)
 
 - Mesh source and documentation use the [MIT License](LICENSE).
@@ -21,5 +42,5 @@
   signatures, result guarantees, and resource limits. Its optional HTML
   edition provides offline search.
 
-See the [release notes](RELEASE_NOTES.md) for compatibility, migration
+See the [RC.1 release notes](https://github.com/Liam-Sango/Mesh/blob/v1.0.0-rc.1/RELEASE_NOTES.md) for compatibility, migration
 details, and the scope of the verification evidence.

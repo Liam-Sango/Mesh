@@ -1,15 +1,19 @@
 # Public input fuzz smoke
 
-`make test-fuzz` or `ctest --test-dir build/check -L fuzz` runs the same
-decoder on fixed seeds. The decoder builds bounded expression DAG, circuit,
-tensor-train and graph descriptors from byte inputs. It checks exact answers for
-accepted descriptors and verifies output ownership and accounting after refusals.
+From the source root, run `make -j1 test-fuzz` or use
+`ctest --test-dir build/check -L '^fuzz$' --output-on-failure --no-tests=error`
+after a CMake test build in `build/check`. The smoke test exercises the same
+decoder on fixed inputs. The decoder builds bounded expression DAG, circuit
+and tensor-train descriptors and exercises plan and value lifecycles. It checks
+exact answers for accepted inputs and verifies output ownership and resource
+accounting after refusals.
 
-To run the same entry point with Clang's libFuzzer, instrument the library and
-compile the test with `MESH_LIBFUZZER` to use libFuzzer's `main`.
+For optional libFuzzer runs, use a fresh static build with a single-configuration
+generator and Clang with libFuzzer, AddressSanitizer and UBSan. Instrument the
+library and compile the test with `MESH_LIBFUZZER` to use libFuzzer's `main`.
 
 ```sh
-cmake -S . -B build/fuzz -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER=clang \
+cmake -S . -B build/fuzz -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF -DCMAKE_C_COMPILER=clang \
   -DCMAKE_C_FLAGS='-fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer'
 cmake --build build/fuzz --target mesh -j1
 clang -std=c11 -Iinclude -DMESH_LIBFUZZER -fsanitize=fuzzer,address,undefined \
@@ -17,3 +21,7 @@ clang -std=c11 -Iinclude -DMESH_LIBFUZZER -fsanitize=fuzzer,address,undefined \
   -lm -o build/fuzz/public_input_fuzz
 build/fuzz/public_input_fuzz -runs=10000 -max_len=10
 ```
+
+See the [test guide](../README.md) for the other verification profiles. Follow
+the [security policy](../../SECURITY.md) to report suspected vulnerabilities
+privately.

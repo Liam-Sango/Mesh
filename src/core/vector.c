@@ -9,6 +9,10 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The coefficient array follows any number of uint64_t IDs, including
+ * odd counts. Its first entry must be aligned without hidden padding. */
+_Static_assert(sizeof(uint64_t) % _Alignof(MeshNum) == 0, "packed vector alignment");
+
 static bool vector_size(size_t length, size_t *bytes)
 {
     return mesh_api_mul_size(length, sizeof(uint64_t) + sizeof(MeshNum), bytes);

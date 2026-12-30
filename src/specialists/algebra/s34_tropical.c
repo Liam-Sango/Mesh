@@ -73,7 +73,7 @@ MeshApiStatus mesh_separated_run_tropical(MeshContext *ctx, const MeshBuiltinRou
             s = MESH_RANGE;
             goto done;
         }
-        s = mesh_api_alloc(ctx, bytes, (void **)&coords);
+        coords = mesh_api_alloc_storage(ctx, bytes, &s);
         if (s != MESH_OK)
             goto done;
     }

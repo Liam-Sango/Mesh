@@ -57,10 +57,16 @@ already hold a Mesh value, use `mesh_value_describe` and look up its stored
 format in the **format matrix**. For instance, a column-compressed matrix
 imported with `linear.csc@1` is stored as `linear.csr@1`.
 
-[API by header](reference/api/index.md) · [Types and constants](reference/types/index.md) · [Configuration](reference/types/configuration.md) · [Operations](reference/operations/index.md) · [Import selectors](reference/formats/imports.md) · [Format compatibility](reference/formats/index.md) · [Conversions and fusions](reference/conversions.md) · [Status codes](reference/errors.md)
+[Compatibility and migration](development/compatibility.md) · [API by header](reference/api/index.md) · [Types and constants](reference/types/index.md) · [Configuration](reference/types/configuration.md) · [Operations](reference/operations/index.md) · [Import selectors](reference/formats/imports.md) · [Format compatibility](reference/formats/index.md) · [Conversions and fusions](reference/conversions.md) · [Status codes](reference/errors.md)
 
 ## Go further
 
 [Mathematics](mathematics/index.md) · [Cost model](concepts/computational-complexity.md) · [Limitations](concepts/limitations.md) · [Extension callbacks](guides/extensions.md) · [Performance](performance/index.md) · [Development](development/index.md) · [Glossary](glossary.md) · [FAQ](faq.md)
 
-The prerelease candidate is v1.0.0-rc.1. See the [release notes](../RELEASE_NOTES.md), [MIT License](../LICENSE) and [support guide](../SUPPORT.md).
+[Contribute to Mesh](contributing/index.md) · [Report a security concern privately](security/index.md) · [Maintain the project](development/maintenance.md)
+
+This edition documents Mesh 1.0.0. The
+[stable release](https://github.com/Liam-Sango/Mesh/releases/tag/v1.0.0)
+includes an offline manual for that revision. See the
+[release notes](../RELEASE_NOTES.md), [MIT License](../LICENSE) and
+[support guide](../SUPPORT.md).

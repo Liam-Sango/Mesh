@@ -1,4 +1,4 @@
-"""Verify public linkage, header independence and the dynamic export boundary."""
+"""Verify the compiled public ABI, header independence and linkage."""
 import argparse
 from pathlib import Path
 import re
@@ -8,6 +8,7 @@ import tempfile
 from mesh_api_docs import ROOT, public_inventory
 
 CONSUMER = ROOT / 'tests/integration/public_symbols.inc'
+ABI_BASELINE = ROOT / 'tests/compatibility/public_abi_baseline.c'
 
 
 def public_headers():
@@ -63,6 +64,17 @@ def check_headers(compiler, cxx, msvc, shared, *, private=False):
         print(f'{len(files)} standalone {kind} {standard} headers passed')
 
 
+def check_compiled_abi(compiler, msvc, shared):
+    include = str(ROOT / 'include')
+    if msvc:
+        flags = ['/nologo', '/Zs', '/std:c11', '/I' + include]
+    else:
+        flags = ['-fsyntax-only', '-std=c11', '-pedantic-errors', '-I' + include]
+    if shared:
+        flags.append('/DMESH_SHARED' if msvc else '-DMESH_SHARED')
+    subprocess.run([compiler, *flags, str(ABI_BASELINE)], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--generate', action='store_true')
@@ -98,6 +110,7 @@ def main():
         if compiler:
             check_headers(compiler, cxx, args.mode == 'msvc', args.shared)
             if not cxx:
+                check_compiled_abi(compiler, args.mode == 'msvc', args.shared)
                 check_headers(compiler, False, args.mode == 'msvc', args.shared, private=True)
 
 

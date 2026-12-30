@@ -3,7 +3,14 @@
 #include "api/blob.h"
 #include "api/context.h"
 
+#include <assert.h>
 #include <string.h>
+
+/* Keep the existing header extent and align its tail for the native array exporters. */
+_Static_assert(sizeof(OwnedBlob) % _Alignof(int64_t) == 0, "unaligned int64_t blob data");
+_Static_assert(sizeof(OwnedBlob) % _Alignof(uint64_t) == 0, "unaligned uint64_t blob data");
+_Static_assert(sizeof(OwnedBlob) % _Alignof(uint32_t) == 0, "unaligned uint32_t blob data");
+_Static_assert(sizeof(OwnedBlob) % _Alignof(double) == 0, "unaligned double blob data");
 
 MeshApiStatus mesh_api_make_blob(MeshContext *ctx, const void *data, size_t bytes,
                                  bool text, MeshBlob *out)
@@ -44,11 +51,13 @@ MeshApiStatus mesh_api_make_blob(MeshContext *ctx, const void *data, size_t byte
     OwnedBlob *blob = storage;
     blob->context = ctx;
     blob->allocation_bytes = allocation_bytes;
+    /* Copy into the allocation's tail so numeric data has no declared character type. */
+    unsigned char *payload = (unsigned char *)storage + sizeof *blob;
     if (bytes != 0) {
-        memcpy(blob->data, data, bytes);
+        memcpy(payload, data, bytes);
     }
     if (text) {
-        blob->data[bytes] = '\0';
+        payload[bytes] = '\0';
     }
     if (v2) {
         status = mesh_api_charge(ctx, mesh_api_byte_work(sizeof *out));
@@ -59,7 +68,7 @@ MeshApiStatus mesh_api_make_blob(MeshContext *ctx, const void *data, size_t byte
     }
     ctx->emitted_bytes += bytes;
     ++ctx->handles;
-    *out = (MeshBlob){ .data = blob->data, .size = bytes, ._owned = blob };
+    *out = (MeshBlob){ .data = payload, .size = bytes, ._owned = blob };
     return MESH_OK;
 }
 
@@ -76,6 +85,7 @@ void mesh_blob_release(MeshContext *ctx, MeshBlob *blob)
     OwnedBlob *storage = blob->_owned;
     if (storage->context == ctx) {
         mesh_api_free(ctx, storage, storage->allocation_bytes);
+        assert(ctx->handles != 0);
         --ctx->handles;
         *blob = (MeshBlob){0};
     }

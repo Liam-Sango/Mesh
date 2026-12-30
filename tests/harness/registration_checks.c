@@ -8,8 +8,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Keep records separate so the system allocator and sanitizers still see
+ * the exact payload extent. Records are test infrastructure and must never
+ * change the allocation ordinal used by the existing fault replays. */
+typedef struct TrialBlock {
+    struct TrialBlock *next;
+    void *address;
+    size_t bytes;
+} TrialBlock;
+
 typedef struct {
-    size_t attempted, fail_on, outstanding;
+    TrialBlock *blocks;
+    const MeshExecution *execution;
+    size_t attempted, fail_on, live, peak;
 } TrialAllocator;
 
 typedef struct {
@@ -38,24 +49,69 @@ static void fail(const Fixture *fixture, const char *check, size_t value, MeshAp
     abort();
 }
 
+/* Execution posts a change immediately after the allocator returns. Check
+ * the previous change on the next callback and the final one at trial exit. */
+static void check_ledger(const TrialAllocator *allocator)
+{
+    if (allocator->execution->usage.live_bytes != allocator->live ||
+        allocator->execution->usage.peak_bytes != allocator->peak) {
+        fprintf(stderr, "Trial byte accounting disagrees at allocation %zu (fault %zu)\n",
+                allocator->attempted, allocator->fail_on);
+        abort();
+    }
+}
+
+static TrialBlock **find_block(TrialAllocator *allocator, const void *address)
+{
+    TrialBlock **link = &allocator->blocks;
+    while (*link && (*link)->address != address)
+        link = &(*link)->next;
+    if (!*link) {
+        fputs("Trial release or resize has no matching acquisition\n", stderr);
+        abort();
+    }
+    return link;
+}
+
+static void record_block(TrialAllocator *allocator, TrialBlock *block, void *memory, size_t bytes)
+{
+    if (bytes > SIZE_MAX - allocator->live)
+        abort();
+    allocator->live += bytes;
+    if (allocator->live > allocator->peak)
+        allocator->peak = allocator->live;
+    block->address = memory;
+    block->bytes = bytes;
+}
+
 static void *trial_allocate(void *state, size_t bytes)
 {
     TrialAllocator *allocator = state;
+    check_ledger(allocator);
     if (++allocator->attempted == allocator->fail_on)
         return NULL;
     void *memory = malloc(bytes ? bytes : 1);
-    if (memory)
-        ++allocator->outstanding;
+    if (!memory)
+        return NULL;
+    TrialBlock *block = malloc(sizeof *block);
+    if (!block)
+        abort();
+    block->next = allocator->blocks;
+    allocator->blocks = block;
+    record_block(allocator, block, memory, bytes);
     return memory;
 }
 
 static void trial_free(void *state, void *memory)
 {
     TrialAllocator *allocator = state;
+    check_ledger(allocator);
     if (memory) {
-        if (!allocator->outstanding)
-            abort();
-        --allocator->outstanding;
+        TrialBlock **link = find_block(allocator, memory);
+        TrialBlock *block = *link;
+        *link = block->next;
+        allocator->live -= block->bytes;
+        free(block);
     }
     free(memory);
 }
@@ -69,7 +125,16 @@ static void *trial_reallocate(void *state, void *memory, size_t bytes)
         return NULL;
     }
     TrialAllocator *allocator = state;
-    return ++allocator->attempted == allocator->fail_on ? NULL : realloc(memory, bytes);
+    check_ledger(allocator);
+    TrialBlock *block = *find_block(allocator, memory);
+    if (++allocator->attempted == allocator->fail_on)
+        return NULL;
+    void *resized = realloc(memory, bytes);
+    if (resized) {
+        allocator->live -= block->bytes;
+        record_block(allocator, block, resized, bytes);
+    }
+    return resized;
 }
 
 static MeshAllocator begin_trial(const Fixture *fixture, TrialAllocator *allocator, size_t work, size_t live)
@@ -89,6 +154,8 @@ static MeshAllocator begin_trial(const Fixture *fixture, TrialAllocator *allocat
     }
     execution->reserved_total = execution->undebited_total = 0;
     execution->usage.peak_bytes = fixture->live;
+    allocator->execution = execution;
+    allocator->live = allocator->peak = fixture->live;
     ctx->emitted_bytes = fixture->emitted;
     return original_allocator;
 }
@@ -97,6 +164,7 @@ static Trial end_trial(const Fixture *fixture, MeshAllocator original_allocator,
                        MeshApiStatus status, size_t work, size_t live)
 {
     MeshContext *ctx = fixture->ctx;
+    check_ledger(allocator);
     const MeshAccounting usage = mesh_context_usage(ctx);
     if (ctx->execution->facade_work_v2) {
         const MeshWorkLedger *ledger = ctx->execution->facade_ledger;
@@ -105,7 +173,7 @@ static Trial end_trial(const Fixture *fixture, MeshAllocator original_allocator,
     }
     const size_t expected_output = status == MESH_OK ? fixture->emitted_on_success : fixture->emitted;
     if (usage.live_bytes != fixture->live || usage.emitted_bytes != expected_output ||
-        ctx->handles != fixture->handles || allocator->outstanding || ctx->execution->work_reserved ||
+        ctx->handles != fixture->handles || allocator->blocks || ctx->execution->work_reserved ||
         ctx->execution->undebited_total > ctx->execution->reserved_total ||
         ctx->execution->reserved_total > usage.charged_work ||
         usage.charged_work > work || usage.peak_bytes > live)
@@ -114,27 +182,85 @@ static Trial end_trial(const Fixture *fixture, MeshAllocator original_allocator,
     return (Trial){status, usage, allocator->attempted};
 }
 
+static void check_result_metadata(const Fixture *fixture, const MeshValue *result, size_t trial)
+{
+    MeshValueInfo expected, observed;
+    if (!result || result->context != fixture->ctx || !result->references ||
+        mesh_value_describe(fixture->marker, &expected) != MESH_OK ||
+        mesh_value_describe(result, &observed) != MESH_OK || expected.domain != observed.domain ||
+        expected.guarantee != observed.guarantee || strcmp(expected.format_id, observed.format_id))
+        fail(fixture, "replay result metadata or ownership", trial, MESH_OK);
+}
+
 static Trial run(const Fixture *fixture, const MeshRequest *request, const MeshValue *const *inputs,
-                 size_t arity, const MeshPolicy *policy, size_t work, size_t live, size_t fail_on)
+                 size_t arity, const MeshPolicy *policy, size_t work, size_t live, size_t fail_on,
+                 size_t *ownership)
 {
     MeshContext *ctx = fixture->ctx;
     TrialAllocator allocator = {.fail_on = fail_on};
     const MeshAllocator original_allocator = begin_trial(fixture, &allocator, work, live);
 
+    const size_t original_references = fixture->marker->references;
+    MeshValue *owned_inputs[MESH_API_INPUTS];
+    if (ownership) {
+        for (size_t i = 0; i < arity; ++i) {
+            owned_inputs[i] = (MeshValue *)inputs[i];
+            const MeshApiStatus retained = mesh_value_retain(owned_inputs[i]);
+            if (retained != MESH_OK)
+                fail(fixture, "retain replay input", i, retained);
+        }
+    }
+    const size_t marker_references = fixture->marker->references;
     MeshValue *result = fixture->marker;
     const MeshApiStatus status = mesh_call_specialist(ctx, fixture->pin, request, inputs, arity, policy, &result);
     if (mesh_context_diagnostic(ctx).code != status)
         fail(fixture, "diagnostic", fail_on, status);
     if (status == MESH_OK) {
-        MeshValueInfo expected, observed;
-        if (mesh_value_describe(fixture->marker, &expected) != MESH_OK ||
-            mesh_value_describe(result, &observed) != MESH_OK || expected.domain != observed.domain ||
-            expected.guarantee != observed.guarantee || strcmp(expected.format_id, observed.format_id))
-            fail(fixture, "replay result metadata", fail_on, status);
-        mesh_value_release(result);
+        check_result_metadata(fixture, result, fail_on);
+        if (ownership) {
+            /* The published value may be an alias. Its owned reference is
+             * independent of the references held to the replay inputs. */
+            if (result == fixture->marker && result->references <= marker_references)
+                fail(fixture, "unretained result alias", 0, status);
+            for (size_t i = 0; i < arity; ++i) {
+                size_t borrowed_references = fixture->references[i];
+                for (size_t j = 0; j < arity; ++j)
+                    borrowed_references += result == owned_inputs[j];
+                if (result == owned_inputs[i] && result->references <= borrowed_references)
+                    fail(fixture, "unretained input alias", i, status);
+            }
+            const size_t published_references = result->references;
+            const MeshApiStatus retained = mesh_value_retain(result);
+            if (retained != MESH_OK || result->references != published_references + 1)
+                fail(fixture, "retain published value", 0, retained);
+            ++*ownership;
+            mesh_value_release(result);
+            if (result->references != published_references)
+                fail(fixture, "release published reference", 0, status);
+            ++*ownership;
+        }
     } else if (result != fixture->marker) {
         fail(fixture, "changed result on refusal", fail_on, status);
     }
+    if (ownership) {
+        for (size_t i = 0; i < arity; ++i) {
+            const size_t references = owned_inputs[i]->references;
+            if (references <= 1)
+                fail(fixture, "missing replay input reference", i, status);
+            mesh_value_release(owned_inputs[i]);
+            if (owned_inputs[i]->references != references - 1)
+                fail(fixture, "release replay input reference", i, status);
+            ++*ownership;
+        }
+        if (status == MESH_OK) {
+            check_result_metadata(fixture, result, fail_on);
+            ++*ownership;
+        }
+    }
+    if (status == MESH_OK)
+        mesh_value_release(result);
+    if (fixture->marker->references != original_references)
+        fail(fixture, "changed original result ownership", 0, status);
     for (size_t i = 0; i < fixture->arity; ++i)
         if (fixture->operands[i]->references != fixture->references[i])
             fail(fixture, "changed input ownership", i, status);
@@ -143,13 +269,14 @@ static Trial run(const Fixture *fixture, const MeshRequest *request, const MeshV
 
 static Trial replay(const Fixture *fixture, size_t work, size_t live, size_t fail_on)
 {
-    return run(fixture, fixture->request, fixture->operands, fixture->arity, fixture->policy, work, live, fail_on);
+    return run(fixture, fixture->request, fixture->operands, fixture->arity, fixture->policy, work, live, fail_on,
+               NULL);
 }
 
 static void refusal(const Fixture *fixture, const MeshRequest *request, const MeshValue *const *inputs,
                     size_t arity, const MeshPolicy *policy, MeshApiStatus expected, const char *check)
 {
-    const Trial trial = run(fixture, request, inputs, arity, policy, SIZE_MAX, SIZE_MAX, 0);
+    const Trial trial = run(fixture, request, inputs, arity, policy, SIZE_MAX, SIZE_MAX, 0, NULL);
     if (trial.status != expected)
         fail(fixture, check, arity, trial.status);
 }
@@ -393,7 +520,8 @@ MeshApiStatus mesh_test_call_specialist(MeshContext *ctx, const char *pin, const
     fixture.live = saved.execution.usage.live_bytes;
     fixture.emitted_on_success = ctx->emitted_bytes;
 
-    const Trial baseline = replay(&fixture, SIZE_MAX, SIZE_MAX, 0);
+    size_t ownership = 0;
+    const Trial baseline = run(&fixture, request, fixture.operands, arity, policy, SIZE_MAX, SIZE_MAX, 0, &ownership);
     if (baseline.status != MESH_OK)
         fail(&fixture, "successful replay", 0, baseline.status);
     const size_t verified_guards = guards(&fixture, foreign);
@@ -416,9 +544,13 @@ MeshApiStatus mesh_test_call_specialist(MeshContext *ctx, const char *pin, const
         fputs("(none)", stdout);
     for (size_t i = 0; i < arity; ++i)
         printf("%s%u", i ? "," : "", (unsigned)input_domains[i]);
-    printf(" guards=%zu faults=%zu work=%zu live_extra=%zu format=%s guarantee=%d\n",
+    printf(" guards=%zu faults=%zu work=%zu live_extra=%zu format=%s guarantee=%d ownership=%zu",
            verified_guards, baseline.allocations, work, live - fixture.live,
-           (*out)->meta.info.format_id, (int)(*out)->meta.info.guarantee);
+           (*out)->meta.info.format_id, (int)(*out)->meta.info.guarantee, ownership);
+#ifdef MESH_REPLAY_ASAN_UBSAN
+    fputs(" instrumentation=asan-ubsan", stdout);
+#endif
+    putchar('\n');
     return status;
 }
 

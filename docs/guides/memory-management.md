@@ -14,6 +14,10 @@ Each successful acquisition has its own release obligation. A context holds the 
 | Diagnostic strings | Borrowed until the next mutating call | Copy before cleanup if needed |
 | Registry IDs and metadata strings | Borrowed | Keep the relevant owner alive |
 
+See [caller obligations](../security/threat-model.md) and the
+[internal ownership inventory](../security/ownership.md) for the boundaries
+between caller storage, borrowed views and Mesh allocations.
+
 ## Replace a value safely
 
 Plans retain an additional reference for each inference model, checked

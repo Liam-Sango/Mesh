@@ -1,0 +1,41 @@
+{
+  "deprecated": [],
+  "experimental": {
+    "mesh/mesh.h": {
+      "MESH_CONTEXT_CONFIG_V2_VERSION": "1u",
+      "MESH_WORK_DIAGNOSTIC_V2_VERSION": "1u",
+      "MESH_WORK_MODEL_V2": "\"mesh.work.v2\"",
+      "MeshContextConfigV2": "typedef struct{uint32_t version;MeshConfig config;const char*work_model;MeshWorkPolicy work_policy;size_t work_limit;}MeshContextConfigV2;",
+      "MeshResourceKind": "enum",
+      "MeshResourceKind.MESH_RESOURCE_ARITHMETIC_RANGE": 10,
+      "MeshResourceKind.MESH_RESOURCE_COEFFICIENT_WIDTH": 4,
+      "MeshResourceKind.MESH_RESOURCE_CONTEXT_WIDTH": 7,
+      "MeshResourceKind.MESH_RESOURCE_CONVERSION_DEPTH": 8,
+      "MeshResourceKind.MESH_RESOURCE_LIVE_MEMORY": 2,
+      "MeshResourceKind.MESH_RESOURCE_NONE": 0,
+      "MeshResourceKind.MESH_RESOURCE_OUTPUT": 3,
+      "MeshResourceKind.MESH_RESOURCE_RANK": 5,
+      "MeshResourceKind.MESH_RESOURCE_SEARCH": 9,
+      "MeshResourceKind.MESH_RESOURCE_TERMS": 6,
+      "MeshResourceKind.MESH_RESOURCE_WORK": 1,
+      "MeshWorkDiagnosticV2": "typedef struct{uint32_t version;MeshApiStatus code;MeshWorkPolicy policy;MeshResourceKind resource;MeshNodeId node;const char*phase;size_t requested,remaining;size_t work_limit,charged_delta,direct_work,scoped_work,opaque_work;size_t available_work,reserved_work,peak_reserved_work,issued_work,released_work;size_t largest_reservation,largest_phase;size_t resident_bytes,owned_live_bytes;bool broken_proof,issued_work_overflow,released_work_overflow;}MeshWorkDiagnosticV2;",
+      "MeshWorkPolicy": "enum",
+      "MeshWorkPolicy.MESH_WORK_GUARANTEED": 1,
+      "MeshWorkPolicy.MESH_WORK_INCREMENTAL": 2,
+      "mesh_context_create_v2": "MeshApiStatus(const MeshContextConfigV2*,MeshContext**)",
+      "mesh_context_work_diagnostic_v2": "MeshWorkDiagnosticV2(const MeshContext*)"
+    },
+    "mesh/mesh_extension.h": {
+      "MeshCallbackContractV2": "typedef struct{uint32_t version;MeshProbePricingV2 pricing;size_t probe_limit;}MeshCallbackContractV2;",
+      "MeshProbePricingV2": "enum",
+      "MeshProbePricingV2.MESH_PROBE_FIXED_V2": 1,
+      "MeshProbePricingV2.MESH_PROBE_METERED_V2": 2,
+      "mesh_meta_charge_v2": "MeshApiStatus(MeshMetaWriter*,size_t)",
+      "mesh_register_format_v2": "MeshApiStatus(MeshContext*,const MeshFormatRegistration*,const MeshCallbackContractV2*)",
+      "mesh_register_operation_v2": "MeshApiStatus(MeshContext*,const MeshOperationRegistration*,const MeshCallbackContractV2*)"
+    }
+  },
+  "intended_release": "1.0.0",
+  "sha256": "23c801598424e3d7bf6e2217b540ab23fc9f13a71ff258bd415f485be01d5793",
+  "stable_baseline": "baseline_4be3b87.json"
+}
