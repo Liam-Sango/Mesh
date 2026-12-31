@@ -6,6 +6,12 @@ through Mesh and through a conventional implementation. A user should
 be able to compare the same task immediately, then take the project out
 of this tree and build on it.
 
+The central question is **how large a useful calculation fits on the
+same machine**. Each project must show what stays compact through the
+calculation, measure the complete workflow at comparable sizes and test
+the largest validated workload under a common resource budget. A small
+offline run should let a user inspect the result and repeat the comparison.
+
 **G0 defines the specification process.** The [preservation contract](framework/preservation.md)
 requires the same mathematical task and observations throughout. Each
 package starts with a specification, Lean proofs and a small executable

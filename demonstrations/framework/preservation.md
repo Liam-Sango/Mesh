@@ -95,10 +95,11 @@ smaller output or relaxed accuracy belongs to a different experiment.
 3. Lock required workloads, comparators, protected performance measures
    and decision rules in the specification. For application acceptance
    require the upper bound on paired Mesh/conventional elapsed time to
-   be at most one on each required comparison, including the practical
-   structure-aware comparator. For protected throughput require a lower
-   bound of at least one. Include setup, steady state where required and
-   required output. Report each comparator separately. A wide interval
+   be at most one on each required paired workload against the practical
+   [conventional baseline](measurement.md). For protected throughput require
+   a lower bound of at least one. Include setup, steady state where required
+   and required output. A reimplementation of the same reduction used for
+   diagnostics carries no performance gate. A wide interval
    crossing one is inconclusive. A slower run fails that performance gate
    even when a storage theorem is correct. No inference about timing
    follows from the Lean cost assumptions.
@@ -110,10 +111,8 @@ smaller output or relaxed accuracy belongs to a different experiment.
    full applications only after all six specification packages have
    completed review and the owner authorizes implementation.
 
-**Existing G1 package.** The G1 proof identifies the field with the
-supplied products and commutes evaluation with filtering and observation.
-Its interval checks concern the same field. Its coefficient ratio remains
-a scoped representation result. At handoff apply the above gates to G1
-as well, including rejection of unrepresentable input, full output costs
-and separate performance qualification. The prior reference provides no
-application speed verdict.
+For a capacity test beyond a conventional method's budget, report the
+validated Mesh result alongside the measured refusal or justified
+preflight estimate. Require the same semantic contract and independent
+checks there. Timing ratios require two successful runs. Qualify
+performance on the predeclared sizes that both methods can execute.

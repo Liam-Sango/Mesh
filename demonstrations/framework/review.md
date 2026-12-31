@@ -34,7 +34,7 @@ without editing the candidate under assessment.
 | Implementation authorized | All G1–G6 packages have completed independent review. Owner approves a named specification snapshot and assignment. Record the decision, exact scope and allowed paths. Stop here without approval. |
 | Candidate ready | Implementation owner supplies a complete project and evidence against every approved requirement, including all three build modes. |
 | Candidate independently verified | Fresh reviewer reproduces results, challenges claims and checks compatibility. Implementation owner fixes findings. Reviewer rechecks affected evidence against the corrected revision. |
-| Application accepted | Integrator verifies the mandatory preservation and performance gates against each required comparator and reconciles the independent verdict. Owner records acceptance. Claims keep their own evidence status. |
+| Application accepted | Integrator verifies preservation, checks performance against the practical conventional baseline on required paired workloads, records the separate capacity result and reconciles the independent verdict. Owner records acceptance. Claims keep their own evidence status. |
 
 G0 is a review of the framework only. At that point check whether the
 rules cover all six kinds of projects, are consistent with the repository

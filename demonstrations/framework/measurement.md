@@ -30,27 +30,31 @@ observations with a specified sampling rule, conservation identities or
 residuals. Report their limits.
 
 Use the same ordered sequence of sizes, size unit and input instances
-for all backends in a capacity comparison. Hold structure fixed or
+for Mesh and the conventional baseline in a capacity comparison. Hold structure fixed or
 declare how it scales with size. State the stopping rule in advance.
 If a limit prevents a run, record why. A different plan may fit at a
 larger size, so a refusal does not establish a maximum. If the tested
 range ends in success, say that the limit was not reached.
 
-## Choose comparators
+## Choose the comparison
 
-1. **Direct conventional calculation.** Give an independent formulation
-   with the same logical input and observation. Run it at feasible sizes.
-   Justify any materialized baseline, including its precision and layout.
-2. **Practical conventional method.** Identify an established efficient
-   approach in the field, allowing it to exploit structure and reuse too.
-   Give its version, settings and tuning rationale. If the direct method
-   already serves this role, explain why. When no practical comparison
-   was run, explicitly limit the claim to the measured or derived baseline
-   and leave application acceptance blocked.
-3. **Mesh application.** Use the public library and document host work,
-   including how the representation was obtained. Record the actual
-   specialists and any reconstruction. Compare against each named
-   conventional method separately.
+1. **Conventional baseline.** Name and justify the practical method a
+   user would run for this task. Record version, layout, precision and
+   tuning. Allow normal optimizations, including blocking, streaming
+   and reuse. Justify any dense materialization. A theoretical dense
+   size alone cannot establish how an implementation actually runs.
+2. **Mesh application.** Run the same job using the public library.
+   Record acquisition of the representation, the actual specialists,
+   the largest intermediate, where compact evaluation ends and all
+   reconstruction. Use this pair for performance and capacity decisions.
+3. **Independent validation.** Check a direct calculation at feasible
+   sizes and justify scalable checks above them. The conventional
+   baseline can serve as the oracle when independently derived.
+4. **Optional diagnostics.** A bespoke implementation of the same
+   compact mathematics can isolate library overhead or cross-check
+   results. Label it separately. Its timing and capacity do not decide
+   acceptance. If the established conventional method itself exploits
+   structure, preserve its normal behavior.
 
 Match task, input information, quality, required output, hardware access,
 thread budget, optimization policy, time and memory limits. Give both
@@ -121,6 +125,13 @@ may have no demonstrated speed advantage. Application acceptance still
 requires evidence of no degradation under the preservation contract.
 
 ## Report and reproduce
+
+Lead with the largest verified job each method completed under the
+same limits and state which useful observations it returned. Alongside
+capacity, distinguish representation and operation counts from measured
+whole-task time and process memory. For example, show an input payload,
+the actual context peak and the cost of producing the requested output
+as separate quantities. Include every tested scale and reason for a gap.
 
 Produce a readable summary and a versioned machine-readable record.
 Use one observation per workload, backend, phase and trial, joined by a
