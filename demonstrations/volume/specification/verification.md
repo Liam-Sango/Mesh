@@ -2,7 +2,7 @@
 
 [Record](record.md) · [Mathematics](mathematics.md) · [Route map](specialists.md)
 
-T01–T05 are specification checks. T06–T18 are acceptance procedures
+T01–T05 and T19 are [specification checks](operations.md). T06–T18 are acceptance procedures
 for the future application. Run the [reproduction commands](../README.md)
 from a fresh project copy. A failed comparison stops a claim, even when
 the execution completed quickly.
@@ -84,6 +84,42 @@ build and sanitizer overhead from this check. A 32-bit work counter
 cannot represent this reference profile. Charges are conservative
 accounting units, not CPU instructions. The limit is explicit because
 the tiny exact outputs can incur large admission and work charges.
+
+### T19 — Signed physical observations
+
+Run [physical.c](../reference/physical.c) after T05 with the small-case
+limits, one fresh interval context per boundary. E13 retains stdout.
+On a 3 × 4 × 5 grid use clipped triangular plumes of radius two cells
+at the origin and opposite corner, amplitudes −2 and 1 K. Set spacings
+to (1,2,4) m. The independent [oracle](../reference/dense.c) generates
+all cells in eighths directly, then uses the dense 27-tap stencil.
+Each row below gives the comparison count **per boundary**.
+
+| Checks | Test and independent decision |
+| ---: | --- |
+| 6 | R11 → R05 at entry, then R05 on H. Compare the full sum, integral and C = 3 energy with the dense cells at both positions. |
+| 24 | At entry and H, extract the origin 2³ box. Check all eight values, their sum, physical integral and energies for C = 3 and 6. Require a deficit. Reject absent or nonpositive capacity, scalar units and a generic-filter prefix. |
+| 120 | Custom filter at entry and on H. The x offsets −2,2 carry weights −1,2. The y offsets −2 through 2 carry [1,4,6,4,1]/16. Use z identity. Compare all 60 values each time with direct neighborhoods. Distinct y offsets can wrap to the same index. |
+| 47 | On H select sections normal to each axis at index one. Scan the dense array independently to check order. |
+| 12 | Six depth sums and six physical line integrals on the xy window starting at (1,1) with extents (2,3). |
+| 420 | Six derivative channels and one Laplacian on every cell of H. Use the explicit divisors 1,2,4 and 1,4,16 on direct differences. |
+| 35 | Source origin (−2,3,−4) m. Sample a 3³ grid starting at (−2.25,4.5,1) m with strides (0.75,2.5,9) m and a 2³ grid from the source origin with strides (2,2,8) m. Compare against integer quarter-index tent products, including aligned samples and both exterior sides. |
+| 1 | With source origin zero and h_x = 3 m sample (−1,0,0) m on H. Compare the output multiplied by three against twice the first x value plus the left exterior value, which is zero or the last x value. Require containment after inward rounding of the test bounds. |
+| 2 | Replay source and H for a cubic grid of side 2 m per cell. At one second compare the origin probes at H for diffusivity 1 and H² for diffusivity 2 m²/s with direct heat histories. Require the doubled diffusivity's one-step label to be half a second. |
+
+Require 667 checks in each boundary mode. Additional predicates check
+the VOL1 term boundary, duplicate and out-of-range offsets, undefined
+clock labels, cancellation, excessive width and displaced intervals.
+Every independent numerator is a small integer. The initial magnitude
+is at most 3, the largest denominator is bounded by 8 × 4096 × 64 × 16
+for even the combined heat, sampling and derivative factors. A factor
+of 60 cells, 48 for energy and 16 for absolute stencil weights still
+leaves these integer intermediates below 2⁵³. The fixed dyadic oracle
+values are exactly representable. For the non-dyadic third compare
+the dyadic numerator instead. R15 requires containment and absolute
+width at most 1e-8, including on that rescaled test. Widen the computed
+width before accepting. Use IEEE binary64 with gradual underflow and
+ordinary rounding, no fast-math. The checks cover these fixtures only.
 
 ## Application fixtures
 

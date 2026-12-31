@@ -9,3 +9,5 @@ diagonal rank-limit=2 ok import=ok checks=4 peak=5896 work=560397 output=692
 volume-4096 ok checks=222 peak=12784390 work=5743477792 output=32032
 volume-8192 ok checks=222 peak=25563910 work=11450307616 output=32032
 thermal ok joules=6,12 steps=1,2 checks-per-volume=4
+physical-zero ok checks=667 peak=18110 work=125783846 output=107152
+physical-wrap ok checks=667 peak=18110 work=173655220 output=144320

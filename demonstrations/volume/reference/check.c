@@ -1,26 +1,17 @@
 /* Compare small exact fields against dense.c and check large fields
  * against independent impulse identities. Only installed Mesh APIs. */
-#include "cases.h"
-#include <mesh/adapters/fields.h>
+#include "checks.h"
 
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-static const uint64_t ids[] = {10, 20, 30};
+const uint64_t ids[3] = {10, 20, 30};
 static const uint32_t limbs[] = {0, 1, 2, 3, 4};
 
-typedef struct {
-    MeshContext *ctx;
-    MeshPolicy policy;
-    MeshDomain domain;
-    size_t checks;
-    size_t energy_checks;
-} Trial;
-
 /* Inputs to this helper are limited to the constants in these fixtures. */
-static MeshNumberInput number(int v, unsigned d)
+MeshNumberInput number(int v, unsigned d)
 {
     MeshNumberInput n = {0};
     if (v)
@@ -31,7 +22,7 @@ static MeshNumberInput number(int v, unsigned d)
     return n;
 }
 
-static bool ok(Trial *t, MeshApiStatus s, const char *name)
+bool ok(Trial *t, MeshApiStatus s, const char *name)
 {
     if (s == MESH_OK)
         return true;
@@ -40,15 +31,15 @@ static bool ok(Trial *t, MeshApiStatus s, const char *name)
     return false;
 }
 
-static bool metadata(Trial *t, const MeshValue *v, const char *format)
+bool metadata(Trial *t, const MeshValue *v, const char *format)
 {
     MeshValueInfo info;
     return ok(t, mesh_value_describe(v, &info), format) && info.domain == t->domain &&
            info.guarantee == t->policy.precision && strcmp(info.format_id, format) == 0;
 }
 
-static bool call(Trial *t, const char *pin, MeshRequest req, const MeshValue *a,
-                 const MeshValue *b, const char *format, MeshValue **out)
+bool call(Trial *t, const char *pin, MeshRequest req, const MeshValue *a,
+          const MeshValue *b, const char *format, MeshValue **out)
 {
     const MeshValue *in[] = {a, b};
     MeshPolicy policy = t->policy;
@@ -81,8 +72,8 @@ static bool source(Trial *t, const Case *c, MeshValue **out)
     return ok(t, s, "import") && metadata(t, *out, "function.cp@1");
 }
 
-static bool filter(Trial *t, const Case *c, Filter op, const MeshValue *input,
-                   bool initial, MeshValue **out)
+bool filter(Trial *t, const Case *c, Filter op, const MeshValue *input,
+            bool initial, MeshValue **out)
 {
     /* Offsets apply at j-s, hence the first derivative uses the positive
      * weight at offset -1. Unselected derivative axes are identities. */
@@ -100,6 +91,12 @@ static bool filter(Trial *t, const Case *c, Filter op, const MeshValue *input,
         axes[d] = (MeshGridKernelAxis){ids[d], c->n[d], active ? (op == MIDPOINT ? 2 : 3) : 1,
                                       offsets + !active, active ? w : &one, one};
     }
+    return apply_kernel(t, c, axes, input, initial, out);
+}
+
+bool apply_kernel(Trial *t, const Case *c, const MeshGridKernelAxis axes[3],
+                  const MeshValue *input, bool initial, MeshValue **out)
+{
     const MeshGridKernelInput k = {t->domain, c->periodic ? MESH_BOUNDARY_PERIODIC : MESH_BOUNDARY_ZERO,
                                    3, axes};
     MeshValue *kernel = NULL;
@@ -367,5 +364,7 @@ int main(void)
         if (!run(&capacity[i], true))
             return EXIT_FAILURE;
     puts("thermal ok joules=6,12 steps=1,2 checks-per-volume=4");
+    if (!physical_case(false) || !physical_case(true))
+        return EXIT_FAILURE;
     return EXIT_SUCCESS;
 }

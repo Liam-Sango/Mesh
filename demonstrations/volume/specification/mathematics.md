@@ -1,6 +1,6 @@
 # G1 mathematical specification
 
-[Product](product.md) · [Lean package](../formal/Volume.lean) · [Routes](specialists.md) · [Verification](verification.md)
+[Product](product.md) · [Operations](operations.md) · [Proofs](proofs.md) · [Routes](specialists.md) · [Verification](verification.md)
 
 The task is to evolve a sampled scalar field, compute diagnostics at
 selected times and read spatial observations without first expanding the
@@ -17,6 +17,11 @@ $N=abc$, $S=a+b+c$, $R>0$ supplied terms, $P=RS$ coefficients.
 Let $h_x,h_y,h_z>0$ be spacings in metres and $o$ the position of
 sample $(0,0,0)$. Physical coordinates are $o+(ih_x,jh_y,kh_z)$.
 For thermal data, a sample is a cell value in kelvins above ambient.
+
+For a generated triangular plume of radius $d>0$ cells, use the axis
+profile $\max(0,1-|i-i_0|/d)$ on the stored centers. Clip at the
+grid edge, even for a periodic evolution. Multiply the x profile by
+the signed amplitude once. The independent T19 case takes $d=2$.
 
 The input is a canonical polyadic (CP) list of triples of one-dimensional
 tables. For a term $q$ write its factors as $u_q,v_q,w_q$.
@@ -127,7 +132,7 @@ loses part of its weight to the exterior.
 The smoothing preset uses the same binomial row. Repeating it gives
 a discrete Gaussian-like blur. A user may supply sampled Gaussian
 weights or other finite rational taps. The declared finite table is
-authoritative. Only apply the maximum principle when the row conditions
+authoritative. Apply the maximum principle only when the row conditions
 hold. A derivative is not a smoothing row.
 
 ## M04 — Observations and reductions
@@ -227,9 +232,34 @@ This estimate is conditional on those local bounds. In the interval
 path, correct outward rounding at entry and at each primitive encloses
 the exact expression by induction. Containment and final width give
 an a posteriori bound even after cancellation. No universal binary64
-roundoff or width limit follows. T16 checks actual outputs independently.
+roundoff or width limit follows. T19 checks reference outputs independently.
+T16 repeats this at the application boundary.
+
+For the finite dyadic input envelope in the [architecture](architecture.md),
+form index decisions in exact arithmetic. Express source and target
+coordinates in $2^{-16}$ m integer ticks. Subtract the source origin
+after forming target origin plus index times stride. A token contributes
+at most $2^{40}$ ticks in magnitude, so the signed numerator magnitude
+is at most $(8191+2)2^{40}<2^{54}$, and the positive denominator is
+at most $2^{40}$. Euclidean quotient and remainder give the lower
+index and exact fractional weight. Map both integer neighbors before
+rounding any weights. For a non-dyadic weight enclose the ratio of
+remainder and denominator by outward division, then enclose its complement.
+The remainder and denominator here are exactly representable in binary64.
+Use exact rational arithmetic or outward interval operations for other
+derived constants, including reciprocal spacing and time labels.
+For a positive divisor interval use the reciprocal of the upper
+endpoint for the lower bound and conversely, rounding outward. Reject
+a divisor enclosure containing zero or a nonfinite result. M06's
+expression proof starts from these enclosed leaves. T19's two resampling grids
+use exact dyadic coordinate arithmetic and weights. Its additional seam
+probe uses the integer remainder rule and outward division for 1/3.
 
 ## M07 — Cost model
+
+The [operation ledger](operations.md) gives comparative counts at the
+executed dimensions for construction, each observation, the complete
+T04 arithmetic schedule and the cases with extra reconstruction work.
 
 Count scalar slots before assigning byte widths. For tap lengths
 $k_x,k_y,k_z$ the following schedules visit at most these many weighted

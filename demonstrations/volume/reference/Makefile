@@ -9,6 +9,6 @@ check:
 	$(PKG_CONFIG) --atleast-version=1.0 mesh
 	mkdir -p "$(OUT)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic \
-	    $$($(PKG_CONFIG) --cflags mesh) check.c dense.c $(LDFLAGS) \
-	    $$($(PKG_CONFIG) --libs mesh) $(LDLIBS) -o "$(OUT)/check"
+	    $$($(PKG_CONFIG) --cflags mesh) check.c dense.c physical.c $(LDFLAGS) \
+	    $$($(PKG_CONFIG) --libs mesh) $(LDLIBS) -lm -o "$(OUT)/check"
 	"$(OUT)/check"

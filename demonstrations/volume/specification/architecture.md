@@ -24,9 +24,20 @@ require a new decision.
 | `formal/`, `reference/`, `specification/` | Preserve the approved proof package, independent C check and design evidence. |
 
 Remove each directory marker when its first implementation file arrives.
-Follow the repository's four-space C style, document public declarations
-and explain non-obvious numerical choices. Keep application and library
-entry points separate. No mutable global runtime state.
+Use four spaces for indentation, Linux-style function braces and a
+110-column target. Reserve `volume_` for public symbols and `VOLUME_`
+for their constants. Give cross-file private functions a
+`volume_internal_` prefix. Keep translation-unit helpers static and
+private declarations under `include/internal/`. Public headers must
+document arguments, units, invalid inputs, ownership, lifetimes, failure
+behavior and output state. Comment sign conventions, numerical invariants,
+exceptional branches and non-obvious bounds where implemented. Keep
+application and library entry points separate. No mutable global runtime
+state. Compile project sources without warnings at
+`-Wall -Wextra -Wpedantic -Werror` or MSVC `/W4 /WX`. Group tests by
+module under `tests/`, with separate public consumer, end-to-end and
+failure tests identified by T number. Keep mathematical regressions in
+`reference/` independently runnable.
 
 ## Library contract
 

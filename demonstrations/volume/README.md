@@ -37,6 +37,12 @@ optimized dense sweeps remain planned.
   acceptance requirements for the future application.
 - [Mathematics](specification/mathematics.md) derives the algorithms,
   assumptions, counterexamples and costs.
+- [Operation inventory](specification/operations.md) maps each required
+  feature to construction, checks and comparative cost. The two 2048³
+  heat passes use 154,618,822,656 dense versus 110,592 compact tap
+  slots in the specified schedules. Both return the same number of values.
+- [Proof index](specification/proofs.md) identifies the 97 audited
+  declarations, their assumptions and the C correspondence.
 - [Specialist mapping](specification/specialists.md) connects the math
   to Mesh registrations and host work.
 - [Architecture](specification/architecture.md) specifies interfaces,
@@ -70,7 +76,10 @@ export PKG_CONFIG_PATH="$PWD/build/prefix/lib/pkgconfig"
 make -C reference check
 ```
 
-Expect nine trial lines marked `ok` and a final `thermal ok` summary.
+Expect nine original trial lines marked `ok`, a `thermal ok` summary,
+then `physical-zero` and `physical-wrap` with 667 checks each. These
+include signed thermal readings, unequal spacings, all three section
+orientations, custom filters and off-grid sampling.
 A nonzero exit means at least one requirement failed. The counters are
 Mesh-tracked peak bytes, charged v1 work units and emitted bytes per
 context. The diagonal tests check a rank refusal and exact recovery.
@@ -82,7 +91,8 @@ cat build/check.txt
 diff -u specification/evidence/check.txt build/check.txt
 ```
 
-[The oracle](reference/dense.c) and [Mesh check](reference/check.c)
+[The oracle](reference/dense.c) and [Mesh checks](reference/check.c)
+including the [physical cases](reference/physical.c)
 share only [fixed case definitions](reference/cases.h) and the input
 generator. There is no parameter parser, production API or benchmark
 runner in this reference.
@@ -101,8 +111,8 @@ diff -u specification/evidence/axioms.txt build/axioms.txt
 
 The default [entry module](formal/Volume.lean) imports all proof modules.
 [Audit.lean](formal/Audit.lean) reports the trust dependencies separately.
-The checked statements concern rational mathematics and explicit cost
-models. C correspondence and interval widths are tested independently.
+The checked statements concern rational mathematics, conditional
+error and enclosure bounds, and explicit cost models. C correspondence and interval widths are tested independently.
 
 ## Scope and distribution
 

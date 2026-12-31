@@ -1,6 +1,6 @@
 # Specialist mapping and reference correspondence
 
-[Mathematics](mathematics.md) · [C check](../reference/check.c) · [Evidence](record.md)
+[Mathematics](mathematics.md) · [Operations](operations.md) · [C check](../reference/check.c) · [Evidence](record.md)
 
 ## Pinned path
 
@@ -15,7 +15,7 @@ does not claim to execute every Mesh specialist.
 | --- | --- | --- |
 | R01 | `mesh_value_import` with `function.cp@1` and `MeshCpInput`. Ordered IDs 10,20,30, lengths a,b,c, three axes, R terms and P descriptors. | M01. S15 CP representation. Import copies the coefficients. No S15 operation is inferred from the format. |
 | R02 | `mesh_fields_kernel` with `MeshGridKernelInput` imports `signal.separable_kernel@1` with three matching `MeshGridKernelAxis` records. | M02. Each provides its own ID, length, tap count, signed offsets and weights. The reference sets spacing to one. The convolution uses the weights as supplied. |
-| R03 | `S48.filter.cp.v1`, `signal.filter`, operands R02 then R01, no attributes, returns `field.separable_discrete@1`. | M02–03. First heat pass, same ordered axes and term count. |
+| R03 | `S48.filter.cp.v1`, `signal.filter`, operands R02 then R01, no attributes, returns `field.separable_discrete@1`. | M02–03. Initial heat or user filter, same ordered axes and term count. |
 | R04 | `S48.filter.field.v1`, `signal.filter`, operands R02 then the field from R03 or an earlier R04, no attributes, returns the same field format. | M03 and M05. Advance again or form a diagnostic branch. Use identity taps on unaffected axes. |
 | R05 | `S48.field.sum.v1`, `function.sum` on a field, no attributes. | M04. Scalar total, before physical spacing. |
 | R06 | `B10.separable.cp.v1`, `convert.cp` on a field, no attributes, returns `function.cp@1`. | M04. Retained reference to the underlying CP. No coefficient copy. Release this reference independently. |
@@ -43,12 +43,25 @@ The host must separately enforce the VOL1 term limit before import.
 **R10 · Host energy conversion.** Use the M04 whole-grid sum from R05
 after heat steps. The C reference reads the same interval once for
 both material cases. For the fixed T04 inputs, multiplication by 2
-or 4 scales its finite endpoints exactly. The application must also
-support time zero and regional sums by contracting the selected
-profile ranges or accumulating bounded R08 tiles. Apply the capacity
+or 4 scales its finite endpoints exactly. T19 also checks time zero
+via R11 and proper regions by accumulating R08 tiles. Apply the capacity
 and volume factors with the original precision guarantee and record
 the host work, units and route. Keep the full field compact for full
 totals. A separate Mesh registration is unnecessary.
+
+## Physical cases in [physical.c](../reference/physical.c)
+
+T19 uses R01–R10 on intervals and adds these steps. The only additional
+Mesh import is R11. R12–R15 are named host work. No new registration
+is required.
+
+| Route | Input, owner and output | Evidence |
+| --- | --- | --- |
+| R11 | `mesh_value_import` of `field.separable_discrete@1` with `MeshSeparableFieldInput` wrapping R01. Same domain, axes, term count and context. Retained CP, no pass. | `physical_case` → `totals` at position zero, followed by independent releases. |
+| R12 | Host physical scaling. R09 returns the requested cells or planar sums. Divide first and second branches by h and h² respectively. Accumulate the second components at matching indices. Multiply R05 or a proper-box sum by the cell volume, planar sums by h_z. | `derivatives`, `regional`, `totals`, `projection`. Each host result is checked against direct differences or exact dense reductions. |
+| R13 | Host clock for cubic heat-only histories. Map the step count and positive diffusivity to seconds. A non-cubic field retains sequence positions only. | `clocks` uses an equivalent index-space heat calculation for the two materials. T19 reimports profiles for the cubic geometry. |
+| R14 | Host sampling. Compute index and floor, map the exterior, read nonzero corners individually via R08–09, then apply trilinear weights. | `sample`, `resample` and `third_sample`. The non-dyadic seam uses integer quotient and remainder before reciprocal enclosure. |
+| R15 | Host interval propagation. Read both R05 or R09 endpoints. Widen each endpoint sum or scaled product by one adjacent binary64 value, reversing the pair for negative scales. Bound an uncertain multiplier by both endpoint products. | `add`, `scale`, `third_sample`, `within`, `verify`. Require finite results, containment and width. |
 
 ## Edges and lifetime
 
@@ -70,12 +83,11 @@ false and `allow_dense` true. The other calls retain the compact policy.
 The work allowance spans all calls in a trial. No v2 accounting, graph
 cache, implicit conversion or automatic fallback is involved.
 
-## Planned host work
+## Application integration
 
 The full application should reuse this path, including the explicit
 bridge. For time zero, the original CP can be tiled or projected
-directly. Compute its total by summing its known input factors under M04. Distinguish the host calculation in
-the report. For the first custom filter use R03 with those taps. Report
+directly. Wrap it via R11 for R05 totals. For the first custom filter use R03 with those taps. Report
 actual pins, metadata and any deviation from the reference. A substituted
 route requires an equivalence check and a new cost record.
 
@@ -91,8 +103,8 @@ the requested tile rather than three whole fields.
 For exact host operations preserve rational values or reject a range
 that cannot be represented. For interval operations propagate enclosures
 with validated outward rounding, accounting for coordinate conversion
-and scaling. Never use just a midpoint to certify containment. Verify
-these host operations independently during implementation. No new Mesh
+and scaling. Never use just a midpoint to certify containment. Retain the independent
+T19 cases alongside the production tests. No new Mesh
 operation is presumed. Refuse a missing format, incompatible metadata,
 bad guarantee or exhausted budget and preserve the original diagnostic.
 

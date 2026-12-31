@@ -1,6 +1,6 @@
 # Mesh Volume product specification
 
-[Project home](../README.md) · [Mathematics](mathematics.md) · [Requirements index](record.md)
+[Project home](../README.md) · [Mathematics](mathematics.md) · [Requirements index](record.md) · [Operation coverage](operations.md)
 
 **Status** — Specification, proofs and reference only. The commands
 below describe the interface to implement. See the [review record](record.md).
