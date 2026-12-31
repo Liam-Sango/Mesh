@@ -62,6 +62,14 @@ standalone host mode sweep as execution by Mesh.
 | H5 M10–11 | Token sorting, CDF, resume, context rebuild and validation | Same boundary. Check byte decisions as well as logits and probabilities |
 | H6 M12–13 | Count, sample explicit rows and columns, reverse, time and verify | [operators.c](../reference/operators.c) checks arbitrary input sweeps on host. It separately applies the product vectors through MESH-1–5. Measure charged work, emitted bytes, tracked peak and stored operator bytes |
 
+For H1 [oracle.c](../reference/oracle.c) supplies an independent scalar
+check of the conventional blocks. H6 [inspect.c](../reference/inspect.c)
+uses MESH-1,2,3,5 for trained row and column probes and
+[summary.c](../reference/summary.c) verifies the analysis on host.
+The paired H2/H3 paths write every rewritten scalar at the common store
+boundary. Count capture inside each timing and compare outside it. Apply
+[M13](mathematics.md) when no paired trace is available.
+
 `SMOOTH` uses no precision store for derivative checks. `HOST` uses
 the same compact score identity with a precision store for overhead
 diagnosis. Neither diagnostic is a Mesh timing. The optional R routes

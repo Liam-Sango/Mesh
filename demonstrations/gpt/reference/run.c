@@ -31,14 +31,27 @@ int sample(const double *x, int size, int k, double temp, uint32_t ticket)
     if (temp == 0)
         return order[0];
     double weight[V], total = 0, seen = 0;
-    for (int j = 0; j < k; ++j)
-        total += weight[j] = exp((x[order[j]]-x[order[0]])/temp);
+    for (int j = 0; j < k; ++j) {
+        double shifted=(x[order[j]]-x[order[0]])/temp;
+        if (!isfinite(shifted) || !((weight[j]=exp(shifted))>0))
+            return -1;
+        total += weight[j];
+    }
     for (int j = 0; j < k; ++j) {
         seen += weight[j];
         if (ticket*0x1p-32*total < seen)
             return order[j];
     }
     return -1;
+}
+
+int choose(const double *x, int size, int k, double temp, uint32_t *stream)
+{
+    uint32_t next=*stream;
+    int result=sample(x,size,k,temp,temp ? draw(&next) : 0);
+    if (result>=0)
+        *stream=next;
+    return result;
 }
 
 static double sequence(Run *r, const unsigned char *bytes, int len)
@@ -51,6 +64,8 @@ static double sequence(Run *r, const unsigned char *bytes, int len)
 
 static double train(Model *m, Backend mode, int len, int batch, int replay, double *norm)
 {
+    unsigned pos=m->cursor, age=m->step;
+    uint32_t rng=m->stream;
     double *g = space(m->shape.count,sizeof *g), total = 0;
     for (int i = 0; i < batch; ++i) {
         CHECK(m->cursor+len < 4900);
@@ -67,6 +82,7 @@ static double train(Model *m, Backend mode, int len, int batch, int replay, doub
         m->cursor += len;
     }
     *norm = step(m,g);
+    CHECK(m->step==age+1 && m->cursor==pos+len*batch && m->stream==rng);
     free(g);
     return total/batch;
 }
@@ -87,7 +103,7 @@ static unsigned decode(Model *m, Backend mode, double temp)
     sequence(&r,corpus+4900,8);
     unsigned result = 0;
     for (int i = 0; i < 2; ++i) {
-        int b = sample(r.tokens[r.count-1].logits,V,8,temp,temp ? draw(&m->stream) : 0);
+        int b = choose(r.tokens[r.count-1].logits,V,8,temp,&m->stream);
         CHECK(b >= 0);
         result = result*256+b;
         if (i==0)
@@ -159,6 +175,9 @@ static void compare(Family f, int n)
     Model *a = space(1,sizeof *a), *b = space(1,sizeof *b), *c = space(1,sizeof *c);
     initialize(a,f,n,2,17);
     *b = *a;
+    Trace *trace=space(3,sizeof *trace);
+    a->trace=trace;
+    b->trace=trace+1;
     Run u,v;
     int length = 4;
     begin(&u,a,DENSE,length);
@@ -167,6 +186,17 @@ static void compare(Family f, int n)
     CHECK(loss==sequence(&v,corpus,length));
     /* Every pre/post activation, causal weight and logit is observable. */
     CHECK(!memcmp(u.tokens,v.tokens,length*sizeof(Token)));
+    CHECK(trace_equal(trace,trace+1));
+    if (f==EXPANDED) {
+        CHECK(trace->used==10 && u.tokens[0].layer[0].prob[0][0]==1);
+        /* Softmax cannot expose this mismatch in a single-key head. */
+        double first=trace->values[0];
+        trace->values[0]=nextafter(first,INFINITY);
+        CHECK(!trace_equal(trace,trace+1));
+        trace->values[0]=first;
+    }
+    if (f==STRUCTURED)
+        CHECK(trace->used==4*(D+F));
     double *x = space(a->shape.count,sizeof *x), *y = space(a->shape.count,sizeof *y);
     reverse(&u,corpus,x,.25);
     reverse(&v,corpus,y,.25);
@@ -174,8 +204,24 @@ static void compare(Family f, int n)
     end(&u);
     end(&v);
     if (f==EXPANDED) {
-        CHECK(dot(x+a->shape.factor,x+a->shape.factor,4*n*n)>0);
+        for (int j=0; j<4; ++j) {
+            int off=a->shape.factor+j*n*n;
+            CHECK(dot(x+off,x+off,n*n)>0);
+        }
         CHECK(a->w[a->shape.factor]!=0);
+    }
+    double initial[1024];
+    if (f==EXPANDED && n==16) {
+        memcpy(initial,a->w+a->shape.factor,sizeof initial);
+        for (int j=0; j<4; ++j) {
+            *c=*a;
+            c->trace=NULL;
+            memset(c->w+c->shape.factor+256*j,0,256*sizeof(double));
+            begin(&u,c,HOST,length);
+            CHECK(sequence(&u,corpus,length)!=loss);
+            end(&u);
+        }
+        puts("expanded nonzero_gradient_blocks=4 loss_changing_ablations=4");
     }
     CHECK(step(a,x)==step(b,y));
     a->cursor=b->cursor=length;
@@ -185,8 +231,9 @@ static void compare(Family f, int n)
     if (f==EXPANDED) {
         CHECK(a->shape.count==493248+2*D*(4*n-H)+4*n*n);
         if (n==16) {
+            inspect_trained(a,initial);
             uint64_t full=UINT64_C(65536)*65536;
-            printf("operator FP32=%llu/%u model evaluation=%llu/%d key_cache=%u/%u "
+            printf("operator equal_width_FP32=%llu/%u model evaluation=%llu/%d key_cache=%u/%u "
                    "host_token=%zu active_snapshot_bytes=%zu\n",
                    (unsigned long long)(4*full),4096u,
                    (unsigned long long)(full+a->shape.count-1024),a->shape.count,
@@ -195,7 +242,10 @@ static void compare(Family f, int n)
     }
     unsigned bits = decode(a,DENSE,.8);
     CHECK(bits==decode(b,COMPACT,.8));
+    CHECK(trace_equal(trace,trace+1));
     snapshot(c,b,NULL,0,NULL);
+    c->trace=trace+2;
+    trace[0].used=trace[1].used=0;
     for (int i = 0; i < 2; ++i) {
         double na, nb, nc;
         double l = train(a,DENSE,3,2,0,&na);
@@ -208,28 +258,35 @@ static void compare(Family f, int n)
     unsigned z = decode(a,DENSE,.8);
     CHECK(z==decode(b,COMPACT,.8) && z==decode(c,COMPACT,.8));
     equal_state(a,c);
+    CHECK(trace_equal(trace,trace+1) && trace_equal(trace,trace+2));
+    trace[0].used=trace[1].used=trace[2].used=0;
     /* Save after a sampled token, reconstruct the cache independently,
      * then cross the next CDF boundary from the restored stream. */
     unsigned char prompt[6]={0,255,0,42,0,0}, loaded[6];
     begin(&u,b,COMPACT,5);
     sequence(&u,prompt,4);
-    int code=sample(u.tokens[3].logits,V,8,.8,draw(&b->stream));
+    int code=choose(u.tokens[3].logits,V,8,.8,&b->stream);
     CHECK(code>=0);
     prompt[4]=(unsigned char)code;
     snapshot(c,b,prompt,5,loaded);
+    c->trace=trace+2;
     begin(&v,c,DENSE,5);
     for (int j=0; j<5; ++j)
         forward(&v,loaded[j],0);
     forward(&u,prompt[4],0);
     CHECK(!memcmp(u.tokens,v.tokens,5*sizeof(Token)));
-    CHECK(sample(u.tokens[4].logits,V,8,.8,draw(&b->stream))==
-          sample(v.tokens[4].logits,V,8,.8,draw(&c->stream)));
+    CHECK(choose(u.tokens[4].logits,V,8,.8,&b->stream)==
+          choose(v.tokens[4].logits,V,8,.8,&c->stream));
     end(&v);
     end(&u);
     equal_state(b,c);
+    CHECK(trace_equal(trace+1,trace+2));
+    trace[1].used=0;
     CHECK(validate(a,DENSE)==validate(b,COMPACT));
+    CHECK(trace_equal(trace,trace+1));
+    free(trace);
     printf("family=%d n=%d params=%d first=%.12f steps=%u samples=%04x,%04x "
-           "tape=equal gradients=equal moments=equal resume=equal\n",
+           "tape=equal gradients=equal moments=equal resume=equal stores=equal\n",
            f,n,a->shape.count,loss,b->step,bits,z);
     free(c);
     free(b);
@@ -273,12 +330,15 @@ static void quality(void)
 static void pairs(void)
 {
     Model *m[2] = {space(1,sizeof(Model)),space(1,sizeof(Model))};
+    Trace *trace=space(2,sizeof *trace);
     for (int trial = 0; trial <= 6; ++trial) {
         double train_s[2], decode_s[2], loss[2], norm[2];
         unsigned out[2];
         for (int i=0; i<2; ++i) {
             int j = (trial+1+i)%2;
             initialize(m[j],EXPANDED,8,2,17);
+            trace[j].used=0;
+            m[j]->trace=trace+j;
             double start = now();
             loss[j] = train(m[j],(Backend)j,8,1,0,&norm[j]);
             double split = now();
@@ -290,11 +350,13 @@ static void pairs(void)
         }
         CHECK(loss[0]==loss[1] && norm[0]==norm[1] && out[0]==out[1]);
         equal_state(m[0],m[1]);
+        CHECK(trace[0].used==36+45 && trace_equal(trace,trace+1));
         printf("pair=%d first=%d train_s=%.9f,%.9f decode_s=%.9f,%.9f "
-               "sum_s=%.9f,%.9f loss=%.9f greedy=%04x state=equal\n",
+               "sum_s=%.9f,%.9f loss=%.9f greedy=%04x state=equal stores=81\n",
                trial,(trial+1)%2,train_s[0],train_s[1],decode_s[0],decode_s[1],
                train_s[0]+decode_s[0],train_s[1]+decode_s[1],loss[0],out[0]);
     }
+    free(trace);
     free(m[0]);
     free(m[1]);
 }
@@ -314,6 +376,36 @@ static void align_rows(Model *m, const Model *standard)
         memcpy(m->w+m->shape.block[1].norm1,standard->w+i,
                (standard->shape.count-i)*sizeof(double));
     }
+}
+
+static void continuations(void)
+{
+    Model *base=space(1,sizeof *base), *a=space(1,sizeof *a), *b=space(1,sizeof *b);
+    Trace *log=space(2,sizeof *log);
+    initialize(base,STANDARD,16,2,17);
+    for (int f=0; f<=STRUCTURED; ++f) {
+        initialize(a,(Family)f,16,2,17);
+        align_rows(a,base);
+        *b=*a;
+        a->trace=log;
+        b->trace=log+1;
+        Backend mode=f==EXPANDED ? FEATURES : DENSE;
+        for (int i=0; i<8; ++i) {
+            log[0].used=log[1].used=0;
+            double x,y;
+            double loss=train(a,mode,8,1,0,&x);
+            CHECK(loss==train(b,COMPACT,8,1,0,&y) && x==y);
+            CHECK(trace_equal(log,log+1));
+            equal_state(a,b);
+        }
+        continuation(a,b,mode,0);
+        continuation(a,b,mode,.8);
+        equal_state(a,b);
+    }
+    free(log);
+    free(b);
+    free(a);
+    free(base);
 }
 
 static void control(void)
@@ -378,11 +470,13 @@ typedef struct {
     double logits[33][V];
     int bytes[2];
     double grad[MAXP];
+    Trace trace;
 } Trial;
 
 static void execute(Model *m, Backend mode, Trial *t)
 {
     initialize(m,EXPANDED,16,2,17);
+    m->trace=&t->trace;
     Run r;
     double start=now();
     begin(&r,m,mode,32);
@@ -422,6 +516,7 @@ static void practical(void)
         }
         for (int i=1; i<3; ++i) {
             equal_state(m[0],m[i]);
+            CHECK(t[0]->trace.used==528+561 && trace_equal(&t[0]->trace,&t[i]->trace));
             CHECK(t[0]->loss==t[i]->loss && t[0]->norm==t[i]->norm);
             CHECK(!memcmp(t[0]->grad,t[i]->grad,sizeof t[i]->grad));
             CHECK(!memcmp(t[0]->logits,t[i]->logits,sizeof t[i]->logits));
@@ -429,7 +524,7 @@ static void practical(void)
         }
         printf("pair=%d first=%d loss=%.9f greedy=%02x%02x "
                "train_s=%.9f,%.9f decode_s=%.9f,%.9f sum_s=%.9f,%.9f "
-               "diagnostic_s=%.9f,%.9f full_equal=yes\n",
+               "diagnostic_s=%.9f,%.9f full_equal=yes stores=1089\n",
                pair,(pair+1)%2,t[0]->loss,t[0]->bytes[0],t[0]->bytes[1],
                t[0]->train,t[1]->train,t[0]->decode,t[1]->decode,
                t[0]->train+t[0]->decode,t[1]->train+t[1]->decode,t[2]->train,t[2]->decode);
@@ -455,6 +550,8 @@ int main(int argc, char **argv)
         compare(EXPANDED,4);
         compare(EXPANDED,16);
         compare(STRUCTURED,16);
+    } else if (!strcmp(argv[1],"generate")) {
+        continuations();
     } else if (!strcmp(argv[1],"practical")) {
         practical();
     } else {

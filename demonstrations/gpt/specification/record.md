@@ -22,9 +22,9 @@ identifying a file by a revision that includes its own hash.
 | --- | --- | --- |
 | F01–27 | [Observable requirements](product.md) and [inverse operation, cost and case mapping](operations.md), including engineering-only O19 | Mathematical cases checked. Application planned |
 | M01–13 | [Mathematics](mathematics.md), [proof dependencies](proofs.md) and E1 | Algebra and stated conditional bounds passed |
-| MESH-1–5, H1–6, R1–7 | [Execution map](specialists.md), [additional contracts](routes.md) and E2–7 | Passed, including required adverse behavior |
-| GPT-T01–20 | [Tests and expected observations](verification.md), E1–7 | Deterministic checks passed. Comparative outcomes below |
-| C01–06 | [Formulas](operations.md), E1–7 | Scoped counts supported. Measured claims separate |
+| MESH-1–5, H1–6, R1–7 | [Execution map](specialists.md), [additional contracts](routes.md) and E2–9 | Passed, including required adverse behavior |
+| GPT-T01–22 | [Tests and expected observations](verification.md), E1–9 | Deterministic checks passed. Comparative outcomes below |
+| C01–06 | [Formulas](operations.md), E1–9 | Scoped counts supported. Measured claims separate |
 | A01–05 engineering | [Handoff](architecture.md) | Specified. Production checks planned |
 | GPT-A01–07 | [Application protocol](verification.md) | Planned. No qualification yet |
 
@@ -38,8 +38,10 @@ worker, GCC 15.2.0, C11 -O2 -ffp-contract=off and warning flags in
 [Makefile](../reference/Makefile). No accelerator. Time commands use
 CLOCK_MONOTONIC. Run `make -s -C reference compile`, then from this
 directory use `build/reference/network MODE datasets/guide.txt` for
-check, pilot, practical and control. Run `build/reference/operators` and
-`build/reference/routes` directly. For the resource capture wrap each
+check, pilot, practical, control and generate. Run `build/reference/operators` and
+`build/reference/routes` directly. For statistics, pass the pilot,
+practical and control captures in that order to `build/reference/summary`.
+For the resource capture wrap each
 executable separately with `/usr/bin/time -f 'elapsed_s=%e peak_KiB=%M status=%x'`.
 The [process observations](evidence/resources.txt) cover the entire
 named reference, including all backends in that process. Do not interpret
@@ -48,17 +50,19 @@ The host governor can pause computation. Elapsed time includes pauses.
 
 | ID | Capture | Reproduction result |
 | --- | --- | --- |
-| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 52 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 333 public theorem checks, permitted foundations only |
-| E2 | [check](evidence/check.txt) | Standard, 4×4 and 4×16 Expanded and R=2 Structured. Full short tapes, gradients, moments, three updates and two kinds of resume equal. Largest smooth directional discrepancy about 5.01e−8. All rank derivatives checked, 32 exact dyadic refinements |
+| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 56 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 349 public theorem checks, permitted foundations only |
+| E2 | [check](evidence/check.txt) | Standard, 4×4 and 4×16 Expanded and R=2 Structured. Independent ordinary scalar oracle passed. Full short tapes, stores, gradients, moments, three updates and two kinds of resume equal. Post-update inspection of 131,072 cells and 34 selector probes passed. Largest smooth directional discrepancy about 5.01e−8. All rank derivatives checked, 32 exact dyadic refinements |
 | E3 | [scales](evidence/scales.txt) | n=2,4,8,16 and five-axis stress. Full flagship dot −96,875,520, host arbitrary-input bilinear result 146,975. W reports 106,624 bytes. Five-axis dot −968,755,200. No large W allocated |
 | E4 | [routes](evidence/routes.txt) | Seven optional comparisons, exact results, binding recovery, growth and budget failures. See [costs and observed work](routes.md) |
-| E5 | [pilot](evidence/pilot.txt), [overlap](evidence/pilot-overlap.txt) | Explicit 4,096-square time pair and three architectures × three seeds. Loss, decisions and complete paired states agree. Independent quality screen mixed |
-| E6 | [practical](evidence/practical.txt), [overlap](evidence/practical-overlap.txt) | 65,536-feature model with 32 training positions, updated prompt and generation. All gradients, state and 33×256 decode logits agree. Loss 5.562138749, greedy bytes 69 69 hex |
+| E5 | [pilot](evidence/pilot.txt), [overlap](evidence/pilot-overlap.txt) | Explicit 4,096-square time pair with 81 matched stores and three architectures × three seeds. Loss, decisions and complete paired states agree. Independent quality screen mixed |
+| E6 | [practical](evidence/practical.txt), [overlap](evidence/practical-overlap.txt) | 65,536-feature model with 32 training positions, updated prompt and generation. All gradients, state and 33×256 decode logits and 1,089 stores agree. Loss 5.562138749, greedy bytes 69 69 hex |
 | E7 | [control](evidence/control.txt) | Shared initialization control and 256-token context. 32,896 causal pairs in head zero. Largest selected logit error versus smooth recomputation 2.61e−11 or less |
+| E8 | [statistics](evidence/statistics.txt) | All simulated gate decisions, censoring, paired ratio directions and calibration checks passed. Signed three-seed means reproduced within 2e−9 from printed values. The illustrative panel does not supply application data |
+| E9 | [generate](evidence/generate.txt) | For every architecture, eight matched updates then two 64-byte continuations. All 73 rows, stores, bytes and final streams match within each same-model pair. Greedy repeats `e`. The sampled text is not coherent |
 
 Clang 21.1.8 built a copied reference against a separately copied
-installed prefix. Check, scales and routes matched GCC stdout exactly.
-The same three GCC client targets passed -O1 -g -fsanitize=address,undefined
+installed prefix. Check, scales, routes, statistics and generate matched
+GCC stdout exactly. The same five GCC client targets passed -O1 -g -fsanitize=address,undefined
 -fno-omit-frame-pointer with ASAN_OPTIONS=detect_leaks=0:halt_on_error=1
 and UBSAN_OPTIONS=halt_on_error=1. These diagnostics cover the clients
 with a Release library. They provide neither leak-sanitizer nor full
@@ -91,11 +95,16 @@ prefill and byte selection. These are indicative CPU measurements.
 
 | Case | Training | Decode | Combined |
 | --- | ---: | ---: | ---: |
-| n=8 explicit matrix | 14.77 / 16.44 / 16.79 | 41.36 / 42.48 / 43.56 | 22.19 / 24.05 / 24.22 |
-| n=16 explicit features | 1.46 / 1.50 / 1.62 | 1.72 / 1.77 / 1.85 | 1.58 / 1.61 / 1.66 |
-| n=8 with concurrent proof work | 15.79 / 16.67 / 24.70 | 18.08 / 43.38 / 44.92 | 16.79 / 24.26 / 26.18 |
+| n=8 explicit matrix | 15.23 / 16.45 / 17.78 | 34.41 / 42.76 / 44.11 | 21.58 / 24.01 / 25.07 |
+| n=16 explicit features | 1.47 / 1.51 / 1.74 | 1.64 / 1.73 / 1.81 | 1.56 / 1.61 / 1.70 |
+| n=8 with concurrent proof work | 15.79 / 16.67 / 24.70 | 18.08 / 43.37 / 44.92 | 16.79 / 24.26 / 26.18 |
 | n=16 with concurrent proof work | 0.55 / 1.37 / 1.50 | 0.83 / 1.42 / 1.78 | 0.63 / 1.33 / 1.58 |
 
+The first two rows include store capture on both sides. Comparison
+is outside timing. They precede adding the separate `generate` command,
+which shares the same training code. The concurrent rows predate
+store tracing and are historical diagnostics only. The initial serial
+runs at `fa56d2c` are superseded and retained in history.
 Two contended full-width pairs were slower in total. The unpaired
 hand-coded compact host diagnostic is faster than Mesh in the serial
 full-width capture. This quantifies a remaining implementation cost.
@@ -123,6 +132,25 @@ claim is authorized.
 | G5-I03 | The R=2 short quality screen failed. Retained in E5. E7 separates shared initialization and sample size. Full quality gate remains planned |
 | G5-I04 | The activation-replay verification capture overlapped the proof build. Preserve all trials and document the additional isolated comparison |
 | G5-I05 | Extra derivative budget and rank challenges refused as documented in R5 and R7. No fallback success credited |
+
+## Independent specification audit
+
+Independent Astra, Extra High, returned **changes required** at
+`fa56d2ce33015b4d66a7169065a7b887d3e246d6`. Clean export on the
+same host with a copied installed prefix reproduced all 12 hashes,
+333 public theorem reports, the six original C modes and all
+deterministic observations. Combined reviewer medians were 23.42×
+and 1.57×. The G5 integrator owns the corrections below. The initial
+decision stays recorded. The corrected snapshot needs a fresh verdict.
+
+| Finding | Affected requirement and severity | Initial observation, required remedy and submitted evidence |
+| --- | --- | --- |
+| G5-R01 | F22–23 O18, blocking | No full decision algorithm or fixture. Prove signed comparisons, maximum panel, crossing, ordering and gate cases. T21, E1 and E8 add the decision family. Fix A02 and A04 actions, budgets and comparison scope |
+| G5-R02 | F07–08,10,17 O05,16, blocking | A discarded score could change with unchanged softmax. Require explicit trace equality. T09 detects the single-key change. T16,19,22 cover training, replay and feedback. M13 specifies standalone verification |
+| G5-R03 | F01–06,09–12 O01–04,08–09, blocking | Ordinary backend comparison shared the forward code. Require independent expectations. T12–13 and E2 check positions, targets, seeded slots, causal block recurrence, normalization and gradients. Check training counter transitions |
+| G5-R04 | F07 O05, claim scope | Unproven implication of changed selected bytes. State dependency only. T09 measures nonzero gradients in every factor and changed objective in four single-block ablations |
+| G5-R05 | F10,17 O08,13, numerical domain | Positive-weight assumption could fail on exponent underflow. Require rejection and no stream commit. M10 and T18 add tiny-temperature and extreme softmax cases |
+| G5-R06 | F20–21 O06 C01,04, precision | Fixed-width byte examples could imply exact storage of arbitrary products. Separate count from rounded byte illustrations. M13 fixes export semantics. E1 proves the 93-bit example and selector identities. T09 checks the trained inspection output. Correct the historical decode median to 43.37 |
 
 The owner authorized the G5 package only. Source, proofs and evidence
 stay within `demonstrations/gpt`. This is local development work.

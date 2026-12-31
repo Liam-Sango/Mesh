@@ -181,26 +181,39 @@ static void prefix(void)
 {
     Model *m=space(1,sizeof *m);
     initialize(m,EXPANDED,16,2,17);
+    Trace *trace=space(2,sizeof *trace);
+    m->trace=trace;
     Run stream;
     begin(&stream,m,COMPACT,8);
     unsigned char token[]={0,1,2,255,3,2,1,0,7};
     for (int i=0; i<8; ++i) {
         forward(&stream,token[i],0);
         Run fresh;
+        trace[1].used=0;
+        m->trace=trace+1;
         begin(&fresh,m,DENSE,i+1);
         for (int t=0; t<=i; ++t)
             forward(&fresh,token[t],0);
         CHECK(!memcmp(fresh.tokens,stream.tokens,(i+1)*sizeof(Token)));
         end(&fresh);
+        CHECK(trace_equal(trace,trace+1));
+        m->trace=trace;
     }
     end(&stream);
     /* Positions reset after eviction. Reusing earlier contextual keys
      * would silently compute another model. */
+    trace[0].used=trace[1].used=0;
     Run a,b;
     begin(&a,m,DENSE,8);
     begin(&b,m,COMPACT,8);
-    for (int i=1; i<=8; ++i)
-        CHECK(forward(&a,token[i],0)==forward(&b,token[i],0));
+    for (int i=1; i<=8; ++i) {
+        m->trace=trace;
+        double v=forward(&a,token[i],0);
+        m->trace=trace+1;
+        CHECK(v==forward(&b,token[i],0));
+    }
+    CHECK(trace_equal(trace,trace+1));
+    free(trace);
     CHECK(!memcmp(a.tokens,b.tokens,8*sizeof(Token)));
     end(&b);
     end(&a);
@@ -215,13 +228,14 @@ static void decisions(void)
     CHECK(sample(ties,3,2,1,0x80000000)==1);
     CHECK(sample(ties,3,0,1,0)==-1 && sample(bad,2,2,1,0)==-1);
     CHECK(sample(ties,3,3,-1,0)==-1);
+    CHECK(sample((double[]){0,-1},2,2,1e-6,0)==-1);
+    uint32_t state=123;
+    CHECK(choose((double[]){0,-1},2,2,1e-6,&state)==-1 && state==123);
+    CHECK(choose(ties,3,2,0,&state)==0 && state==123);
+    double discarded[2];
+    CHECK(isnan(softmax((double[]){0,-1e6},2,discarded)));
     double lo=1, hi=1+0x1p-23;
     CHECK(!fits_cell((MeshInterval){lo,hi}) && !fits_cell((MeshInterval){lo,DBL_MAX}));
-    /* Necessary minor of rearranged W. One free update violates it. */
-    int initial[]={1,1,1,1};
-    CHECK(initial[0]*initial[3]==initial[1]*initial[2]);
-    ++initial[0];
-    CHECK(initial[0]*initial[3]!=initial[1]*initial[2]);
     double p[3], z=softmax((double[]){1001,1001,1001},3,p);
     close_to(z-1001,log(3),1e-12);
     close_to(p[0],1.0/3,1e-15);
@@ -250,6 +264,7 @@ static void decisions(void)
 void studies(void)
 {
     decisions();
+    ordinary_oracle();
     for (int i=0; i<3; ++i)
         polynomial(i);
     directions(STANDARD);

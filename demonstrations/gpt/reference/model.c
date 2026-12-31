@@ -125,11 +125,17 @@ double softmax(const double *a, int n, double *p)
     double hi = a[0], z = 0;
     for (int j = 1; j < n; ++j)
         hi = fmax(hi, a[j]);
-    for (int j = 0; j < n; ++j)
-        z += p[j] = exp(a[j]-hi);
+    for (int j = 0; j < n; ++j) {
+        if (!isfinite(a[j]-hi) || !((p[j]=exp(a[j]-hi))>0))
+            return NAN;
+        z += p[j];
+    }
     CHECK(z >= 1 && isfinite(z));
-    for (int j = 0; j < n; ++j)
+    for (int j = 0; j < n; ++j) {
         p[j] /= z;
+        if (!(p[j]>0))
+            return NAN;
+    }
     return hi + log(z);
 }
 
@@ -157,6 +163,23 @@ void end(Run *r)
     head_close(r);
     free(r->tokens);
     *r = (Run){0};
+}
+
+int trace_equal(const Trace *a, const Trace *b)
+{
+    return a->used==b->used && !memcmp(a->values,b->values,a->used*sizeof(double));
+}
+
+static void observe(Run *r, const double *x, size_t n)
+{
+    Trace *t=r->model->trace;
+    if (!t)
+        return;
+    CHECK(t->used+n<=sizeof t->values/sizeof t->values[0]);
+    for (size_t i=0; i<n; ++i) {
+        CHECK(isfinite(x[i]));
+        t->values[t->used++]=x[i]==0 ? 0 : x[i];
+    }
 }
 
 static Layer *at_layer(Run *r, int t, int b)
@@ -190,7 +213,9 @@ static void one_layer(Run *r, int t, int b, const double *input, double *out)
             scores[s] = wide && !h ? score(r,l,k,s,q)
                 : dot(l->q+j,k->k+j,H)/sqrt(H);
         }
-        softmax(scores,t+1,l->prob[h]);
+        if (wide && !h)
+            observe(r,scores,t+1);
+        CHECK(isfinite(softmax(scores,t+1,l->prob[h])));
         for (int s = 0; s <= t; ++s)
             for (int i = h*H; i < (h+1)*H; ++i)
                 l->att[i] += l->prob[h][s]*at_layer(r,s,b)->v[i];
@@ -205,6 +230,10 @@ static void one_layer(Run *r, int t, int b, const double *input, double *out)
     for (int i = 0; i < F; ++i)
         l->post[i] = gelu(l->pre[i]);
     ff(f,r->backend,layout.rank,1,w+u.down,l->post,out);
+    if (f==STRUCTURED) {
+        observe(r,l->pre,F);
+        observe(r,out,D);
+    }
     for (int i = 0; i < D; ++i)
         out[i] += l->mid[i];
 }
@@ -224,7 +253,9 @@ double forward(Run *r, int input, int target)
     norm(w+layout.final,p->x[L],p->y);
     linear(w+layout.token,p->y,p->logits,D,V);
     ++r->count;
-    return softmax(p->logits,V,p->p) - p->logits[target];
+    double nll=softmax(p->logits,V,p->p) - p->logits[target];
+    CHECK(isfinite(nll));
+    return nll;
 }
 
 /* A base pointer to count+1 successive bytes supplies both inputs and targets. */
@@ -262,8 +293,11 @@ double checkpointed(Model *m, Backend mode, const unsigned char *bytes,
     for (int t=0; t<len; ++t)
         for (int j=0; j<D; ++j)
             r.saved[t].x[0][j]=w[l.token+bytes[t]*D+j]+w[l.position+t*D+j];
+    Trace *tape=m->trace;
+    size_t start=tape ? tape->used : 0;
     for (int b=0; b<L; ++b)
         replay_layer(&r,b,0);
+    size_t stop=tape ? tape->used : 0;
     double loss=0;
     for (int t=0; t<len; ++t) {
         Boundary *p=r.saved+t;
@@ -271,8 +305,16 @@ double checkpointed(Model *m, Backend mode, const unsigned char *bytes,
         norm(w+l.final,p->x[L],p->y);
         linear(w+l.token,p->y,scores,D,V);
         loss+=softmax(scores,V,p->p)-scores[bytes[t+1]];
+        CHECK(isfinite(loss));
     }
     reverse(&r,bytes,g,scale);
+    if (tape) {
+        /* The only rewritten projections are in the first block.
+         * Compare every replayed store before discarding the extra log. */
+        CHECK(tape->used-stop==stop-start);
+        CHECK(!memcmp(tape->values+start,tape->values+stop,(stop-start)*sizeof(double)));
+        tape->used=stop;
+    }
     head_close(&r);
     free(r.saved);
     free(r.pool);

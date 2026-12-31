@@ -3,7 +3,7 @@
 [Operation inventory](operations.md) · [Executable checks](verification.md) · [Trust report](evidence/axioms.txt)
 
 [GPT.lean](../formal/GPT.lean) imports all obligations through NNPrefix,
-Accounting, Numerics and Routes. Lean 4.36.0 and bundled Std, Apache-2.0,
+Accounting, Numerics, Routes, Inspection and Statistics. Lean 4.36.0 and bundled Std, Apache-2.0,
 no additional packages. The [lock file](../formal/lake-manifest.json)
 has no external entries. [Audit.lean](../formal/Audit.lean) lists the
 fully qualified declaration of each public theorem, grouped by source.
@@ -24,7 +24,7 @@ The following local indexes are part of this specification.
   cache theorems. Entry modules are GPT.NN and GPT.NNPrefix.
 * [Tensor algebra](tensor-proofs.md) maps local obligations T01–T17
   to GPT.TensorCosts and its imports. These T labels denote tensor
-  lemmas, distinct from the project tests GPT-T01–GPT-T20.
+  lemmas, distinct from the project tests GPT-T01–GPT-T22.
 * [Route index](routes.md) maps R1–R7 to GPT.Routes and the tensor
   lemmas. These checks include changes to representation and domain,
   point order, shared graph derivatives and budget-conditional reuse.
@@ -53,6 +53,9 @@ and layouts in [M01–13](mathematics.md).
 | [GPT.Accounting](../formal/GPT/Accounting.lean) | `parameter_count`, `models`, `sizes` | Symbolic ordinary, expanded and structured parameter formulas, instantiated slots and byte counts via Tensor.shapes and ffn_sizes |
 | [GPT.Accounting](../formal/GPT/Accounting.lean) | `triangle`, `paired`, `score_boundary`, `standard_mac` | Count visible pairs, key and scalar-product visits, direct model GEMM schedule and full T specializations |
 | [GPT.Accounting](../formal/GPT/Accounting.lean) | `tape_words`, `working`, `peak`, `qualify` | Tape, gradient and state allocation formulas, maximum over unique live allocations, positive-denominator bound consistency. No OS or clock theorem |
+| [GPT.Tensor](../formal/GPT/Inspection.lean) | `column`, `row`, `difference`, `expansion_bits` | Product selectors recover any exact coefficient and its transpose via dense_cp, basis_read and kron_transpose. Subtract checkpoints. Exhibit a 93-bit numerator even from binary32 factors |
+| [GPT.Statistics](../formal/GPT/Statistics.lean) | `signed`, `mean_screen`, `panel`, `first`, `censor` | Signed excess, positive-count pilot decision, equivalence of the maximum test to every paired inequality, first inclusive hit and right censoring on chronological data |
+| [GPT.Statistics](../formal/GPT/Statistics.lean) | `ratios`, `sort`, `endpoints`, `gates`, `guard`, `calibration`, `tails` | Equal-work time and rate directions, sorted permutation and ranks 6 and 15, threshold decisions, valid 20-pair domain, median-of-three rule and exact binomial counts. Sampling assumptions are external |
 
 ## Limits of the interpretation
 

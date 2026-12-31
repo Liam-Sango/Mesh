@@ -26,7 +26,12 @@ typedef struct {
     int n, rank, count, token, position, final, factor;
     Block block[L];
 } Layout;
+/* Ordered pre-softmax and pre-residual stores for paired trials.
+ * A diagnostic buffer belongs to the caller, never to a checkpoint. */
+typedef struct { size_t used; double values[32768]; } Trace;
+int trace_equal(const Trace *, const Trace *);
 typedef struct {
+    Trace *trace;
     Layout shape;
     unsigned step, cursor;
     uint32_t stream;
@@ -93,5 +98,9 @@ void linear_back(const double *, const double *, const double *,
 double gelu(double);
 double dgelu(double);
 double softmax(const double *, int, double *);
+void ordinary_oracle(void);
+void inspect_trained(const Model *, const double *);
+int choose(const double *, int, int, double, uint32_t *);
+void continuation(Model *, Model *, Backend, double);
 void studies(void);
 #endif

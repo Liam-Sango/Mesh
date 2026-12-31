@@ -108,7 +108,9 @@ double score(Run *r, Layer *l, Layer *k, int s, MeshValue *q)
     if (r->backend == COMPACT) {
         MeshInterval b = contract(q, r->cache[s]);
         /* All n are powers of two. No underflow on these fixtures. */
-        return certified((MeshInterval){b.lower/(n*n), b.upper/(n*n)});
+        double lo=b.lower/(n*n), hi=b.upper/(n*n);
+        CHECK(lo*(n*n)==b.lower && hi*(n*n)==b.upper);
+        return certified((MeshInterval){lo,hi});
     }
     if (r->backend == FEATURES)
         return (float)(dot(r->query,r->keys+s*N,N)/(n*n));

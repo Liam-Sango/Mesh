@@ -71,3 +71,30 @@ the suffix `-overlap`. Repeat both timing series once, serially, with
 no other Mesh jobs during the timed phases. Keep all six pairs in each
 series, including slowdowns and any host-governor interruptions. Never
 pool these into a performance qualification.
+
+## Store-level audit rerun
+
+The original pre-audit captures at `fa56d2ce33015b4d66a7169065a7b887d3e246d6`
+preceded direct store logging. Keep the contended series as historical
+diagnostics. Rerun both serial series with unchanged pairs and decision
+rules, adding ordered scalar capture inside each measured route. Check
+every value outside the measured regions, including the first score
+where the normalized probability is always one. Expect 81 stores in
+the smaller pair and 1,089 in the larger. The quality-only studies are
+independent training screens. They have no conventional paired timing
+or trajectory claim. Recount the printed means and timing ratios from
+the new files separately.
+
+## Longer autoregressive correspondence
+
+Before the audit recheck, add a separate deterministic stress test
+on the aligned seed 17, training the three architectures for the same
+eight length-eight updates. Keep paired trained states for each. Use
+full explicit features for Expanded and direct matrix entries for
+Structured. For Standard both modes run ordinary C. Start from the
+nine bytes `Choose a `. Generate 64 bytes greedily and 64 with k=8,
+temperature .8 and stream 17 from the same checkpoint. Compare every
+store, all 256 logits and probabilities per position, each feedback
+decision, final stream and training state. Preserve every byte in hex,
+including repetitions and non-text. This probes correspondence beyond
+the two-byte pilot. It has no timing or language-quality threshold.

@@ -6,7 +6,8 @@ All rows are GPT operations. F and M refer to the product and equation
 IDs, T to GPT tests in verification.md. For each operation the cited
 test is the reference decision, including its adverse case. E1 is the
 Lean audit, E2 the network check, E3 the scale sweep, E4 the exact
-specialist comparison, E5–7 the training and paired probes. All proof
+specialist comparison, E5–7 the training and paired probes, E8 their analysis
+and E9 longer continuations. All proof
 and deterministic correspondence checks below passed on the candidate.
 The quality screen and runtime evidence have separate outcomes. No
 application requirement has been accepted.
@@ -21,32 +22,33 @@ equally to both routes. Include validation and output even at parity.
 
 | ID | Product and equation | Construction, formal anchor and executable oracle | Work and retained state |
 | --- | --- | --- | --- |
-| O01 | F01–02 M01 | H1, Session.byte_roundtrip, split, next_byte. T13–16 corpus, byte extremes, repeated lookups and cursor checks, E2 | Scan and copy B·l+1 bytes, score B·l targets, one cursor. Common |
-| O02 | F03–04,24 M02 | H1, Session.init_bound, Accounting.models, Tensor.outside. T03,14,18 verify offsets, counts, same seed, changed layout and free edit, E2–3 | One draw per slot plus 4n diagonal adds, store P values and 2P zero moments. Dense expansion separate. Shared initialization |
-| O03 | F05,09 M03 | H1, NN.gather_adj, tied_adj, norm_back_loop, variance_domain, Graph.block_value. T12–13, E2, full directional oracle | D embedding additions and two D gathers per token. For each of 2L+1 norms, two reductions, center, square, inverse root, scale, gain and bias. Two D-vector residual additions per block. Linear in D, common |
+| O01 | F01–02 M01 | H1, Session.byte_roundtrip, split, next_byte. T13–16,22 corpus, byte extremes, repeated lookups and cursor checks, E2 | Scan and copy B·l+1 bytes, score B·l targets, one cursor. Common |
+| O02 | F03–04,24 M02 | H1, Session.init_bound, Accounting.models, Tensor.outside. T03,12,14,18 verify offsets, counts, same seed, changed layout and free edit, E2–3 | One draw per slot plus 4n diagonal adds, store P values and 2P zero moments. Dense expansion separate. Shared initialization |
+| O03 | F05,09 M03 | H1, NN.gather_adj, tied_adj, norm_back_loop, variance_domain, Graph.block_value. T12–13, E2, sparse ordinary and full directional oracles | D embedding additions and two D gathers per token. For each of 2L+1 norms, two reductions, center, square, inverse root, scale, gain and bias. Two D-vector residual additions per block. Linear in D, common |
 | O04 | F06,11 M03 | H1, NN.dense_adj, attend_adj, causal_mix, Graph.stack_value. T09,10,13 E2 | One D-by-output projection per Q,K,V and O. Two h-wide MAC loops per ordinary head and edge. Per layer retain keys and values; full softmax tape adds H·l² slots or HE packed. Common ordinary heads |
 | O05 | F07,20 M05 | H2, MESH-1–4. Tensor.exact_target, Rewrite.score, tensor_eq and logits. T02–05,09,19 E2–3,6, full direct small and feature oracle | C01–04 below. Q,K require 2D·4n visits plus 8n tanh per token instead of 2Dh in Standard. Charge that difference only in architecture comparisons |
-| O06 | F07,20,27 M05 | H6, Tensor.modes_eq, modes_transpose, dense_grad, direction_probe. T04–07 E3 checked rows, columns, opposite-order probes | All N inputs and outputs retained on both sides, even when W is compact. C02. A complete W dump writes N² slots and needs row scratch N when streamed |
+| O06 | F07,20,27 M05 | H6, Tensor.modes_eq, modes_transpose, dense_grad, direction_probe, column, row and difference. T04–07,09 E2–3 trained inspection, opposite-order probes | All N inputs and outputs retained on both sides, even when W is compact. C02. A complete W dump writes N² slots and needs row scratch N when streamed |
 | O07 | F08 M06 | H3, MESH-1–3,5. Tensor.ffn_eq and ffn_layout, Rewrite.map_eq, structured_eq. T11 E2 conventional entry sums and optimal host reassociation | C05. GELU needs the entire up result for this schedule. Keep F preactivations and F activated values per token in the full tape |
 | O08 | F09–11,15 M03–04 | H1,H5. NN.gelu_jet, stable_arguments, loss_stable, loss_jet, validation. T12–13,15 E2,5,7 | Per logit list of length q, q−1 comparisons, q shifts, exponentials, additions and divisions, plus log and add if computing log partition. Reference computes it even in attention. One DV readout, one target subtraction per token, final means, log 2 and exponential. Common |
 | O09 | F12 M07 | H4. NN.reverse_transformer, gradient_components, causal_back, mat_adj, tied_adj. T07,12–13 E2 | Two reverse MAC sweeps per ordinary linear map, plus input scatter. Two h-wide loops for value mixture gradients and two for ordinary scores. Softmax reduces and applies over visible entries. Norm adjoint linear in D. Common |
 | O10 | F07,12 M08 | H4. Tensor.score_pull, users_grad, shared_factors, two_scans. T06–09,19 E2,3,4,6, explicit derivative and zero checks | C03. Sum all query adjoints before key pullback. Carry 4n storage per projected vector, 4n² for accumulated factor adjoints. Both trainers use this coordinate system |
 | O11 | F08,12 M08 | H4. Tensor.ffn_grad, expansion_grad. T11 E2 independent entrywise derivative for every slot | C05 reverse. Two temporaries of 192 entries reused across terms. Shared between the two training paths |
-| O12 | F13–14 M09 | H4. NN.grouped_step, clip_bound, train_history, corrections. T13–16 E2 all entries, 3–4–5 norm, zero and moment oracle | One P-gradient array per accumulated batch. P squares and adds, root and decision, one scale per coordinate. Two powers per update, then constant work per coordinate for moments, corrections, root, decay and commit. C06 |
-| O13 | F15–17 M10 | H5. Decoding.top_k, greedy, select and seam, Session.action. T15–18 E2,5–7 fixed ticket seam, same bytes and invalid choices | Insertion order takes at most V(V−1)/2 comparisons and moves, O(V) scratch. Positive temperature adds k exponentials, divisions, two sums and up to k comparisons. One draw versus none for greedy. Common |
-| O14 | F16,18 M10–11 | H2,H5. NN.Prefix.model_prefix, key_image, cache_update and prompt_logits. T09–10,16–17 E2,7 full prefix replays and shifted positions | C04. Valid append adds one row and l score edges per head. Rebase or stale weights force full reconstruction at the new positions. No constant-cost eviction claim |
+| O12 | F13–14 M09 | H4. NN.grouped_step, clip_bound, train_history, corrections. T13–16,22 E2,9 all entries, 3–4–5 norm, zero and moment oracle | One P-gradient array per accumulated batch. P squares and adds, root and decision, one scale per coordinate. Two powers per update, then constant work per coordinate for moments, corrections, root, decay and commit. C06 |
+| O13 | F15–17 M10 | H5. Decoding.top_k, greedy, select and seam, Session.action. T15–18,22 E2,5–7,9 fixed ticket seam, same bytes and invalid choices | Insertion order takes at most V(V−1)/2 comparisons and moves, O(V) scratch. Positive temperature adds k exponentials, divisions, two sums and up to k comparisons. One draw versus none for greedy. Common |
+| O14 | F16,18 M10–11 | H2,H5. NN.Prefix.model_prefix, key_image, cache_update and prompt_logits. T09–10,16–17,22 E2,7,9 full prefix replays and shifted positions | C04. Valid append adds one row and l score edges per head. Rebase or stale weights force full reconstruction at the new positions. No constant-cost eviction claim |
 | O15 | F13,19 M09,11 | H4,H5. Session.batch_equivalence, pipeline, resume, Recompute.same and visits. T13–17 E2 continue from training and sampling snapshot, verify exact restored rows | Write and read every parameter and both moments, counters and prefix. No cache in interchange. Compare C06. Activation replay adds one forward block sweep before reverse |
-| O16 | F10,17,24 M13 | H2–5, Numerics.sound, cell, refine, decision and zero_drift. T08,11,17–18 E2,3 and R7 | Check two finite endpoints per exported scalar. A straddle requires exact refinement or refusal. Eighth-grid direct refinement costs 2Rab products and Rab adds per requested cell plus conversions. No free certainty |
+| O16 | F10,17,24 M13 | H2–5, Numerics.sound, cell, refine, decision and zero_drift. T08–09,11,17–19,22 E2,3,5–6,9 and R7 | Check two finite endpoints per exported scalar. A straddle requires exact refinement or refusal. Eighth-grid direct refinement costs 2Rab products and Rab adds per requested cell plus conversions. No free certainty |
 | O17 | F20–21,27 M05–08 | [R1–R7](routes.md), GPT.Routes and GPT.Tensor indexes. T02,06–09,18,20 E4 including failed ranks and changed bindings | See R1–R7 prepared and cold table for exact, TT/MPO, low-rank, block transform, derivative and plan comparisons including losses |
-| O18 | F21–23,25 M04,12–13 | H5,H6. NN.validation, Accounting.paired, peak and qualify. T15,19–20 E2–7. Check raw arrays, ordered logits, relative timings and quality differences | Linear over observed rows, report bytes and trials, O(t log t) for sorting t timing observations. Ratios only on valid positive denominators. Pilot quality mixed, timings indicative |
+| O18 | F21–23,25 M04,12–13 | H5,H6. NN.validation, Accounting.peak, Statistics.panel, first, censor, ratios, endpoints, gates and guard. T15,19–21 E2–8. Check raw arrays, ordered logits, relative timings and quality differences | Linear over observed rows, report bytes and trials, O(t log t) with production merge sort for t timing observations. Ratios only on valid positive denominators. Pilot quality mixed, timings indicative |
 | O19 | F24–26 A01–05 | Engineering delivery only, planned GPT-A01–07. File format semantics in O01,13–16, arithmetic of reports in O18 | Actual file bytes, library consumer and driver overhead counted at application review |
 
 ## Derived costs and named boundaries
 
 **C01.** Tensor.exact_target. $N^2/(dn^2)=4,194,304$ for four
-16-square factors. Binary32 coefficient array 16 GiB versus 4 KiB.
-This is a ratio of exact counts at one width. The C model stores the
-same binary32 values in binary64 slots. The interval W descriptor alone
+16-square factors. Equal-width illustration at four bytes per slot,
+16 GiB versus 4 KiB. The C model widens the learned binary32 factors
+to binary64. A binary64 inspection dump would write 32 GiB. Products
+can require rounding even at that width (M13). The interval W descriptor alone
 reports 106,624 bytes. Whole-model evaluation coefficient counts
 4,295,468,224 versus 501,952 give about 8,557.53×, **only** if W replaces
 the corresponding factors. Retaining W alongside training state adds
@@ -92,7 +94,7 @@ key. Interval endpoint work and library accounting are separate.
 
 **C04.** Tensor.cache. At 256 positions the special transformed keys alone
 occupy 16,777,216 versus 16,384 coefficients, 1,024×, or 64 MiB versus
-64 KiB at binary32. Add 256·24 ordinary values for that head, 15 other
+64 KiB in an equal-width binary32 illustration only. Add 256·24 ordinary values for that head, 15 other
 heads with keys and values, query scratch, retained gradients, probability
 tape, storage of input factors and per-handle metadata. The C feature
 arrays use binary64. Reuse is invalid after an update or position shift.
@@ -122,7 +124,11 @@ The full fixed token tape takes 92,160 bytes per active position.
 The checkpointed version holds boundaries, readout and one layer pool
 at 27,520 bytes per position. Add the reverse array (624 doubles per
 position), model, gradient, cache, stack temporaries and host allocator
-overhead on either route. Cross-check C sizes from core.h. Use one
+overhead on either route. Paired instrumentation records E scores or
+l(F+D) structured activations per pass per lane. The fixed short trace
+reserves 32,768 doubles and one size counter per lane, 262,152 bytes
+here. Replays check and release the duplicate suffix. A full application
+must budget the actual length or compare in chunks. Cross-check C sizes from core.h. Use one
 microbatch window at a time. No tape from a finished window is retained.
 For the complete high-water model use the maximum simultaneous sum over
 unique allocations in load, import, forward, reverse, replacement and
@@ -130,3 +136,24 @@ output. Include temporary arrays during construction and any concurrent
 comparison states. Context peaks and process high-water marks are
 measured separately. The [record](record.md) names the measurement
 scope and contrary evidence.
+
+## Verification work outside measured paths
+
+A trained inspection line in [inspect.c](../reference/inspect.c) streams
+N binary64 entries into 524,288 bytes of scratch. Prefix expansion costs
+16+256+4,096+65,536 multiplies. Cross-check against two direct products
+of four factors per cell and one subtraction. Each line also builds
+one operator, applies one product selector and observes 17 entries through
+S15. A complete dump still visits every row and column.
+
+[The ordinary oracle](../reference/oracle.c) executes windows of two
+and one on each of two routes. M04 gives 936,192 and 467,712 forward
+MACs. Two corresponding reverse sweeps give 8,423,424 visits in all
+including both routes, excluding elementwise work. Add one checkpoint
+and gradient, up to two token and reverse rows, scalar recurrences
+and scans of the tape, slots and gradients. This is test overhead.
+The four zero-factor ablations each add one four-token host forward.
+The statistics fixture needs at most 20 ratios per sorted series and
+constant-size decision state. Comparison sorting costs depend on the
+sort routine. For a bounded production implementation use merge sort
+with linear scratch.

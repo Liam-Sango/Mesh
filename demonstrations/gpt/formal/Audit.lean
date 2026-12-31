@@ -24,6 +24,12 @@ import GPT
 #print axioms GPT.Decoding.select
 #print axioms GPT.Decoding.seam
 
+-- Inspection.lean
+#print axioms GPT.Tensor.column
+#print axioms GPT.Tensor.row
+#print axioms GPT.Tensor.difference
+#print axioms GPT.Tensor.expansion_bits
+
 -- NN.lean
 #print axioms GPT.NN.tied_adj
 #print axioms GPT.NN.gradient_components
@@ -240,6 +246,20 @@ import GPT
 #print axioms GPT.Session.pipeline
 #print axioms GPT.Session.restore
 #print axioms GPT.Session.resume
+
+-- Statistics.lean
+#print axioms GPT.Statistics.signed
+#print axioms GPT.Statistics.mean_screen
+#print axioms GPT.Statistics.panel
+#print axioms GPT.Statistics.first
+#print axioms GPT.Statistics.censor
+#print axioms GPT.Statistics.ratios
+#print axioms GPT.Statistics.sort
+#print axioms GPT.Statistics.endpoints
+#print axioms GPT.Statistics.gates
+#print axioms GPT.Statistics.calibration
+#print axioms GPT.Statistics.tails
+#print axioms GPT.Statistics.guard
 
 -- Tensor.lean
 #print axioms GPT.Tensor.sum_congr

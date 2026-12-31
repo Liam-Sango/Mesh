@@ -6,17 +6,17 @@ CORPUS ?= ../datasets/guide.txt
 compile = $(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic -Werror \
           -ffp-contract=off $$($(PKG_CONFIG) --cflags mesh)
 libs = $(LDFLAGS) $$($(PKG_CONFIG) --libs mesh) -lm $(LDLIBS)
-net = model.c head.c feed.c public.c run.c checks.c
+net = model.c head.c feed.c public.c run.c checks.c oracle.c inspect.c continuation.c
 
 .PHONY: all check pilot routes scales compile
-all: check scales routes pilot control practical
+all: check scales routes pilot control practical statistics generate
 .PHONY: practical
 practical: $(OUT)/network
 	"$<" practical "$(CORPUS)"
 .PHONY: control
 control: $(OUT)/network
 	"$<" control "$(CORPUS)"
-compile: $(OUT)/network $(OUT)/operators $(OUT)/routes
+compile: $(OUT)/network $(OUT)/operators $(OUT)/routes $(OUT)/summary
 $(OUT):
 	$(PKG_CONFIG) --atleast-version=1.0 mesh
 	mkdir -p "$@"
@@ -34,3 +34,12 @@ scales: $(OUT)/operators
 	"$<"
 routes: $(OUT)/routes
 	"$<"
+.PHONY: statistics
+EVIDENCE ?= ../specification/evidence
+$(OUT)/summary: summary.c core.h | $(OUT)
+	$(compile) summary.c $(libs) -o "$@"
+statistics: $(OUT)/summary
+	"$<" "$(EVIDENCE)/pilot.txt" "$(EVIDENCE)/practical.txt" "$(EVIDENCE)/control.txt"
+.PHONY: generate
+generate: $(OUT)/network
+	"$<" generate "$(CORPUS)"

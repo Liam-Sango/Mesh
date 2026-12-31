@@ -171,7 +171,13 @@ For positive temperature $\tau$, take first k in descending score and
 ascending ID order. Assign weights $\exp((a_i-a_{\max})/\tau)$,
 multiply the next unsigned draw divided by $2^{32}$ by the sum, select
 the first cumulative weight **strictly greater** than that target.
-Zero temperature consumes no draw. Clip no logits. Emit the selected
+Zero temperature consumes no draw. Clip no logits. In finite executions
+require each subtraction and scaled difference finite, every evaluated
+exponential finite and strictly positive, and every actual softmax
+probability strictly positive after normalization. Require finite positive
+partition sums. This covers attention and output softmax as well as
+the top-k weights. An underflow to zero returns RANGE before committing
+a draw or any other change. Reject invalid arguments separately. Emit the selected
 byte and append it. On exceeding capacity discard the oldest byte,
 renumber positions from zero and rerun the full retained prompt.
 A checkpoint includes the current prefix and next stream state.
@@ -179,7 +185,7 @@ A checkpoint includes the current prefix and next stream state.
 **M11.** The relation pairs matching layout, weights, moments, data,
 step, cursor, prompt, seed and complete causal interpretation. A cache
 row must denote the same projection at its own prefix. Dense extra
-arrays must equal the expansions. Empty caches are rebuilt on demand.
+arrays must denote the expansions under M13. Empty caches are rebuilt on demand.
 M05–06 establish entry and every layer's rewrite. M07–09 preserve
 coordinates and gradients, M10 preserves the draw and next prefix.
 Induction over commands preserves the full trace, including resume and
@@ -198,6 +204,17 @@ are retained. [Operation counts](operations.md) give the full schedules,
 intermediate growth and break-even points. Do not confuse bytes reported
 by an interval context with a packed array of binary32 coefficients.
 
+For analysis use signed paired excess $d_i=L_i^{variant}-L_i^{ordinary}$.
+The exploratory screen tests $\sum_i d_i / m\le 1/50$ for $m>0$.
+Qualification requires the complete panel and $\max_i d_i\le 1/50$.
+Time-to-quality uses the earliest observed loss at or below four with
+its actual elapsed time. Without a hit, report the last time and right
+censoring. For equal positive work $b$ and positive seconds $(m,c)$,
+time uses $m/c$ while the throughput ratio $(b/m)/(b/c)$ equals $c/m$.
+The pilot reports conventional seconds per Mesh second for all phases.
+[Verification](verification.md) fixes ranks, denominators, assumptions
+and conditions for decisions. This analysis does not change model state.
+
 ## 13–15. Accuracy, admissibility and failures
 
 **M13.** Prove the smooth algebra first. Then specify the executable
@@ -215,14 +232,38 @@ these stores on both sides.
 Treat host inputs to Mesh as point intervals. Addition rounds outwards,
 multiplication encloses the four endpoint products, and the score scale
 is a power of two. Require finite bounds, no unaccounted underflow and
-a common nearest-even cell for both endpoints. If $[l,u]$ encloses $x$
+a common nearest-even cell for both endpoints. Check that multiplying
+each scaled endpoint back by the power of two recovers it exactly. If $[l,u]$ encloses $x$
 and $\rho(l)=\rho(u)=v$, then $v=\rho(x)$ and
 $l-v\le x-v\le u-v$. The eighth-grid fixture can refine a straddling
 cell using the exact integer numerator and denominator 512. All
 other ambiguous stores require a reported refusal or certified higher
 precision replay before commit. A conventional floating evaluation can
 serve as a paired witness only if its stored result agrees. Never claim
-the unrounded dense summation is exact. Shared host primitives then
+the unrounded dense summation is exact.
+
+A product of four binary32 inputs can need more than 53 significant
+bits. For example $(1+2^{-23})^4$ has an odd 93-bit numerator over
+$2^{92}$. Both a conventional W and lifted features can be rounded
+internally. For F20 report a binary64 inspection image. Multiply in
+axis order starting at one, rounding each product to nearest-even,
+last coordinate fastest. Take a difference as one binary64 subtraction
+of two such entries. For FFN use the named term order with a rounded
+product and addition per term. Preserve request order and duplicates.
+Label this rendering separately from the exact polynomial. Never accept
+it as a replacement checkpoint. For integer scale fixtures small exact
+coefficients can use binary32 without this loss.
+
+For every matched run, keep the ordered score trace before softmax,
+and both FFN map outputs before the activation or residual. Canonicalize
+zero and compare all stored scalars including masked-length-one cases.
+Check replay before releasing any temporary copy. A single difference
+disqualifies the pair, even when decisions and probabilities agree.
+A standalone conventional caller must independently enclose each
+store with the same cell test or label the run unverified. It can also
+supply its ordered trace for later comparison against a certified run
+with the same checkpoint, actions, inputs and scalar environment. Only
+a complete match permits a preservation claim. Shared host primitives then
 start from identical operands and use identical orders. Differential
 drift versus the common finite computation is zero by induction for all
 certified steps. Require matching clipping, sorting, CDF, stop and error

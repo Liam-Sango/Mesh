@@ -46,7 +46,11 @@ session lifetime. Request tag selects train, validate, prefill, sample,
 inspect, compare or diagnose. Supply window length, batch, count, prompt,
 temperature, k, view mask and ordered row or column indices as appropriate.
 Return actual route, condition, observation count, stats and requested raw
-spans in the result. Views borrow until result release. Copy result bytes
+spans in the result. Return a verification field with value certified,
+matched or unverified under M13. Standalone conventional execution
+without certificates or a complete matched trace is unverified. Never
+silently promote it from the OK status alone. Emit requested inspection
+rows and columns in the M13 format and preserve the caller's order. Views borrow until result release. Copy result bytes
 out of Mesh before destroying their context. Results retain their allocator
 and outlive sessions. No terminal, paths, process exit or ambient RNG in
 the library. Null release and destroy are harmless. Caller serializes
