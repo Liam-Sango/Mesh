@@ -70,6 +70,17 @@ cat build/check.txt
 diff -u specification/evidence/check.txt build/check.txt
 ```
 
+A second fixed [investigation](reference/investigation.c) checks the
+six source/output probabilities across two bags, cutset recovery, a
+two-coordinate cache boundary, removal and reconnection, signed losses,
+prefix explanations and ranking before and after charging for repairs.
+
+```sh
+make -s -C reference operations CFLAGS="-O2 -Werror" > build/operations.txt
+cat build/operations.txt
+diff -u specification/evidence/operations.txt build/operations.txt
+```
+
 Counts and bytes are for the recorded static Linux build. On another
 ABI review counter differences separately. All exact results and the
 success exit must match. For a checkout without Mesh installed, first
@@ -95,6 +106,7 @@ diff -u specification/evidence/axioms.txt build/axioms.txt
 
 - [Product](specification/product.md) covers model construction and investigations.
 - [Mathematics](specification/mathematics.md) defines the distribution, transformations and costs.
+- [Operations](specification/operations.md) traces each calculation to a proof, public route, C test and comparative cost.
 - [Proofs](specification/proofs.md) maps the Lean declarations and their assumptions.
 - [Specialists](specification/specialists.md) separates public Mesh operations and host code.
 - [Architecture](specification/architecture.md) defines the future library, data and driver.

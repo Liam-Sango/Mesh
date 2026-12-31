@@ -36,9 +36,15 @@ void graph_sum(const char *expected);
 void total(const MeshValue *messages, const char *expected);
 void statistic(const MeshValue *messages, const char *mass, const char *weighted,
                const char *posterior);
+void score_vector(const MeshValue *messages, const char *const *weighted,
+                  const char *const *means);
 void marginal(const MeshValue *messages, size_t bag, size_t length, char (*out)[64]);
 void fraction(char *out, uint64_t a, uint64_t b);
 void feeder_cases(void);
 void other_cases(void);
+void investigations(void);
+unsigned units(const char *text, unsigned scale);
+unsigned mass_units(const MeshValue *messages, unsigned scale);
+void recover(unsigned scale, unsigned mass, unsigned weight, size_t winner);
 
 #endif

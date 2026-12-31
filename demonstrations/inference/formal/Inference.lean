@@ -14,3 +14,8 @@ import Inference.Coverage
 import Inference.Reports
 import Inference.Scores
 import Inference.Allocation
+import Inference.Probes
+import Inference.Recovery
+import Inference.Decisions
+import Inference.Validation
+import Inference.Work

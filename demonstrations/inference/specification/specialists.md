@@ -1,6 +1,6 @@
 # G3 public Mesh execution
 
-[Model](mathematics.md) · [C reference](../reference/public.c) · [Evidence](record.md)
+[Model](mathematics.md) · [Operations](operations.md) · [C reference](../reference/public.c) · [Evidence](record.md)
 
 Use installed Mesh 1.0.0 with built-ins and default v1 accounting. All
 witnesses use the stable public C interface, one serial context and
@@ -27,7 +27,7 @@ format, domain and exact precision via `mesh_value_describe`.
 | IN-R10 | `MeshFactorGraphInput` via `factor.graph@1` in Q, then `S33.factor_graph.sum.v1`, `function.sum`. | Q `scalar.rational@1` after eliminating all positions. Optional alternate reduction and independent route cross-check for at most 63 axes. |
 | IN-R11 | `mesh.vector.entry.v1`, `vector.entry` on R07 or R08 with U64 `index`. Export the resulting `scalar.rational@1` or R06, R09, R10 via `text/canonical`. | Exact integer or reduced fraction bytes. Consume exactly the blob size, release it and the temporary scalar. |
 | IN-R12 | Host. M05, read R07 entries for an explicitly isolated region with its boundary retained. | Keyed, unnormalized conditional tables. Join unaffected regions with new R05–07 results and the original boundary factors. Recompute the root and any affected outgoing tables. |
-| IN-R13 | Host. M06 rational max-product and first-optimum recovery using the same scopes and evidence. | Assignment in original order and recomputed weight. The witness checks a small exact reduction and a tied table. The application must support general schedules. |
+| IN-R13 | Host. M06 rational max-product and first-optimum recovery using the same scopes and evidence. | Assignment in original order and recomputed weight. [Prefix recovery](../reference/recovery.c) supports arbitrary validated small trees. Verify the chosen tuple through R06. See O09 for limits and tie order. |
 | IN-R14 | Host. M02, M07. Exact event arithmetic, candidate editing, reports, graph rendering, replay and checkpoints. | Same ordered user observations on both backends. Full interactive and file behavior awaits implementation. |
 | IN-R15 | Independent C reference or conventional solver. Full enumeration on small models, direct tree passes or bucket elimination at scale. | Exact checks independent of the Mesh tree, including the original local rows and externally stated answers. |
 
@@ -52,12 +52,21 @@ Use nonnegative `MeshNumberInput` numerators, positive denominators,
 canonical little-endian base-$2^{32}$ magnitude limbs and sign zero
 with no limbs for zero. The fixed inputs fit one numerator and one
 denominator limb each. R11 checks wide results as complete strings.
-Only the two-observation regional fixture converts probabilities to
+The two-observation feeder fixture converts probabilities to
 multiples of $1/8192$. That denominator clears the conditioned feeder
 row and both observed drop rows. Verify divisibility and range before
 the conversion. Silent branches contribute one. The final denominator
 $64\cdot8192^2=2^{32}$ and all nonnegative partial sums fit `uint64_t`.
-The small host MPE products are bounded by $2048\cdot16^2$.
+The four-variable feeder MPE products are bounded by $2048\cdot16^2$.
+In [investigation.c](../reference/investigation.c), the full diamond
+has denominator 64. The single-path variant has denominator 16. The
+right-hand region uses deterministic integers. The inventory table uses
+12. `units` checks canonical form and divisibility on these bounded
+nonnegative R11 exports. `recovery.c` requires one common denominator per
+factor, at most eight axes and bags, 64 cells per bag, with products and
+numerators at most 65,536. Scalar multiplication is checked before narrowing.
+All signed candidate comparisons fit a signed 32-bit long since the
+largest absolute cross product is at most $64^4\cdot3$.
 Use checked general rational arithmetic in the application.
 
 R05 counts an empty separator of product one at the root, in addition
@@ -87,8 +96,11 @@ each region's boundary assignment fixed in the derivation. Include
 its conditional factors exactly once, omit externally owned priors,
 and retain the boundary in a bag. In [feeders.c](../reference/feeders.c)
 the root pair is the supply and a feeder. Each region contains all six
-loads. The application must also handle multiple boundary coordinates,
-branch-local requests with incoming context and complete invalidation.
+loads. [T23](verification.md) uses both A and B as the boundary. Each side
+owns local evidence. Return all rows of both conditional tables, including
+zeros, before recomputing each full bag and the joint of the two private
+variables. This tests incoming context, simultaneous edits and a cold
+restart. A topology change invalidates the entire layout.
 
 R07 exports masses, so R12 uses them for unnormalized boundary joins,
 probabilities and indicators. For a signed score use R05 with the

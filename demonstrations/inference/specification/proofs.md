@@ -1,6 +1,6 @@
 # G3 proof and correspondence index
 
-[Model](mathematics.md) · [Execution routes](specialists.md) · [Audit](../formal/Audit.lean) · [Trust report](evidence/axioms.txt)
+[Model](mathematics.md) · [Operations](operations.md) · [Execution routes](specialists.md) · [Audit](../formal/Audit.lean) · [Trust report](evidence/axioms.txt)
 
 Use namespace `Inference` for every declaration below. The
 [entry module](../formal/Inference.lean) imports the entire package.
@@ -170,6 +170,68 @@ Imports `Complexity`.
 R05, R15. Separate logical and native prepared counts. Bound products, signed and weighted sums on a common denominator, visits and peak bytes given a complete phase ledger.
 
 `root_slots`, `radial_allocation`, `bounded_product`, `signed_bound`, `weighted_bound`, `visits_bound`, `peak_bound`.
+
+### [Validation](../formal/Inference/Validation.lean) · M01, M05 · F01–05, F12
+
+Imports `Reports`. R01, R02, R12, R14. Number each parent before each
+child. `acyclic` excludes a returning dependency path. For `dag_mass`,
+assign one factor ID per child, list children in reverse topological order
+and require the checked row-mass and scope conditions at each step. This
+proves unit mass for the product on the actual worlds by removing a sink.
+`repack` uses a scope permutation and in-range destination coordinates
+to prove independence of the source offset from the chosen representative.
+`transaction`, `reconnect` and `batch_covers` model a failed precheck, a
+full reload and union of dirty slots. Physical label validation supplies
+the decision and the new certified job.
+
+### [Probes](../formal/Inference/Probes.lean) · M02–06 · F04–08, F11
+
+Imports `Reports`. R01, R05–07, R09, R12–13. `collect_ext` and `pick_one`
+select a single nonzero block. `pin_step` factors a tuple mask into unary
+observations. `pin_query` keeps one matching block in total or maximum
+mode. `spanning_query` relates every ordered output row of a retained
+plan to fully masked enumeration. Require a distinct query and residual
+partition of the original axes. Apply `pipeline` to each temporary job.
+`boundary_join` reads an unchanged side with a fresh context and sums
+over an arbitrary shared list. T23 uses [A,B] and retains Y and R. For
+a left bag query hide Y in the right plan and retain the shared axes.
+Reverse the join to obtain the other direction.
+
+### [Recovery](../formal/Inference/Recovery.lean) · M06 · F08
+
+Imports `Probes`. R13. `first_completion` proves that `descend`'s
+ordered search succeeds and returns the earliest complete maximizer.
+`recover_positive` composes that search with a positive sum and matching
+max plans. The mathematical plan family is total on lists. Only suffixes
+are used, so a flat plan from `has_plan` may extend it elsewhere on
+nonempty models. For C prefix passes, `pin_query` identifies the masked
+whole score with this suffix score. `recover_zero`, `best_at_zero` and
+`no_explanation` prove absence of a tuple at zero mass.
+
+### [Decisions](../formal/Inference/Decisions.lean) · M07–08 · F07, F09–10, F12
+
+Imports `Reports`. R05–06, R14. `risk_equivalence` uses a separate
+certified numerator and denominator for each model. Apply `pin_step` or
+`indicator_product` to check the masked factor identity. `invalid_benefit`,
+`per_unit` and `signed_secant` specify invalid rows, positive costs and
+signed finite changes. `place_perm`, `place_sorted`, `rank_correct` and
+`alternatives` prove preservation of entries, descending order with ID
+ties and equivalence of both reports and rankings to enumeration. Use
+`Benefit.delta` or `Benefit.rate` and unique ASCII ordinals.
+`backup_removed` and `repair_order` check the M08 analytic alternatives.
+
+### [Work](../formal/Inference/Work.lean) · M09 · F06–12, F15
+
+Imports `Allocation` and `Decisions`. R05–09, R12–15. The
+[operation ledger](operations.md) defines the counted loops, common
+units and excluded costs. `two_sweeps`, `direct_work`, `query_work`,
+`conditioned_work` and `recovery_work` count reductions, output
+normalization, cuts and bounded prefix trials. `insertion_bound` and
+`ranking_bound` bound calls to the ordering predicate. `regional_work`
+splits hits from rebuilds. `radial_work`, `diamond_work`, `scored_diamond`
+and `regional_diamond` check substitutions. `output_floor` and
+`binary_saving` distinguish a required full output from local input
+savings on binary trees with at least five vertices.
 
 ## Verification boundary
 

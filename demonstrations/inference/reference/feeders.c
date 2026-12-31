@@ -11,7 +11,8 @@ static void radial(size_t n, size_t feeders, bool prior, bool monitor)
         const size_t scope[] = {upstream, j};
         const uint32_t den = j <= feeders ? 32 : 16;
         const uint32_t edge[] = {den - 1, 1, 0, den};
-        const uint32_t first[] = {1953, 63, 0, 32};
+        /* Fold the source prior into exactly one conditional. */
+        const uint32_t first[] = {63 * edge[0], 63 * edge[1], edge[2], edge[3]};
         const bool absorb = j == 1 && prior;
         const size_t k = factor(j - 1, 2, scope, absorb ? first : edge, absorb ? 2048 : den);
         job.bags[j - 1] = (MeshInferenceBag){upstream ? upstream - 1 : 0, 2, job.scope[k]};

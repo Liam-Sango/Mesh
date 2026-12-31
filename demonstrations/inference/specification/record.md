@@ -1,6 +1,6 @@
 # G3 specification and evidence record
 
-[Project](../README.md) · [Acceptance](verification.md) · [Theorems](proofs.md)
+[Project](../README.md) · [Operations](operations.md) · [Acceptance](verification.md) · [Theorems](proofs.md)
 
 **Mesh Inference, IN.** Investigate exact probabilities, the most
 probable explanation, reliability and changes in risk as observations
@@ -9,9 +9,11 @@ No application candidate has been assigned.
 
 ## Identity
 
-Use `Liam-Sango/Mesh` revision `92008130a1eb6cc5c4d55c3a468fef0f7d0df285`,
+Use `Liam-Sango/Mesh` revision `9fee3df7ca249d49d946bb1910a9eede53f4ab1f`,
 Mesh 1.0.0 with all built-ins, static Release and v1 accounting. The
 framework is `demonstrations/framework/` at
+the same revision. E01–03 used Mesh at
+`92008130a1eb6cc5c4d55c3a468fef0f7d0df285` and the framework at
 `45edc52466cd9f0dda48f5cdee3761c3a3bee8f4`. Keep the immutable handoff
 commit outside the files it identifies. Everything for this package
 is under `demonstrations/inference/`. The [architecture](architecture.md)
@@ -24,8 +26,9 @@ IDs below use the IN prefix. [Product](product.md) defines F01–16,
 [mathematics](mathematics.md) M01–09 and [specialists](specialists.md)
 R01–15. [Proofs](proofs.md) maps each formal claim to declarations,
 assumptions, inputs and routes. [Verification](verification.md) defines
-all T IDs, commands, controls, matching rules and limits. A reference
-witness establishes the indicated subset. All application tests T09–22
+all T IDs, commands, controls, matching rules and limits. The original coverage table below records T01–08. The
+[operation index](operations.md) adds T23 and the expanded T01 to
+all applicable rows and identifies the remaining engineering tasks. All application tests T09–22
 are **planned**.
 
 | Requirement | Observable criterion and route | Specification evidence | Application checks |
@@ -52,6 +55,7 @@ it under the ignored build directory.
 
 - **IN-E01 · T01 passed.** [Trust report](evidence/axioms.txt), SHA-256
   `f8038dc4f302764a26a2b6c8b16a9daf94b52827eb0f2f26e287446752cf06b4`.
+  This historical digest covers the first 137 lines of the expanded report.
   Clean Lean 4.36.0 and Lake build. All 137 named theorems in 16
   modules audited. Only the allowed foundations in T01.
 - **IN-E02 · T02–08 passed.** [Capture](evidence/check.txt), SHA-256
@@ -91,7 +95,45 @@ decision. Keep verification limitations visible. Require a separate
 fresh Astra reviewer at Extra High to reproduce the complete application
 before acceptance. This record authorizes no merge, push or publication.
 
-## Independent specification review
+## Revised specification checks
+
+- **IN-E04 · T01 passed.** [Trust report](evidence/axioms.txt), SHA-256
+  `bd78a23b87aa4917cc643ea7229616606a54d930d12311145659b9b6276518c3`.
+  Clean Lean 4.36.0, Lake 5.0.0-src+611c117 and bundled Std, 46 build
+  jobs. Compared sorted named theorems to the audit entries. All 178
+  declarations in 21 modules were covered and only T01 foundations occur.
+- **IN-E05 · T02–08 and T23 passed.** [New capture](evidence/operations.txt),
+  SHA-256 `1680f2d7e34550f4d7501700e161154356559f7abfacd68df43f4d2f9b9bdf91`.
+  E02 reproduced byte for byte, including the Radial57 headline. In an
+  exported copy under a temporary directory, GCC 15.2.0, Clang 21.1.8
+  and GCC ASan plus UBSan reproduced both captures against installed
+  static Mesh 1.0.0. Same sanitizer limitations as E03. Bounded GCC
+  reruns of `check` and `operations` took 0.23 s and 0.01 s with process
+  peaks 8,116 and 8,028 KiB respectively. These are diagnostic results,
+  separate from the context counters and all application claims.
+
+Use the [README](../README.md) commands for both C targets and the
+[verification protocol](verification.md) for the bounded and instrumented
+variants. For E04–05 copy only `formal/` without `.lake/` and `reference/`
+into a clean directory. Set `PKG_CONFIG_PATH` to the installed package
+directory and `LEAN_NUM_THREADS=1`. Run each build and test serially on
+one low-priority CPU. Check theorem coverage from the exported root.
+
+```sh
+sed -n 's/^theorem \([^ ]*\).*/#print axioms Inference.\1/p' formal/Inference/*.lean | sort > build/wanted
+grep '^#print axioms' formal/Audit.lean | sort > build/actual
+diff -u build/wanted build/actual
+```
+
+| Finding | Revision and impact | Author correction | Recheck |
+| --- | --- | --- | --- |
+| G3-R1 | Original G3 lacked complete evidence for operations across bags, edits and decisions. Blocks revised handoff. | T23 and E04–05 exercise O01–12 with independent comparisons, including ties, impossible evidence and topology changes. | Pending independent review |
+| G3-R2 | Original G3 lacked a comparative operation ledger. Blocks revised handoff. | O13, Work proofs and T23 expose storage, intermediates, work and unfavorable cases. | Pending independent review |
+
+**Current decision.** Revised specification awaiting independent review.
+No application work authorized.
+
+## Historical independent specification review
 
 **Ready for specification handoff, 2026-12-31.** An independent Astra
 reviewer at Extra High assessed the original package
@@ -118,7 +160,7 @@ confirmed the signed and soft evidence checks, the nine posteriors,
 checks only. Application approval, implementation, cross-platform
 verification and comparative performance remain open.
 
-To reproduce the reviewed digest in a clean copy of this project, omit
+To reproduce the historical digest at `9270c643a50a0460aa897e49221144b9eaa373c6`, omit
 this final review section including the blank line before its heading.
 Keep the preceding newline. From that copy's root use GNU tools.
 

@@ -1,6 +1,6 @@
 # G3 product specification
 
-[Project](../README.md) · [Mathematics](mathematics.md) · [Public design](architecture.md) · [Acceptance](verification.md)
+[Project](../README.md) · [Operations](operations.md) · [Mathematics](mathematics.md) · [Public design](architecture.md) · [Acceptance](verification.md)
 
 **Mesh Inference** will be an embeddable discrete probability and
 reliability engine. The application must let an analyst build a model,

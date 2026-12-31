@@ -1,6 +1,6 @@
 # G3 engineering contract
 
-[Product](product.md) · [Model](mathematics.md) · [Execution](specialists.md) · [Verification](verification.md)
+[Product](product.md) · [Operations](operations.md) · [Model](mathematics.md) · [Execution](specialists.md) · [Verification](verification.md)
 
 Everything on this page describes the future application. The fixed
 C checks in `reference/` are independent specification witnesses.
@@ -26,6 +26,24 @@ indexing, ordering, reductions, messages and update invalidation
 independently on the conventional path. Keep the exhaustive oracle
 separate. Expose the actual route per observation, including shared
 host-only work. No implicit switch of backend.
+
+### Coding and review
+
+Use four-space indentation, braces on function definitions and descriptive
+lowercase names with underscores. Public functions begin with `in_`,
+public handle types with `In`. Prefix private cross-module helpers with
+`in_internal_` and declare them only under `include/internal/`. Keep
+file-local helpers static. Install only `include/inference/`. For every
+public declaration document each argument, units, permitted ranges and
+nulls, returned status, ownership, lifetime, and output state on failure.
+Comment the mathematical invariant at each transformation, including
+scope and score ordering, signs, exact scaling, exceptional branches,
+cache validity and non-obvious bounds. Explain why a check is sufficient.
+Require warning-free GCC and Clang builds with
+`-std=c11 -Wall -Wextra -Wpedantic -Werror` and MSVC with
+`/std:c11 /W4 /WX`. Group `tests/` by module, include separate independent
+oracle and public consumer tests, and run the two specification programs
+unchanged as regression tests. Keep temporary outputs under the build root.
 
 ## IN-A02 · Embedding and lifecycle
 

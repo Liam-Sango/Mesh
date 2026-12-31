@@ -1,6 +1,6 @@
 # G3 verification and comparison protocol
 
-[Project](../README.md) · [Evidence](record.md) · [Model](mathematics.md) · [Execution](specialists.md)
+[Project](../README.md) · [Operations](operations.md) · [Evidence](record.md) · [Model](mathematics.md) · [Execution](specialists.md)
 
 ## Checks for the specification
 
@@ -67,6 +67,53 @@ Repeat the diagnostics with Clang and with GCC ASan and UBSan under
 tracing. Run leak checks separately on a compatible host. Omit address limits under sanitizers. Check
 cleanup and require identical mathematical output. The combination
 of installed build, ABI and accounting version determines the counters.
+
+**IN-T23 · Required calculation checks.** Use the same limits, compiler
+matrix, timing command and cleanup rules as T02–08 with `operations` in
+place of `check` for both the Make target and executable. Compare the
+[second capture](evidence/operations.txt). These fixed computations cover
+math shared with planned application tests T09–22. They do not run those
+application tests.
+
+- [Investigation](../reference/investigation.c) checks row sums, a cycle,
+  negative and zero base weights, a scalar $3/2$, weights $(2,1)$ and a
+  free bit giving mass nine. Permute the T12 table into demand-first
+  internal order and compare both public and declared layouts cell by
+  cell. Observing backorder leaves stock posterior $(1/2,1/2,0)$.
+- Start from M08 with both failure rates $1/2$. `direct` loops over
+  all 24 assignments in R,A,B,Y order using the source and path
+  probabilities and physical status equation. It never reads a Mesh
+  descriptor. With blank evidence expect $(12,0,24,0,12,16)/64$ for
+  Y,R. Verify all six unnormalized and normalized rows, including
+  zeros, by separate temporary masks and S53 with cutset A,B. Compare
+  pre/post evidence mass. In the single-path model use 12 assignments
+  and denominator 16. Removing B while observed must fail. With only
+  Y=2 retained, remove B and restore it. Expect $10/16$ and $28/64$.
+- Cache separate R,A,B and A,B,Y tables. Request all 20 bag cells,
+  six private joint cells and mass at each state. Compare to enumeration
+  and the two complete bag tables of a fresh S52 job. Run blank, repeat,
+  observe Y=0, add R=1 (impossible), retract R, set R=0 and Y=1 together,
+  change A to $1/4$, then restore the last job cold. Expect ten builds
+  and six hits. The double edit and the cold restart each need two builds.
+- [Recovery](../reference/recovery.c) must select tuple 1112 with mass
+  $16/64$ at the start and 0011 over 0101 at R=0,Y=1. The latter
+  conditional probability is $1/2$. Require no tuple at zero mass.
+  Verify the winning weight by original-row multiplication and R06
+  after pinning the whole assignment.
+- At baseline $P(A=1)=P(B=1)=5/8$. The expected count of unavailable
+  paths, signed loss $-2A+B$ and local A fault are $5/4,-5/8,3/8$.
+  At Y=1 only two equally likely single failures remain. The means are
+  $1,-1/2,1/2$ with mass $3/8$. Compare S54 raw and normalized components
+  and the independent M02 conjunction for a local fault.
+- Evaluate the T15 repairs plus A worsened to $3/4$ at unit cost.
+  Direct risks follow from $1/4+3ab/4$. Require gains in sixty-fourths
+  of 6, 6, 9 and −6, or 6, 6, 3 and −6 per cost. Check invalid event
+  and cost, zero mass, exact ID ties and signed secant $3/8$ for A.
+  B observed up implies no outage. With B down the B repair instead
+  gives $28/40-22/28=-3/35$. Recheck the unmodified base.
+- Compare the descriptor-derived work and cache counts with
+  [O03](operations.md) and `diamond_work`. Record the context peak
+  separately for each binary. Do not aggregate their peaks.
 
 ## Application tests, all planned
 

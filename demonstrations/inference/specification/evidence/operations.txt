@@ -1,0 +1,13 @@
+validation cyclic,row,negative,zero-base rejected scalar+isolated=9
+transpose 2x3 both-orders stock|backorder=1/2,1/2,0
+diamond derived input=22 cache=30 arithmetic stream=120 S52=136 inward=64
+recovery code=23 weight=16/64 posterior=1/4 tries=9
+joint Y,R=6 rows masks=S52 cut=A,B S53 verified
+recovery impossible no-assignment
+recovery code=4 weight=12/64 posterior=1/2 tries=6
+regional separator=4 states=8 builds=10 hits=6 zero+restore ok
+topology dangling=rejected removed=5/8 reconnected=7/16 retained=Y
+S54 count,loss,local=5/4,-5/8,3/8 partial=1,-1/2,1/2
+reliability=9/16 delta/64=AB:9,A:6,B:6,worse:-6 per-cost=A,B,AB,worse secant=3/8
+risk incompatible=invalid cost0=invalid B-up=0 contradictory=undefined B-down=-3/35 base=7/16
+ok context-peak=29468 charged=81343659 emitted=4438

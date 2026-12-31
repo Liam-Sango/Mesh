@@ -157,6 +157,31 @@ void total(const MeshValue *messages, const char *expected)
     mesh_value_release(z);
 }
 
+/* Small investigation models use a common denominator per factor.
+ * Round-trip the canonical blob to reject malformed or out-of-range input. */
+unsigned units(const char *text, unsigned scale)
+{
+    char *end;
+    unsigned long a = strtoul(text, &end, 10), b = 1;
+    if (*end == '/')
+        b = strtoul(end + 1, &end, 10);
+    REQUIRE(!*end && scale && scale <= 65536 && a <= 65536 && b && scale % b == 0);
+    char check[64];
+    fraction(check, a, b);
+    REQUIRE(!strcmp(check, text) && a * (scale / b) <= 65536);
+    return (unsigned)(a * (scale / b));
+}
+
+unsigned mass_units(const MeshValue *messages, unsigned scale)
+{
+    char value[64];
+    MeshValue *z = call(messages, "S52.inference.total.v1", "inference.total",
+                        NULL, 0, "scalar.rational@1");
+    read_text(z, NULL, value);
+    mesh_value_release(z);
+    return units(value, scale);
+}
+
 void marginal(const MeshValue *messages, size_t bag, size_t length, char (*out)[64])
 {
     const MeshAttr a[] = {{.key = "bag", .kind = MESH_ATTR_U64, .as.u64 = bag},
@@ -187,6 +212,22 @@ void statistic(const MeshValue *messages, const char *mass, const char *weighted
         REQUIRE(mesh_call_specialist(ctx, "S54.inference.normalize.v1", &req, &messages,
                                      1, NULL, &v) == MESH_INVALID && !v);
     }
+}
+
+void score_vector(const MeshValue *messages, const char *const *weighted,
+                  const char *const *means)
+{
+    const size_t n = job.input.statistic_count;
+    MeshValue *v = call(messages, "S54.inference.statistics.v1", "inference.statistics",
+                        NULL, 0, "vector.number@1");
+    for (size_t i = 0; i <= n; ++i)
+        entry(v, i, weighted[i], NULL);
+    mesh_value_release(v);
+    v = call(messages, "S54.inference.normalize.v1", "inference.normalize",
+             NULL, 0, "vector.number@1");
+    for (size_t i = 0; i < n; ++i)
+        entry(v, i, means[i], NULL);
+    mesh_value_release(v);
 }
 
 void cutset(const char *expected)
@@ -231,8 +272,12 @@ int main(void)
     cfg.budget.output_bytes = 8u * 1024 * 1024;
     check_status(mesh_context_create(&cfg, &ctx), "context");
     size_t initial = mesh_context_usage(ctx).live_bytes;
+#ifdef INFERENCE_OPERATIONS
+    investigations();
+#else
     feeder_cases();
     other_cases();
+#endif
     MeshAccounting all = mesh_context_usage(ctx);
     REQUIRE(all.live_bytes == initial && mesh_context_destroy(ctx) == MESH_OK);
     printf("ok context-peak=%zu charged=%zu emitted=%zu\n",

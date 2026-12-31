@@ -1,6 +1,6 @@
 # G3 mathematical specification
 
-[Product](product.md) · [Proof index](proofs.md) · [Routes](specialists.md) · [Tests](verification.md)
+[Product](product.md) · [Operations](operations.md) · [Proof index](proofs.md) · [Routes](specialists.md) · [Tests](verification.md)
 
 The analyst supplies the probabilistic model. Mesh must compute
 **the same entire law** and the same answers after every supported
@@ -114,7 +114,12 @@ needed. A retained query spanning several bags can use a new decomposition
 with that query as a clique, a suitable variable order, or successive
 indicator queries for all requested tuples. Price the chosen operation
 and output. Never multiply separate normalized marginals to infer a
-joint answer.
+joint answer. For the indicator route use one independent temporary unary
+mask per retained axis. On $Q$ the product is one at the selected tuple
+and zero on every other block. The residual sum equals $u_Q(q)$, even if
+a persistent observation excludes that tuple. The same one-hot rule in
+maximum mode gives the best completion of a pinned prefix. See
+[O05–09](operations.md) for the proof, conditional solves and costs.
 
 ## IN-M04 · Messages and conditioning
 
@@ -232,7 +237,13 @@ For each candidate $i$, replace specified full mechanisms, restore the
 same intended evidence and event by ID and validate the new model.
 Compare risks $u/Z_e$ and $u_i/Z_{e,i}$ using cross multiplication.
 Report $\Delta_i=u/Z_e-u_i/Z_{e,i}$ and, for positive cost $c_i$,
-$\Delta_i/c_i$. Rank descending with candidate ID as final tie break.
+$\Delta_i/c_i$. Rank each metric descending with case-sensitive ascending ASCII candidate
+ID as final tie break. For a bounded reference ordering assign each ID
+its ordinal in that ASCII sort. Process valid records from last to first,
+inserting each before the first row that it outranks. Use both positive
+costs as extra denominator factors for the per-cost comparison. A negative
+change remains eligible. A missing event or nonpositive cost is invalid.
+Zero evidence at either endpoint gives no benefit or rank.
 Report undefined candidates separately. A normalized finite change per
 nonzero parameter increment is a secant, with both endpoints supplied.
 This is a model comparison. Observing a working component does not
@@ -291,7 +302,11 @@ $A,B$ fail independently with rates $a,1/2$. Without power both fail.
 The three-state output $Y=A+B$ counts lost paths. Outage $Y=2$ has
 probability $1/4+(3/4)a/2$. Changing $a$ from $1/2$ to $1/4$ changes
 risk from $7/16$ to $11/32$, a reduction of $3/32$. This graph has
-two routes and a shared cause. The dependencies cannot be replaced
+two routes and a shared cause. With B removed, encode the same outage
+test by $Y=2A$. The middle label becomes unreachable. Failure then has
+probability $1/4+(3/4)a$, hence $5/8$ at the base rate. Reintroduce B
+by restoring both its mechanism and the old Y table. Retain the evidence
+on Y by label and reject removal while B itself is observed. The dependencies cannot be replaced
 by independent path marginals.
 
 ## IN-M09 · Storage, arithmetic and limits
@@ -374,6 +389,9 @@ For $b$ bits allow linear addition and quadratic schoolbook multiply
 and long division. Charge GCD steps, copies and conversions separately.
 Use arbitrary-precision exact arithmetic within limits. Refuse before
 overflow, never truncate. Measured charged units are a separate metric.
+
+The [operation ledger](operations.md) specifies the per-route pass
+formulas, fixture substitutions and comparative results for M09.
 
 A full joint output, a dense dependency, a wide separator, an expensive
 cutset or growing coefficients can erase the advantage. Refuse or
