@@ -20,8 +20,22 @@ static bool same(Cell a, Cell b)
  * covers samples after the first nonzero pulse and after a restart. */
 static bool admits(const Grid *g, size_t px, size_t py)
 {
-    if (!px || !py || g->nx % px || g->ny % py)
+    if (!g->nx || !g->ny || !px || !py || g->nx % px || g->ny % py)
         return false;
+    /* A perfectly repeating but nonreciprocal medium is still invalid.
+     * Inspect positive axes at every site, including both seams. */
+    for (size_t i = 0; i < g->nx * g->ny; ++i) {
+        const Cell c = g->medium[i];
+        const size_t east = i % g->nx + 1 == g->nx ? i + 1 - g->nx : i + 1;
+        const size_t north = (i + g->nx) % (g->nx * g->ny);
+        if (c.loss < 0 || c.loss > 1 || c.wall < 0 || c.wall > 2 ||
+            c.west < 0 || c.west > 2 || c.east < 0 || c.east > 2 ||
+            c.south < 0 || c.south > 2 || c.north < 0 || c.north > 2 ||
+            c.gain < -1 || c.gain > 1 || g->now[i] < -1 || g->now[i] > 1 ||
+            g->past[i] < -1 || g->past[i] > 1 ||
+            c.east != g->medium[east].west || c.north != g->medium[north].south)
+            return false;
+    }
     for (size_t i = 0; i < g->nx * g->ny; ++i) {
         const size_t j = (i / g->nx % py) * g->nx + i % g->nx % px;
         if (!same(g->medium[i], g->medium[j]) ||
@@ -33,6 +47,19 @@ static bool admits(const Grid *g, size_t px, size_t py)
 
 static bool challenges(const Case *c, Grid *g)
 {
+    if (!c->mixed) {
+        const size_t sites = g->nx * g->ny;
+        for (size_t j = 0; j < sites; ++j)
+            g->medium[j].west = 0;
+        if (admits(g, c->x, c->y) || admits(g, g->nx, g->ny))
+            return false;
+        for (size_t j = 0; j < sites; ++j)
+            g->medium[j].west = g->medium[j].east = 3;
+        if (admits(g, c->x, c->y) || admits(g, g->nx, g->ny))
+            return false;
+        for (size_t j = 0; j < sites; ++j)
+            g->medium[j].west = g->medium[j].east = 1;
+    }
     const size_t i = c->x;
     g->medium[i].gain = 0;
     const bool drive = !admits(g, c->x, c->y);
@@ -252,6 +279,9 @@ static bool wide(MeshContext *ctx, const MeshPolicy *policy, const MeshValue *st
 
 static bool run(const Case *c)
 {
+    for (size_t k = 0; k < TAPE; ++k)
+        if (c->drive[k] < -1 || c->drive[k] > 1)
+            return false;
     Grid g = {0};
     if (!initialize(c, &g))
         return false;
@@ -316,5 +346,6 @@ int main(void)
         if (!run(&cases[i]))
             return EXIT_FAILURE;
     puts("AC2 energy and work exact at steps 0..4, five fixtures");
+    puts("AC2 rejected repeating nonreciprocal and out-of-range reciprocal faces");
     return EXIT_SUCCESS;
 }

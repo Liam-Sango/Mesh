@@ -130,3 +130,15 @@ host runs both in one process, retaining both states. Fail on any
 nonexact division, range violation, partial read or differing result.
 The bounded fixtures use the R08–14 context limits above. No graph,
 conversion or extra registration is used for the host analysis.
+
+In R01 the host checks AC2 coefficient ranges, both initial layers,
+drive samples and all positive-direction reciprocal pairs **before**
+period equality. A repeated mismatch still fails at full period.
+For T27 R08 accepts a repeat-table edit only for admissible periods,
+resets phase and rebuilds the session. R10 and R13 share `channel`.
+The checkpoint window preserves unweighted channel values alongside
+decoded microphone values. R13 [spectrum.c](../reference/spectrum.c)
+checks inverse certificates using an unreduced polynomial product.
+[preview.c](../reference/preview.c) uses rational grid bounds for
+complex Horner and division and can return unresolved. These are
+host observations of the S21 trajectory, charged to both solvers.

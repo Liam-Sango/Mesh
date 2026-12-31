@@ -56,6 +56,11 @@ mutation. Require each to fail the period check, including the initially
 silent T03 source. Reject a nondividing width. Require the restored
 period and full-grid period to pass. Fail the process on any bad
 check, import, call, read, unreleased context bytes or close error.
+For uniform T02 and T06 additionally set every west coefficient to
+zero while keeping east equal to one. Reject both proposed and
+full periods. Then set both west and east to three everywhere and
+require rejection for range even though the pair is reciprocal.
+Restore unit weights before the run.
 
 The reference requires 64-bit counters and the [R01–06 budgets](specialists.md).
 On Linux check the built binary alone with `(ulimit -v 131072; /usr/bin/time
@@ -200,7 +205,10 @@ physical site. Take pressure readings at $(4,2)$ on steps 1–4.
    $225/21481$. Test a silent denominator and zero numerator separately.
    For $W=8,k=1$ the independent table $1,1,0,0,0,0,0,0$ gives
    $2+x-x^3$ for squared magnitude. Require a rational enclosure of
-   $2+\sqrt{2}$ of width at most $10^{-6}$ by 22 bisections.
+   $2+\sqrt{2}$ of width at most $10^{-6}$. Check a produced inverse,
+   then change its second coefficient to zero and require rejection.
+   Each ratio must use checked operands. Gather the actual second
+   channel from the checkpoint window, preserving the phase shift.
 4. Independently change $Z$ at $(5,3)$ to two, add mask $1/8$ on
    the repeating channel at $(0,0)$, or open the opposed pair across
    $(0,1)$ and $(0,2)$. Reject the original period for each. Rebuild
@@ -217,6 +225,24 @@ physical site. Take pressure readings at $(4,2)$ on steps 1–4.
    scale $1/256$ Pa and both clipping branches. Check one exact
    eight-byte export per representative per step and live-byte
    restoration. File parsing and external restore remain in T26.
+6. Reject square periods three and six without changing phase.
+   Starting from the original slit job and phase one, set period
+   two then four. Each edit resets phase and regenerates the actual
+   drive. Compare with the independently expanded tables in the
+   full solver. At the selected fundamental require
+   $(k,X,H)=(2,4,-9/5120)$ then $(1,2-2i,(-9+9i)/5120)$.
+   Check zero input at DC in both jobs.
+7. Enclose the recovered transfer and transmission components using
+   the M11 interval calculation and compare with exact quadratures.
+   At $W=8$ require the norm in check 3 to be too wide at 16 bits.
+   For numerator and denominator both $1/1024$, require an unsafe
+   lower denominator bound at 16 bits. A 16-bit limit must report
+   unresolved in both cases. At 32 bits both pass. Also divide
+   $1+x$ by itself to check a nonreal denominator. Independently
+   bracket $\sqrt 2$ by $22619537/15994428$ and $54608393/38613965$,
+   checking the signs by exact squaring. The norm interval must
+   contain both endpoints shifted by two and its imaginary interval
+   must contain zero.
 
 ## Physical application matrix, all planned
 

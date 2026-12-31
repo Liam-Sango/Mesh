@@ -62,7 +62,7 @@ units, conventions and the boundaries of the proof.
 | M08 | [Physical](../formal/Acoustics/Physical.lean) `grid_entry`, `grid_seam`, `grid_links` under positive dividing periods. `physical_commute`, `physical_run`, `physical_observe` and `physical_resume` preserve fields, clock and velocities. `room_grid`, `flagship_grid`, Analysis `room_seam` instantiate premises. | R08–14. T17–19, with whole-job checking and restart files planned. |
 | M09 | Analysis `gather_links` and `strip_row` require the M07 balance and denominator relation. | R09–12. T17–19 check exact numerators at each step. [Banks](../formal/Acoustics/Banks.lean) `scaled_lanes`, `bank_step`, `bank_run` and `bank_read` prove rotation and decoded full-field equality under positive scales and nonzero denominators. |
 | M10 | Analysis `repeat_sum` and Ledger `incidence`, `global_work`, `pressure_stability`. | R13. T17 binary64 diagnostic, T27 full-grid exact comparison. |
-| M11 | [Spectrum](../formal/Acoustics/Spectrum.lean) `bin_correct`, `silent_iff`, `norm_correct`, `clipped` and [Interval](../formal/Acoustics/Interval.lean) `bisect_root`. | R13. T18, T27 cover complex sums, transmission, silent branches and display calculations. |
+| M11 | [Spectrum](../formal/Acoustics/Spectrum.lean) `bin_correct`, `norm_correct`, `clipped`, [Certificate](../formal/Acoustics/Certificate.lean) `root_dft`, `certified_response`, [Preview](../formal/Acoustics/Preview.lean) `preview_holds`, `unresolved_iff`. | R13. T18, T27 cover recorded source and pressure windows, transmission, inverse checks, silence, display intervals, retries and limits. |
 | M12 | Physical `flagship_cost` and [Bounds](../formal/Acoustics/Bounds.lean) `dot_bound`, `growth`, `layout`, `strip_peak`, `flagship_width`. | R09–12, T19, T27. Actual widths and live allocations are separately checked. |
 
 ## T05 · Propagation over the whole array
@@ -132,12 +132,25 @@ snapshots. The current package requires independent review again.
 
 | Evidence | Execution and result | SHA-256 |
 | --- | --- | --- |
-| E09 · T01 passed | Clean exported [build](evidence/proof-build.txt), Lean 4.36.0 commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`, Lake 5.0.0-src+611c117, 109 [audited theorems](evidence/axioms.txt) | `b132a008f10300f4bc72b91427772a8e3125866a6ecd4ad48f03f7cc25c1167e` for the audit. Build log `11d9f842ebb73ed45ec71e1c2f0ac8ce939e2689e9b3edba543aecd35f06069a` includes host-dependent durations. |
-| E10 · T02–07, T17–18, T27 passed | [Small cases](evidence/check.txt) in an exported copy. GCC, Clang 21.1.8 and GCC ASan/UBSan outputs identical. Full-grid oracle, exact ledger, 0.5 Hz ratio and edit refusals passed. | `39c1619abbd23edd343270d3edeee08c07b2399ef92fdf93b72019a5f309d47f` |
+| E09 · T01 historical | Clean exported [build](evidence/proof-build-v2.txt), Lean 4.36.0 commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`, Lake 5.0.0-src+611c117, 109 [audited theorems](evidence/axioms-v2.txt) | `b132a008f10300f4bc72b91427772a8e3125866a6ecd4ad48f03f7cc25c1167e` for the audit. Build log `11d9f842ebb73ed45ec71e1c2f0ac8ce939e2689e9b3edba543aecd35f06069a` includes host-dependent durations. |
+| E10 · T02–07, T17–18, T27 historical | [Small cases](evidence/check-v2.txt) in an exported copy. GCC, Clang 21.1.8 and GCC ASan/UBSan outputs identical. Full-grid oracle, exact ledger, 0.5 Hz ratio and edit refusals passed. | `39c1619abbd23edd343270d3edeee08c07b2399ef92fdf93b72019a5f309d47f` |
 | E11 · T19 passed | [Flagship](evidence/flagship.txt) GCC rerun matched E07 exactly. 37.28 s and 32,408 KiB RSS under 128 MiB address limit. | `9ad27fc38afee5f4c2a69fa8b5e2c4a73489133b127bd67fd510db509e9b1fde` |
+| E12 · T01 passed | Clean exported [build](evidence/proof-build.txt) of the revised modules on the E09 toolchain. All 148 [theorems audited](evidence/axioms.txt). | Audit `b241d35693e3bf82f7473db3d5cf82ce19e97df0516c344e35e2259d0a768a5b`. Build log `7a3102a09b08670ea0e40281761c3578869ef6ee62bd9fd4a60300f746b8d1f5` includes host-dependent durations. |
+| E13 · T02–07, T17–18, T27 passed | Exported [small cases](evidence/check.txt). GCC, bounded GCC, Clang and GCC ASan/UBSan agree. Ten parameter-driven jobs, inverse certificates, interval retries and new admission checks passed. | `3e78cd2cf7979cfc0fefcf6ab3147d5affc785c62eb3e4445354056066bde5d0` |
 
-For E09 use the README proof commands in an export without generated
-build files. For E10 run from the project root with the installed
+The independent review of `c8c7a31` identified four blocking omissions.
+The author changes below need independent recheck on the new snapshot.
+The flagship source, build flags and outcome E11 are unchanged.
+
+| Finding | Counterexample or missing step | Correction and evidence |
+| --- | --- | --- |
+| AC-SR07 · O13, F10 | Testing against arbitrary linear probes did not establish the converse for a single complex root. | Require exact product certificates. E12 proves the single-root branch laws. T27 produces the inverses and rejects a corrupted witness. |
+| AC-SR08 · O14, F10 | A scalar quadratic enclosure left complex interval evaluation, division and retry untested. | T27 runs signed endpoint products, Horner, division, two failure modes and bounded retry. E12 proves the composed width and enclosure rules. |
+| AC-SR09 · O08, O12, F09–10 | The reference excitation was supplied separately. No square-drive edit passed through propagation and analysis. | T27 carries the actual unweighted input in the checkpoint window and checks two square periods, phase reset, fundamentals and invalid edits. |
+| AC-SR10 · O01, F01 | All west taps zero and east taps one still repeat in T02. | Validate reciprocal pairs and coefficient ranges before comparing translations. T07 now rejects this mismatch and repeated excessive weights at both periods. |
+
+For E12 use the README proof commands in an export without generated
+build files. For E13 run from the project root with the installed
 static Release package and the compilers on the search path.
 
 ```sh
@@ -155,8 +168,8 @@ for f in gcc clang sanitized timed; do
 done
 ```
 
-The timed verification commands reported 0.13 s and 8,040 KiB,
-0.07 s and 8,068 KiB, 0.02 s and 8,208 KiB respectively. The
+The E13 timed verification commands reported 0.42 s and 8,056 KiB,
+0.21 s and 8,172 KiB, 0.10 s and 8,044 KiB respectively. The
 static library was uninstrumented. For E11 the README flagship
 target uses the following compile and bounded run, shown separately
 to keep compilation outside the measurement.

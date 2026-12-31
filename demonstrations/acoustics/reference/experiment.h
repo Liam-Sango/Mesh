@@ -14,6 +14,8 @@ typedef struct {
 typedef struct {
     Site site[SITES];
     Q dt, h;
+    int period, phase, table[STEPS];
+    bool square;
 } Scene;
 typedef struct {
     Q p[SITES], v[SITES][4];
@@ -23,5 +25,14 @@ typedef struct {
 } Ledger;
 
 Ledger direct(const Scene *scene, Frame *f, int t);
-bool spectra(const Q screen[STEPS], const Q open[STEPS], const Q quiet[STEPS]);
+typedef struct {
+    Q pressure[STEPS], input[STEPS], dt;
+} Window;
+
+enum { MAX_HALF = 4 };
+typedef struct { Q c[MAX_HALF]; } Poly;
+bool spectra(const Window *screen, const Window *open, const Window *quiet);
+bool square_bin(const Window *w, int k);
+bool preview_check(Poly n, Poly d, int w, Q re, Q im);
+bool preview_edges(Poly p, Poly norm);
 #endif

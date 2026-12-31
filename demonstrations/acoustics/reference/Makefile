@@ -29,6 +29,6 @@ experiment:
 	$(PKG_CONFIG) --atleast-version=1.0 mesh
 	mkdir -p "$(OUT)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic \
-	    $$($(PKG_CONFIG) --cflags mesh) experiment.c first_order.c spectrum.c strip.c $(LDFLAGS) \
+	    $$($(PKG_CONFIG) --cflags mesh) experiment.c first_order.c spectrum.c preview.c strip.c $(LDFLAGS) \
 	    $$($(PKG_CONFIG) --libs mesh) $(LDLIBS) -o "$(OUT)/experiment"
 	"$(OUT)/experiment"

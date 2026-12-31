@@ -44,8 +44,10 @@ Ledger direct(const Scene *s, Frame *f, int t)
             if (c.face[a] == IMP)
                 wall = add(wall, over(s->dt, mul(num(2), mul(c.z, s->h))));
         const Q g = add(wall, bulk);
-        /* Pulse at interval 0 and the shifted periodic table 1,0,-1,0. */
-        const Q src = t == 0 ? add(c.mask[0], c.mask[1]) : t == 2 ? neg(c.mask[1]) : num(0);
+        /* Independent interval expansion, including both edited periods. */
+        const int original[] = {1, 0, -1, 0}, two[] = {1, -1, 1, -1}, four[] = {1, 1, -1, -1};
+        const int tone = s->square ? (s->period == 2 ? two[t] : four[t]) : original[t];
+        const Q src = add(t ? num(0) : c.mask[0], mul(num(tone), c.mask[1]));
         const Q old = f->p[i];
         const Q net = sub(src, mul(over(s->dt, s->h), flux[i]));
         f->p[i] = over(add(mul(sub(compliance, g), old), net), add(compliance, g));

@@ -42,10 +42,13 @@ column is calculated. An optimized solver may reuse history storage.
   updates versus 163,840 conventional updates.
 - The [parameter-driven reference](reference/experiment.c) constructs
   physical rows from density, speed, boundary types and two source
-  schedules. Eight runs matched an independent first-order solver at
+  schedules. Ten runs matched an independent first-order solver at
   every site and oriented face. Energy residuals were exactly zero.
   The screened/open pressure-squared ratio at 0.5 Hz was 225/21481.
   Local edits forced full-width recovery with no spatial savings.
+  Two square-wave edits use their recorded source samples for the
+  transfer calculation. The spectral tests also reject a corrupted
+  polynomial inverse and check retry and refusal of numerical previews.
 
 The [application specification](specification/product.md) requires
 interactive experiments, field and animation export, frequency sweeps,

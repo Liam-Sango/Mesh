@@ -65,13 +65,82 @@ argument is in [Ledger](../formal/Acoustics/Ledger.lean).
 | O02, O09, O16 | [Bounds](../formal/Acoustics/Bounds.lean) `clearing_pos`, `clears`, `scaled_integer`, `integer_dot` take the finite lists of normalized row coefficients and weighted table entries, producing integer-scaled terms and closing each dot product in the integers. Differences and rescaling use signed integer sums and products. `mag_product`, `dot_bound` apply to each partial row as well as the final result. `growth` iterates the largest row/shift multiplier. `flagship_width` checks numerical specializations and cumulative export. T27 checks each row and forcing bound and guards the separate rational arithmetic. |
 | O16 | Example `state_count`, `storage`, `sparse_bound` give two-layer and sparse AC2 counts with the three block bounds in M06. Bounds `layout`, `saving`, `strip_peak` give exact matched-layout factors and strict savings when multiplicity exceeds one and work is positive, plus the nine-lane descriptor and live vector bound. Physical `flagship_cost` checks both full and representative counts and bytes. No inference about process peaks or throughput. |
 
-M11 defines the exact spectral answer as rational coefficient arrays
-and pairs of those arrays. Lean works with that normal form. The
-identification of a primitive complex root with the power-of-two basis
-uses the elementary irreducibility argument in M11. The proofs do not
-formalize a complex-analysis library or the choice of a transcendental
-function implementation. Numerical previews use the separate algebraic
-enclosures. Admissibility checks, input units, indexing in C, ownership,
+## Single-root decisions and preview composition
+
+[Certificate](../formal/Acoustics/Certificate.lean) uses ascending
+coefficient arrays and an arbitrary field with a unital embedding of
+rational coefficients. Substitute the complex numbers and the single
+forward root $z$ satisfying $z^n=-1$. No assumption about vanishing of
+polynomials at that root is a premise of the decision proof.
+
+1. O01 `profile_bound` derives the AC2 stability margin and both
+   forward pair equalities from checked ranges and pair tests at
+   every cell. O08 `square_source` proves the edited sample rule,
+   phase reset and in-band fundamental for even positive dividing
+   lengths. O12 `source_window` uses the actual unweighted emitter
+   with the one-interval offset. `source_certificate` instantiates
+   the shifted four-sample drive and an eight-sample inverse.
+2. O12 `value_append`, `value_zeros`, `value_deposit` and
+   `value_pointwise` establish the evaluation of individual
+   coefficient contributions. `root_collect` uses `root_power`
+   for each. `root_dft` identifies the actual reduced array with
+   the direct power sum at that same root.
+3. O13 `value_add`, `value_scale`, `value_product`, `value_shift`
+   interpret the ordinary polynomial identity. `value_lift`,
+   `reduction_value` and `inverse_level` prove the recursive
+   construction step given reduced products and the smaller inverse.
+   The scalar base is reciprocal of a checked nonzero rational.
+   `certified_inverse` checks the independent unreduced identity.
+   `certified_silence` and `certified_response` prove the actual
+   zero, undefined and phase decisions for any checked operand.
+   Supply either all zero coefficients or the multiplication witness.
+   A failed witness supplies no decision. Irreducibility in M11
+   explains existence, separate from soundness of this checker.
+
+[Preview](../formal/Acoustics/Preview.lean) treats real and imaginary
+parts separately over an arbitrary linearly ordered field. Use
+outward rounding that encloses the rounded point, including exact
+endpoints as a special case.
+
+For the implementation instantiate `Round.encloses` at $s=2^r>0$
+with `rationalRound`. The lower endpoint is
+$L(x)=\lfloor sx\rfloor/s$ and the upper endpoint is
+$U(x)=-L(-x)=\lceil sx\rceil/s$. The theorem `grid_encloses`
+uses `Rat.floor_le` at $sx$ and $-sx$ and cancellation by positive
+$s$. These rational inequalities also hold under the real embedding.
+All operands actually rounded are rational, including endpoints of
+brackets for irrational components. In [preview.c](../reference/preview.c)
+`rounded` increments the magnitude only on a nonzero remainder when
+rounding a positive upper or a negative lower endpoint. Products
+split at the binary point, and division appends $r$ quotient bits.
+
+1. O14 `bisect_bracket` preserves the threshold inequalities and
+   `half_angle` lifts a cosine interval to a new complex root using
+   the two checked square-root brackets. Start at $(-1,0)$.
+   For current cosine bounds $[l,h]$, `half_root` brackets
+   $L((1+l)/2)$ from below by $c_l^2$ and $U((1+h)/2)$ from
+   above by $c_h^2$. Thus $2c_l^2\le1+l$ and $1+h\le2c_h^2$.
+   Repeat on $[-h,-l]$ for the positive sine, then negate its
+   interval for the forward root. `root` compares $U(m^2)$ with
+   a grid threshold $t$, equivalent to $m^2\le t$. Its output
+   is an endpoint of the bracket after $r$ halvings or an exact
+   endpoint at zero or one.
+2. `hull_left`, `hull_right`, `four_corners`, `signed_line` and
+   `signed_product` derive enclosure from the four endpoint products
+   even across zero. `divide_line` and `positive_quotient` derive
+   enclosure from four endpoint quotients and a strictly positive
+   denominator interval. No test on the unknown exact quotient
+   or denominator value is required.
+3. `sum_holds`, `minus_holds`, `multiply_holds` and `horner_holds`
+   compose complex multiplication over arbitrary coefficient lists.
+   `conjugate_division` encloses both components and proves a positive
+   squared modulus. `divides_back` recovers the original numerator.
+   `attempt_holds` and `preview_holds` prove the width, containment
+   and multiplication check after one or many attempts with enclosing
+   roots. `unresolved_iff` characterizes exhaustion of every allowed
+   attempt. T27 exercises both unsafe and too-wide failure modes.
+
+Admissibility checks, input units, indexing in C, ownership,
 serialization, machine widths, codec behavior and the actual public
 library remain independently testable obligations. T01 uses only the
 three named foundational axioms, with kernel evaluation for instances.

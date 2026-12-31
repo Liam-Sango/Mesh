@@ -303,6 +303,12 @@ A synchronized sheet launches two plane fronts in a uniform medium.
 Retain the backwards front, other screens and all later interactions.
 Label the time window of an incident-front experiment.
 
+For an A06 square-drive edit require even $H>0$ dividing every
+selected window length $W$. Fill the first half with one, the second
+with minus one and reset phase to zero. The fundamental has
+$k=W/H$ cycles per window, so $k\le W/2$ and $f_k=1/(H\Delta t)$.
+Retain the edited channel values before weighting for M11.
+
 ## AC-M08 · Exact spatial representation and action invariant
 
 Project coordinates componentwise modulo $P$. A supplied tile **defines**
@@ -457,8 +463,37 @@ Use exact rational polynomials in $\omega$, reducing exponents modulo
 $W$ and negating those in the upper half. The resulting basis has
 $W/2$ terms because $x^{W/2}+1$ is irreducible over the rationals
 (substitute $x+1$ and apply Eisenstein at 2, or use the linear case).
-Zero means all reduced coefficients vanish. Keep ratios as numerator
-and denominator polynomials, conjugating by negating exponents.
+Keep ratios as numerator and denominator polynomials, conjugating by
+negating exponents. Check each zero, phase and excitation decision
+directly as follows. The display has no role in the check.
+
+Let $n=W/2$ and let $P$ be a reduced ascending array of length $n$.
+All zero coefficients prove an exactly zero value. Otherwise require
+a rational inverse certificate $Q$ of length $n$. Multiply **without**
+folding and take $M$ from coefficients $n$ through $2n-2$. Check all
+coefficients of
+
+$$
+P(x)Q(x)=1+(x^n+1)M(x).
+$$
+
+Each low coefficient must equal the corresponding high one plus
+the constant unit at offset zero, padding the last high slot by zero.
+At the selected forward root the product is exactly one, proving
+the denominator or numerator nonzero. Failure to produce or verify
+a certificate is an arithmetic error or resource refusal. It cannot
+be classified as silence. No frequency or divisor is dropped.
+
+For construction, when $n=1$ take the reciprocal of the nonzero
+constant. Otherwise form $P(x)P(-x)$ by signed cyclic reduction at
+$x^n=-1$. All odd coefficients cancel in mirrored pairs. The even
+ones give $U(x^2)$ at half width. Recursively invert $U$ modulo
+$y^{n/2}+1$, lift the inverse by inserting zeros at odd positions,
+multiply by $P(-x)$ and reduce again. Irreducibility explains why
+a nonzero input stays invertible. The independent final identity,
+checked by [Certificate.lean](../formal/Acoustics/Certificate.lean),
+justifies every successful decision without assuming irreducibility
+or trusting this producer.
 The complex values and phase are determined without trigonometric
 roundoff. The user display includes a numerical complex readout.
 Enclose each component to absolute width $10^{-6}$ in its stated
@@ -472,17 +507,25 @@ from $[0,1]$, comparing the squared midpoint with the endpoint.
 After $r$ halvings each endpoint bracket has width $2^{-r}$.
 
 Use interval Horner evaluation on ascending arrays traversed in reverse.
-Negation reverses endpoints. Add endpoints in order. Split at zero and
-negate negative intervals before multiplying nonnegative endpoints.
+Negation reverses endpoints. Add endpoints in order. Enclose the four
+signed endpoint products and use their minimum lower and maximum upper
+bound. This works across zero. For precision $r$ use units of $2^{-r}$,
+round every lower endpoint down and every upper endpoint up, including
+when forming radicands, converting coefficients and dividing. A
+nonnegative midpoint passes a grid threshold exactly when its square
+rounded up passes it. Bisection starts from zero and one and stops
+at adjacent grid values. Zero and one have exact square roots.
 For division multiply numerator and denominator by the conjugate of
 the denominator. Require a strictly positive lower endpoint for its
 sum of squares. For the resulting positive denominator interval,
 take extrema of the four endpoint quotients. Start with 16 bisections,
 double and recompute if a quotient is unsafe or a component remains
 too wide. Stop at the A05 limits and mark unresolved on failure.
-[Interval.lean](../formal/Acoustics/Interval.lean) checks the root
-and arithmetic enclosure rules. Exact files and zero decisions never
-depend on this preview.
+[Interval.lean](../formal/Acoustics/Interval.lean) and
+[Preview.lean](../formal/Acoustics/Preview.lean) check root bracketing,
+complex Horner enclosure, conjugate division, the width condition and
+the entire retry sequence. Exact files and zero decisions never depend
+on this preview.
 For $W=8,k=2$ the factors simply repeat $1,-i,-1,i$.
 [Spectrum.lean](../formal/Acoustics/Spectrum.lean) proves the signed
 power rule, coefficient collection, direct window correspondence,
@@ -552,8 +595,14 @@ and rational reduction steps, using actual widths for energy, velocity
 and analysis. With energy enabled retain at most six oriented velocity
 slots per site and count one extra face pass per step. For $Q$ requested
 receiver/bin combinations budget $O(QW)$ rational additions and up to
-$O(QW^2)$ operations for explicit polynomial products. Charge any
-display refinement separately. Streaming frames cost at least one
+$O(QW^2)$ operations for explicit polynomial products. Inverse
+construction needs at most two length-$n$ products per level, so
+the sum of product terms is below $8n^2/3$ plus one scalar reciprocal.
+The independent certificate adds $n^2$ terms. The level widths sum
+to less than $2n$, giving linear auxiliary coefficient storage.
+All limbs, intermediate fractions, reductions and certificates count
+against A05. Charge preview passes independently at each precision
+as in [O12–14](operations.md). Streaming frames cost at least one
 write per logical output value. Count restart and analysis history,
 including duplicate samples. Full-domain output, loss of periodicity,
 wide limbs, tiny tiles or repeated conversion can erase any peak or

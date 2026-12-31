@@ -9,3 +9,5 @@ import Acoustics.Spectrum
 import Acoustics.Bounds
 import Acoustics.Interval
 import Acoustics.Balance
+import Acoustics.Certificate
+import Acoustics.Preview
