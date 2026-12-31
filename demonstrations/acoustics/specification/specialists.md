@@ -2,10 +2,12 @@
 
 [Derivation](mathematics.md) · [C check](../reference/check.c) · [Evidence](record.md)
 
-## Execution map
+## AC2 calibration path
 
-Use Mesh 1.0.0 with built-ins and a serial context. The reduction is a
-host-verified change of coordinates. S21 performs the coupled propagation,
+Use Mesh 1.0.0 with built-ins and a serial context. Both profiles use
+stable 1.x calls and the default v1 accounting model. No experimental
+accounting API is required. The reduction is a
+host-verified change of coordinates. For AC2, S21 performs the coupled propagation,
 history update and change of forcing in every simulated step. A single
 sparse block operator supports loss, spatially varying faces, cut edges
 and signed sources. No separate-domain solves or library changes are
@@ -62,7 +64,50 @@ exact guarantee via `mesh_value_describe` on every import, application
 and extraction. The descriptor sizes and exhaustive component comparisons
 test the required shape and ordering. Work and peak are reported by
 `mesh_context_usage` with default v1 accounting. These counters do not
-measure host allocations or physical arithmetic. For each reference job
+measure host allocations or physical arithmetic. For each AC2 reference job
 charge at most 32 MiB context live bytes, $10^{12}$ work units and
 1 MiB emitted bytes. The application budgets and rerun requirements
 are in [verification](verification.md).
+
+## ACP physical path
+
+The 1.0.0 library has no need to store the logical mesh topology or
+interpret a wall as a new physical primitive. The host proves which
+sites repeat, gathers the correct physical neighbors and keeps the
+time levels. **S21 computes every next pressure**. Use the same pinned
+operation and exact policy as R04 with a rectangular matrix. This
+avoids a whole-tile augmented matrix and a scalar API read for every
+pressure in the fixed-width case.
+
+| Route | Owner and ordered inputs | Output and checks |
+| --- | --- | --- |
+| AC-R08 | Host, job records, geometry edits, prior state if any. M07–08. | Validate materials, sources, boundary pairs, stability and period. Derive exact M09 multipliers and masks. The fixed C cases supply these directly. |
+| AC-R09 | Host → Mesh, one immutable strip pattern. [strip_matrix](../reference/strip.c) uses the R02 descriptor with $W$ rows, $9W$ columns, $W+1$ offsets and at most $9W$ nonzeros. | `linear.csr@1` in Z. Column $9x+j$ denotes lane $j$ in the [declared order](../reference/strip.h). Separate equal physical neighbors occupy distinct columns. Skip zero weights. |
+| AC-R10 | Host → Mesh, M09 scale, previous levels and current injection difference. [gather](../reference/array.c) reads periodic neighbors and both layers. Import as R03 of length $9W$. | Exact `vector.number@1` in Z. Zero-weight lanes may contain ignored values. The two-limb fixture descriptors encode signed 64-bit inputs without decimal or floating conversion. |
+| AC-R11 | Mesh specialist, R09 then R10. `S21.csr.apply.v1` with `linear.apply`, no attributes. | Exact `vector.number@1` in Z of length $W$. This is the only producer of candidate new pressures. |
+| AC-R12 | Host, R11 result. `mesh_value_export` with `array/row-major-i64` and no attributes for proven in-range results. | Verify $8W$ bytes, copy native integers with `memcpy`, release blob, result and RHS. For wider rows require R05 and canonical integer export as in R06 with M09's new scale. No truncation. After the last strip rescale history and rotate. |
+| AC-R13 | Host, resulting pressures, materials, phase, velocities, observation list. | Return ordered samples by logical coordinate, apply M10 and M11 and write the A05 outputs. The energy check in the reference is diagnostic. Application arithmetic must meet M10 exactly. |
+| AC-R14 | Independent conventional path, original inputs and both time levels. | M07 at each full-grid site without reading any CSR. The small witness checks the equivalent flux differences on every representative after each S21 row before promotion. Test the complete full grid independently at feasible application sizes. |
+
+The [physical reference](../reference/array.c) uses four matrices per
+case, including repeated free patterns. In the room the layer determines
+the pattern. In the screen case use source, two sides of the screen and
+free rows. Hold matrices through all steps. Reuse the scratch arena only
+after the synchronous import returns. The largest case has $W=1024$,
+9,216 gathered entries, 1,024 output entries, 8,192 specialist calls
+and one 8,192-byte export per call. Its 64 MiB of **cumulative** exports
+are consumed row by row. The host scratch structure measured 892,936
+bytes on the reference ABI. Check each call and metadata as in R02–06.
+Keep a failed partial bank private and discard it. No backend fallback.
+
+Use a fresh context with 64 MiB live, $10^{12}$ work and 128 MiB
+emission limits for each physical witness. The verification flux
+calculation reads old layers independently, never supplies an input
+to S21 and is excluded from future production timing. R08 validation,
+general-width R12, rational analysis, editing, serialization and rendering
+are application obligations. T06 checks the wide scalar route separately.
+Pressure propagation is local and spatially varying. A translation
+certificate plus sparse rows implements it directly. No convolution,
+Fourier specialist, execution graph or separate periodic registration
+is assumed or credited. The frequency measurement acts on recovered
+microphone traces.

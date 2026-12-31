@@ -2,7 +2,14 @@
 
 [Product](product.md) · [Lean index](record.md) · [Mesh mapping](specialists.md)
 
-## AC-M01 · The full calculation
+Use **M07–12** for the physical barrier and room experiments. They
+extend the spatial argument to 2D and 3D, restore SI materials and
+define the user measurements. M01–06 retain the independently checked
+AC2 coefficient profile as a small calibration and wide-integer test.
+Symbols are local to each profile. Both solve a conservative discrete
+wave equation at the original grid resolution.
+
+## AC-M01 · AC2 full calculation
 
 The physical model is a scalar pressure field with inertia, centered
 damping and a conservative spatial flux. Write it in scaled units as
@@ -21,7 +28,7 @@ A value $u_i^n$ denotes pressure divided by $P$ at time $n\Delta t$.
 | $g_i,z_n$ | Signed integer source mask and drive at step $n$, each in $[-1,1]$. Input length $H\ge1$, zero thereafter. Scaled forcing $q_i^n\Delta t^2=8g_i z_n$ in pressure units. |
 
 Here all coefficients after scaling are dimensionless. The integer
-profile defines the admissible media and sources for this project.
+profile defines the admissible media and sources for AC2 only.
 Do not round a supplied physical problem into the profile. Larger initial
 integers are unnecessary for the profile. Initial levels also lie in
 $[-1,1]$, with later states unrestricted. Physical scalings are positive
@@ -224,3 +231,285 @@ Process peak is measured over the entire schedule. Small repeats,
 a long tape, wide numerators or full output can dominate. Any disagreement
 refutes the affected correctness claim. A peak or runtime loss refutes
 that measured advantage independently of the slot identity.
+
+## AC-M07 · Physical problem and direct stencil
+
+The ACP job asks for pressure $p$ in Pa and optional velocity and energy
+diagnostics in a stationary, linear, heterogeneous fluid. Start from
+$m p_t=-\nabla\cdot V-dp+q$ and $\rho V_t=-\nabla p$.
+The discrete problem below defines the reference answer. It includes
+grid dispersion, interface averaging and boundary reflections.
+
+| Symbol | Definition and units |
+| --- | --- |
+| $N,P,L,B,A$ | Logical extents and proposed periods in 2 or 3 axes, products $L=\prod N_a$, $B=\prod P_a$, multiplicity $A=L/B$. Use positive dividing periods for reuse. |
+| $i,n,h,\Delta t,\Omega$ | Zero-based cell center $hi$, integer time $n\Delta t$, common spacing in m and time step in s. Volume per cell is $h^3$ or $h^2$ times 1 m of extrusion depth in 2D. Index $x$ fastest, then $y$, then $z$. |
+| $\rho_i,c_i,m_i,d_i$ | Positive density in kg/m³ and velocity in m/s, compressibility $m_i=1/(\rho_i c_i^2)$ in Pa⁻¹ and nonnegative damping conductance in Pa⁻¹ s⁻¹. |
+| $\lambda,\rho_e,b_e$ | $\lambda=\Delta t/h$, $\rho_e=(\rho_i+\rho_j)/2$ on an open face and $b_e=\lambda^2/\rho_e$. Keep orientations distinct, including parallel faces or self-neighbors. |
+| $r_i,\gamma_i$ | Sum of $b_e$ for fixed-zero ghost links and $\gamma_i=(\Delta t/2)(d_i+\sum_f 1/(hZ_f))$ for absorbing faces. Both in Pa⁻¹. |
+| $s_i^n$ | Dimensionless injection over interval $n$, positive for compression. Sum rational mask times waveform over sources. Before step zero all sources vanish. |
+
+Open faces transmit to adjacent cells, including explicitly paired
+periodic seams. Rigid faces impose zero normal velocity. A pressure-release
+link uses a ghost cell of pressure zero and density $\rho_i$ at distance
+$h$. An absorbing boundary enforces outward velocity
+$(p_i^{n+1}+p_i^n)/(2Z_f)$ with positive acoustic impedance $Z_f$ in
+Pa s/m. The normal-incidence matched setting is $Z_f=\rho_i c_i$.
+It dissipates energy. It need not eliminate discrete or oblique reflections.
+A cut separates the two adjacent cells. Specify each exposed side.
+Topological wrapping in the formula never restores a cut link.
+
+Start from rest $p^{-1}=p^0=0$, $V^{-1/2}=0$ or a compatible restart.
+Orient each dynamic face once from $i$ to $j$. The face velocity in m/s
+and the pressure satisfy
+
+$$
+\rho_e(V_e^{n+1/2}-V_e^{n-1/2})=\lambda(p_i^n-p_j^n),
+$$
+$$
+m_i(p_i^{n+1}-p_i^n)=-\lambda\sum_{\rm out}V_e^{n+1/2}
+-\gamma_i(p_i^{n+1}+p_i^n)+s_i^n.
+$$
+
+Use the opposite velocity sign at the other endpoint. The outward sum
+includes open and ghost velocities. Impedance flux is already in $\gamma$.
+Subtract the previous pressure equation and substitute the face impulses.
+Writing $u=p^n$, $v=p^{n-1}$ and $y=p^{n+1}$ gives the full-grid update
+
+$$
+(m_i+\gamma_i)y_i=(2m_i-r_i)u_i+(\gamma_i-m_i)v_i+
+\sum_{j\sim i} b_{ij}(u_j-u_i)+(s_i^n-s_i^{n-1}).
+$$
+
+The artificial preceding pressure equation holds at rest. Conversely
+the recurrence preserves the first-order equation by induction from
+that base. The positive denominator fixes a unique next pressure.
+Advance **every** cell synchronously for $T$ steps. A pressure-only run
+can eliminate velocities. When energy is requested also advance each
+dynamic velocity once and include it in the restart. Reject a grid unless
+$2\sum_j b_{ij}+r_i<4m_i$ at each cell. M10 derives this sufficient bound.
+
+A pulse is a finite rational table with zero tail. A continuous drive
+uses a nonempty periodic table of length $H$ at index $(n+\phi)\bmod H$
+for every $n\ge0$. Store the absolute clock. The first sample always
+follows silence. For example a pulse with unit normalized injection
+at step zero has normalized pressure forcing $1,-1,0,\ldots$.
+A synchronized sheet launches two plane fronts in a uniform medium.
+Retain the backwards front, other screens and all later interactions.
+Label the time window of an incident-front experiment.
+
+## AC-M08 · Exact spatial representation and action invariant
+
+Project coordinates componentwise modulo $P$. A supplied tile **defines**
+the logical scene by translation. For a full scene compare every original
+cell with its representative, including primitive material records,
+directed boundary types and parameters, source identities, masks and
+whole schedules. Check reciprocal open links, opposing cuts, any initial
+pressure history and all dynamic face state. Check the proposed periods
+even if all early pressures vanish. Use a whole axis for nonrepeated
+exterior data. A unique aperture edit, isolated late source or changed
+impedance can invalidate an otherwise silent fold. Refuse that fold
+before propagation. An explicit $P=N$ always supplies the identity map.
+
+The relation includes equality after projection of the full scene,
+pressures, history and owned velocities, equality of time, observation
+cursor and any analysis prefix. Each signed offset satisfies
+$\pi((i+\delta)\bmod N)=(\pi(i)+\delta)\bmod P$. Thus every flux and
+velocity increment, including a seam crossing, reads equivalent data.
+Source differences agree at the common clock. The same normalized
+equation gives identical next pressure, history and velocity. Induct
+over arbitrary finite advances. Sampling any ordered list commutes
+with projection. Deterministic analyses of that list agree. M10 covers
+global sums. Checkpoint encoding preserves all state needed by future
+actions. Prefix and suffix compose by ordinary iteration. Reset restores
+entry. An edit creates a fresh problem and certificate. Refused commands
+leave the last committed boundary available. A budget failure supplies
+no later observations.
+
+[Physical.lean](../formal/Acoustics/Physical.lean) proves finite-domain
+entry, offset and tap preservation, evolution, indexed observations and
+restart for arbitrary dimension. The velocity row stores the two
+endpoint multipliers $(\lambda/\rho_e,-\lambda/\rho_e)$, second zero
+for ghosts and both zero for inactive faces. In the formal model absent
+velocity lanes start and stay zero. Material values and clocks are exact.
+[Analysis.lean](../formal/Acoustics/Analysis.lean) gives a separate
+normalized 3D example with all six open faces, repeated pulses and
+a nonzero seam reading at step two. Runtime checks establish that a
+real job supplies legal rows, geometry and initialization.
+
+## AC-M09 · Exact row operation
+
+Write $M_i=m_i+\gamma_i$, $a_i=D/M_i$, $z_i^n=(s_i^n-s_i^{n-1})/M_i$.
+Choose a common positive integer $D$ clearing the normalized pressure
+coefficients and positive $K$ clearing the normalized injections. Take
+LCMs of reduced denominators, including mask-weighted table entries
+divided by $M_i$ before summing. No joint-period expansion is needed.
+With $k=K D^n$, represent the two layers by $ku,kv$.
+
+For a strip of $W$ cells gather nine operands per output, in order
+`current, previous, -x, +x, -y, +y, -z, +z, drive`. The pressure operands
+are scaled by $k$, absent taps read zero, and the last operand is
+$kz_i^n$. Each row of the $W\times9W$ integer CSR has coefficients
+
+$$
+a_i(2m_i-r_i-\sum b_{ij}),\quad a_i(\gamma_i-m_i),\quad
+(a_i b_{ij})_{\text{six faces}},\quad D.
+$$
+
+Omit the drive column where the mask is identically zero. Dotting
+produces $Dk y_i$ by M07. A strip can reuse the same matrix across
+rows with identical coefficients. Read only old neighbors until the
+whole tile has succeeded. Multiply old current by $D$, rotate buffers
+and advance the clock exactly once. The new history and current share
+the next scale. This proves the integer invariant by induction.
+Use rational arithmetic separately for velocity and energy. Never
+import a rounded row. [Analysis.lean](../formal/Acoustics/Analysis.lean)
+checks elimination, division, the gathered sum and scaled row for any
+tap list. [Banks.lean](../formal/Acoustics/Banks.lean) models the actual
+two retained numerator arrays and common scale. It proves that one
+gathered update followed by rotation preserves the encoding, then that
+the decoded reading at **any** logical site after **any** number of steps
+equals the direct physical field. This uses rational algebra with
+nonzero mass plus loss and positive scales. Clearing denominators
+establishes integrality as above. Packing, import, integer ranges and
+the C loop are checked separately.
+
+## AC-M10 · Acoustic energy
+
+For the physical profile report the staggered discrete energy in joules
+
+$$
+E_n=\frac{\Omega}{2}\left[\sum_i m_i(p_i^n)^2+
+\sum_e\rho_e V_e^{n-1/2}V_e^{n+1/2}\right].
+$$
+
+Count each open or ghost face once. Compute the next half velocity
+from $p^n$ for reading without consuming a pressure step. Multiply the
+pressure balance by $y_i+u_i$. Each internal power term cancels the
+change of the corresponding face product by the two velocity impulses.
+A ghost contributes no exterior pressure work. Therefore
+
+$$
+E_{n+1}-E_n=W_n-L_n,\quad
+W_n=\frac{\Omega}{2}\sum_i(y_i+u_i)s_i^n,\quad
+L_n=\frac{\Omega}{2}\sum_i\gamma_i(y_i+u_i)^2.
+$$
+
+Split $L_n$ by the two parts of $\gamma_i$. Emit the signed residual
+$E_{n+1}-E_n-W_n+L_n$ and cumulative totals. In a repeated scene multiply
+the representative sum by $A$, including each seam bond once per copy.
+This is a global ledger. A cropped picture cannot determine it.
+
+For positivity expand four times each face product as the square
+of the sum minus the square of the difference. The latter times
+$\rho_e$ is $b_e(p_i-p_j)^2$. Bound it by $2b_e(p_i^2+p_j^2)$ on
+each open face and $b_e p_i^2$ for a ghost. M07's strict test leaves
+a positive pressure coefficient and nonnegative velocity squares.
+The unforced ledger cannot grow. [Analysis.lean](../formal/Acoustics/Analysis.lean)
+proves the local site and edge identities, square split and repeated
+sum. Pairing faces, applying the M05 square bound and interpreting
+units are the finite summation argument here. The AC2 functional
+in M05 is a separate recurrence diagnostic.
+
+## AC-M11 · Response, transmission and rendering
+
+For a rectangular window of $W=2^j$ samples, $j\ge1$, starting at
+pressure step $b\ge1$, let $\omega=\exp(-2\pi i/W)$. For requested
+$0\le k\le W/2$ return $f_k=k/(W\Delta t)$ in Hz and the unnormalized
+complex pressure sum
+
+$$
+Y_k=\sum_{r=0}^{W-1}p^{b+r}\omega^{kr}.
+$$
+
+Input $X_k$ uses the selected source table evaluated on intervals
+$b-1+r$, before spatial weighting. Thus sample zero in each window
+has phase zero. Return $H_k=Y_k/X_k$ for an excited reference.
+For multiple drives this is the response to the combined excitation
+relative to the selected channel. To isolate a channel excite it alone.
+Compare otherwise identical runs with $R_k=Y_{screen,k}/Y_{open,k}$
+and squared magnitude $R_k\overline{R_k}$ at the same receiver. This is a
+pressure-squared ratio. It does not measure integrated transmitted
+power. A zero denominator yields `undefined` with reason. A zero
+numerator has zero magnitude and undefined phase. Label every finite
+window and its transient or periodic drive. Periodic excitation alone
+does not establish steady state.
+
+Use exact rational polynomials in $\omega$, reducing exponents modulo
+$W$ and negating those in the upper half. The resulting basis has
+$W/2$ terms because $x^{W/2}+1$ is irreducible over the rationals
+(substitute $x+1$ and apply Eisenstein at 2, or use the linear case).
+Zero means all reduced coefficients vanish. Keep ratios as numerator
+and denominator polynomials, conjugating by negating exponents.
+The complex values and phase are determined without trigonometric
+roundoff. The user display includes a numerical complex readout.
+Enclose each component to absolute width $10^{-6}$ in its stated
+units using rational bounds or mark the preview unresolved. For
+example bound $\pi$ via alternating arctangent series, reduce angles,
+bound sine and cosine by Taylor remainders and refine before interval
+division. Exact files and zero decisions never depend on this preview.
+For $W=8,k=2$ the factors simply repeat $1,-i,-1,i$.
+This algebra and the pixel quantizer in A05 are deterministic functions
+of identical ordered observations (`analysis_equal`). The polynomial
+and encoding algorithms require separate application tests.
+
+## AC-M12 · Work, storage and limits
+
+Each complete step evaluates $L$ conventional or $B$ representative
+pressure rows with at most six neighboring taps. With at most $S$ active
+sources per site this costs $O((6+S)T)$ scalar operations per site,
+plus validation, formation, imports, analysis and output. Geometry
+and period checks scan every supplied record and mask. Count the cost
+of construction from parameters, including any full input scan. S21
+uses $T B/W$ calls on equal-width strips, up to $9W$ nonzeros per matrix,
+$W+1$ offsets, $9W$ input and $W$ result numbers plus export. Split the
+last strip as needed. With a bounded cache count all rebuilds. At peak
+include three pressure buffers, material and mask storage, source tables,
+cached matrices, one gather and descriptor arena, live vector pair,
+Mesh temporaries, readback, diagnostics, analysis and output buffers.
+Only two levels carry over. A conventional implementation can overwrite
+old history and use two arrays.
+
+For signed width $w$ bytes the **three-buffer** layout uses $3wB$
+versus $3wL$ bytes. At $w=8$, $B=1024^2$, $L=16384^2$, these are
+25,165,824 and 6,442,450,944 bytes. Two levels cost 16 MiB and 4 GiB.
+Over eight steps the counts are 8,388,608 versus 2,147,483,648 new
+pressures. `flagship_cost` checks the arithmetic. The 256× factor
+uses equal layouts or update counts. It supplies no process memory
+or timing factor. The actual implementation can use different widths.
+
+Bound the largest scaled pressure and forcing magnitude by
+$U_n=U_0 R^n$ with $U_0\ge\max(1,K,K\max|z|)$ and $R$ at least $D$
+and every absolute integer row sum including the drive. Bound $z$
+by twice the sum of per-source absolute maxima after normalization.
+Induct using the row and rescale. Budget sign plus magnitude, check
+intermediates separately and widen **before** arithmetic. For the
+specific references $K=1$, actual normalized increments at most one,
+nonnegative center, and $R=4D$ suffices. Hence $64^8=2^{48}$ and
+$640^6<2^{57}$. Even the uncollected flux evaluation is bounded by
+$16D(4D)^{n}$ at input step $n<T$, including the top-layer division
+after exact cancellation. Each aligned spectral sum is bounded by
+$8\cdot64^8$. General jobs may require much wider integers.
+
+The flagship uses scaled signed 64-bit integers to obtain exact S21
+arithmetic and an eight-byte pressure slot. For T19 alone, a binary64
+stencil using the same pre-normalized dyadic coefficients could also
+represent every pressure, product and partial sum exactly. At step $n$
+each fits a common denominator $16^n$ with numerator magnitude at most
+$64^n$ by the absolute row sum. Through step eight this uses at most
+49 significant bits, with exponents well inside the normal range for
+nonzero values. This is a representability argument only. No FP64 run
+is recorded, and the argument does not cover the layered room.
+
+At maximum operand width $b$ bits count $O(b)$ bit work per addition
+and $O(b^2)$ per schoolbook multiply or long division. Include LCM
+and rational reduction steps, using actual widths for energy, velocity
+and analysis. With energy enabled retain at most six oriented velocity
+slots per site and count one extra face pass per step. For $Q$ requested
+receiver/bin combinations budget $O(QW)$ rational additions and up to
+$O(QW^2)$ operations for explicit polynomial products. Charge any
+display refinement separately. Streaming frames cost at least one
+write per logical output value. Count restart and analysis history,
+including duplicate samples. Full-domain output, loss of periodicity,
+wide limbs, tiny tiles or repeated conversion can erase any peak or
+time advantage. Compare measured application results independently.

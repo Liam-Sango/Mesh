@@ -1,41 +1,51 @@
 # Mesh Acoustics
 
-**G2 specification, Lean proofs and small C reference.** The proposed
-application simulates driven acoustic pressure in a two-dimensional
-medium. The full solver, viewer and performance comparisons are pending.
+**G2 specification, Lean proofs and minimal C references.** The
+flagship reference advanced a **16,384 × 16,384 acoustic field** for
+eight steps with **24 MiB of rolling pressure buffers**. An incoming
+pulse passes through slits in a repeating barrier. At a microphone
+just inside the shadow, sound first arrives one step later than in
+the open control.
 
-Imagine an array of synchronized transducers in a periodically repeated
-medium. Pressure can cross the edge of a repeating cell. When the medium,
-excitation, boundaries and both initial pressure levels have the same
-period, one cell of the array determines the full evolution. The calculation
-keeps the original grid spacing, time step and propagation law. A single
-isolated transducer generally destroys that equivalence.
+The medium, rigid screen and source sheet repeat every 1,024 cells in
+both directions. The field has 268,435,456 logical sites. Mesh updates
+one representative per translation class and uses the resulting field
+at the next step, including propagation across seams. Every grid point
+keeps its original spacing, clock and discrete equation. A single isolated
+source or a changed aperture can break this symmetry.
 
-## What the ten-step simulation demonstrated
-
-Mesh advanced a **128 × 128 pressure field by computing 64 new pressures
-per step**. The array contains 16 × 16 repeats of an 8 × 8 tile. Each
-step applies the source, damping and wave propagation to that tile,
-including interactions across its edges. The resulting compact state
-feeds the next step directly.
-
-| Array reference | Conventional full-grid stencil | Mesh |
+| Eight steps, same physical scene | Full-grid stencil, derived | Mesh reference, executed |
 | --- | ---: | ---: |
-| Logical grid | 128 × 128 | 128 × 128 |
-| Pressure values retained across two time levels | 32,768 | 128 |
-| New pressures computed per step | 16,384 | 64 |
-| New pressures computed over ten steps | 163,840 | 640 |
+| New pressures per step | 268,435,456 | 1,048,576 |
+| New pressures over the run | 2,147,483,648 | 8,388,608 |
+| Three signed 64-bit pressure buffers | 6 GiB | 24 MiB |
+| Two pressure levels carried between steps | 4 GiB | 16 MiB |
 
-The simulation used **256× fewer spatial pressure updates**. Both time
-levels matched the independent full-grid calculation exactly at every
-coordinate, initially and after each step. All 360,448 comparisons passed.
+The **256× reduction** applies to spatial pressure evaluations and
+equal-layout pressure storage. The [flagship run](specification/evidence/flagship.txt)
+used integer numerators with a common exact scale. Linux reported
+32,236 KiB peak RSS for the bounded verification command. The Mesh
+context peak was 4,045,706 bytes. These scopes overlap. The full-grid
+column is calculated. An optimized solver may reuse history storage.
 
-The full-grid reference allocates **256 KiB** for its two 64-bit pressure
-arrays alone. The [recorded Mesh context peak](specification/evidence/check.txt)
-for this case was **89,458 bytes** (87.4 KiB), including the sparse
-operator and working state. These figures cover different allocations.
-The 256× factor describes pressure updates and retained values. Whole-process
-memory and elapsed time will be measured separately in the application.
+## What was checked
+
+- The flagship checks every new representative pressure against an
+  independent flux calculation. The microphone at (15,874, 15,362)
+  reads exactly 130249344/4294967296 Pa at step eight.
+- [Small references](specification/evidence/check.txt) compare an open
+  path with a slotted screen at 2,560 Hz and test cancellation,
+  absorbing boundaries and energy balance in a layered 3D room.
+- A separate ten-step 128 × 128 case compares both pressure levels
+  at **every logical cell** to a conventional full-grid solver.
+  All 360,448 exact comparisons passed, with 640 Mesh pressure
+  updates versus 163,840 conventional updates.
+
+The [application specification](specification/product.md) requires
+interactive experiments, field and animation export, frequency sweeps,
+energy measurements, restart and a common-budget capacity comparison.
+Those features and application performance tests await implementation.
+No 16,384² dense timing or application speedup is claimed.
 
 ## Reproduce the reference
 
@@ -52,9 +62,17 @@ cat build/check.txt
 diff -u specification/evidence/check.txt build/check.txt
 ```
 
-The capture uses Linux x86-64 and static Mesh. Accounting may differ on
-other builds. Each case must still print `ok` with the same dimensions,
-nonzero count and number of pressure comparisons. The check also tries
+To repeat the larger check separately, use the same environment.
+
+```sh
+make -s -C reference flagship CFLAGS="-O2 -Werror" > build/flagship.txt
+diff -u specification/evidence/flagship.txt build/flagship.txt
+(ulimit -v 131072; /usr/bin/time -f '%e s %M KiB' timeout 240 build/reference/flagship)
+```
+
+The captures use Linux x86-64 and static Mesh. Accounting may differ on
+other builds. Require successful exit, matching dimensions, exact pressures and
+complex sums. See T17 for the separate energy diagnostic tolerance. The check also tries
 to invalidate the period and verifies cleanup. See [verification](specification/verification.md).
 
 For a checkout without an installed Mesh, first run these commands here
@@ -89,4 +107,4 @@ diff -u specification/evidence/axioms.txt build/axioms.txt
 
 Copy this directory with its [MIT license](LICENSE). Reserved application
 directories contain only Git markers. The generated reference cases
-need no downloaded data. The reference is the only runnable C program here.
+need no downloaded data. Only the references contain runnable C code.
