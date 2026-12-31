@@ -79,8 +79,9 @@ history. This identity concerns the mathematical state, not plan validity.
 
 ### Preservation through a job
 
-Fix the validated M01 input, units and geometry, boundary, ordered
-expanded passes, heat labels and ordered query list. At prefix $t$ relate
+Fix the validated M01 input, units, geometry, boundary, diffusivity and
+any supplied heat capacity, ordered expanded passes, heat labels and
+ordered query list. At prefix $t$ relate
 the dense state $U_t$ to the stored list $r_t$ when both have this same
 history and position, $r_t$ has the original $R$ terms on the original
 axes, and $U_t=D(r_t)$ **at every coordinate**. Entry uses the supplied
@@ -93,7 +94,7 @@ ordered sequence, including repeated queries, with identical coordinates,
 units and multiplicities. Replay reuses the same input and prefix. After
 a failed action the last complete prefix still applies. Refusals and
 partial output never satisfy a requested observation. Validation, clocks,
-serialization and rollback are host obligations checked by T08–T12.
+serialization and rollback are host obligations checked by T08–T12 and T18.
 
 ### Thermal step
 
@@ -139,7 +140,7 @@ dense field. Each observation has its own output extent.
 | --- | --- |
 | Point, rectangular region, cross-section | Pick one coordinate per axis per output. For a section fix one coordinate and preserve order on the other two. Emit the requested rectangle with the last axis fastest. |
 | Depth projection | Sum in $z$. For each term let $s_q=\sum_k w_q(k)$. Store $(s_q u_q,v_q)$, then tile the plane. The first surviving factor carries the scale. A physical line integral multiplies the result by $h_z$. |
-| Sum and integral | $T=\sum_q(\sum_i u_q(i))(\sum_j v_q(j))(\sum_k w_q(k))$. The cell-volume integral is $h_xh_yh_z T$. An integral of temperature has units K m³. Conversion to energy needs additional material properties. |
+| Sum and integral | $T=\sum_q(\sum_i u_q(i))(\sum_j v_q(j))(\sum_k w_q(k))$. The cell-volume integral is $h_xh_yh_z T$. An integral of temperature has units K m³. A separate energy observation requires volumetric heat capacity. |
 | Interpolation | For index coordinate $l+\theta$ with integer $l=\lfloor l+\theta\rfloor$ and $0\le\theta<1$, weight $l,l+1$ by $1-\theta,\theta$ using the same boundary. Take the product over three axes. The midpoint fixture uses offsets $-1,0$ with equal weights. |
 | Resampling | For a requested uniform grid of sample centers, map each physical coordinate back to a fractional index using $(p_d-o_d)/h_d$ and apply the preceding rows. Stream the observations. No claim of conserved mass under resampling. |
 
@@ -147,6 +148,30 @@ A projected tile agrees because $(s_q u_q(i))v_q(j)=u_q(i)v_q(j)s_q$.
 It retains $R$ terms with $R(a+b)$ coefficients. A bounded region sum
 uses unit weights over each selected index range. A host summing an
 explicit region must charge for the emitted cells.
+
+### Energy above ambient
+
+For a uniform material with volumetric heat capacity $C>0$ in J/(m³ K),
+the signed excess energy in an index box $B$ is
+
+$$
+E_B=C h_x h_y h_z \sum_{(i,j,k)\in B} T_{ijk}.
+$$
+
+Here $T_{ijk}$ is the cell's excess temperature in K. The constant
+factor distributes over the sum. Hence M04 can contract the profiles
+first and scale a single total. The same calculation covers the whole
+grid. Periodic heat steps preserve the whole-grid energy by M03.
+A subregion can gain or lose energy through its faces. Zero exterior
+can also change the whole-grid energy. A negative result denotes a
+deficit relative to ambient.
+
+Hold material properties fixed within each job. Changing $C$ scales
+the observation. Changing diffusivity changes the duration of a preset
+step on a cubic grid. At a fixed physical time compare the appropriate
+numbers of steps, recording both counts. Never infer heat capacity
+from diffusivity. Only accept energy at the initial state or following
+heat steps alone. This model assumes constant material properties.
 
 ## M05 — Derivative branches
 
@@ -195,6 +220,9 @@ Empty products equal one. Through any supported history a read with
 absolute row norm $L$ and additional error $\eta$ has error at most
 $L e_t+\eta$ by the same argument. Add component bounds for sums,
 including the Laplacian, and account for physical scaling and export.
+For energy, scale the sum error by $C h_x h_y h_z$ and include rounding
+of the scale and product. Enclose every multiplication on the interval
+path, including for negative temperatures.
 This estimate is conditional on those local bounds. In the interval
 path, correct outward rounding at entry and at each primitive encloses
 the exact expression by induction. Containment and final width give
@@ -262,7 +290,15 @@ do not bound the process. Check process and context peaks independently.
 For $a=b=c=2048$ and $R=3$, $N=8,589,934,592$ and $P=18,432$.
 The exact ratio $N/P=4,194,304/9$ is about 466,034. Equal eight-byte
 payloads give 64 GiB and 144 KiB. The large C check uses intervals,
-not an eight-byte Mesh coefficient. The small mixed case has $N=60$
+not an eight-byte Mesh coefficient. For 4096³ and 8192³, $P$ is 36,864
+and 73,728 respectively. At eight bytes per entry the corresponding
+payloads are 512 GiB versus 288 KiB and 4 TiB versus 576 KiB.
+The coefficient count grows linearly with side length at fixed $R$.
+For two three-tap heat steps, the dense sweep model visits $18N$
+tap slots and the compact model visits $6P$. These are derived counts
+for evolution alone. T04 records the measured context peaks.
+
+The small mixed case has $N=60$
 and $P=36$. At $R=6$ on that grid, $P=72>N$ even before overhead.
 Neither compact input nor speedup is guaranteed for arbitrary data.
 

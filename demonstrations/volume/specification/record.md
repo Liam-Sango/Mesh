@@ -2,21 +2,22 @@
 
 [Project home](../README.md) · [Product](product.md) · [Verification](verification.md)
 
-**Stage** — Mesh Volume, G1. The revised package passed independent review
-and awaits owner approval. The application is unassigned and has no implementation verdict.
+**Stage** — Mesh Volume, G1. The capacity and energy revision passed
+independent review and awaits owner approval. The application is unassigned.
 The user task is to evolve a field, inspect and export scientific
 observations and compare equivalent backends under a fixed budget.
 
 ## Identity and reproduction
 
 - G0 preservation contract and Mesh source baseline are at
-  `c8f542164b6acd0a9982ebcd00b9ec434ba0a52b` in Liam-Sango/Mesh.
+  `45edc52466cd9f0dda48f5cdee3761c3a3bee8f4` in Liam-Sango/Mesh.
   Framework path is `demonstrations/framework/`.
   Mesh 1.0.0, built-ins enabled, static linkage, default v1 accounting.
   The Mesh sources and public headers are unchanged from the original
   baseline `fc0cb60b1a50a555cc7a933b219fdd502a6a93ee`.
-- Predecessor G1 is `ab7cd5010459599629f4e4d01b7f89cd1009061b`.
-  Its independent decision and E01–E05 apply to that snapshot only.
+- Prior G1 revision `2152bd56072dc0db5a237ffb0950015185bab5f7`
+  has review evidence E06–E08. The original G1 revision is `ab7cd5010459599629f4e4d01b7f89cd1009061b`.
+  Its independent decision and E01–E05 apply to the original snapshot only.
   Use the delivering Git revision and its `demonstrations/volume` tree
   for this revision. Record the exact snapshot before authorization.
 - [Reproduction steps](../README.md) run from the project root. The
@@ -48,6 +49,13 @@ finite precision, resource admission and elapsed time are outside Lean.
 | M07 | [Bounds](../formal/Volume/Bounds.lean) proves `coefficients`, `banks`, `dense_slots`, `schedule` and `payload_example`. [Projection](../formal/Volume/Projection.lean) proves `axis_bound`, `pass_bound`, `filter_publication` and `projection_publication`. | Scalar slots and tap counts under the stated schedules. Allocation overlap is source-reviewed. Actual context use is measured separately. |
 | M04, M07 | [Bounds](../formal/Volume/Bounds.lean) proves `full_output` via `tile`, including length. [Example](../formal/Volume/Example.lean) proves `diagonal_not_one` on a 2 × 2 × 1 field. The general column argument is in M07. | T05 tests R01 refusal and R08–R09 recovery with a fresh context. T17 must check the job limit and successful and refused full exports. |
 
+[Thermal](../formal/Volume/Thermal.lean) extends M04 and M07.
+`box_energy` uses `total` and distributivity to equate R10 with the
+sum of cell energies. `periodic_energy` applies `periodic_total` to
+unchanged geometry and capacity. `material_example` checks the T04
+material conversions. `larger_payloads` checks the equal-width counts
+for 4096³ and 8192³. Numerical scaling in C is checked separately.
+
 The imported helper theorems and all acceptance declarations are
 enumerated in the [axiom audit](../formal/Audit.lean). The [route
 table](specialists.md) gives the input, operation and output for each
@@ -57,8 +65,9 @@ observed pin. No graph-plan or full-application reuse claim is made.
 
 E01 and E02 digests refer to the original snapshots, retained as the
 first 47 lines of the current audit and first six lines of the C log.
-E06–E08 cover the revised package on the same Linux host and compilers,
-using the installed static Release Mesh build. The Lean toolchain is
+E06 and E07 use the first 49 and eight lines respectively.
+E06–E11 use the same Linux host and compilers,
+with the installed static Release Mesh build. The Lean toolchain is
 4.36.0 with bundled Std (Apache-2.0), no third-party packages.
 
 | ID | Verification | Result |
@@ -71,6 +80,21 @@ using the installed static Release Mesh build. The Lean toolchain is
 | E06 | T01, fresh copy, default Lake build and audit as in E01 | Passed. [49 declarations](evidence/axioms.txt), digest `d0b3496e39bbb9cd84abb6381dc0d64a11444cddf80663e0361c5f71f3c413c2`. Original 47 lines reproduced. |
 | E07 | T02–T05, `make -s -C reference check CFLAGS="-O2 -Werror"` with CC set to GCC then Clang | Passed. [Seven trials](evidence/check.txt) including E02 unchanged, the rank refusal and four further exact values. Digest `15e1496b9f18a4065926f8c2b239fe177d2626843eb6babede0942a6d352e65b`. |
 | E08 | Bounded GCC repeat as in E03 and separate sanitizer run as in E04 | Both reproduced E07. LeakSanitizer could not run under tracing. It passed with leak detection enabled outside tracing. |
+| E09 | T01, clean build and audit | [53 declarations](evidence/axioms.txt), SHA-256 `099e8c9479eb7dd554f3ea49981bb971058b3b164dea3ed64b7c85697f0b8800`. |
+| E10 | T02–T05, GCC and Clang as E07 | [Nine trials and thermal summary](evidence/check.txt), SHA-256 `7214ea79fb301d834b5238a195e82337ce2d6133774811f683ad7232baffd639`. Both reproduce the original E07 output followed by the two larger sizes and energy checks. |
+| E11 | Linux bounded repeat and reference instrumentation as E03–04 | GCC finished in 0.68 s, 31,096 KiB maximum RSS across the reference process. ASan, UBSan and leak detection reproduced E10. Leak detection ran outside tracing. |
+
+**Capacity and energy.** All three periodic cubes completed two heat
+steps under a common 64 MiB context limit. Each returned 222 checked
+observations and four checked energy conversions. The two materials
+gave 6 J and 12 J at both steps. A preliminary run at the previous
+32 MiB context limit completed 4096³ but refused the first 8192³
+S49 projection after the total. A repeat with only the T04 limit
+restored to 32 MiB reproduced that refusal at 23,010,212 tracked
+peak bytes. A budget check can exceed the amount
+ultimately allocated. The successful 8192³ run peaked at 25,563,910
+context bytes. The reference process remained under the same 128 MiB
+address-space limit. No full dense allocation was attempted.
 
 A trial with a 4,294,967,295-unit ceiling refused the first mixed
 fixture's tile. E02 records 387,843,343,422 charged units across the
@@ -80,8 +104,8 @@ about minimum admission or physical runtime.
 | Claim | Disposition and boundary |
 | --- | --- |
 | C01 | Supported by derivation M07/E01. 8,589,934,592 dense entries divided by 18,432 supplied coefficients gives 466,033.78×. The 64 GiB versus 144 KiB calculation assumes eight bytes per slot on both sides. |
-| C02 | Supported for T04 only. Two real interval passes on the 2048³ logical input met the specified observation checks. Mesh tracked 6,394,630 peak bytes on this build. No conventional 2048³ run was attempted. |
-| C03 | Proposed only. T14 requires separate evaluations against dense and native factored C. No claim of a maximum feasible size. |
+| C02 | Supported for T04 only. Two interval passes on each of 2048³, 4096³ and 8192³ met the specified observation checks. Mesh tracked peaks of 6,394,630, 12,784,390 and 25,563,910 bytes respectively. Dense binary64 inputs would require 64 GiB, 512 GiB and 4 TiB. |
+| C03 | Proposed only. T14 compares Mesh with optimized dense C. Native factored timing is diagnostic. No claim of a maximum feasible size. |
 
 ## Mandatory acceptance decisions
 
@@ -91,15 +115,14 @@ each prefix and the full output regardless of tiling. M06 and T16 bound
 and check numerical effects separately. Reject the 513-term diagonal
 outside the job envelope. Never fit a replacement field.
 
-| Decision per required T14 case and repeat count | Dense | Native factored |
-| --- | --- | --- |
-| Preservation, outputs, restart and refusals, T06–T12 and T15–T17 | Planned | Planned |
-| Whole-run elapsed including setup and output, Mesh/comparator upper endpoint ≤ 1 | Planned | Planned |
-| Prepared elapsed, Mesh/comparator upper endpoint ≤ 1 | Planned | Planned |
-| Prepared sets per second, Mesh/comparator lower endpoint ≥ 1 | Planned | Planned |
-| C03 elapsed-time reduction, paired interval | Proposed | Proposed |
-| C03 process-memory reduction, paired interval | Proposed | Proposed |
-| C03 capacity ratio, largest successful tested voxel counts | Proposed | Proposed |
+| Decision | Mesh and optimized dense sweeps |
+| --- | --- |
+| Preservation, outputs, restart, energy and refusals, T06–T12 and T15–T18 | Planned |
+| Whole-run elapsed including setup and output, Mesh/dense upper endpoint ≤ 1 | Planned |
+| Prepared elapsed, Mesh/dense upper endpoint ≤ 1 | Planned |
+| Prepared sets per second, Mesh/dense lower endpoint ≥ 1 | Planned |
+| C03 elapsed-time and process-memory reductions, separate paired intervals | Proposed |
+| C03 capacity ratio, largest successful tested voxel counts | Proposed |
 
 Apply the [T14 matrix and interval rule](verification.md) separately to
 each required pair. No advantage or cost derivation can waive a missing,
@@ -114,7 +137,7 @@ individual pass, failure or blocked status before acceptance.
 
 | Requirement | Computation or host duty | Tests |
 | --- | --- | --- |
-| F01 | Shared workflow, R01–R09 and reporting | T06, T07 |
+| F01 | Shared workflow, R01–R10 and reporting | T06, T07 |
 | F02 | M01, R01, generator and file reader | T07, T08, T12, T15, T17 |
 | F03 | M02–M03, R02–R04, state and clock | T07, T08, T11 |
 | F04 | M02, R02–R04, custom tap validation | T08, T12, T15 |
@@ -127,6 +150,7 @@ individual pass, failure or blocked status before acceptance.
 | F11 | M07, limits and worker isolation | T07, T12, T14, T17 |
 | F12 | Public ownership and independent consumer | T12, T13 |
 | F13 | Packaging, documentation and supported platforms | T06, T13, T15 |
+| F14 | M03–04, R05 and R10, capacity metadata, energy and clock | T04, T07, T11, T16, T18 |
 
 ## Findings and assignment
 
@@ -151,7 +175,7 @@ remain unverified. No owner or implementation approval is recorded.
 | G1-SR03 | The structure comparison lacked a fixed workload. T14 now specifies both heat steps, geometry, observations, common denominators, rank limit, repeats and required outcomes. |
 | G1-SR04 | The minimum input envelope and arithmetic defaults were ambiguous. The architecture now fixes the profiles and the exact invocation. T11 requires process restart. |
 
-**Revised G1, 2026-12-31 — ready for owner review.** A separate Astra
+**Prior G1 revision, 2026-12-31 — ready for owner review.** A separate Astra
 Extra High reviewer checked the stricter G0 obligations, including
 the two new Lean declarations, rank challenge, full export requirements
 and mandatory T14 decisions. No blocking findings remained. In a clean
@@ -164,12 +188,25 @@ refusal passed. The bounded GCC repeat took 0.16 s and peaked at
 outside tracing. This review covers the specification and reference.
 Application performance and portability remain unverified.
 
+**Capacity and energy revision, 2026-12-31 — ready for owner review.**
+An independent Astra Extra High reviewer reproduced all 53 declarations
+and verified the historical evidence prefixes in a clean copy on the
+shared Linux host. GCC and Clang matched E10 against the installed
+static Release Mesh library. The checks covered 1,552 exact values,
+666 enclosures and 12 host energy conversions, plus the rank and output
+refusals. The bounded GCC repeat used 0.82 s and peaked at 31,028 KiB
+RSS. ASan, UBSan and leak checks passed outside process tracing.
+The reviewer verified the material examples, row counts and dense
+comparison protocol. No blocking findings remained. The README now
+links the process measurement separately from the context counters.
+Application benchmarks and cross-platform builds remain planned.
+
 **Assignment pending.** Complete independent specification review of
 all six G1–G6 packages first. Owner approval of a named G1 snapshot and
 explicit authorization to implement are separate decisions. Only then
 may one dedicated Astra Extra High implementation agent work within
 `demonstrations/volume/`. Follow the [architecture](architecture.md),
-complete F01–F13 and T06–T17 and preserve T01–T05 and their independent
+complete F01–F14 and T06–T18 and preserve T01–T05 and their independent
 oracles. No scope reduction, change to approved math, dependency or
 comparison, Mesh library edit or unsupported success claim without a
 recorded decision. Supply build and test results and a portable evidence

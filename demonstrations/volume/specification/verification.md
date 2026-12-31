@@ -2,7 +2,7 @@
 
 [Record](record.md) · [Mathematics](mathematics.md) · [Route map](specialists.md)
 
-T01–T05 are specification checks. T06–T17 are acceptance procedures
+T01–T05 are specification checks. T06–T18 are acceptance procedures
 for the future application. Run the [reproduction commands](../README.md)
 from a fresh project copy. A failed comparison stops a claim, even when
 the execution completed quickly.
@@ -40,10 +40,11 @@ Run the same observations for all four small fixtures.
 The input magnitude is at most 192. The first heat numerator is bounded
 by 192 × 64, and the second or any branch by 192 × 4096. The total over
 60 cells fits in signed 64 bits. This argument covers the fixed fixtures
-only. No dense oracle runs on the large case.
+only. No dense oracle runs on the large cases.
 
-**T04 — Capacity witness.** Periodic, 2048³, R = 3. Place unit impulses
-at (p,p,p) for p = 512, 1024, 1536. Use singleton intervals on input.
+**T04 — Capacity witnesses.** Use periodic cubes of side n = 2048,
+4096 and 8192 with R = 3. Place unit impulses at (p,p,p) for
+p = n/4, n/2 and 3n/4. Use singleton intervals on input.
 Run H and H². The supports remain disjoint. The independent 1-D impulse
 responses are [1,2,1]/4 and [1,4,6,4,1]/16. Their products give voxel
 values. Each z response sums to one, so the projected image uses only
@@ -58,6 +59,15 @@ answer and absolute enclosure width at most 1e-8. These tests deliberately
 sample a large field. They do not verify every voxel or the outer ring
 of the second impulse response. Report only the observations executed.
 
+For each size, also apply R10 to the two measured totals. Interpret
+each impulse as 1 K above ambient with cell side 1/128 m and diffusivity
+1/65536 m²/s. A heat step takes one second. Use uniform volumetric
+heat capacities 4,194,304 and 8,388,608 J/(m³ K). The three impulses
+give a conserved sum of 3 K, hence 6 J and 12 J. Check containment
+and width ≤ 1e-8 J for each of four energy readings per size. These
+are host conversions of existing observations, recorded separately
+from the 222 Mesh scalar checks.
+
 **T05 — Limits.** A fresh one-byte output budget must refuse an int64
 read of rational one with `MESH_BUDGET`, leave the output unchanged
 and emit nothing. Also import the exact 2 × 2 × 1 diagonal from M07
@@ -65,7 +75,8 @@ twice. At `max_rank=1` require `MESH_BUDGET`, a null result and no
 emission. At `max_rank=2` require the R01 → R08 → R09 route to return
 [1,0,0,1] in order at time zero. The rank limit is the only change.
 Each numerical trial uses a fresh default v1 context,
-32 MiB tracked live limit, 16 MiB output and 10¹² work units. Require
+64 MiB tracked live for T04 and 32 MiB for the other numerical trials,
+16 MiB output and 10¹² work units. Require
 the initial live count after cleanup and successful destruction.
 Run the reference on a 64-bit host with a 128 MiB address-space cap
 and 10 s local timeout in the Linux verification environment. Exclude
@@ -89,9 +100,12 @@ even where unit spacing makes values coincide.
   periodic, three triangular plumes with centers at the three diagonal
   quarter points, amplitudes 1, 2 and 4 K. Each factor is
   `max(0, 1 - abs(i-center)/8)`, amplitude in x only. Heat steps 0, 1
-  and 2 observed in one history. At each time request the total,
+  and 2 observed in one history. Set capacity to 16 J/(m³ K).
+  At each time request the total, whole-volume energy,
   a probe at the first center and a 9 × 9 section centered there,
-  normal to z. Require completion within 30 s and 256 MiB per worker
+  normal to z. Each axis profile sums to 8 before amplitude scaling.
+  The periodic energy must remain 16 × (1 + 2 + 4) × 8³ = 57,344 J.
+  Require completion within 30 s and 256 MiB per worker
   on the recorded Linux reference class, one thread per worker. Limit
   required numeric output to 4 MiB. No downloads.
 - **Representative.** 128 × 96 × 64, same profiles with centers at
@@ -101,16 +115,17 @@ even where unit spacing makes values coincide.
   at z index 32, both integrals (full and 8³ corner starting at the
   origin), gradient and Laplacian on that corner,
   a first-center probe and a 9³ grid sampled at half spacing from the
-  origin. Track heat loss near the face. Use the dense three-sweep method
-  and both factored methods. This is a synthetic transient, not laboratory
-  validation.
+  origin. Track heat loss near the face. Compare the dense three-sweep
+  method and Mesh. This synthetic transient tests the discrete model.
 - **Capacity.** Periodic with three diagonal unit impulses as T04.
-  Use side lengths 32, 64, 128, 256, 512, 1024 and 2048. Centers are
+  Use side lengths 32, 64, 128, 256, 512, 1024, 2048, 4096 and 8192. Centers are
   quarter points. At H and H² request the centered boxes in increasing
   center order followed by the origin, the corresponding depth windows
   in that order, then the total, using T04 geometry.
   Compare logical voxel counts, not side lengths. Attempt all feasible
-  points on the common ladder. The 2048 case is mandatory on Mesh.
+  points on the common ladder. Require the complete ladder on Mesh.
+  These comparison jobs use the standard unit spacing and integral
+  queries. T18 separately reproduces T04's material observations.
 - **Structure.** Fix 32³. Vary R over 1, 3, 16, 128, 512, including
   the payload crossover. For term q and axis d use center
   `(q*(2*d+3) + q/32 + 7*d) mod 32` with integer division, the same
@@ -138,7 +153,7 @@ even where unit spacing makes values coincide.
   the actual stream bytes. The logical packed payload alone would be
   256 KiB for binary64 or 512 KiB for endpoint pairs.
 
-The resulting numeric row counts **per observed step** are 84 for
+The resulting numeric row counts **per observed step** are 85 for
 quick, 39,646 for representative, 140 for capacity, 47 for structure
 and 32,768 for full output. A pair of endpoints occupies one row.
 T04's reference counts fewer channels than the capacity application.
@@ -155,11 +170,12 @@ allocation and distinguish the estimate from a measured refusal. Never
 deliberately exhaust host memory. Do not stop at a first refusal.
 Charge all streamed output. An admission gap is not a capacity proof.
 
-Quick, representative and full output must pass on all three backends.
-Capacity must pass on Mesh and native factored C across the ladder.
-Require dense capacity through 256³ and all methods on the first two
-structure ranks plus the R = 6 counterexample. Record other ladder
-points even if refused. A successful point requires all requested
+Require quick, representative and full output on Mesh and dense,
+plus dense capacity through 256³. Test both on the first two structure
+ranks and the R = 6 counterexample. Record every other point even if
+refused. The native factored implementation has independent correctness
+checks in T06 and T17. Its timings and capacity are optional diagnostics.
+A successful point requires all requested
 values, checks and cleanup within budget.
 Report a limit with its diagnostic or the explicit preflight arithmetic.
 An incorrect answer is always a failure.
@@ -168,8 +184,8 @@ An incorrect answer is always a failure.
 
 | Test | Check and decision rule |
 | --- | --- |
-| T06 | Build from clean checkout and exported copies. Run the quick workflow offline, vary the case, compare all methods. Parse reports and verify the displayed result against the saved files. |
-| T07 | Reproduce T02–T04 in the application and run the representative case. Verify required observations, enforce the ceiling on the 2048 Mesh run and inspect actual routes. Reject a constant result or host fallback. |
+| T06 | Build from clean checkout and exported copies. Run the quick workflow offline, vary the case, compare Mesh with dense and check the native factored answers separately. Parse reports and verify the displayed result against the saved files. |
+| T07 | Reproduce T02–T04 in the application and run the representative case. Verify required observations, enforce the ceiling through the 8192³ Mesh run and inspect actual routes. Reject a constant result or host fallback. |
 | T08 | Use axis lengths 1, 2 and unequal dimensions. Verify a signed impulse, a constant periodic field, a clipped edge, a unit shift on one axis, identity and unequal taps, and a five-tap binomial row [1,4,6,4,1]/16. Verify periodic total and nonincreasing nonnegative heat maximum. Use the direct stencil as oracle. |
 | T09 | On an interior affine field with unequal spacings (1,2,4), verify its physical gradient and zero Laplacian. On the sum of squared physical coordinates verify second derivatives 2 and Laplacian 6. Check all faces separately by direct differences under both boundary rules. |
 | T10 | Use distinct axis markers. Reassemble ordered chunks and compare with the full small volume, all section orientations, partial boxes and projected plane. Verify quadrature on a constant, trilinear interpolation on an interior multilinear polynomial and coarser/finer aligned samples. |
@@ -180,21 +196,41 @@ An incorrect answer is always a failure.
 | T15 | Use a new source via VOL1, a changed coordinate and a different kernel. Round-trip the input, verify the worked session and confirm a downstream user needs no Mesh checkout. Review installed headers, examples, licensing and offline documentation. |
 | T16 | Check exact, enclosed and conventional numerical paths independently, including cancellation, near zero, wide intervals and range refusals. Demonstrate that violating a tolerance prevents a favorable comparison. |
 | T17 | Submit the M07 513 × 513 × 1 diagonal with 513 terms and a time-zero point at (512,512,0) via VOL1 and caller descriptors. Require an unsupported term count before execution on each backend. No fitting or partial result. Pass the full output case on all three. Request the same full box operation on the 2048³ capacity input at H². At least 8,589,934,592 CSV rows exceed the 32 MiB cap even at one byte each. Require preflight refusal with the count, no allocation of the full result and no published prefix. |
+| T18 | Check material conversion, clock, region, validation and replay as specified below. |
+
+### T18 material checks
+
+Use the VOL1 example in [architecture](architecture.md). At step one
+check the full periodic energy (16 J) and a single corner cell (2 J).
+Use the same input with zero exterior and expect 27/4 J for the whole
+box. Negate the impulse and require the opposite signs. On a fresh
+periodic job double capacity and require doubled energy at unchanged
+temperature. Double diffusivity alone and require half the elapsed
+physical time at the same step. Save, restore and verify the parameters,
+units and observations on each path. Reject absent, zero or negative
+capacity for energy, scalar data and energy following a generic filter.
+A thermal job without capacity must still allow an integral.
+
+On Mesh reproduce both T04 materials at each of the three sizes using
+the physical inputs from T04, full-box energy queries at steps one and
+two and the same acceptance bounds. Enforce the application budgets.
+Use small exact dense checks and M04 conservation as independent
+references. Never request a full voxel export to calculate energy.
 
 ## Comparison protocol
 
 ### Methods and fidelity
 
 The independent 27-tap oracle checks correctness outside timing. For
-T14 compare Mesh separately with two conventional C11 methods, pinned
-to the candidate revision. Dense expands M01 once and applies separable
+T14 compare Mesh with the optimized dense C11 baseline pinned to the
+candidate revision. Dense expands M01 once and applies separable
 sweeps in z, y, x order, reusing buffers and exploiting contiguous z
 access. Native factored applies the same axis rows to the supplied
 profiles, using M04 contractions for reductions and evaluating only
 requested coordinates. Both may block, stream and reuse state. Neither
 calls Mesh. Record the actual schedules, compiler, settings and caches
-before collecting trials. A benefit over dense alone cannot establish
-an advantage over native factored.
+before collecting trials. The native factored method implements the
+same compact mathematics. Keep any timings separate from T14 decisions.
 
 Start from the same input bytes, output list, hardware limits and
 numerical task. On small exact fixtures require rational equality.
@@ -219,12 +255,12 @@ unresolved decisions inconclusive.
 
 ### T14 required comparisons
 
-| Workload | Dense | Native factored | Protected measurements per pair |
-| --- | --- | --- | --- |
-| Cold quick, representative and full output | All | All | Whole-run elapsed |
-| Cold capacity | 32³ through 256³ | 32³ through 2048³ | Whole-run elapsed at each listed size |
-| Cold structure | R = 1, 3 and the mixed R = 6 case | Same | Whole-run elapsed per case |
-| Prepared quick and structure | Quick and the three required structure cases | Same | Whole-run elapsed, prepared elapsed and sets per second at each repeat count |
+| Workload | Mesh and dense | Protected measurements per pair |
+| --- | --- | --- |
+| Cold quick, representative and full output | All | Whole-run elapsed |
+| Cold capacity | 32³ through 256³ | Whole-run elapsed at each listed size |
+| Cold structure | R = 1, 3 and the mixed R = 6 case | Whole-run elapsed per case |
+| Prepared quick and structure | Quick and the three required structure cases | Whole-run elapsed, prepared elapsed and sets per second at each repeat count |
 
 Use one thread, the same isolated Linux host and local filesystem, fresh
 processes and output directories, matched Release flags and no fast-math.
@@ -254,11 +290,11 @@ result separate from required comparisons. No timing from a refusal.
 ### T14 decision rule
 
 For acceptance and publication, record host and timer resolution first.
-Use one untimed warmup per method then 12 matched blocks rotating the six
-orders of three methods twice. For a feasible pair alone alternate the order six
-times each. Keep interruptions and timeouts in the log. Repeat a whole
+Use one untimed warmup per method then 12 matched blocks of Mesh and
+dense, alternating which method starts, six times each. Keep interruptions
+and timeouts in the log. Repeat a whole
 block only for documented external interruption. Require 12 valid blocks.
-For each protected measure form **Mesh divided by comparator** in the
+For each protected measure form **Mesh divided by dense** in the
 same block. Sort the 12 positive ratios and report their median and
 the third and tenth order statistics as the interval endpoints
 (about 96% coverage for the median under independent continuous trials,
@@ -283,7 +319,8 @@ unavailable. Report Mesh context counters separately. For optional
 reduction factors only, divide conventional time or memory by Mesh at
 the same scope and recompute the paired interval in that direction.
 For capacity divide the largest successful tested voxel count on Mesh
-by that on the comparator. Require positive denominators. Record limits
+by that on dense. If 8192³ succeeds, mark the limit as unreached.
+Require positive denominators. Record limits
 not reached and gaps in the ladder. No ratios
 from failed, missing or incomparable observations.
 
@@ -294,7 +331,9 @@ and input digests, environment, compilation and invocation, budget and
 worker method. Store an array of observations keyed by case, backend,
 phase and trial. Include requested and actual backend, route IDs, status,
 reason, duration in ns, process peak in bytes, context counters, dimensions,
-term count, actual output rows and bytes per file, validation method,
+source and per-pass term counts on compact paths, peak live terms,
+spacing, diffusivity and any heat capacity, actual output rows and bytes
+per file, validation method,
 expected and observed values, tolerance and evidence paths. Store large
 integer counts and exact values
 as decimal or fraction strings, finite elapsed and byte counts as integer

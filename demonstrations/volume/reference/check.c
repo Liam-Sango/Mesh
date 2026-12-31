@@ -1,4 +1,4 @@
-/* Compare small exact fields against dense.c and check a large field
+/* Compare small exact fields against dense.c and check large fields
  * against independent impulse identities. Only installed Mesh APIs. */
 #include "cases.h"
 #include <mesh/adapters/fields.h>
@@ -16,6 +16,7 @@ typedef struct {
     MeshPolicy policy;
     MeshDomain domain;
     size_t checks;
+    size_t energy_checks;
 } Trial;
 
 /* Inputs to this helper are limited to the constants in these fixtures. */
@@ -71,7 +72,7 @@ static bool source(Trial *t, const Case *c, MeshValue **out)
             for (size_t i = 0; i < c->n[a]; ++i) {
                 /* Large fixture has unit impulses at the three diagonal quarter points. */
                 const int v = t->domain == MESH_DOMAIN_Q ? factor(c, r, a, i) :
-                              (int)(i == (r + 1) * 512);
+                              (int)(i == (r + 1) * (c->n[a] / 4));
                 coeff[p++] = number(v, 1);
             }
     const MeshCpInput cp = {t->domain, ids, c->n, 3, c->terms, coeff, size};
@@ -109,13 +110,33 @@ static bool filter(Trial *t, const Case *c, Filter op, const MeshValue *input,
     return passed;
 }
 
-static bool equal(Trial *t, const MeshValue *v, int64_t num, int64_t den)
+/* The three unit impulses sum to 3 K at every periodic heat step.
+ * Cell width and volumetric heat capacities are powers of two, so
+ * scaling these finite endpoints is exact in the reference range. */
+static bool energy(Trial *t, MeshInterval sum)
+{
+    const double h = 1.0 / 128;
+    const double capacity[] = {4194304, 8388608};
+    const double expected[] = {6, 12}; /* joules above ambient */
+    for (size_t i = 0; i < 2; ++i) {
+        const double scale = capacity[i] * h * h * h;
+        const double lo = scale * sum.lower, hi = scale * sum.upper;
+        if (!(lo <= expected[i] && expected[i] <= hi && hi - lo <= 1e-8))
+            return false;
+        ++t->energy_checks;
+    }
+    return true;
+}
+
+static bool equal(Trial *t, const MeshValue *v, int64_t num, int64_t den, bool total)
 {
     if (t->domain == MESH_DOMAIN_INTERVAL) {
         MeshInterval x;
         const double ref = (double)num / (double)den;
         if (!ok(t, mesh_value_get_interval(t->ctx, v, &x), "read") ||
             !(x.lower <= ref && ref <= x.upper && x.upper - x.lower <= 1e-8))
+            return false;
+        if (total && !energy(t, x))
             return false;
     } else {
         /* All denominators in the dense oracle are powers of two. */
@@ -148,7 +169,7 @@ static bool scalar(Trial *t, const MeshValue *input, bool entry, size_t i, int64
                                    (MeshRequest){"function.sum", NULL, 0};
     const bool pass = call(t, entry ? "mesh.vector.entry.v1" : "S48.field.sum.v1", req,
                            input, NULL, t->domain == MESH_DOMAIN_Q ? "scalar.rational@1" :
-                           "scalar.interval@1", &v) && equal(t, v, num, den);
+                           "scalar.interval@1", &v) && equal(t, v, num, den, !entry);
     mesh_value_release(v);
     return pass;
 }
@@ -177,7 +198,7 @@ static bool window(Trial *t, const Case *c, const MeshValue *cp, const Dense *re
                    unsigned step, size_t patch)
 {
     const size_t dims = project ? 2 : 3;
-    const uint64_t start = patch ? patch * 512 - 1 : 0, side = patch ? 3 : 1;
+    const uint64_t start = patch ? patch * (c->n[0] / 4) - 1 : 0, side = patch ? 3 : 1;
     const uint64_t starts[] = {start, start, start}, sizes[] = {side, side, side};
     const uint64_t *extent = ref ? c->n : sizes;
     const size_t entries = extent[0] * extent[1] * (project ? 1 : extent[2]);
@@ -284,7 +305,9 @@ static bool run(const Case *c, bool large)
     Trial t = {.policy = mesh_policy_default(), .domain = large ? MESH_DOMAIN_INTERVAL : MESH_DOMAIN_Q};
     t.policy.precision = large ? MESH_PRECISION_ENCLOSED : MESH_PRECISION_EXACT;
     MeshConfig cfg = mesh_config_default();
-    cfg.budget.live_bytes = 32u * 1024 * 1024;
+    /* Allow admission of the largest projection at the same cap on
+     * every large grid. Record actual usage independently below. */
+    cfg.budget.live_bytes = (large ? 64u : 32u) * 1024 * 1024;
     cfg.budget.work_units = (size_t)UINT64_C(1000000000000);
     if (mesh_context_create(&cfg, &t.ctx) != MESH_OK)
         return false;
@@ -312,7 +335,7 @@ static bool run(const Case *c, bool large)
     const MeshAccounting end = mesh_context_usage(t.ctx);
     const bool clean = end.live_bytes == start.live_bytes;
     const MeshApiStatus closed = mesh_context_destroy(t.ctx);
-    pass = pass && clean && closed == MESH_OK;
+    pass = pass && clean && closed == MESH_OK && (!large || t.energy_checks == 4);
     printf("%s %s checks=%zu peak=%zu work=%zu output=%zu\n", c->name, pass ? "ok" : "FAIL",
            t.checks, end.peak_bytes, end.charged_work, end.emitted_bytes);
     return pass;
@@ -333,7 +356,16 @@ int main(void)
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i)
         if (!run(&cases[i], false))
             return EXIT_FAILURE;
-    return run(&(Case){"volume-2048", {2048, 2048, 2048}, 3, true}, true) &&
-           check_rank(1) && check_rank(2)
-           ? EXIT_SUCCESS : EXIT_FAILURE;
+    const Case capacity[] = {
+        {"volume-2048", {2048, 2048, 2048}, 3, true},
+        {"volume-4096", {4096, 4096, 4096}, 3, true},
+        {"volume-8192", {8192, 8192, 8192}, 3, true}
+    };
+    if (!run(&capacity[0], true) || !check_rank(1) || !check_rank(2))
+        return EXIT_FAILURE;
+    for (size_t i = 1; i < sizeof capacity / sizeof capacity[0]; ++i)
+        if (!run(&capacity[i], true))
+            return EXIT_FAILURE;
+    puts("thermal ok joules=6,12 steps=1,2 checks-per-volume=4");
+    return EXIT_SUCCESS;
 }

@@ -1,28 +1,35 @@
 # Mesh Volume
 
-**G1 specification and executable references.** The revised
-specification passed independent review and awaits owner approval. The complete application has not been
-implemented. The reference checks discrete field operations on the
-public Mesh API.
+**G1 specification, Lean proofs and executable references.** The full
+application is pending. These checks exercise the public Mesh API.
 
-The reference filters three separated heat sources on a logical
-2,048 × 2,048 × 2,048 grid twice. It reads neighborhoods, projected
-windows and the total without materializing the cube. It also compares
-every cell of small cases with an independent dense oracle, including
-both boundary conventions and derivative branches.
+## Two heat steps on a field with 549 billion voxels
 
-| Logical input | Coefficients |
-| --- | ---: |
-| Dense cube | 8,589,934,592 |
-| Three supplied products of one-dimensional profiles | 18,432 |
+The largest reference run evolved three heat sources on an **8192³
+grid**. A dense binary64 input would occupy **4 TiB**. The Mesh context
+peaked at **24.38 MiB** while filtering the compact field twice and
+reading the requested observations. Each pass operates on the three
+sets of one-dimensional profiles. Only the requested windows expand.
 
-The **466,034×** figure is a rounded ratio of input coefficient counts.
-The large run uses interval scalars. See [the record](specification/record.md)
-for observed storage and the distinction between input representation,
-working memory and application performance.
-No application timing or memory advantage has been demonstrated.
-Acceptance requires the original field and all requested outputs,
-with separate performance checks against dense and native factored C.
+| Grid | Dense FP64 input | Input coefficients | At 8 bytes per coefficient | Measured Mesh context peak |
+| --- | ---: | ---: | ---: | ---: |
+| 2048³ | 64 GiB | 18,432 | 144 KiB | 6,394,630 bytes |
+| 4096³ | 512 GiB | 36,864 | 288 KiB | 12,784,390 bytes |
+| 8192³ | 4 TiB | 73,728 | 576 KiB | 25,563,910 bytes |
+
+The input columns are derived. At 2048³ the ratio of input coefficient
+counts is **466,034×** rounded. The runs used interval arithmetic and
+a 64 MiB context limit. The [capture](specification/evidence/check.txt)
+reports context usage per trial. [E11](specification/record.md) records
+the peak resident memory of the entire reference process. No dense run
+was attempted at these sizes.
+
+At each size the reference checked 222 observations against independent
+impulse calculations, including voxel neighborhoods, depth projections
+and the total. It also checked excess thermal energy at two material
+capacities after each step. Small exact cases compare every cell with
+a dense oracle. Application timing and capacity comparisons against
+optimized dense sweeps remain planned.
 
 ## Read the specification
 
@@ -63,13 +70,11 @@ export PKG_CONFIG_PATH="$PWD/build/prefix/lib/pkgconfig"
 make -C reference check
 ```
 
-Expect seven lines marked `ok` following the version. A nonzero exit
-means at least one requirement failed. The counters are Mesh-tracked peak
-bytes, charged v1 work units and emitted bytes per context. The large
-run checks 222 observations of a field with 8.6 billion voxels. The last
-two lines check refusal of a two-term diagonal at a one-term limit and
-all four values when the limit is raised to two. For a bounded repeat
-on Linux with GNU time and coreutils, use
+Expect nine trial lines marked `ok` and a final `thermal ok` summary.
+A nonzero exit means at least one requirement failed. The counters are
+Mesh-tracked peak bytes, charged v1 work units and emitted bytes per
+context. The diagonal tests check a rank refusal and exact recovery.
+For a bounded repeat on Linux with GNU time and coreutils, use
 
 ```sh
 (ulimit -v 131072; /usr/bin/time -f '%e s %M KiB' timeout 10 build/reference/check > build/check.txt)

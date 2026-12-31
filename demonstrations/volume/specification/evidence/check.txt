@@ -6,3 +6,6 @@ mixed-wrap ok checks=657 peak=23166 work=387843340059 output=144822
 volume-2048 ok checks=222 peak=6394630 work=2890062880 output=32032
 diagonal rank-limit=1 ok import=resource limit exceeded checks=0 peak=736 work=276 output=0
 diagonal rank-limit=2 ok import=ok checks=4 peak=5896 work=560397 output=692
+volume-4096 ok checks=222 peak=12784390 work=5743477792 output=32032
+volume-8192 ok checks=222 peak=25563910 work=11450307616 output=32032
+thermal ok joules=6,12 steps=1,2 checks-per-volume=4

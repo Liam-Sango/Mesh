@@ -49,3 +49,7 @@ import Volume
 #print axioms Volume.periodic_total
 #print axioms Volume.full_output
 #print axioms Volume.diagonal_not_one
+#print axioms Volume.box_energy
+#print axioms Volume.periodic_energy
+#print axioms Volume.material_example
+#print axioms Volume.larger_payloads

@@ -83,14 +83,16 @@ individual maxima do not imply that every combination fits.
 | Field | Inclusive supported values |
 | --- | --- |
 | File and tokens | Up to 64 MiB per job and 64 bytes per token, at most 1,048,576 input coefficients |
-| Grid and resampling shape | 1–2048 per axis, 1–512 CP terms for the source. Reject more terms as unsupported on every backend. |
+| Grid and resampling shape | 1–8192 per axis, 1–512 CP terms for the source. Apply the total coefficient limit independently. Reject more terms as unsupported on every backend. |
 | Numeric tokens | Signed numerator of magnitude at most 2²⁴ and denominator 1, 2, 4, …, 2¹⁶, integers treated as denominator one |
 | Kernel | 1–31 taps per axis, signed integer offsets from −2048 through 2048 inclusive |
 | History and queries | 0–256 operations, at most 256 expanded passes and 1–4096 queries per job |
 
 Use the same checks for caller descriptors and parsed files where
 applicable. Limits on tokens concern input only. Results may need
-more precision. Spacings and diffusivity must be strictly positive.
+more precision. Spacings, diffusivity and any supplied volumetric
+heat capacity must be strictly positive. Use at least 64-bit counts for
+voxel totals, payloads, output offsets and the capacity comparison.
 A representable input can still exceed a work, intermediate range,
 accuracy or output limit. Report the limiting stage and resource.
 Do not reject an otherwise feasible job merely because a hypothetical
@@ -109,7 +111,11 @@ The file consists of these records in order.
 
 1. `VOL1`, then `grid a b c`, `origin ox oy oz` and `spacing hx hy hz`.
 2. `boundary zero` or `boundary periodic`. Then `units scalar` or
-   `units thermal diffusivity` with a positive scalar in m²/s.
+   `units thermal diffusivity` with a positive scalar in m²/s. Thermal
+   jobs may append `capacity C` here, once, in J/(m³ K). Preserve this
+   value in the public job descriptor, inspection, replay and reports.
+   Without C the other queries remain available, including the
+   temperature integral. Never infer a default heat capacity.
 3. `terms R`, followed by R repetitions of `x` then a values, `y`
    then b values and `z` then c values. Factor order follows M01.
    Generator output must be expressible as these records.
@@ -127,6 +133,7 @@ The file consists of these records in order.
 | `point i j k` | One stored-grid coordinate. |
 | `box i j k a b c` | Start and positive extents in index units. Any extent of one gives a section. |
 | `gradient`, `second`, `laplacian` or `integral` followed by the same six integers | Diagnostic over the box. Integral returns both sum and volume integral. |
+| `energy i j k a b c` | One signed excess energy in J for the box. Require thermal units, capacity and a history containing only heat steps through this query's position. Position zero is valid. |
 | `depth i j a b` | Depth sum and line integral over a window on the xy plane. |
 | `sample x y z` | Trilinear interpolation in physical coordinates. |
 | `resample ox oy oz hx hy hz a b c` | New physical origin, positive spacings and dimensions for sampled output. |
@@ -149,28 +156,33 @@ grid 2 2 2
 origin 0 0 0
 spacing 1 1 1
 boundary periodic
-units thermal 1
+units thermal 1 capacity 16
 terms 1
 x 1 0
 y 1 0
 z 1 0
 history 1
 heat 1
-queries 3
+queries 4
 1 point 1 1 1
 1 integral 0 0 0 2 2 2
 1 depth 0 0 2 2
+1 energy 0 0 0 2 2 2
 end
 ```
 
 The point is 1/8, the discrete total and integral are both 1, and the
-four depth sums are all 1/4. The step label is 0.25 seconds.
+four depth sums are all 1/4. The step label is 0.25 seconds and the
+energy above ambient is 16 J. Removing the capacity and energy request
+and restoring the query count to three preserves the original answers.
 
 ## Execution and export
 
 The executable supports the [five product actions](product.md). Use
 `--backend dense|factored|mesh` for single execution. Default to Mesh for
-`run` and `inspect`. Use `--precision practical|exact` with practical
+`run` and `inspect`. Compare dense and Mesh by default. The independent
+`factored` method is available for correctness checks and optional
+diagnostics. Use `--precision practical|exact` with practical
 as the default. Practical means interval enclosures through Mesh and
 binary64 for the conventional implementations. Record these distinct
 guarantees. Never relax a requested exact job. Exact Q through Mesh

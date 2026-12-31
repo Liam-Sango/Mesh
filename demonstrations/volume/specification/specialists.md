@@ -40,6 +40,16 @@ R01 refuses the two-term diagonal. In a fresh context allowing two
 terms, R01 feeds R08 directly, then R09 reads all four entries.
 The host must separately enforce the VOL1 term limit before import.
 
+**R10 · Host energy conversion.** Use the M04 whole-grid sum from R05
+after heat steps. The C reference reads the same interval once for
+both material cases. For the fixed T04 inputs, multiplication by 2
+or 4 scales its finite endpoints exactly. The application must also
+support time zero and regional sums by contracting the selected
+profile ranges or accumulating bounded R08 tiles. Apply the capacity
+and volume factors with the original precision guarantee and record
+the host work, units and route. Keep the full field compact for full
+totals. A separate Mesh registration is unnecessary.
+
 ## Edges and lifetime
 
 Start with R01 and R02. Keep the input until R03 returns, then release
@@ -64,8 +74,7 @@ cache, implicit conversion or automatic fallback is involved.
 
 The full application should reuse this path, including the explicit
 bridge. For time zero, the original CP can be tiled or projected
-directly. Compute its total by checked tiled reduction or by summing
-its known input factors under M04. Distinguish the host calculation in
+directly. Compute its total by summing its known input factors under M04. Distinguish the host calculation in
 the report. For the first custom filter use R03 with those taps. Report
 actual pins, metadata and any deviation from the reference. A substituted
 route requires an equivalence check and a new cost record.
