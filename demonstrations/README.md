@@ -35,6 +35,31 @@ target in this list has been approved as a result.
 | G5 | `gpt/` | Train, save and run a generative model | What storage and throughput are possible for the same learned function? |
 | G6 | `analytics/` | Load data and answer a changing set of queries | When does reuse pay for constructing and maintaining groups? |
 
+## What the specification references establish
+
+The [G0 framework](framework/operations.md) at
+`9fee3df7ca249d49d946bb1910a9eede53f4ab1f` passed independent Astra
+review at Extra High on 2026-12-31. The reviewer reproduced its seven
+Lean checks on a clean export. This revision makes mathematical coverage,
+working C compositions and comparative costs mandatory for every core
+operation. Independent rechecks are required after corrections.
+The linked records identify the reviewed project snapshots, tested inputs,
+derivations, observed results and limitations.
+
+| Operation inventory | Comparison at the declared boundary | Where the advantage ends |
+| --- | --- | --- |
+| [G1 Volume](volume/specification/operations.md) | [2048³ input](volume/specification/record.md) uses 18,432 coefficients for 8,589,934,592 logical entries, about **466,034×** fewer input slots. | Full export still writes every voxel. Individual reconstructed samples can cost more. |
+| [G2 Acoustics](acoustics/specification/operations.md) | [Eight steps at 16,384²](acoustics/specification/record.md) require 8,388,608 representative pressure updates for 2,147,483,648 full-grid updates, **256×** fewer. | An edit that breaks the symmetry can require every site. Frequency analysis and frame output have separate costs. |
+| [G3 Inference](inference/specification/operations.md) | [Radial57](inference/specification/record.md) has 224 local coefficients for a joint table with $2^{57}$ entries, about **6.43 × 10¹⁴** times as many joint slots. | Intermediate tables depend on the graph and query. The small evidence-migration example takes more arithmetic than direct enumeration. |
+| [G4 Structures](structures/specification/operations.md) | [Bridge512](structures/specification/record.md) uses 57,344 prepared scalar probe operations against a sparse substitution floor of 95,150,080, over **1,659×** fewer. | The same comparison including a full field at every setting gives about 11.61×. The small guided case loses after setup. |
+
+These are four different mathematical comparisons. Each uses the same
+problem and observations on both sides. Logical dense sizes and direct
+schedule counts can be derived without allocating the largest conventional
+case. Whole-application timing, throughput, peak memory and maximum
+validated size require separate measurements. No application is assigned
+or accepted by this review.
+
 ## Specify one application
 
 1. Start a [project record](framework/record.md). Define the user's task,

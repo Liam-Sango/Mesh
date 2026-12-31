@@ -128,7 +128,8 @@ E01–04 below refer to the original AC2-only snapshot
 
 The wider reference retains the earlier AC2 and physical cases.
 The prior review verdicts below apply only to their historical
-snapshots. The current package requires independent review again.
+snapshots. The revised package passed independent review at
+`bbec25ea871fb4eaad75932b098a4c55e0687ed9`.
 
 | Evidence | Execution and result | SHA-256 |
 | --- | --- | --- |
@@ -139,7 +140,9 @@ snapshots. The current package requires independent review again.
 | E13 · T02–07, T17–18, T27 passed | Exported [small cases](evidence/check.txt). GCC, bounded GCC, Clang and GCC ASan/UBSan agree. Ten parameter-driven jobs, inverse certificates, interval retries and new admission checks passed. | `3e78cd2cf7979cfc0fefcf6ab3147d5affc785c62eb3e4445354056066bde5d0` |
 
 The independent review of `c8c7a31` identified four blocking omissions.
-The author changes below need independent recheck on the new snapshot.
+The specification authors resolved all four. An independent Astra reviewer
+at Extra High verified each correction and found the revision **ready
+for an owner decision** on 2026-12-31.
 The flagship source, build flags and outcome E11 are unchanged.
 
 | Finding | Counterexample or missing step | Correction and evidence |
@@ -148,6 +151,17 @@ The flagship source, build flags and outcome E11 are unchanged.
 | AC-SR08 · O14, F10 | A scalar quadratic enclosure left complex interval evaluation, division and retry untested. | T27 runs signed endpoint products, Horner, division, two failure modes and bounded retry. E12 proves the composed width and enclosure rules. |
 | AC-SR09 · O08, O12, F09–10 | The reference excitation was supplied separately. No square-drive edit passed through propagation and analysis. | T27 carries the actual unweighted input in the checkpoint window and checks two square periods, phase reset, fundamentals and invalid edits. |
 | AC-SR10 · O01, F01 | All west taps zero and east taps one still repeat in T02. | Validate reciprocal pairs and coefficient ranges before comparing translations. T07 now rejects this mismatch and repeated excessive weights at both periods. |
+
+The reviewer reproduced the revised 148-theorem trust report, GCC,
+bounded and GCC ASan/UBSan small results on a clean copy with the same
+installed static Mesh library. The independent checks included 90
+nonzero denominator certificates and their corruptions, 6,558 quotient
+enclosures, 416 signed rounding cases and the repeating asymmetric scene.
+These additional challenges were reviewer diagnostics. E12–13 are the
+retained replay targets. Clang was available for the authors' checks
+only. The independently replayed E11 sources were unchanged. The
+reviewer also reproduced the eight microphone samples from a separate
+first-order calculation over their physical dependency region.
 
 For E12 use the README proof commands in an export without generated
 build files. For E13 run from the project root with the installed
@@ -240,7 +254,7 @@ or library change. A fresh independent Astra reviewer at Extra High
 must reproduce the application evidence before acceptance. No authority
 to merge, push or publish is implied.
 
-## Independent specification review · 2026-12-31
+## Historical independent specification review · 2026-12-31
 
 A second independent Astra reviewer at Extra High checked the complete
 package against G0 and the acoustic brief. Verdict **ready** for
