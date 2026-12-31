@@ -36,7 +36,10 @@ static void field_case(PropertyCase *test, MeshContext *ctx, size_t *checks)
         terms[i][0] = (MeshPolynomialTermInput){0, small_integer(intercept, &coefficients[i][0])};
         terms[i][1] = (MeshPolynomialTermInput){1, small_integer(slope, &coefficients[i][1])};
         cells[i] = (MeshUnivariateInput){MESH_DOMAIN_Q, 2, terms[i]};
-        area_twice += (next - x) * (2 * intercept + slope * (x + next));
+        const int64_t width = (int64_t)next - x;
+        const int64_t endpoint_sum = (int64_t)x + next;
+        const int64_t height_sum = 2 * (int64_t)intercept + (int64_t)slope * endpoint_sum;
+        area_twice += width * height_sum;
         x = next;
     }
     const MeshPiecewisePolynomialInput input = {MESH_DOMAIN_Q, count, points, cells};
