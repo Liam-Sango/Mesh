@@ -4,8 +4,8 @@
 
 **Stage** — Mesh Volume, G1. The [operation inventory](operations.md)
 and [proof index](proofs.md) cover the mathematical completeness revision.
-Author checks passed. This revision awaits independent review. The
-application is unassigned.
+The independent review found the mathematical package ready for the
+owner's decision. The application is unassigned.
 The user task is to evolve a field, inspect and export scientific
 observations and compare equivalent backends under a fixed budget.
 
@@ -239,9 +239,22 @@ comparison protocol. No blocking findings remained. The README now
 links the process measurement separately from the context counters.
 Application benchmarks and cross-platform builds remain planned.
 
-**Mathematical completeness revision — author checks passed.** E12–14
-extend the capacity and energy baseline with O01–O12. The earlier
-review covered its own snapshot. A fresh decision is required here.
+**Mathematical completeness review, 2026-12-31.** An independent Astra
+reviewer at Extra High found the specification **ready** at
+`fc478ccc7087799cd8ecbe93bcdaa64cbec0aa2c`. This revision addresses
+the earlier gaps in physical operations and numerical checks (G1-R1)
+and in per-operation comparisons (G1-R2). E12–14 cover O01–12.
+From a clean export on the shared Linux host using the same installed
+static Mesh 1.0.0, the reviewer reproduced 97 audited theorems and the
+C capture with GCC, bundled Clang 23.1.1 and GCC ASan/UBSan. Leak
+detection was off for the review. The library was uninstrumented.
+
+The reviewer verified 8,589,934,592 versus 18,432 input slots, two
+heat passes at 154,618,822,656 versus 110,592 padded tap visits,
+61,440 simultaneously held coefficients at projection publication
+and the arithmetic ledger for 222 observations and four energy outputs.
+The independent review also confirmed the extra work of resampling and
+reconstruction. No blocking findings remain for these checks.
 
 **Assignment pending.** Complete independent specification review of
 all six G1–G6 packages first. Owner approval of a named G1 snapshot and

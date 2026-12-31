@@ -4,9 +4,8 @@
 
 **Author checks passed for O01–O12.** The [axiom audit](evidence/axioms.txt)
 and [C output](evidence/check.txt) are E12–E14. These decisions concern
-the specified mathematics and fixed reference cases. Independent review
-of this revision, production delivery and comparative measurements remain
-separate. The mandatory G1 reduction is the O01 input ratio for T04.
+the specified mathematics and fixed reference cases. The [independent review](record.md) covers this revision.
+Production delivery and comparative measurements remain separate. The mandatory G1 reduction is the O01 input ratio for T04.
 O02 and O12 count evolution and outputs separately.
 
 ## Required behavior

@@ -15,7 +15,7 @@ at zero. Scalar Q results are `scalar.rational@1`.
 
 | ID | Owner, input and operation | Output, interpretation and evidence |
 | --- | --- | --- |
-| ST-R01 | Host. M01–03, M07–09. Geometry, local basis, material and load construction, scatter, prescribed lift, ordering, partition, recovery, rankings and reports. | Canonical records, matrix and RHS, revision and bounds. T03–09. No specialist decides whether a joint is supported. |
+| ST-R01 | Host. M01–03, M07–10, M13–14. Geometry, local basis, material and load construction, scatter, prescribed lift, ordering, partition, recovery, rankings and reports. | Canonical records, matrix and RHS, revision and bounds. T03–09 and T21–22. No specialist decides whether a joint is supported. |
 | ST-R02 | S21. `MeshCsrInput` as `linear.csr@1` then a displacement vector, `linear.apply`, `S21.csr.apply.v1`. | Nodal forces in original order. Compare each row of the base system with the load in T03. The same CSR feeds R03 and R04. |
 | ST-R03 | S66. R02 CSR, `linear.elimination_pattern`, `S66.pattern.analyze.v1`. Attribute `order` U64_LIST of free positions, first eliminated first. | `linear.pattern@1`. Optional U64 `width` caps later neighbors. Reversed order in small checks. Compare against original-order answers. |
 | ST-R04 | S67. R02 CSR then R03 pattern, `linear.ldlt`, `S67.ldlt.factor.v1`. | `linear.ldlt@1`. Require symmetry and positive pivots, including fill. R05 reuses the factor. |
@@ -29,7 +29,7 @@ at zero. Scalar Q results are `scalar.rational@1`.
 | ST-R12 | S27. R07, `calculus.sensitivity`, `S27.sensitivity.v1`, U64 `axis`. | Derivative response on the original switch domain. Evaluate directly through R11. T05 checks both signs. No further observation construction on a derivative. |
 | ST-R13 | S20. `MeshLowRankInput` as `linear.low_rank@1` and vector, `linear.apply`, `S20.low_rank.apply.v1`. | Apply $UV^\top$ without forming the full correction. T06 applies the two left stiffness increments to the original solution. |
 | ST-R14 | Host and core. `mesh.vector.entry.v1`, `vector.entry`, U64 `index`. Export the resulting scalar or R11 scalar with `text/canonical`. | No truncation. Read exactly `MeshBlob.size` bytes, release blob in context then release scalar. T02 checks each fraction before a separate numeric comparison. |
-| ST-R15 | Host. Exact independent reference, conventional implementation and control measurements. | T02 direct banded factorization and exact certificate, T03–09 physical and analytical checks, T10–20 planned comparisons. |
+| ST-R15 | Host. Exact independent reference, conventional implementation and control measurements. | T02 direct banded factorization and exact certificate, T03–09 and T21–22 physical and analytical checks, T10–20 planned comparisons. |
 
 ## Layout and connections
 
@@ -66,8 +66,10 @@ multiplication or allocation. Keep input buffers alive through import.
   with left and right shapes rows × rank and columns × rank.
 - When crossing an API boundary via R14, parse the complete canonical
   integer or rational and re-import in the next required layout. Include
-  all materialization. T06 supplies hand-derived W and x and checks
-  their entries against R05. It does not time a fused conversion.
+  all materialization. T06 uses the R05 solutions exported from T03
+  for W and x. It constructs both corrections and compares the lifted
+  R09 answer with R08 and fresh equilibrium. T22 scores and applies
+  actual R05 fields. No fused conversion timing is claimed.
 - T09 also imports interval R07 and R10 operands with outward bounds and
   `MESH_PRECISION_ENCLOSED`. Require `scalar.interval@1` in the interval
   domain and `mesh_value_get_interval` for both endpoints. Use M10 for

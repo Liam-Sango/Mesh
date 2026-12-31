@@ -121,11 +121,34 @@ evidence. A separate fresh Astra reviewer at Extra High must verify the
 result after implementation. This handoff grants no permission to start
 the application, merge, push or publish.
 
+## Independent review of the operation inventory
+
+**Ready for an owner decision, 2026-12-31.** An independent Astra
+reviewer at Extra High requested changes to
+`9704586e06946ede43d161f712396916405ac519`. The specification authors
+resolved the five blocking findings below. The reviewer rechecked
+`ca7614c47761d4c871677f2920155d65060a218c` and the clarifications
+to R01, R14, R15 and the historical review note. No blocker remained.
+
+| Finding | Required correction and independent recheck |
+| --- | --- |
+| ST-REV-01 · O02–12 | Recovery, corrections, differentiation and envelopes consumed expected intermediates. The revised checks pass exported Mesh results forward. The hierarchy computes exact gains from the reduced equations. |
+| ST-REV-02 · O01, O03, O12, O14, O16 | Connect physical data, combined loads, actual scores, eligibility, ordered ties, acceptance and replay. The reviewer independently reproduced ten solved alternatives and all nine T22 orders. |
+| ST-REV-03 · O13 | Construct the root bracket, refine an unresolved comparison, check both denominator signs and refuse zero crossings. The reviewer verified T09 and T21. M10 states the rational proof boundary. |
+| ST-REV-04 · F01, F07, F17, F22 | Specify axes on trusses, stress with no fibres, rank and coding requirements. T21 checks a pivot swap, rank loss and a lifted null mode. |
+| ST-REV-05 · O04–09, O15 | Count the extra R04 multiply, recondensation, setup and recovery. The reviewer confirmed the prepared result, the separate 11.61× field schedule and the small loss at 73,787 versus 73,728 operations. |
+
+On a clean export using the shared static Mesh installation the reviewer
+reproduced all 174 audited theorems, the certificate and ordered check
+file digests, and all four GCC captures. The authors also checked GCC,
+Clang and GCC ASan/UBSan. The reviewer did not repeat the second compiler
+or sanitizer runs. C01 is a repeated arithmetic result. Cold time,
+throughput and process capacity remain application tests.
+
 ## Historical independent specification review
 
 The following verdict and digest instructions apply only to the earlier
-package at `c2acfe59708acd8165a50a4310071ea2b3fa7655`. The expanded
-requirements require fresh review. An independent Astra reviewer
+package at `c2acfe59708acd8165a50a4310071ea2b3fa7655`. The expanded package has a separate review. An independent Astra reviewer
 at Extra High evaluated the original engineering brief, G0 and snapshot
 `f29df99356c0e2ec70b4d024666a326f923b97b17bd46068a3156867408d0ef2`.
 The verdict was changes required. The specification author owned all
