@@ -1,0 +1,6 @@
+Mesh 1.0.0 S21.csr.apply.v1 mesh.vector.entry.v1 dense-steps=10
+pulse ok grid=10x10 tile=5x5 nnz=178 levels=2200 peak=38914 work=14660695 output=4664
+aliases ok grid=4x6 tile=1x2 nnz=11 levels=528 peak=8446 work=1508931 output=616
+channel ok grid=12x5 tile=4x5 nnz=135 levels=1320 peak=31550 work=11487269 output=3784
+array ok grid=128x128 tile=8x8 nnz=451 levels=360448 peak=89458 work=45030573 output=11528
+wide-25 ok grid=4x2 tile=1x1 nnz=6 levels=176 peak=7426 work=2641903 output=464

@@ -22,7 +22,7 @@ target in this list has been approved as a result.
 | Stage | Directory | User task | Question to investigate |
 | --- | --- | --- | --- |
 | G1 | [volume/](volume/README.md) | Process and inspect a scientific field | How large a field stays tractable through a sequence of operations? |
-| G2 | `acoustics/` | Simulate propagation and inspect receiver signals | Which excitations and boundaries preserve reusable spatial state? |
+| G2 | [acoustics/](acoustics/README.md) | Simulate propagation and inspect receiver signals | Which excitations and boundaries preserve reusable spatial state? |
 | G3 | `inference/` | Update probabilities as evidence changes | What limits the largest intermediate in exact inference? |
 | G4 | `analytics/` | Load data and answer a changing set of queries | When does reuse pay for constructing and maintaining groups? |
 | G5 | `structures/` | Compare structural changes under load | How much of the solve survives a modification and result recovery? |
