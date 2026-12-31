@@ -91,7 +91,7 @@ def coverage(build):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=("full", "sanitize", "optimized", "coverage"))
+    parser.add_argument("profile", choices=("inputs", "full", "sanitize", "optimized", "coverage"))
     parser.add_argument("build", type=Path)
     args = parser.parse_args()
     build = args.build.resolve()
@@ -111,10 +111,11 @@ def main():
         if sys.platform.startswith("linux"):
             options.extend(["-DCMAKE_C_FLAGS=-fno-pie", "-DCMAKE_CXX_FLAGS=-fno-pie",
                             "-DCMAKE_EXE_LINKER_FLAGS=-no-pie"])
-    run("cmake", "-S", ROOT, "-B", build, *options)
     # Never leave a previous profile's receipts beside a newer replay log.
-    for name in ("matrix.json", "specialist-coverage.json", "memory-coverage.json", "memory-coverage.md"):
+    for name in ("input-coverage.json", "input-coverage.md", "input-grids.json",
+                 "matrix.json", "specialist-coverage.json", "memory-coverage.json", "memory-coverage.md"):
         (build / name).unlink(missing_ok=True)
+    run("cmake", "-S", ROOT, "-B", build, *options)
     run("cmake", "--build", build, "--config", config, "-j1")
     if args.profile == "coverage":
         # Rebuilt test executables also emit counters. A stale checksum
@@ -129,11 +130,14 @@ def main():
         dump = build / config / binary
     run(dump, output=registry)
     run("ctest", "--test-dir", build, "-C", config, "-j1", "-V", "--no-tests=error", output=replay)
-    checks = ["--require-oracles"]
+    checks = ["--require-oracles", "--require-inputs"]
     if instrumented:
         checks.append("--require-sanitizers")
     run(sys.executable, "tools/mesh_registration_checks.py", registry, replay,
         *checks, "--matrix", build / "matrix.json")
+    if args.profile == "inputs":
+        run("cmake", "--build", build, "--config", config, "-j1", "--target", "mesh_functional_grids")
+        run(sys.executable, "tools/mesh_functional_grids.py", build, "--config", config)
     if args.profile == "coverage":
         coverage(build)
 

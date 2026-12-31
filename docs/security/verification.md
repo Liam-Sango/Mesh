@@ -32,6 +32,8 @@ matrix, check the mathematical receipts and select specialist tests.
 Run the standard suite and installed consumer checks before promotion.
 Review 32-bit alignment and platform-specific builds when changing a layout.
 
+The [functional input profile](../development/testing.md#verify-public-input-families)
+records typed imports, mathematical comparisons and cross-build evidence.
 The fixed-input smoke test covers selected public descriptors. Registration
 replay checks exercised fixtures, including fault injection. A passing
 matrix does not imply complete branch coverage, arbitrary-input safety,

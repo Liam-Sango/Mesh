@@ -11,7 +11,8 @@ from run_test_profile import ROOT, run
 THREADS = ("portability_test", "plan_reuse_stress_test")
 LIFECYCLE = ("registry_examples", "context_test", "adapters_test", "extension_test",
              "api_planner_test", "implicit_pipeline_test", "api_resource_test")
-STRICT = LIFECYCLE + THREADS + ("core_test", "factor_graph_test", "dag_test", "circuit_test")
+STRICT = LIFECYCLE + THREADS + ("core_test", "factor_graph_test", "dag_test", "circuit_test",
+                                "vt_layouts_test", "vt_representations_test", "vt_plan_composition_test")
 CASES = {"thread": THREADS, "memory": LIFECYCLE, "strict32": STRICT,
          "windows-address": LIFECYCLE + THREADS}
 

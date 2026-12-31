@@ -651,13 +651,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("registry", type=Path, help="mesh_registry_dump output from the tested build")
     parser.add_argument("ctest", type=Path, help="complete output from ctest -V")
-    parser.add_argument("--matrix", type=Path, help="write the JSON matrix and companion memory coverage reports")
+    parser.add_argument("--matrix", type=Path, help="write the JSON matrix and companion coverage reports")
+    parser.add_argument("--require-inputs", action="store_true",
+                        help="check public input families and write functional evidence alongside the matrix")
     parser.add_argument("--require-oracles", action="store_true", help="require an oracle receipt for every replayed signature")
     parser.add_argument("--require-sanitizers", action="store_true",
                         help="require the ASan and UBSan build marker on every registration fixture")
     parser.add_argument("--refresh-manual-results", action="store_true",
                         help="replace manual result examples from a complete verified replay")
     args = parser.parse_args()
+    if args.require_inputs and not (args.matrix and args.require_oracles):
+        parser.error("--require-inputs requires --matrix and --require-oracles")
+    if args.matrix:
+        companions = [args.matrix.parent / name for name in (
+            "input-coverage.json", "input-coverage.md", "input-grids.json",
+            "memory-coverage.json", "memory-coverage.md")]
+        outputs = [args.matrix, *companions]
+        destinations = {path.resolve() for path in outputs}
+        if len(destinations) != len(outputs) or destinations & {args.registry.resolve(), args.ctest.resolve()}:
+            parser.error("matrix, companion reports and input files must use distinct paths")
+        if args.require_inputs:
+            for path in companions[:3]:
+                path.unlink(missing_ok=True)
     if args.refresh_manual_results and not args.require_oracles:
         parser.error("--refresh-manual-results requires --require-oracles")
     registry = read_registry(args.registry, parser)
@@ -723,10 +738,16 @@ def main():
             parser.error(str(error))
     check_manual_results(rows, registry, args.refresh_manual_results, parser)
     if args.matrix:
-        if args.matrix.name in {"memory-coverage.json", "memory-coverage.md"}:
-            parser.error("matrix path collides with a companion memory coverage report")
         matrix = write_matrix(args.matrix, registry, test_names, rows, receipts, memory_evidence)
         write_memory_coverage(args.matrix.parent, matrix, rows, import_evidence, export_evidence, ctest_total, test_names)
+
+        if args.require_inputs:
+            from mesh_input_coverage import functional_report, write_report
+            try:
+                report = functional_report(matrix, import_evidence, export_evidence, passing_tests(log), log)
+            except ValueError as error:
+                parser.error(str(error))
+            write_report(args.matrix.parent, report)
 
 
 if __name__ == "__main__":

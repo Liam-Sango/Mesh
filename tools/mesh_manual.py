@@ -189,14 +189,11 @@ def registry_pages(entries, registry, schemas, cases, reference_sections):
     return pages
 
 
-def type_pages():
-    pages = {}
-    index = ['# Types and constants', '', 'Declarations come from the public headers. See [configuration fields](configuration.md), [ownership](../../guides/memory-management.md) and [typed imports](../../guides/importing-data.md) for usage. Keep pointers valid during a call and use the matching version of each descriptor.', '']
+def header_declarations():
+    """Yield parsed public headers for the manual and the functional inventory."""
     for path in sorted((ROOT / 'include/mesh').rglob('*.h')):
         source = path.read_text(encoding='utf-8')
         name = path.relative_to(ROOT / 'include').as_posix()
-        slug = name[5:-2].replace('/', '-') + '.md'
-        lines = [f'# {name}', '', '[Types and constants](index.md) · [Public API](../api/index.md)', '']
         declarations = []
         notes = {}
         macros = re.findall(r'^#define (MESH_\w+)\s+([^\n]+)$', source, re.M)
@@ -224,13 +221,22 @@ def type_pages():
                     break
             else:
                 raise ValueError(f'Unterminated declaration in {path}')
+        definitions = dict(re.findall(r'^struct (Mesh\w+) (\{.*?^\};)', source, re.M | re.S))
+        yield name, declarations, notes, definitions
+
+
+def type_pages():
+    pages = {}
+    index = ['# Types and constants', '', 'Declarations come from the public headers. See [configuration fields](configuration.md), [ownership](../../guides/memory-management.md) and [typed imports](../../guides/importing-data.md) for usage. Keep pointers valid during a call and use the matching version of each descriptor.', '']
+    for name, declarations, notes, definitions in header_declarations():
         if not declarations:
             continue
+        slug = name[5:-2].replace('/', '-') + '.md'
+        lines = [f'# {name}', '', '[Types and constants](index.md) · [Public API](../api/index.md)', '']
         index += [f'## [{name}]({slug})', '',
                   ' · '.join(f'[{key}]({slug}#{key.lower()})' for key, _ in declarations), '']
         # Callback descriptors are forward-declared so their signatures can
         # refer to their own types. Keep truly opaque handles opaque.
-        definitions = dict(re.findall(r'^struct (Mesh\w+) (\{.*?^\};)', source, re.M | re.S))
         for key, decl in declarations:
             if key in definitions:
                 decl += f'\n\nstruct {key} {definitions[key]}'
@@ -243,8 +249,9 @@ def type_pages():
     return pages
 
 
-def import_index(cases):
-    from mesh_registration_checks import ADDITIONAL_IMPORT_SELECTORS, CANONICAL_IMPORT_FORMATS
+def import_descriptors(cases):
+    """Share typed selector alternatives with the functional input inventory."""
+    from mesh_registration_checks import ADDITIONAL_IMPORT_SELECTORS
     typed = {selector: name for case in cases.values() for _, name, selector in case['operands']}
     extra = {selector: name for case in cases.values() for name, selector in case.get('related_inputs', ())}
     extra.update({
@@ -277,6 +284,14 @@ def import_index(cases):
                 'function.grouped_product@1': 'MeshGroupedProductI64Input',
                 'linear.kronecker_sum@1': 'MeshKroneckerI64Input', 'linear.mpo@1': 'MeshMpoI64Input',
                 'function.tt@1': 'MeshTtI64Input', 'sequence.linear_recurrence@1': 'MeshRecurrenceInput'}
+    if variants.keys() - typed.keys():
+        raise ValueError('Unrecognized selector in import descriptor alternatives')
+    return {key: [name, variants[key]] if key in variants else [name] for key, name in typed.items()}
+
+
+def import_index(cases):
+    from mesh_registration_checks import CANONICAL_IMPORT_FORMATS
+    typed = import_descriptors(cases)
     types = {key: path for path, data in type_pages().items()
              for key in re.findall(r'^## (Mesh\w+)$', data, re.M)}
     lines = ['# Typed import selectors', '',
@@ -289,8 +304,7 @@ def import_index(cases):
              'a checked tree or prepared messages for repeated calls.', '',
              '[Import walkthrough](../../guides/importing-data.md) · [Format compatibility](index.md)', '',
              *table(['Selector', 'C input', 'Stored format'])]
-    for selector, name in sorted(typed.items()):
-        names = [name] + ([variants[selector]] if selector in variants else [])
+    for selector, names in sorted(typed.items()):
         links = [f'[{n}](../{types[n]}#{n.lower()})' if n != 'int64_t' else '`int64_t`' for n in names]
         stored = CANONICAL_IMPORT_FORMATS.get(selector, selector.split('/')[0])
         lines.append(row(f'`{selector}`', ' or '.join(links), f'`{stored}`'))

@@ -90,5 +90,8 @@ tensor_test	S15 S17 S18 S19
 tree_test	S31 S93
 tt_fields_test	S18 S49
 univariate_integral_test	S25
+vt_layouts_test	S15 S16 S17 S18 S19 S30 S34 S49
+vt_plan_composition_test	S77 S94
+vt_representations_test	S42 S65 S80 S91 S94
 weighted_test	S30 S31
 workflow_test	S48 S49

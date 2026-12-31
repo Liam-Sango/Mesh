@@ -159,7 +159,11 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME test_selection COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/integration/selection_test.py" "${CMAKE_CTEST_COMMAND}" "$<CONFIG>"
             "$<BOOL:${MESH_BUILD_EXAMPLES}>")
-        set_tests_properties(test_inventory test_selection PROPERTIES LABELS "reference;integration")
+        foreach(check input_inventory input_coverage)
+            add_test(NAME ${check} COMMAND "${Python3_EXECUTABLE}"
+                "${PROJECT_SOURCE_DIR}/tests/integration/${check}_test.py")
+        endforeach()
+        set_tests_properties(test_inventory test_selection input_inventory input_coverage PROPERTIES LABELS "reference;integration")
         add_test(NAME source_layout COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/check_layout.py")
         add_test(NAME inventory_boundary COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/inventory_test.py")
         add_test(NAME release_snapshot COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/release_snapshot_test.py")
@@ -226,6 +230,9 @@ if(MESH_BUILD_BENCHMARKS)
     target_link_libraries(mesh_benchmark PRIVATE Mesh::mesh)
     if(Python3_Interpreter_FOUND)
         include(benchmarks/registrations/build.cmake)
+        if(BUILD_TESTING AND MESH_CHECK_REGISTRATIONS)
+            include(cmake/functional_grids.cmake)
+        endif()
     endif()
     if(BUILD_TESTING AND Python3_Interpreter_FOUND)
         add_test(NAME benchmark_report COMMAND "${Python3_EXECUTABLE}"

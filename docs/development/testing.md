@@ -45,6 +45,7 @@ after a rejected call.
 
 | Make target | Configuration and evidence |
 | --- | --- |
+| `make -j1 test-inputs` | Debug registration replay with public input evidence and the functional comparison grids |
 | `make -j1 test-full` | Release CMake build with registration replay and warning checks |
 | `make -j1 test-sanitize` | Debug build with ASan and UBSan on a supported GNU-compatible toolchain. Use for ownership, partial initialization and cleanup. |
 | `make -j1 test-optimized` | RelWithDebInfo build with ASan and UBSan, leak detection on supported hosts and full registration replay. Excludes benchmark targets. |
@@ -56,6 +57,77 @@ its own subdirectory of `BUILD_DIR`. The sanitizer and coverage builds
 omit the external installed-consumer test. Use an uninstrumented optimized
 build for performance measurements. A change in the benchmark harness also
 needs the optional benchmark checks in the matrix above.
+
+## Verify public input families
+
+Run `make -j1 test-inputs` on a native host with all built-ins available.
+The profile shares the core CTest suite with the other registration profiles.
+It then builds the optional `mesh_functional_grids` target and runs each
+of the 25 fixture programs serially. The comparison routines are shared
+with the benchmarks. A separate test observer records actual operand
+formats and domains, the pinned operation and the result metadata.
+The test accepts evidence only after the program exits successfully and
+its ordered calls match the three reviewed reference points per pin.
+
+The runner selects the next grid by the number of operand formats still
+unconfirmed, breaking ties by grid name. Every grid must run. The 1,182
+points cover 394 registrations, including conversions and core operations.
+Inspect the `kind` and `axis` fields before interpreting them. In this
+catalogue 343 registrations vary input size, 25 vary context, 19 vary
+workload and seven use a fixed-width design. A grid pass establishes
+agreement with the fixture's mathematical checks at those points.
+Timing and resource comparisons remain in the benchmark suite.
+
+### Read the evidence
+
+Use the following reports under `build/make/inputs/` with the registry,
+replay log and matrix from that run.
+
+- `input-coverage.json` maps public declarations, selector alternatives,
+  request schemas, nominal producers and consumers, export targets and
+  registration witnesses. A declared link alone does not demonstrate
+  that a pair of calls composes. Availability and the reason for any
+  unavailable registration appear separately.
+- `input-coverage.md` summarizes the inventory and gives a suggested
+  replay order. Each step adds previously unseen contract tests, transfer
+  combinations, ordered operand and result domains, or native oracle
+  cases. This ranking never removes a test from the suite.
+- `input-grids.json` records grid order, newly observed operand formats,
+  the reference design and the common input and result metadata across
+  all three scales. It records SHA-256 digests of the input inventory,
+  registration matrix and JSON memory report to detect stale comparisons.
+  Only the inputs profile generates this report.
+
+All five registration profiles require the first two reports. The inventory
+covers 51 headers, 190 public functions, 97 typed selectors and 105
+descriptor alternatives. Eight selectors have two alternatives each.
+The layout program imports both explicitly and checks metadata and cleanup.
+When the scalar and vector field descriptors have equal size, the vector
+case records the explicit vector selector. A declaration count does not
+measure public function execution. These functional checks do not measure
+source branches or coverage-guided fuzzing.
+
+### Compare two native builds
+
+Use separate directories on the same ABI and the same source revision.
+The scheduled verification workflow uses GCC and Clang on Linux.
+
+```sh
+CC=gcc make -j1 BUILD_DIR=build/gcc test-inputs
+CC=clang make -j1 BUILD_DIR=build/clang test-inputs
+python3 tools/mesh_input_coverage.py build/gcc/inputs build/clang/inputs
+```
+
+The comparison checks replay signatures, mathematical receipts, layout
+and transfer evidence, request schemas and grid metadata. Each executable
+checks its own answers. The comparison excludes timings, storage costs
+and raw binary representations. When a case differs, repeat its CTest
+program in each build and compare the first differing receipt. For example,
+use `ctest --test-dir build/gcc/inputs -V -R '^vt_representations_test$'`.
+Keep the seed, target word size and case number with any deterministic
+regression. The rational representation test uses a fresh work budget
+per case. On 32-bit hosts it exercises up to three piecewise cells
+instead of five so both integration directions fit the available budget.
 
 ## Run focused platform checks
 
@@ -112,7 +184,7 @@ cmake --build build/replay --target mesh_registry_dump -j1
 build/replay/mesh_registry_dump > build/replay/registry.txt
 ctest --test-dir build/replay -j1 -V > build/replay/replay.txt
 python3 tools/mesh_registration_checks.py build/replay/registry.txt \
-  build/replay/replay.txt --require-oracles --matrix build/replay/matrix.json
+  build/replay/replay.txt --require-oracles --require-inputs --matrix build/replay/matrix.json
 python3 tools/mesh_registry_docs.py build/replay/mesh_registry_dump --check
 python3 tools/mesh_api_docs.py --check
 ```

@@ -16,6 +16,7 @@ build directories when changing compilers, flags or instrumentation.
 | Mathematical properties | `make -j1 test-properties` | `ctest -L '^properties$'` |
 | Multi-operation workflows | `make -j1 test-composition` | `ctest -L '^composition$'` |
 | Fixed-input public API fuzz smoke | `make -j1 test-fuzz` | `ctest -L '^fuzz$'` |
+| Public input contracts and comparison grids | `make -j1 test-inputs` | See [input verification](../docs/development/testing.md#verify-public-input-families) |
 | Extended verification | `make -j1 test-full` | See the [verification guide](../docs/development/testing.md) |
 
 For CTest use the build directory or add `--test-dir build/check` after
@@ -92,12 +93,14 @@ Use a Python-enabled build for a release.
 The full run uses Release in `build/make/full/` by default. The sanitizer
 and gcov runs use Debug in `build/make/sanitize/` and `build/make/coverage/`.
 The optimized sanitizer run uses RelWithDebInfo in `build/make/optimized/`.
-All four retain `registry.txt`, `replay.txt`, `matrix.json`,
+The inputs profile runs Debug in `build/make/inputs/` and adds `input-grids.json`.
+All five retain `input-coverage.md`, `input-coverage.json`, `registry.txt`, `replay.txt`, `matrix.json`,
 `memory-coverage.md` and `memory-coverage.json` in their profile directory.
 See the [focused platform checks](../docs/development/testing.md#run-focused-platform-checks)
 for separate concurrency, uninitialized memory, alignment and Windows runs.
 
 ```sh
+make -j1 test-inputs
 make -j1 test-full
 make -j1 test-sanitize
 make -j1 test-optimized
@@ -110,6 +113,22 @@ per-file summaries and `coverage/` for line and branch reports. Coverage
 counters reset on each profile run. Instrumented builds omit the external
 installed consumer. Keep performance runs in an uninstrumented build using
 the [benchmark suite](../benchmarks/README.md).
+
+### Reproduce a functional regression
+
+The properties suite includes three deterministic rational calculations
+in `vt_representations_test`. Direct trapezoid sums, enumeration of
+labelled samples and enumeration of subsets check 555 results. Only
+the directly checked final operations earn new oracle receipts.
+`vt_layouts_test` checks the descriptor alternatives for ambiguous
+import selectors. The composition program `vt_plan_composition_test`
+runs 16 signed series products through the subset transform under
+each of three accounting policies. It checks the intermediate product
+and both independently owned final results.
+
+The [input reports](../docs/development/testing.md#read-the-evidence)
+distinguish interface inventory, functional execution and reference checks.
+The [fixed-input smoke program](fuzz/README.md) has a separate scope.
 
 ## Check packed storage on 32-bit x86
 
