@@ -1,0 +1,6 @@
+name = "structures"
+version = "0.1.0"
+defaultTargets = ["Structures"]
+
+[[lean_lib]]
+name = "Structures"

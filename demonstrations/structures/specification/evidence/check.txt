@@ -1,0 +1,15 @@
+sparse ok S21+S66+S67 loads=4 factors=1 residuals=0
+condense ok S72 boundary+interiors=4 both-removed=singular
+responses ok S27 removal=4 reinforcement=8/5 derivatives=4,-1/25
+coupled ok S28+S71 rank=2 restored=4/3,1/3,1/3 singular=refused
+truss ok dimensions=2 load=17,56,0 reactions=balanced
+truss ok dimensions=3 load=9,12,33 reactions=balanced
+beam ok tip=2,3 uniform=3/2,2 frame=2,16,12 torque-rotation=2
+spatial ok midpoint=7/8,-5/8 fibre=-2,6 force=0 moment=0 twice-energy=75
+edits ok states=8 hits=6 coupled=repartitioned prescribed=5/2
+hierarchy ok blocks=4 child-builds=8 parent-builds=5 best=both per-mass=one per-cost=both limits=checked
+limits ok budget=refused recovered=yes singular-family=refused near=1024
+geometry ok irrational length=sqrt(2) contained width<1e-6 stress=balanced
+campaign ok members=4 changes=3 positions=3 vectors=36 envelope=0..4 ties=2,6 gravity=updated
+sensitivity ok E,A,Iy,Iz,J,density,load direct=adjoint finite=7 lift=1 gravity=updated
+context peak=14098 charged=34577607633 emitted=918 live-restored=yes

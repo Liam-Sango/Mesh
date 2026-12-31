@@ -1,0 +1,151 @@
+# Structures specification and evidence record
+
+[Project](../README.md) · [Requirement definitions](product.md) · [Theorems](proofs.md) · [Execution](specialists.md) · [Tests](verification.md)
+
+**ST · G4 Mesh Structures.** Investigate structural changes under load
+with complete recovery and a mandatory 601× reduction in repeated
+correction arithmetic on the named bridge probe. This package defines
+the application before implementation. No application candidate exists.
+
+## Identity
+
+Use Liam-Sango/Mesh `development` at
+`e274e81100ee3464de5a35f7ac06cc4a8c29c567`, including
+`demonstrations/framework/` G0 with the owner-selected order Structures,
+GPT, Analytics. This revision changes only demonstration numbering from
+`9270c643a50a0460aa897e49221144b9eaa373c6`. Mesh 1.0.0 static Release,
+all built-ins, v1 work accounting. The owner brief calls this project
+Mesh Structures under its earlier G2 heading. That brief's engineering
+workflow and 601× goal apply here. Keep all implementation work within
+`demonstrations/structures/`. A05 defines the dependency and platform
+boundary. Freeze an immutable commit outside the content it identifies.
+
+## Coverage
+
+All IDs carry the ST prefix. A feature can require multiple checks.
+T01–09 are mandatory executed specification checks. T10–20 are planned
+application acceptance checks. No product acceptance follows from a
+passing reference. Mappings to individual Lean declarations and trust
+boundaries are in [proofs](proofs.md).
+
+| Requirements | Preserved behavior and route | Reference | Future application |
+| --- | --- | --- | --- |
+| F01–03 | Admissible geometry, materials, mass, sections, units. M01–03, R01 | T01–03, T07–09 | T11–13, T19 |
+| F04–06 | Axial, bending, frame and torsional responses. M02–03, M07, R01–05 | T01–03, T07 | T10–13 |
+| F07–08 | Assembly, support lift, independent interiors, original ordering. M03–06, R01–06 | T01–04, T07–08 | T10–15 |
+| F09–10 | Point, distributed, self-weight, multiple load positions and combinations. M03, M08, R01–05, R07 | T01, T03, T07–08 | T11–12, T14–16 |
+| F11–13 | Complete field and probe, reactions, balance, member and fibre observations. M02–07, R01–14 | T01–08 | T10–14, T16 |
+| F14–16 | Individual and coupled edits, derivative and actual alternatives, stability, stale data and failures. M04–10, R01–14 | T01–09 | T10–17, T19 |
+| F17 | Rank actual improvements and per-mass or cost variants. M08, R01 | T01, T08 | T11, T14–16 |
+| F18–20 | Shape and reported values, checkpoint semantics, deterministic order. M07–09, A03–04, R01 | T01, T07–08 cover underlying calculations. Files and UI require application checks. | T11–12, T15–16, T19 |
+| F21 | Count C01, account for setup and limits. M10–12, R01–15 | T01–09 | T11, T13–19 |
+| F22 | C library, user workflow, builds and embedding. A01–05 | Installed Mesh reference and standalone proof build. No application ABI yet. | T10, T19–20 |
+
+## Retained evidence
+
+Follow [the README](../README.md) and T01–09. All models and programs
+are local original fixtures. Host Linux x86-64, Intel Core i7-1165G7,
+one low-priority core. No accelerator. No network or external benchmark
+data. Times of the verification harness are diagnostic only.
+
+- **ST-E01 · T01 passed.** Lean 4.36.0 with bundled Std and pinned Lake.
+  129 named theorems across 11 modules. [Trust report](evidence/axioms.txt)
+  SHA-256 `b6b5bccdcf2f8fca17784bfc14f9b795cfeae8a334c81e73555552b3958c8773`.
+  No assumptions beyond the three permitted foundations.
+- **ST-E02 · T02 passed.** [Flagship](evidence/flagship.txt) SHA-256
+  `eeb31992dec333c6703b0ed0958c25434cf905a8cd28f2b34ebeed08e53c9157`.
+  Python 3.14.4 fractions and the C band solver cross-check all 4,096
+  cases. Exact certificate header digest
+  `22139e2bbef73cc651ccc421435aee39075e83a0bc964988670b01972d43af24`,
+  ordered rational check file digest
+  `1b163cab4e8f59c07f89dc60e0f68ab8965225389c5eba507305216e6786e6c5`.
+  Regenerate these two files with `make -s -C reference large`.
+  The C harness runs R07, R10 and R11 on the actual reduced response,
+  and R14 on every scalar. The separately prepared exact unit response
+  is host work. Process and Mesh peaks have different scopes.
+- **ST-E03 · T03–09 passed.** [Small harness](evidence/check.txt)
+  SHA-256 `0a2e64ffb223878bc57a26210a39952dd70a935f89f9a9e7143bc9a9e02152a7`.
+  Reused one sparse factor for four RHS values. Verified the complete
+  guided, beam, frame, local and coupled responses, 36 load/edit cases,
+  singular and budget branches, hierarchy and interval control. Checked
+  every direct and adjoint sensitivity against its finite alternative,
+  rotated spatial work and reactions, signed stress recovery and ties.
+  GCC
+  15.2.0, Clang 21.1.8 and GCC ASan/UBSan reference builds agree.
+  Leak detection disabled under tracing. Static Mesh was uninstrumented.
+  The bounded small GCC process took 0.01 s and peaked at 8,020 KiB.
+- **ST-E04 · Clean replay passed.** A separate temporary copy outside
+  the repository used the installed static library. Rebuilt the Lean
+  package and both references. Both C captures were identical across
+  the stated compilers and reference sanitizers. The bounded GCC bridge
+  process took 35.70 s and peaked at 8,132 KiB, excluding generation
+  and compilation. The run includes checking all exact fractions and
+  the independent band comparison. These numbers describe the harness.
+
+| Claim | Disposition |
+| --- | --- |
+| Preservation | Supported for the formal contracts with their explicit premises and fixed calculations. The complete user program requires separate verification. |
+| C01 | Required and supported for M11–12. Derived lower bound 95,150,080 / 57,344 on the actual assembled pattern, over 1,659×. No claim about every solver, full-field cost or elapsed time. |
+| C02 | Proposed. T18 must test the practical baseline including setup, required output, protected elapsed and throughput. |
+| C03 | Proposed. One successful size gives no matched maximum. T17 required. |
+| C04 | Supported on T08 for six of sixteen local table uses and eight leaf builds in the nested investigation. Measure full application reuse separately. |
+
+## Handoff condition
+
+This package requires independent Astra specification review at Extra
+High before assignment. The owner must approve a named snapshot and
+all G1–G6 specifications must complete review before application work.
+One dedicated Astra engineer at Extra High will own this directory.
+Deliver F01–22, A01–05 and T10–20, retain T01–09 and all fixed physical,
+precision, arithmetic and comparison requirements. Bring any infeasible
+obligation, dependency or proposed change to the owner with reproducible
+evidence. A separate fresh Astra reviewer at Extra High must verify the
+result after implementation. This handoff grants no permission to start
+the application, merge, push or publish.
+
+## Independent specification review
+
+**Ready for an owner decision on G4.** An independent Astra reviewer
+at Extra High evaluated the original engineering brief, G0 and snapshot
+`f29df99356c0e2ec70b4d024666a326f923b97b17bd46068a3156867408d0ef2`.
+The verdict was changes required. The specification author owned all
+six blockers. The reviewer checked the corrections on
+`8afb84d3bf0331d8728200bb839559402f0420329156af32f45f18e89b8d66be`
+and flagged one remaining rational premise in B03. The final review
+covers `6683baf681c1b0303cd9a14f696e1c7ada1c4d4df65fd6421326c345153940e4`.
+
+| ID and requirements | Finding | Resolution and recheck |
+| --- | --- | --- |
+| ST-B01 · F15, M08, T05, T07 | One switch derivative did not establish all parameter changes. | Coefficient, lift, readout and finite-change identities. Seven independent direct, adjoint and finite checks on a nonunit frame with gravity and prescribed translation. |
+| ST-B02 · F05–06, F12–13, M02–03, M07, T07 | Local tip calculations omitted rotated recovery and global checks. | Signed physical tip scaling, force and moment tests by rigid motions, rotated 3D assembly, both bending planes, torque, midspan fibres and work. |
+| ST-B03 · M10, T09 | A rational root could not witness an irrational length. Signed interval propagation was incomplete. | The order cut brackets both roots. Four corners and signed endpoint tests cover interval operations. The final `oblique_pair` proves a polynomial identity at every rational endpoint without assuming a rational inverse length. Unit E and A fix both stresses. T09 recovers stresses and encloses both applied forces. |
+| ST-B04 · F01–03, F08–10, M11, T10–12 | The guided matrix alone could not determine physical results. | M11 fixes coordinates, joints, moduli, areas, density, axes, restraints, link, prescribed motion, load cases and membership edits. |
+| ST-B05 · F10, F17, T08 | Checking one maximum missed tied extrema and candidate eligibility. | T08 checks all six maxima, both minima, caps, denominator signs and failed alternatives. `eligible` and `tied_maxima` cover the complete filtered list. |
+| ST-B06 · A03–04, T11, T14 | Repeating full models in checkpoints could exceed the file budget. | Save a deterministic recipe for generated candidates. Retain all requested answers and stream additional independent validation fields under separate accounting. |
+
+The reviewer used a separate clean copy on the shared Linux host and
+the same static Mesh installation. Independent reverse-order exact
+elimination reproduced the base, solved the edited systems at codes
+0, 2047 and 4095 directly, and verified the 4,096 distinct responses
+using the independently assembled flexibility. Inspection of S27 and
+the original assembled pattern confirmed the repeated operation counts
+in M12. The reviewer reproduced the GCC bridge capture and certificate
+digests. The final recheck used the unchanged bridge calculation
+and evidence, a clean Lean build of the intermediate revision followed
+by rebuilding the changed module and entry point, and the revised
+small C capture under GCC, Clang and GCC ASan/UBSan. All 129 named
+theorems matched the index, audit and trust capture. The reviewer
+confirmed all six findings resolved.
+
+The review covers the specification, formal contracts and fixed
+references. Owner approval, application work and acceptance measurements
+remain separate.
+
+To reproduce the reviewed digest, omit this final section and the blank
+line immediately before its heading. Preserve the preceding newline.
+Use GNU tools at the root of a clean copy of this project.
+
+```sh
+find . -name .lake -prune -o -name build -prune -o -type f -print0 |
+  LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum
+```
