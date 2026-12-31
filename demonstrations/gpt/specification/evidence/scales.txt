@@ -1,0 +1,10 @@
+S17→S15 d=4 n=2 width=16 slots=256/16 W_stored_bytes=1792 full_dot=216
+host modes n=2 entries=16 complete_rows_and_columns=16 loss=-122 mult_dense=256 mult_modes=128 reverse=256 probes=4
+S17→S15 d=4 n=4 width=256 slots=65536/64 W_stored_bytes=6784 full_dot=0
+host modes n=4 entries=256 complete_rows_and_columns=256 loss=-711 mult_dense=65536 mult_modes=4096 reverse=8192 probes=4
+S17→S15 d=4 n=8 width=4096 slots=16777216/256 W_stored_bytes=26752 full_dot=-554040
+host modes n=8 entries=4096 complete_rows_and_columns=17 loss=-36565 mult_dense=16777216 mult_modes=131072 reverse=262144 probes=4
+S17→S15 d=4 n=16 width=65536 slots=4294967296/1024 W_stored_bytes=106624 full_dot=-96875520
+host modes n=16 entries=65536 complete_rows_and_columns=17 loss=146975 mult_dense=4294967296 mult_modes=4194304 reverse=8388608 probes=4
+S17→S15 d=5 n=16 width=1048576 slots=1099511627776/1280 W_stored_bytes=133280 full_dot=-968755200
+S17.apply=5 S15.contract=5 S15.evaluate=302 certified=0 max_width=0.000111460686 peak=164612 charged=19368500 emitted=4912 restored=yes

@@ -1,0 +1,6 @@
+name = "gpt"
+version = "0.1.0"
+defaultTargets = ["GPT"]
+
+[[lean_lib]]
+name = "GPT"

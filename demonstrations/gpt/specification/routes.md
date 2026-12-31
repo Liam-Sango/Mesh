@@ -1,0 +1,442 @@
+# Alternative implementations of one causal attention head
+
+R1–R7 are supplemental operation and evidence IDs for the projected
+attention score. The reference checks the **same fixed weights and
+projected vectors** across representations. R1 and R7 also make
+explicitly marked changes to the mathematical question, comparing each
+with its own dense calculation. Only the network reference covers the
+surrounding tokenizer, projections, nonlinearities, optimizer and decode
+loop. None of the timings or quality conclusions for a trained model
+follow from these fixtures.
+
+## Reproduce
+
+With an installed Mesh 1.0.0 and its `mesh.pc` on `PKG_CONFIG_PATH`, run
+from the GPT project directory.
+
+```sh
+make -C reference routes
+```
+
+This compiles [routes.c](../reference/routes.c) against public headers
+and runs it without external data, random inputs or a network. The source
+also builds directly with a C11 compiler.
+
+```sh
+cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror reference/routes.c \
+    $(pkg-config --cflags --libs mesh) -lm -o /tmp/gpt-routes
+/tmp/gpt-routes
+```
+
+The check requires every named route, the exact values and the three
+specified refusals. A nonzero exit means a failure. These experiments use
+64-bit `size_t` for the work allowance. Allow one CPU, 30 seconds,
+128 MiB process memory and 32 KiB console output. These are local test
+limits. Only the Mesh ledger below measures memory. The Lean source is
+[GPT/Routes.lean](../formal/GPT/Routes.lean) with the project's pinned
+Lean and Std. Run `lake build` in `formal/` for the package.
+
+## Common input and independent answer
+
+Use the second position of a two-token sequence, where both keys are
+visible. The head has two binary feature axes, labelled 11 and 17 in
+that order. Every index is zero-based. Coordinate $(i,j)$ occupies
+slot $2i+j$. Let $q=u\otimes v$, $k_t=x\otimes y_t$ and $W=A\otimes B$.
+All entries and scores are dimensionless. The complete source fixture is
+
+$$
+u=(1,-1),\quad v=(1,-2),\quad x=(1,2),\quad
+y_0=(1,1),\quad y_1=(2,-2),\qquad
+A=\begin{pmatrix}1&2\\0&2\end{pmatrix},\quad
+B=\begin{pmatrix}1&2\\-1&-2\end{pmatrix}.
+$$
+
+These are exact test coordinates at the input to the bilinear form.
+The same score can be written with each vector factor divided by four,
+placing it inside $(-1,1)$ as for a tanh projection. The two matrices $A,B$
+then become $16A,16B$. For a tied projection $W$ applied on **both**
+sides, amplify the entire matrix by 16 instead. The C regression uses
+the integer coordinates, including for its derivative slots. This change
+of units makes no claim about whether a checkpoint trained on text
+will produce these particular vectors.
+
+The independent host function `expand` forms all 16 entries
+$W_{2i+j,2p+l}=A_{ip}B_{jl}$ and all four components of each vector.
+It applies $W$ row by row. It accumulates $W^Tq$ and $W^T(Wk)$ by
+columns, without forming a product of local matrices. For a second CP
+term it adds a second full vector, and for R7 it adds the identity
+directly on the four-dimensional diagonal.
+
+The fixed inputs bound the host arithmetic. In absolute value $q_i$
+is at most two, a two-term key entry at most eight and a residual
+matrix entry at most five. Hence $Wk$ is bounded by 160, the second
+matvec by 3,200 and its dot by 25,600, including partial sums.
+For the derivative oracle $|z|\le16$ and each of the 16 contributions
+to the tangent has magnitude at most 128. Even doubling the final
+integer for the exact text comparison fits the tested 32-bit C
+`int`. The only nonintegral fixture results have denominator
+two and fit exactly in binary64 for printing.
+
+| Observation | Key 0 | Key 1 |
+| --- | --- | --- |
+| $k_t$ | $(1,1,2,2)$ | $(2,-2,4,-4)$ |
+| $Wk_t$ | $(15,-15,12,-12)$ | $(-10,10,-8,8)$ |
+| $s_t=q^TWk_t/\sqrt{4}$ | $9/2$ | $-3$ |
+| Tied projection $(Wq)^T(Wk_t)/2$ | $117$ | $-78$ |
+
+For example $u^TAx=1$ and $v^TBy_0=9$. The two scores have opposite
+signs. Reversing the feature order, missing the scale or taking an
+absolute value can change the answer. The scalar Mesh contractions
+return **twice** the stated scores. The host checks these unscaled
+values exactly and applies the common factor $1/2$ on readout. R5
+includes division by two in its DAG. No other normalization is implicit.
+
+## Registration and data flow
+
+Use a fresh serial context for each group in the ledger. Values use
+`MESH_DOMAIN_Q`, exact precision and the public 1.x descriptors. Import
+via `mesh_value_import`. The descriptor numbers borrow zero or one
+base-$2^{32}$ magnitude limb with an integer sign and implicit unit
+denominator. Their maximum magnitude is four. The names in this table
+also apply to outputs.
+
+| Short name | Public format and input layout |
+| --- | --- |
+| CP | `function.cp@1`, `MeshCpInput`, term, axis, coordinate, $4r$ values for $r$ terms |
+| K | `linear.kronecker_sum@1`, `MeshKroneckerInput`, term, axis, row, column, $8r$ values. Input and output axes match. |
+| TT, MPO | `function.tt@1`, `linear.mpo@1`, generated by B05/B06. Core order is incoming bond, physical coordinate, outgoing bond. MPO uses output coordinate then input coordinate. |
+| Vec | `vector.number@1`, `MeshNumericVectorInput` for host input. Labels are consecutive from zero. |
+| Scalar, tuple | `scalar.rational@1` and `tuple@1`. Read the two retained scalar references in value, tangent order. |
+
+Except for the graph in R6, each request uses
+`mesh_call_specialist` with the **full implementation ID**. No candidate
+substitution is accepted. `keep` checks actual format, domain and
+guarantee via `mesh_value_describe`. The log identifies the pin and
+result metadata. R7 also checks the reported rank bounds. Use the default
+compact exact policy, with `allow_dense=true`, `compact_only=false` for
+S49 and core vector requests only. There are no attributes except those
+specified below. Conversion depth is zero for the entire fixture.
+
+| ID and C entry | Ordered requests and implementation IDs | Result, next use and decision |
+| --- | --- | --- |
+| R1 `tensor_routes` | `linear.apply` K, CP via `S17.kronecker.apply.v1`. `function.contract` CP, CP via `S15.cp.contract.v1`. `linear.contract_applied` CP, K, CP via `S17.kronecker.contract_applied.v1`. | $Wk$ is the second operand of the contraction with $q$ first. The direct scalar consumes $(q,W,k)$. Both match both dense scores. |
+| R1 adjoint and tied projection | `linear.transpose` K via `S17.kronecker.transpose.v1`. `linear.compose` K, K via `S17.kronecker.compose.v1`. | Apply the returned $W^T$ to $q$ and contract against $k$. Separately compose $(W^T,W)$, apply to $k$ and contract against $q$. Every vector and both scalar identities pass. The tied score is a distinct probe. |
+| R2 `tensor_routes` | `convert.tt` CP via `B05.cp_to_tt.v1` on $q,k$. `convert.mpo` K via `B06.kronecker_to_mpo.v1` on $W$. `linear.apply` MPO, TT via `S19.mpo.apply.v1`. | With two sites the term index is the single internal bond. Boundary ranks equal one. All four entries of both converted vectors and the TT image match. |
+| R2 contractions | `function.contract` TT, TT via `S18.tt.contract.v1`. `linear.contract_applied` TT, MPO, TT via `S19.mpo.contract_applied.v1`. | Feed the produced TT image as the second operand of the first contraction. The second consumes the converted query, operator and key directly. Both scalars match R1. |
+| R2 readout, reused by R1/R3/R4/R6/R7 | `field.materialize_tile` CP or TT via `S49.field.cp.tile.v1`, `S49.field.tt.tile.v1`. `starts=[0,0]`, `sizes=[2,2]`, both U64 lists. `field.sample_points` via `S49.field.cp.sample_points.v1`, `S49.field.tt.sample.v1` with `points=[1,1,0,0]` as a U64 list and U64 `count=2`. | `tile` yields the full Vec of four channels. `samples` asks for channels 3 then 0 of each $Wk$ and checks both positions. Those samples alone provide no guarantee about the remaining entries. |
+| R3 `vector_routes` | `linear.apply` via `S20.low_rank.apply.v1`, `linear.low_rank@1`, Vec. | With $B=bc^T$, $b=(1,-1)$ and $c=(1,2)$, construct $L=A\otimes b$, $R=I_2\otimes c$ as two $4\times2$ row-major arrays for `MeshLowRankInput`. Apply $L(R^Tk)$ to the actual key tile. Both images and scores pass. This factorization depends on $B=bc^T$. |
+| R4 `vector_routes` | `linear.block_apply` via `S64.blocks.apply.v1`, `linear.blocks@1`, Vec. | `MeshBlocksInput` takes all three dense $4\times4$ matrices $W,U,V$, offsets $[0,2,4]$. Use the verified handle and key tile for each application. Both images and scores pass. |
+| R3/R4/R5 vector readout | `function.contract` Vec, Vec via `mesh.vector.contract.v1`. For all Vec checks, `vector.entry` via `mesh.vector.entry.v1`, U64 `index`. | Pair the query tile with each projected Vec, or the gradient with its direction. The checker reads every output index, exports the scalar using `text/canonical` and compares it to the independent integer or reduced half. |
+| R7 `growth` | The R2 bridges followed by `linear.transpose` MPO via `S19.mpo.transpose.v1`, `linear.compose` MPO, MPO via `S19.mpo.compose.v1`. | Compose transpose first and original second. R2 application, TT tile and direct scalar check the resulting map, subject to the explicit rank limit below. |
+
+For R4 use $U=\left(\begin{smallmatrix}1&2\\0&1\end{smallmatrix}\right)
+\otimes I_2$ and $V=\left(\begin{smallmatrix}1&-2\\0&1\end{smallmatrix}\right)
+\otimes I_2$. Verify $VU=I_4$ and $VWU=\mathrm{diag}(B,2B)$.
+Setting $V_{00}=0$ fails import with `MESH_GUARANTEE` and no handle.
+Restoring that entry permits the computation $U\,\mathrm{diag}(B,2B)Vk$.
+The matrix is singular. No solve is required. Changed weights require
+new factors or a new verified certificate.
+
+## R5 · Gradients and curvature of a score difference
+
+`score_dag` builds one `MeshExpressionInput` in `expression.dag@1` with
+eight ordered slots, first $A$ then $B$ in row order. Inputs are the
+eight values themselves. Form the three coefficient tables $ux^T$,
+$vy_0^T$, $vy_1^T$ from the query and key factors in host code.
+Construct each linear form as four scalar products with the corresponding
+slots and three additions. Use one shared node for $\alpha=u^TAx$.
+
+$$
+\beta_t=v^TBy_t,\qquad
+g=s_1-s_0=\frac{\alpha\beta_1-\alpha\beta_0}{2}.
+$$
+
+All operands precede their uses. There are 46 nodes including the
+constant divisor two, and 25 binary operations. A derivative of either
+product with respect to $\alpha$ contributes to the same adjoint.
+Let $P=ux^T$, $Q=v(y_1-y_0)^T$, and use the entrywise dot
+$\langle\ ,\ \rangle$. For a simultaneous direction $(C,D)$ the checks are
+
+$$
+\begin{aligned}
+\nabla g&=\tfrac12(P\langle Q,B\rangle, Q\langle P,A\rangle),\\
+Dg[C,D]&=\tfrac12(\langle P,C\rangle\langle Q,B\rangle+
+                         \langle P,A\rangle\langle Q,D\rangle),\\
+\nabla^2 g[C,D]&=\tfrac12(P\langle Q,D\rangle,Q\langle P,C\rangle).
+\end{aligned}
+$$
+
+| Request in `derivatives` | Ordered inputs | Implementation and output |
+| --- | --- | --- |
+| `expression.evaluate` | DAG, point Vec | `S45.expression.evaluate.v1`, scalar |
+| `calculus.directional_derivative` | DAG, point Vec, direction Vec | `S45.expression.forward.v1`, tuple of scalar value and tangent |
+| `calculus.gradient` | DAG, point Vec | `S46.expression.gradient.v1`, eight-entry Vec. Contract the actual result with the direction to recover the tangent. |
+| `calculus.hvp` | DAG, point Vec, direction Vec | `S86.expression.hvp.v1`, eight-entry Vec in input slot order |
+
+The direction is $(1,1,-1,1,2,-1,1,1)$. The second point changes
+$A_{00}$ to zero and reuses the DAG and direction. The independent
+oracle visits each of the 16 Cartesian weights. For row $i$ and column
+$j$ use $z=q_i(k_{1j}-k_{0j})$ and let $a,b$ be their two local
+weight slots. Accumulate $zA_aB_b$ for twice the gap. Accumulate
+$zB_b,zA_a$ in the corresponding gradient slots, $zD_b,zC_a$ in
+the Hessian product slots and $z(A_aD_b+C_aB_b)$ in the tangent.
+This calculation does not call a local bilinear form or replay the DAG.
+
+| $A_{00}$ | $g$ | $Dg$ | $\partial g/\partial A_{00}$ | HVP at $A_{00}$ |
+| --- | --- | --- | --- | --- |
+| 1 | $-15/2$ | $-21/2$ | $-15/2$ | $9/2$ |
+| 0 | 0 | $-15$ | $-15/2$ | $9/2$ |
+
+Both points and all 16 vector coordinates per point pass. The second
+point has $\alpha=0$. Dividing the full product by a local contribution
+would lose a nonzero derivative. This experiment stops before softmax.
+The rational expression vocabulary has no exponential or logarithm.
+The Hessian product probes local curvature and does not change the
+training update.
+
+## R6 · Reuse and observation
+
+`graph_routes` creates three input slots $(q,W,k)$ and appends
+`linear.apply(1,2)` as node 3 and `function.contract(0,3)` as node 4.
+With root 4 only, compiled node 4 uses F02 and the R1 direct pin. With
+roots $(4,3)$ the planner emits the separate R1 apply and CP contraction
+and reports `reason=intermediate_observed`. In each case
+`mesh_plan_explain` identifies the actual plan passed to
+`mesh_plan_run`. The explanation records no conversions or fallback.
+The materialized tile for the second root is checked outside that plan.
+
+Keep the same context, registrations, domain, ordered axes, widths,
+term counts, policies and output set. The plan caches a schedule.
+Recompute each output from the current operands. Changing from $k_0$
+to $k_1$ is compatible in the fixture. Replacing the single term by
+$k_0+k_1$ in two terms yields `MESH_STALE_PLAN`, unchanged output
+sentinel, live storage and emitted bytes. Release that plan, recompile
+from the retained graph and new representatives, then retry. A changed
+output set also requires a compile.
+
+| Plan and input | Compile | Explain | Run | Score |
+| --- | ---: | ---: | ---: | ---: |
+| F02, $k_0$ | 96,924 | 6,227 | 983,624 | 4.5 |
+| Same plan, $k_1$ | 0 | 0 | 983,624 | −3 |
+| Stale, two terms | 0 | 0 | 2,968 | No result |
+| F02, two terms | 96,924 | 6,229 | 2,390,984 | 1.5 |
+| Both outputs, two terms | 57,206 | 7,866 | 926,752 | 1.5 |
+
+The entries above are incremental `mesh.work.v1` charges. In this
+instance the separate two-output run charged less work than the direct
+score. Estimated bounds, execution charges, mathematical operations and
+elapsed time answer different questions.
+
+## R7 · Bond growth and refusal
+
+Let $W'=W+I_2\otimes I_2$, $k'=k_0+k_1$ and
+$G=(W')^TW'$. The two-term residual map and key each bridge to bond
+two. $G$ has bond four. The retained image $Gk'$ requires bond eight
+on this schedule. No term merging or rounding occurs. Rank here is
+the allocated intermediate width, independent of the smallest possible
+representation. In particular these keys could share a first factor.
+
+* With `max_rank=8`, apply $G$, read all four entries, and check
+  $q^TGk'/2=68$ independently via the direct scalar route.
+* In a fresh context with only the rank cap reduced to four,
+  `S19.mpo.apply.v1` on the same pair returns `MESH_BUDGET` with no
+  value or increase in live bytes. The direct scalar still gives 68
+  because it needs no rank-eight output train. The score is a valid
+  recovery only for callers requesting that scalar. A request for the
+  image itself remains refused.
+
+## Comparative cost
+
+Count scalar additions, subtractions, negations, multiplications and
+divisions in $\mathbb Q$. A multiply and accumulator update cost two,
+including an update from zero. Counts below describe loop schedules
+for the named revision. A coefficient slot excludes the descriptor,
+labels, limb allocation and padding. With variable numerator and
+denominator widths, multiply and reduce at actual operand widths.
+An operation count alone cannot predict the bit cost. The measured
+ledger separately includes context allocations and work checks.
+
+### Prepared raw score
+
+Take $d=n=2$, $N=n^d=4$ and one term per operand. Both sides observe
+the same scalar. Add one common division by two to express the scaled
+score. Materialized samples and checks are separate below.
+
+| Method | Scalar arithmetic | Weights and intermediate coefficient slots | Comparison with explicit $W$ |
+| --- | ---: | --- | --- |
+| Conventional $Wk$, then dot with $q$ | $2N^2+2N=40$ | 16 weights, 4 each for $q,k$, 4 for $Wk$, 1 result | Cache $Wk$ for repeated queries. |
+| R1 CP apply then contract | $2dn^2+2dn+d+1=27$ | 8 weights, 4 per vector, 4 image, 1 result | Fewer operations. If the image is cached, a subsequent CP contraction costs 11 against the conventional dot's 8. |
+| R1 direct, R6 F02 | $3dn^2+d+1=27$ | Same inputs, 1 result, constant scalar scratch, no image | Two multiplies and an add per local cell, one product update per mode and a final sum update. No projected key to cache. |
+| R2 MPO apply then TT contract | $2dn^2+3dn=28$ | 8 MPO, 4 per TT, 4 image, 2 transfer slots, 1 result | The TT dot adds a multiplication by the incoming boundary at every visited coordinate. |
+| R2 direct MPO | $4dn^2=32$ | Same inputs, two transfer slots, 1 result | Three multiplies and one addition per input/output pair. |
+| R3 low rank, rank $h=2$ | $2(2Nh+N)=40$ | $2Nh=16$ weights, one scalar inner product at a time, 4 image, 1 result | Parity for this rank before conversions. Weight savings require $2h<N$. |
+| R4 blocks, $P=2\cdot2^2=8$ | $2(2N^2+P+N)=88$ | 54 retained numeric cells, 8 temporary vector entries, 4 image, 1 result | Loses. Both basis transforms are dense. |
+
+### Preparation, diagnostics and repeated work
+
+* The conventional input can be expanded once at 16 local products
+  for $W$ and four per rank-one vector. It can use a transpose view.
+  Retain $W$, $q$ and each projected key as long as their source
+  parameters and token states remain valid. A changed input invalidates
+  its projected value even on a compatible plan. The validation routine
+  `expand` deliberately repeats preparation per comparison. It contains
+  38 integer slots, including all three vector images and two scalars.
+  It executes three dense matvecs and two dots for 112 scalar operations
+  beyond its input preparation. The two tied matvecs share $Wk$ with the
+  ordinary score. Its largest matrix has 16 entries.
+* The CP and K imports read $4r$ and $8r$ coefficients for $r$ terms.
+  Transpose copies $8r$ matrix entries. A pair of rank-one operators
+  composes with $2dn^3=32$ operations and 8 output slots, compared with
+  $2N^3=128$ operations and 16 output slots for a dense matrix product.
+  For a single tied probe the dense oracle can instead run two matvecs
+  and one dot for 72 operations, with two length-four images. R1 pays
+  the 32 only once, then 27 per tied score using the composed map.
+  Carrying $W^Tq$ across keys costs 16 for setup and 11 per CP dot.
+* B05/B06 traverse the factors and allocate train cores. The two
+  boundary sites need $4r$ vector or $8r$ operator values after the
+  conversion. Retaining both representations doubles the logical
+  coefficient count at the conversion boundary. Each train also
+  needs three rank labels. CP/TT store two axis IDs and two extents.
+  K/MPO need both sets of IDs and extents. Conservative format capacity
+  can exceed the populated core count. For instance B06 reported
+  `stored_bytes=3000` at bond two and the transposed MPO reported
+  1,752 for the same logical count. Actual format metadata is printed.
+* For $m$ requested entries and internal rank $r$, S49 spends $3mr$
+  operations for a CP on two axes and $4mr$ for a TT. It emits $m$
+  values and $m$ labels. CP tiles use $r$ term scalings. TT queries
+  use two length-$r$ boundary buffers. Here $m=2$ or 4. An already dense
+  reference only reads and copies $m$ entries. The R3/R4 comparison
+  shares one query tile and two key tiles, 36 scalar operations in
+  total. Constructing R3's two factors costs another 16 multiplications
+  from the given certificate. No rank discovery is included.
+* R4 supplies 48 dense entries and three offsets. Import checks
+  $VU$, computes $WU$ and $V(WU)$ using $3N^3$ multiply-adds, verifies
+  all off-block zeros and prepares both blocks. Allow 4 trace adds,
+  two $2\times2$ fraction-free preparations and one determinant product.
+  For the integral blocks each preparation scales four entries and two
+  row factors and performs one elimination of two multiplies and a
+  subtraction. Each block is singular at the last pivot. Persistent
+  storage is $2N^2+2P+N+2=54$ numbers including transforms, blocks,
+  factors, scales, determinant and trace, plus four pivot indices and
+  three offsets. Import also holds two temporary $N^2$ arrays. The
+  rejected certificate is tested separately before success and included
+  in the ledger. These costs rule out using this route as a compact
+  representation of the large operator.
+* R5 creates 12 host products for the linear-form coefficients, 46 DAG
+  nodes, 8 point values and 8 direction values. With 25 binary nodes
+  and 50 active operand edges, the separate evaluation costs 25.
+  Forward mode uses at most $25+3(25)+3=103$ operations. The last three
+  allow division slopes. Reverse mode uses at most
+  $25+4(25)+8+3=136$, including updates of the eight inputs.
+  The Hessian product allows $103+12(25)+8+3+7=421$ for the forward
+  sweep, three multiply-adds per reverse edge, input accumulation,
+  slopes and quotient changes. The gradient-direction check adds 16.
+  Keep up to four 46-slot tapes plus an eight-value output and scalar
+  temporaries for a Hessian product. The oracle computes all four
+  observations together in $16(2+3+4+5+4)=288$ operations in doubled
+  units after expansion, with two eight-entry accumulators and two
+  scalar sums. Neither approach forms a $64$-entry Hessian. These are
+  algorithm counts and conservative bounds. No AD speedup is inferred.
+* R6 adds one graph with five nodes. For two key terms the unfused
+  image occupies eight CP values. Both score schedules repeat the
+  rank-one 27-operation calculation for each term. Reusing the first
+  factor could reduce that count in a different algorithm. Compare with
+  the same 40-operation dense score after summing the key components.
+  Use the three compile charges, one failed run, three successful
+  one-output runs and one two-output run recorded above. Diagnostics
+  have their own charges.
+* R7 stores 16 values for the residual MPO and 8 for the input TT.
+  Composition visits four term pairs for $4\cdot32=128$ operations
+  and 32 coefficients. The retained application costs $8\cdot16=128$
+  and produces 32 coefficients. The direct triple contraction costs
+  $8\cdot32=256$ and holds two transfer buffers of eight entries per
+  buffer. Compare with 16 weights, two four-entry images and 72
+  operations for the dense tied score after preparation. Even the
+  direct structured schedule loses on this case. The successful
+  rank-capped scalar run demonstrates a way to avoid the output train,
+  with the cost of the unsuccessful request still charged.
+
+### Observed ledger
+
+Checked on x86-64 Linux with GCC 15.2.0, Mesh 1.0.0 static install from
+revision `37b870197e37f82d3a81585c7834bb6e4ed55122`, default v1
+configuration adjusted to 64 MiB live, 64 KiB emitted, 50 billion work
+units, zero implicit conversions and rank cap 8 except where stated.
+The large work allowance accommodates conservative rational-width
+charges, particularly on the differentiated DAG. The same R5 workload
+with a four-billion cap refused the gradient-direction contraction.
+That diagnostic run did not count as a pass.
+
+| Group | Charged work | Peak bytes | Emitted bytes | Live after releases |
+| --- | ---: | ---: | ---: | ---: |
+| R1/R2 | 6,990,963 | 22,664 | 8,871 | 736 |
+| R3/R4 | 216,018,857 | 17,910 | 2,122 | 736 |
+| R5 | 37,389,951,172 | 38,738 | 102 | 736 |
+| R6 | 5,985,863 | 90,606 | 2,527 | 736 |
+| R7, cap 8 | 320,990,651 | 27,344 | 924 | 736 |
+| R7, cap 4 | 82,306,991 | 23,032 | 3 | 736 |
+
+`mesh_context_usage` covers the whole group, including imports,
+diagnostics, live intermediate results, scalar reads, refusals and
+cleanup. In R1/R2 the common operators and query survive the key loop.
+Each key's results are retained to the end of that iteration. Vector
+entries and exported blobs are released after each comparison. R5
+retains the DAG and direction across point changes. R6 keeps the graph
+across compiles, releases the old plan before compiling and releases
+outputs between runs. R7 holds all bridge outputs through the final
+score. The common cleanup also runs on failed checks. All six contexts
+returned to their 736-byte baseline and destroyed successfully.
+
+Host stack arrays, the independent dense oracle, process RSS, the
+linked library image and stdout are outside those byte counts. The
+observed console output was 9,049 bytes. The direct build and Make
+target produced identical output. A separate address/undefined behavior
+sanitizer build of the client also passed with leak detection disabled.
+The host tracing environment prevented LeakSanitizer from running.
+The context accounting above checks the Mesh releases only.
+
+## Formal evidence index
+
+Each name below is in `GPT.Routes` in
+[Routes.lean](../formal/GPT/Routes.lean) unless qualified by the
+`GPT.Tensor` namespace. The latter declarations are in
+[Tensor.lean](../formal/GPT/Tensor.lean),
+[TensorFFN.lean](../formal/GPT/TensorFFN.lean),
+[TensorGrad.lean](../formal/GPT/TensorGrad.lean) and
+[TensorRank.lean](../formal/GPT/TensorRank.lean). Specialize the
+generic tensor arguments to two axes, two coordinates per axis and
+one term unless specified. For this head apply the factor $1/2$ to
+the raw pairing. The full-size score's scale is different.
+
+| ID | Declarations and instantiation |
+| --- | --- |
+| R1 | `GPT.Tensor.dense_cp`, `GPT.Tensor.cp_dot`, `GPT.Tensor.kron_transpose`, `GPT.Tensor.modes_transpose`, `GPT.Tensor.kron_compose`. Take factors $(A,B)$ and compose their transposes on the left. `local_forms`, `scores` and `tied_scores` check the worked observations. `change_units`, `bounded_score`, `bounded_apply`, `bounded_tied`, `bounded_fixture` establish the rescaled fixture and strict coordinate range. |
+| R2 | `GPT.Tensor.diagonal_path`, `GPT.Tensor.tt_entry`, `GPT.Tensor.mpo_entry`, `GPT.Tensor.rank_apply`, `GPT.Tensor.rank_contract`. The sole inner bond is the term index. `readout`, `tile_covers`, `split_four`, `unpack_sum`, `cart_entry`, `packed_apply` and `packed_score` relate the two ordered sites to four consecutive labels. For samples instantiate `readout` at $(1,1)$ then $(0,0)$. |
+| R3 | `thin_certificate` checks all entries. `thin_apply` uses `GPT.Tensor.low_rank` and `vector_scores` joins that equality to the scalar with the packed query. |
+| R4 | `block_certificate` checks both the inverse and the transformed matrix entry by entry. `corrupted` exhibits a failed inverse. `diagonal_blocks`, `mv_comp`, `block_apply` and `vector_scores` prove application to arbitrary packed keys and the readout. |
+| R5 | `shared_dag`, `diff_form`, `shared_product` connect the Cartesian gap and the shared scalar computation. `form_slope`, `forward`, `reverse_pair`, `gap_gradient`, `hvp` use `GPT.Tensor.HasD`, the first-order polynomial identity with a polynomial remainder, for arbitrary simultaneous directions. `sensitivities` includes zero and nonzero factors. The HVP proof differentiates the two gradient blocks componentwise. |
+| R6 | `image_sum`, `local_apply`, `fusion`, `compatible`, `stale_rebuild`. The model fixes domain, layout and ordered axes by type. A separate Boolean supplies platform admission. For accepted equal term counts the result is the fresh computation for every new coefficient array and either output set. One versus two terms shows rejection and recovery in this model. Actual guards and selected IDs are checked in C. |
+| R7 | `GPT.Tensor.mpo_transpose`, `GPT.Tensor.mpo_compose`, `GPT.Tensor.rank_apply`, `GPT.Tensor.composed_read` with two operator terms and two input terms, `growth` for output width, core counts and the tested caps, `tied_scores` for the residual observation. |
+| Costs | `prepared_counts`, `derivative_counts`, `growth` specialize the stated loop models. Library work, storage metadata, fan-out choices, and the correspondence of these loops to the installed implementation are empirical checks. |
+
+The rational identities concern the declared input domain and
+representations. The C program, registry implementation, parser and
+allocator are outside the Lean trusted computation. Resource refusal
+does not contradict mathematical representability. The mandatory model
+storage target is evaluated separately.
+
+To repeat the route-level axiom audit from `formal/` after the build,
+use the following command.
+
+```sh
+{
+    printf '%s\n' 'import GPT.Routes'
+    awk '/^theorem / {print "#print axioms GPT.Routes."$2}' GPT/Routes.lean
+} | lake env lean --stdin
+```
+
+The audit reported no axioms for `growth`, `prepared_counts` and
+`derivative_counts`. It reported `propext` and `Quot.sound` for
+`readout` and `tile_covers`. All other local theorems reported those
+two plus `Classical.choice`. The finite rational certificates use
+kernel reduction.
