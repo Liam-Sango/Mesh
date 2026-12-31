@@ -1,0 +1,25 @@
+flagship ok axes=57 states=2^57 entries=224 context-peak=87404
+tiny ok assignments=16 bag-cells=12 S33+S52 mpe=0111 score=16128/524288
+edit 0 mass=1 feeder=95/2048
+edit 1 mass=3473/32768 feeder=1520/3473
+edit 2 mass=26273/524288 feeder=24320/26273
+edit 3 mass=8407665/268435456 feeder=256/287
+edit 4 mass=13622175/268435456 feeder=0
+edit 5 mass=0 feeder=undefined
+edit 6 mass=13622175/268435456 feeder=0
+edit 7 mass=3473/32768 feeder=1520/3473
+edit 8 mass=1 feeder=95/2048
+updates ok branch-rebuilds=15 branch-hits=57
+full mpe ok axes=57 down=57 weight=1/64 posterior=8192/26273
+native ok axes=128 states=2^128 entries=508 feeder=24320/26273 live117=256/287
+native ok axes=1024 states=2^1024 entries=4092 live981=256/287
+tie ok axes=2x3 mpe=01 mass=4/13 signed=-8/13 soft=1/6
+diamond ok states=24 path-A=2/4 outage=7/16
+diamond ok states=24 path-A=1/4 outage=11/32
+width ok axes=10 largest=4 mass=768
+width ok axes=10 largest=16 mass=320
+width ok axes=10 largest=64 mass=112
+width ok axes=10 largest=256 mass=36
+width ok axes=10 largest=1024 mass=11
+controls ok disconnected=invalid terms=budget restored=8
+ok context-peak=2802112 charged=453475134953980 emitted=3568

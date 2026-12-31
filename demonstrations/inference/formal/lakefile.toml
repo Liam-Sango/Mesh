@@ -1,0 +1,6 @@
+name = "inference"
+version = "0.1.0"
+defaultTargets = ["Inference"]
+
+[[lean_lib]]
+name = "Inference"

@@ -1,0 +1,16 @@
+import Inference.Distribution
+import Inference.Factorization
+import Inference.Elimination
+import Inference.Decomposition
+import Inference.Messages
+import Inference.Evidence
+import Inference.Incremental
+import Inference.Optimization
+import Inference.Reliability
+import Inference.Composition
+import Inference.Complexity
+import Inference.Flagship
+import Inference.Coverage
+import Inference.Reports
+import Inference.Scores
+import Inference.Allocation
