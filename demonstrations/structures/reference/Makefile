@@ -7,8 +7,12 @@ compile = $(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic \
           $$($(PKG_CONFIG) --cflags mesh) -I"$(OUT)" public.c
 libs = $(LDFLAGS) $$($(PKG_CONFIG) --libs mesh) -lm $(LDLIBS)
 
-.PHONY: all prepare small large check flagship
-all: check flagship
+.PHONY: all prepare small large check flagship pipeline
+all: check flagship pipeline
+
+pipeline: prepare
+	$(compile) pipeline.c $(libs) -o "$(OUT)/pipeline"
+	"$(OUT)/pipeline"
 
 prepare:
 	$(PKG_CONFIG) --atleast-version=1.0 mesh

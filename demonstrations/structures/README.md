@@ -51,6 +51,8 @@ pkg-config --modversion mesh
 make -s -C reference check CFLAGS="-O2 -Werror" > build/check.txt
 cat build/check.txt
 diff -u specification/evidence/check.txt build/check.txt
+make -s -C reference pipeline CFLAGS="-O2 -Werror" > build/pipeline.txt
+diff -u specification/evidence/pipeline.txt build/pipeline.txt
 make -s -C reference flagship CFLAGS="-O2 -Werror" > build/flagship.txt
 cat build/flagship.txt
 diff -u specification/evidence/flagship.txt build/flagship.txt
@@ -70,7 +72,10 @@ export PKG_CONFIG_PATH="$PWD/build/prefix/lib/pkgconfig"
 Counters can vary with ABI and build. Investigate differences separately
 from required mathematical checks. The small reference includes planar
 and spatial examples, damaged structures, load changes, a two-level
-reduction and interval geometry. The [certificate generator](reference/bridge.py)
+reduction and interval geometry. The [connected cases](reference/pipeline.c)
+derive a port from an assembled structure, solve a changed beam through
+two independent correction routes and certify a trial displacement box.
+The [certificate generator](reference/bridge.py)
 assembles and solves the original bridge just once in exact arithmetic,
 checks every force balance, and supplies a stiffness and expected
 fractions. The C program independently assembles and solves all modified
@@ -89,6 +94,7 @@ diff -u specification/evidence/axioms.txt build/axioms.txt
 
 - [Product and investigations](specification/product.md)
 - [Mechanics, reductions and arithmetic](specification/mathematics.md)
+- [Operation coverage and comparative costs](specification/operations.md)
 - [Formal coverage and assumptions](specification/proofs.md)
 - [Public Mesh calls and host work](specification/specialists.md)
 - [Embedding, formats and ownership](specification/architecture.md)

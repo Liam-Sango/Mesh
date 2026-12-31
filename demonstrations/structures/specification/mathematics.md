@@ -501,3 +501,74 @@ each distinct live allocation at every allocation boundary including
 simultaneous old and new states, host copies, library handles, workspaces
 and export buffers. Peak is the maximum of these sums. Record process
 peak, context peak, retained disk bytes and charged work independently.
+
+## ST-M13 · Connected calculation checks
+
+The [operation index](operations.md) connects the product to the
+corresponding constructions and cost boundaries. [T21](verification.md)
+tests the following steps with exact rational arithmetic.
+
+**Axes and certified solves.** From the endpoint difference $(1,2,2)$
+and reference $(3,3,0)$, project off the first axis, normalize the
+remainder and form the right-handed cross product. The three rows
+are $(1,2,2),(2,1,-2),(-2,2,-1)$ divided by three. Check all nine
+inner products, the zero difference and the parallel reference. T07
+uses these rows to check actual force and moment transfer.
+
+For $R A R^\top=L D L^\top$ let $U=L^\top R$. Verify $A=U^\top D U$,
+the dual action of the transpose and a left inverse of $U$ from unit
+triangular substitution and inverse permutation. A nonzero free motion
+has a nonzero transformed component. If all pivots are positive then
+$\sum_i D_i(Ux)_i^2>0$. Forward, diagonal and backward substitution
+therefore recover the unique field. With a first pivot $a>0$, coupling
+$b$, last diagonal $c$ and load $(f,g)$, take $l=b/a$, $d=c-lb$,
+$y=(g-lf)/d$ and $x=(f-by)/a$. This is one scalar Schur step of M04.
+Use interval arithmetic from M10 with a strictly positive lower endpoint
+on each pivot. With $a=4,b=-1,3\le c\le31/10$ and $(f,g)=(1,2)$
+obtain $17/38\le x\le5/11$ and $15/19\le y\le9/11$. The extrema
+agree with Cramer's rule at opposite ends of the interval.
+
+For the exact $c=3$ endpoint use trial $(45/100,82/100)$ and
+$M=\operatorname{diag}(1/4,1/3)$. The row sums of $I-MA$ are $1/4$
+and $1/3$, the largest absolute component of $Mr$ is $1/200$ and
+the radius is $3/400$. For a general finite system take a coordinate
+attaining the absolute error maximum, with zero for the empty system.
+Apply the row estimate in M10 to both signs. The resulting inequality
+$d\le r_*+q d$ certifies every component using any outward bound
+$B\ge0$ with $r_*\le(1-q)B$. The certificate uses no known solution.
+Compare to the exact solve separately. Identity preconditioning fails
+here, a zero trailing pivot fails the positive-pivot check and a threshold
+inside a box leaves a decision unresolved.
+
+**Port from a solved direction.** Assemble M11's guided bars in
+$(\mathrm{end},\mathrm{upper},\mathrm{lower})$ order. Under a unit
+upper load the solution is $w=(1/4,3/8,1/8)$ and $H=w_2=3/8$ using
+one-based indexing here. Obtain these values from R05. Change the
+first member by $t=(2i-4095)/4096$ for $0\le i<4096$. Its stiffness
+remains positive. Supply $1/H$ and signed weights $2^j/4096$ to R07.
+Read $y$ from R11 and recover $(y/H)w$. Check the three free equations
+by direct element forces. This is the same port construction as T02,
+at a scale where the complete pipeline is visible in C. T02 retains
+its larger grid, independent host solve and original arithmetic target.
+
+**A coupled change under load.** Use two unit bending spans, with
+unit base $EI$, clamp data $(1,0)$ and tip force 6. Double first-span
+$EI$ and double its uniform weight load from 12 to 24. The other span
+has no distributed load. In free order $(v_1,\theta_1,v_2,\theta_2)$
+the first two unit vectors form both $U$ and $V$. The new element
+contributes the free increment and the effective load changes as follows.
+
+$$
+C=\begin{bmatrix}12&-6\\-6&4\end{bmatrix},\qquad
+F=(18,-7,6,0)^\top,\qquad F'=(36,-14,6,0)^\top.
+$$
+
+Use R05 on the old factor with $F'$ and each column of $U$. Form
+$W=A^{-1}U$ and $x=A^{-1}F'$. Pass those actual values to R08.
+Independently form $I+CV^\top W$ and $CV^\top x$ for R09 and lift
+$x-Wz$. Fresh assembly must give zero residual. The joint carries
+generalized force $6+24/2=18$ and moment $6-24/12=4$. The first
+span gives $1+(18/3+4/2)/2=5$ and $(18/2+4)/2=13/2$. The second
+adds tip increments 2 and 3 after rigid transport, giving
+$(5,13/2,27/2,19/2)$. Omitting the new line load or the changed
+support lift cannot reproduce these four values.

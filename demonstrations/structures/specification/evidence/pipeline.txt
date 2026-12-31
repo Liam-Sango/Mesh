@@ -1,0 +1,6 @@
+axes ok projected=orthonormal length=3 zero=refused parallel=refused
+interval ok pivots=positive x=17/38..5/11 y=15/19..9/11
+port ok S66+S67->S27 physical-equilibrium=12288 cases=4096
+beam ok S67->S28=S71+lift rank=2 new-load=yes clamp=1 residual=0
+certificate ok LDLt zero-pivot=refused contraction=1/3 radius=3/400 overlap=unresolved
+context peak=16698 charged=4743459652920 emitted=45118 live-restored=yes

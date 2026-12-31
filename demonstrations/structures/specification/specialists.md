@@ -73,6 +73,17 @@ multiplication or allocation. Keep input buffers alive through import.
   domain and `mesh_value_get_interval` for both endpoints. Use M10 for
   any host coefficient or recovery enclosure.
 
+**T21 linked calculations.** Read the original-order R05 outputs
+through R14. In the port case create R07 directly from the resulting
+flexibility, and use R10, R11 and R14 to recover each field. In the
+two-span case read the new load solution and both directions this way,
+form R08 and separately form R09, read the R09 coefficients and lift.
+Compare the R08 and lifted vectors and each component of fresh equilibrium.
+The small host adapter parses canonical fractions in full. Each reduced
+operand has magnitude of numerator and positive denominator below
+$10^8$. Two signed cross-products and their sum fit in 64 bits. These
+fixture limits are local. M12 governs arbitrary coefficient widths.
+
 ## Reuse and failure
 
 The references retain actual factors, responses and observations.

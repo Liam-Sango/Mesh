@@ -132,6 +132,14 @@ The beamless bridge's diagonal constraint propagates each step, and its pin and 
 
 `panel`, `stationary`, `rollers`, `sum_pos`, `bar_pd`, `example_lin`, `example_edit`, `assembled_pd`.
 
+### [Certification](../formal/Structures/Certification.lean) · M02–03, M06, M10, M12–13 · F07–16, F21 · R01, R03–05, R07–11, R14–15
+
+Imports `Structures.Witness`, `Structures.Numerics`.
+
+Recompose the positive-pivot factors, check a left inverse for the transformed rows and use uniqueness for the original-order solve. In T21 the new beam load includes the changed support lift and line load. The coupled correction agrees with fresh equilibrium. The attained coordinate argument bounds both signs of every displacement error from the measured residual and defect rows. Factor, solve, direct versus adjoint RHS and scaled-field counts apply to the specified schedules, with the actual scalar probe checked separately by T02. Projection, normalization and the oriented cross product construct the T07 basis. Two-pivot substitution checks the interval elimination step.
+
+`pivot_pd`, `peak_coord`, `two_sided_row`, `error_box`, `factor_answer`, `coupled_lift`, `trailing`, `column_work`, `shared_loads`, `field_count`, `field_comparison`, `adjoint_count`, `orthogonal_part`, `normalize_axis`, `spatial_frame`, `two_pivots`.
+
 ## Trust and evidence boundary
 
 The formal development proves identities over exact rationals, finite
@@ -144,7 +152,7 @@ in M02 and M10. The Lean package checks the rational identities and
 error implications, without constructing a continuum mechanics model
 or proving correctness of a real-number runtime.
 
-T02–09 must already demonstrate the chosen actual operations and failure
+T02–09 and T21 must already demonstrate the chosen actual operations and failure
 branches on fixed data. T10–20 are separate obligations for the future
 general implementation. The arithmetic theorem cannot establish elapsed
 time, machine-level operation counts, peak memory, stability of a

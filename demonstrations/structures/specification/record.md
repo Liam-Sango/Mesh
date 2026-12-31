@@ -1,6 +1,6 @@
 # Structures specification and evidence record
 
-[Project](../README.md) · [Requirement definitions](product.md) · [Theorems](proofs.md) · [Execution](specialists.md) · [Tests](verification.md)
+[Project](../README.md) · [Requirement definitions](product.md) · [Operations and costs](operations.md) · [Theorems](proofs.md) · [Execution](specialists.md) · [Tests](verification.md)
 
 **ST · G4 Mesh Structures.** Investigate structural changes under load
 with complete recovery and a mandatory 601× reduction in repeated
@@ -10,10 +10,9 @@ the application before implementation. No application candidate exists.
 ## Identity
 
 Use Liam-Sango/Mesh `development` at
-`e274e81100ee3464de5a35f7ac06cc4a8c29c567`, including
-`demonstrations/framework/` G0 with the owner-selected order Structures,
-GPT, Analytics. This revision changes only demonstration numbering from
-`9270c643a50a0460aa897e49221144b9eaa373c6`. Mesh 1.0.0 static Release,
+`9fee3df7ca249d49d946bb1910a9eede53f4ab1f` for the framework and
+library. This pins the G0 mathematical completeness requirements and
+the owner-selected order Structures, GPT, Analytics. Mesh 1.0.0 static Release,
 all built-ins, v1 work accounting. The owner brief calls this project
 Mesh Structures under its earlier G2 heading. That brief's engineering
 workflow and 601× goal apply here. Keep all implementation work within
@@ -23,10 +22,12 @@ boundary. Freeze an immutable commit outside the content it identifies.
 ## Coverage
 
 All IDs carry the ST prefix. A feature can require multiple checks.
-T01–09 are mandatory executed specification checks. T10–20 are planned
+T01–09 and T21 are mandatory executed specification checks. T10–20 are planned
 application acceptance checks. No product acceptance follows from a
 passing reference. Mappings to individual Lean declarations and trust
-boundaries are in [proofs](proofs.md).
+boundaries are in [proofs](proofs.md). T21 additionally exercises F01, F05–09,
+F11–14, F16–17 and F21. See [operations](operations.md) for the inverse
+map, including the unprofitable small port.
 
 | Requirements | Preserved behavior and route | Reference | Future application |
 | --- | --- | --- | --- |
@@ -43,14 +44,14 @@ boundaries are in [proofs](proofs.md).
 
 ## Retained evidence
 
-Follow [the README](../README.md) and T01–09. All models and programs
+Follow [the README](../README.md) and T01–09 plus T21. All models and programs
 are local original fixtures. Host Linux x86-64, Intel Core i7-1165G7,
 one low-priority core. No accelerator. No network or external benchmark
 data. Times of the verification harness are diagnostic only.
 
 - **ST-E01 · T01 passed.** Lean 4.36.0 with bundled Std and pinned Lake.
-  129 named theorems across 11 modules. [Trust report](evidence/axioms.txt)
-  SHA-256 `b6b5bccdcf2f8fca17784bfc14f9b795cfeae8a334c81e73555552b3958c8773`.
+  145 named theorems across 12 modules. [Trust report](evidence/axioms.txt)
+  SHA-256 `0440b92d663bb488d7637a4a3f7c7182e891fe93b3fddca5300b3695315993f5`.
   No assumptions beyond the three permitted foundations.
 - **ST-E02 · T02 passed.** [Flagship](evidence/flagship.txt) SHA-256
   `eeb31992dec333c6703b0ed0958c25434cf905a8cd28f2b34ebeed08e53c9157`.
@@ -74,13 +75,21 @@ data. Times of the verification harness are diagnostic only.
   15.2.0, Clang 21.1.8 and GCC ASan/UBSan reference builds agree.
   Leak detection disabled under tracing. Static Mesh was uninstrumented.
   The bounded small GCC process took 0.01 s and peaked at 8,020 KiB.
-- **ST-E04 · Clean replay passed.** A separate temporary copy outside
+- **ST-E04 · Original clean replay passed at `c2acfe5`.** A separate temporary copy outside
   the repository used the installed static library. Rebuilt the Lean
   package and both references. Both C captures were identical across
   the stated compilers and reference sanitizers. The bounded GCC bridge
   process took 35.70 s and peaked at 8,132 KiB, excluding generation
   and compilation. The run includes checking all exact fractions and
   the independent band comparison. These numbers describe the harness.
+
+- **ST-E05 · T21 passed.** [Connected calculations](evidence/pipeline.txt)
+  SHA-256 `6cfd07d44235963f2998aee2d4388a7d29e17a61428bdc3592cf0c149ee98f95`.
+  Verified the T07 axes, signed pivot elimination, computed R05 to R07
+  translation at 4,096 settings, coupled R05 to R08 and R09 corrections
+  and the vector contraction bound. GCC, Clang and reference ASan/UBSan
+  agree under the E03 build conditions. Bounded GCC run took 0.06 s and
+  peaked at 8,008 KiB on this host.
 
 | Claim | Disposition |
 | --- | --- |
@@ -96,16 +105,18 @@ This package requires independent Astra specification review at Extra
 High before assignment. The owner must approve a named snapshot and
 all G1–G6 specifications must complete review before application work.
 One dedicated Astra engineer at Extra High will own this directory.
-Deliver F01–22, A01–05 and T10–20, retain T01–09 and all fixed physical,
+Deliver F01–22, A01–05 and T10–20, retain T01–09, T21 and all fixed physical,
 precision, arithmetic and comparison requirements. Bring any infeasible
 obligation, dependency or proposed change to the owner with reproducible
 evidence. A separate fresh Astra reviewer at Extra High must verify the
 result after implementation. This handoff grants no permission to start
 the application, merge, push or publish.
 
-## Independent specification review
+## Historical independent specification review
 
-**Ready for an owner decision on G4.** An independent Astra reviewer
+The following verdict and digest instructions apply only to the earlier
+package at `c2acfe59708acd8165a50a4310071ea2b3fa7655`. The expanded
+requirements require fresh review. An independent Astra reviewer
 at Extra High evaluated the original engineering brief, G0 and snapshot
 `f29df99356c0e2ec70b4d024666a326f923b97b17bd46068a3156867408d0ef2`.
 The verdict was changes required. The specification author owned all
