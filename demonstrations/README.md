@@ -6,8 +6,10 @@ through Mesh and through a conventional implementation. A user should
 be able to compare the same task immediately, then take the project out
 of this tree and build on it.
 
-**G0 defines the specification process.** There are no applications to
-build here yet. The existing [examples](../examples/README.md) teach the
+**G0 defines the specification process.** The [preservation contract](framework/preservation.md)
+requires the same mathematical task and observations throughout. Each
+package starts with a specification, Lean proofs and a small executable
+reference. The existing [examples](../examples/README.md) teach the
 API and the [benchmarks](../benchmarks/README.md) measure individual
 operations. Neither establishes an application result.
 
@@ -19,12 +21,12 @@ target in this list has been approved as a result.
 
 | Stage | Directory | User task | Question to investigate |
 | --- | --- | --- | --- |
-| G1 | `volume/` | Process and inspect a scientific field | How large a field stays tractable through a sequence of operations? |
+| G1 | [volume/](volume/README.md) | Process and inspect a scientific field | How large a field stays tractable through a sequence of operations? |
 | G2 | `acoustics/` | Simulate propagation and inspect receiver signals | Which excitations and boundaries preserve reusable spatial state? |
 | G3 | `inference/` | Update probabilities as evidence changes | What limits the largest intermediate in exact inference? |
 | G4 | `analytics/` | Load data and answer a changing set of queries | When does reuse pay for constructing and maintaining groups? |
 | G5 | `structures/` | Compare structural changes under load | How much of the solve survives a modification and result recovery? |
-| G6 | `gpt/` | Train, save and run a generative model | What quality, capacity and throughput fit a fixed physical budget? |
+| G6 | `gpt/` | Train, save and run a generative model | What storage and throughput are possible for the same learned function? |
 
 ## Specify one application
 
@@ -40,9 +42,9 @@ target in this list has been approved as a result.
    before assigning the application. Follow the [handoff and review
    process](framework/review.md) through acceptance.
 
-These are requirements for future projects. G0 authorizes no C or Lean
-work. A project may have an approved specification while its implementation
-is still pending. Keep those decisions separate in its record.
+Complete and review all six packages before assigning any full application.
+Specification approval and authorization to implement are separate
+decisions. Keep both in the project record.
 
 ## Where work belongs
 

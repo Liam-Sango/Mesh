@@ -3,7 +3,8 @@
 [Stage G](../README.md) · [Mathematics](mathematics.md) · [Measurement](measurement.md)
 
 The deliverable is an application someone can use and extend. Design the
-smallest complete user workflow first. The mathematical reference only
+smallest complete user workflow first. Apply the [preservation contract](preservation.md)
+to both the quick comparison and the full workload. The mathematical reference only
 establishes that the central calculation is feasible.
 
 ## Specification package

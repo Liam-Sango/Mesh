@@ -45,7 +45,8 @@ range ends in success, say that the limit was not reached.
    approach in the field, allowing it to exploit structure and reuse too.
    Give its version, settings and tuning rationale. If the direct method
    already serves this role, explain why. When no practical comparison
-   was run, explicitly limit the claim to the measured or derived baseline.
+   was run, explicitly limit the claim to the measured or derived baseline
+   and leave application acceptance blocked.
 3. **Mesh application.** Use the public library and document host work,
    including how the representation was obtained. Record the actual
    specialists and any reconstruction. Compare against each named
@@ -58,11 +59,10 @@ prepared representation, report an equivalent prepared comparison and
 a separate end-to-end comparison from a common source. Include costs of
 finding or fitting structure whenever the task requires it.
 
-For learned or approximate methods, distinguish the same mathematical
-operator from distinct models solving a common task. In the latter case,
-predefine a quality threshold, evaluation data and resource constraint.
-Compare cost at matched quality or report the quality and resource tradeoff.
-Do not present different model classes as algebraically equivalent.
+Apply the [preservation contract](preservation.md) first, including its
+performance gates. Comparisons of different models at matched quality
+are supplementary experiments only. Keep them outside the equivalence
+and resource claims for the original calculation.
 
 ## Validate before interpreting performance
 
@@ -117,7 +117,8 @@ method, exclusion reasons and stop rule. Retain raw observations and
 excluded trials. Record clock resolution and batch short work if necessary.
 A quick run is indicative. If variation prevents a conclusion, report
 uncertainty instead of selecting a favorable trial. A valid application
-may have no demonstrated speed advantage.
+may have no demonstrated speed advantage. Application acceptance still
+requires evidence of no degradation under the preservation contract.
 
 ## Report and reproduce
 

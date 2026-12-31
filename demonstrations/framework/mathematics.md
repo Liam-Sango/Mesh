@@ -53,9 +53,9 @@ change of representation.
    supported horizon, including updates and conversions. For cached
    results, state when reuse equals recomputation.
 4. **Observation.** Prove $\widehat O(r)=O(D(r))$ on reachable states.
-   If only an observation is preserved, replace full-state equality with
-   a relation sufficient for every subsequent step and the final output.
-   Restrict the claim to that observation.
+   Private representation details may differ. The relation must preserve
+   the complete semantic object and every subsequent step. A narrower
+   observation theorem supports only a supplementary check.
 
 Specify partial operations explicitly. A successful representation theorem
 does not imply that a plan will be admitted on a particular machine.
@@ -64,7 +64,8 @@ changing representation with an explicit cost, or returning a refusal.
 
 ## Approximation, uncertainty and learned models
 
-When equality is too strong, specify an error relation in a named norm,
+Preserve the same mathematical model under the [common rule](preservation.md).
+For numerical execution specify an error relation in a named norm,
 metric or enclosure. Prove the applicable bound from stated premises.
 For example, if a transition amplifies prior error by at most $L_k$
 and introduces at most $\delta_k$, justify each term and propagate

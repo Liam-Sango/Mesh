@@ -31,15 +31,16 @@ without editing the candidate under assessment.
 | Mathematics checked | Definitions, assumptions, pipeline, error and cost obligations in [mathematics](mathematics.md) traced to a clean proof build and reviewed trust report. |
 | Reference checked | Minimal conventional and public Mesh calculations run within their envelope. Critical routes, outputs, reuse, limits and correspondence are recorded. |
 | Specification reviewed | Complete [product and engineering package](application.md), [comparison protocol](measurement.md), requirement coverage and reviewer reproduction. Resolve all blocking findings and recheck corrections. |
-| Implementation authorized | Owner approves a named specification snapshot and assignment. Record the decision, exact scope and allowed paths. Stop here without approval. |
+| Implementation authorized | All G1–G6 packages have completed independent review. Owner approves a named specification snapshot and assignment. Record the decision, exact scope and allowed paths. Stop here without approval. |
 | Candidate ready | Implementation owner supplies a complete project and evidence against every approved requirement, including all three build modes. |
 | Candidate independently verified | Fresh reviewer reproduces results, challenges claims and checks compatibility. Implementation owner fixes findings. Reviewer rechecks affected evidence against the corrected revision. |
-| Application accepted | Integrator reconciles revisions, outstanding limitations and independent verdict. Owner records acceptance. Claims keep their own evidence status. |
+| Application accepted | Integrator verifies the mandatory preservation and performance gates against each required comparator and reconciles the independent verdict. Owner records acceptance. Claims keep their own evidence status. |
 
 G0 is a review of the framework only. At that point check whether the
 rules cover all six kinds of projects, are consistent with the repository
-and make the above decisions possible. There is no application candidate,
-Lean package or C reference to approve at G0.
+and make the above decisions possible. Check the shared [preservation
+rule and Lean package](preservation.md). Application proofs, C references
+and performance results belong to individual projects.
 
 ## Prepare the assignment
 
@@ -99,7 +100,8 @@ owner and rationale if it does not affect meaning or reproducibility.
 Use **ready**, **changes required** or **unverified** for a review verdict.
 Missing evidence is unverified. A negative experimental result can be
 valid evidence. If a proposed advantage does not hold, withdraw or narrow
-the claim with a recorded decision. If the advantage was an explicit
+the claim with a recorded decision. This cannot waive a [preservation or
+performance gate](preservation.md). If the advantage was an explicit
 product requirement, return the project for a scope decision.
 
 After acceptance, G7 reviews the set of applications, G8 reproduces

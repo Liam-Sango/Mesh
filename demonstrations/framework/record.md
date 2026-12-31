@@ -48,6 +48,11 @@ which assumptions are discharged by a proof and which by runtime checks.
 
 ## Verification and claims
 
+Record the [preservation contract](preservation.md) locally, including
+the fixed inputs, action sequence, state relation, numerical contract,
+excluded cases and counterexample. Give separate decisions for fidelity,
+cost and each protected performance measure against each comparator.
+
 | Test | Requirement | Case and command | Expected answer, tolerance and limits | Actual result and evidence | State |
 | --- | --- | --- | --- | --- | --- |
 
