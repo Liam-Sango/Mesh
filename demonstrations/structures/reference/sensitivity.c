@@ -1,7 +1,7 @@
 /* One clamped spatial frame, length 2, nu = 0. Work in local order
  * (u, twist, v, theta_z, w, -theta_y). The clamp translates by 1 in x.
  * Compare every free DOF to the independent cantilever flexibility law. */
-#include "check.h"
+#include "exact.h"
 
 enum { E, AREA, IY, IZ, J, DENSITY, LOAD, PARAMETERS };
 enum { DIM = 6 };
@@ -41,9 +41,9 @@ static void reduced(char *out, int num, int den)
         snprintf(out, 32, "%d/%d", num / a, den / a);
 }
 
-/* Return the selected displacement as numerator / *den. The same
- * denominator applies to both entries of a bending block. */
-static int checked(const int *p, const int *a, const int *f, int axis, int *den)
+/* Keep the closed form as an independent oracle. The caller receives
+ * every exported value from the public solve in original order. */
+static void checked(const int *p, const int *a, const int *f, Q out[DIM])
 {
     int n[DIM] = {2 * f[0], 4 * f[1]}, d[DIM] = {p[E] * p[AREA], p[E] * p[J]};
     for (int i = 2; i < DIM; i += 2) {
@@ -59,32 +59,29 @@ static int checked(const int *p, const int *a, const int *f, int axis, int *den)
     }
     MeshValue *matrix = csr(a, DIM), *pattern = NULL, *rhs = vector(f, DIM);
     MeshValue *factor = ldlt(matrix, DIM, &pattern), *u = solve(factor, rhs);
-    entries(u, DIM, want);
+    checked_column(u, DIM, out, want);
     mesh_value_release(u);
     mesh_value_release(factor);
     mesh_value_release(pattern);
     mesh_value_release(rhs);
     mesh_value_release(matrix);
-    *den = d[axis];
-    return n[axis];
 }
 
 void sensitivity(void)
 {
     const int p[] = {12, 2, 2, 4, 4, 1, 1};
     const int axis[] = {0, 0, 4, 2, 1, 2, 2};
-    const int u[] = {3, 2, 2, 1, -2, -1};
+    Q u[DIM];
     /* Nonzero reference derivatives, in the same order as p. */
     const int num[] = {-1, -1, 1, -1, -1, -1, 2};
     const int den[] = {6, 1, 1, 2, 2, 4, 1};
-    int a[DIM * DIM] = {0}, f[DIM], d;
+    int a[DIM * DIM] = {0}, f[DIM];
     assemble(p, a, f);
-    const int base = checked(p, a, f, 0, &d);
-    CHECK(base == u[0] * d);
+    checked(p, a, f, u);
     for (int i = 0; i < DIM; i++) {
         int row = 0;
         for (int j = 0; j < DIM; j++)
-            row += a[i * DIM + j] * u[j];
+            row += a[i * DIM + j] * integral(u[j]);
         CHECK(row == f[i]);
     }
     for (int k = 0; k < PARAMETERS; k++) {
@@ -97,32 +94,26 @@ void sensitivity(void)
         for (int i = 0; i < DIM; i++) {
             tangent[i] = g[i] - f[i];
             for (int j = 0; j < DIM; j++)
-                tangent[i] -= (b[i * DIM + j] - a[i * DIM + j]) * u[j];
+                tangent[i] -= (b[i * DIM + j] - a[i * DIM + j]) * integral(u[j]);
         }
         const int r = axis[k];
-        const int direct = checked(p, a, tangent, r, &d);
-        CHECK(direct * den[k] == d * num[k]);
-
-        int selector[DIM] = {0}, dv;
+        Q direct[DIM], adjoint[DIM], alt[DIM], increment[DIM];
+        checked(p, a, tangent, direct);
+        CHECK(!sub(direct[r],fraction(num[k],den[k])).n);
+        int selector[DIM] = {0};
         selector[r] = 1;
-        const int v = checked(p, a, selector, r, &dv);
-        int dual = v * tangent[r];
-        if (r >= 2) {
-            /* The off-diagonal entry of the inverse bending block. */
-            dual += 6 * tangent[r + 1];
-        }
-        CHECK(direct * dv == dual * d);
+        checked(p, a, selector, adjoint);
+        Q dual = integer(0);
+        for (int i = 0; i < DIM; ++i)
+            dual = add(dual, mul(adjoint[i],integer(tangent[i])));
+        CHECK(!sub(direct[r],dual).n);
 
-        int df;
-        const int alt = checked(next, b, g, r, &df);
-        const int change = alt - u[r] * df;
-        CHECK(change * num[k] > 0);
-        /* The changed system acts on the finite difference, whereas
-         * the original system acts on the tangent. */
-        int dc;
-        const int increment = checked(next, b, tangent, r, &dc);
-        CHECK(change * dc == increment * df);
-        CHECK((change * d == direct * df) == (k == DENSITY || k == LOAD));
+        checked(next, b, g, alt);
+        checked(next, b, tangent, increment);
+        for (int i = 0; i < DIM; ++i)
+            CHECK(!sub(sub(alt[i],u[i]),increment[i]).n);
+        CHECK(increment[r].n * num[k] > 0);
+        CHECK((!sub(increment[r],direct[r]).n) == (k == DENSITY || k == LOAD));
     }
     puts("sensitivity ok E,A,Iy,Iz,J,density,load direct=adjoint finite=7 lift=1 gravity=updated");
 }

@@ -140,6 +140,22 @@ Recompose the positive-pivot factors, check a left inverse for the transformed r
 
 `pivot_pd`, `peak_coord`, `two_sided_row`, `error_box`, `factor_answer`, `coupled_lift`, `trailing`, `column_work`, `shared_loads`, `field_count`, `field_comparison`, `adjoint_count`, `orthogonal_part`, `normalize_axis`, `spatial_frame`, `two_pivots`.
 
+### [Checks](../formal/Structures/Checks.lean) · M03–06, M10, M12–13 · F07–08, F12, F16, F21 · R01, R03–11
+
+Imports `Structures.Certification`.
+
+Lattice bisection retains a bracket with a decreasing width above one tick. In rank determination, two reversible maps isolate each nonzero pivot. The kernel corresponds to the trailing problem with one dependent leading coordinate. Verify every trailing zero before declaring free coordinates. T09 constructs the bracket and T21 checks the rank and signed interval paths. The guided schedules count preparation, repeated condensation, retained columns and the two-level rebuild log.
+
+`root_step`, `ticks`, `shear_inverse`, `shift_inverse`, `rank_split`, `pivot_kernel`, `rank_tail`, `s67_work`, `guided_work`, `leaf_work`, `coupled_storage`, `guided_comparison`, `connected_count`.
+
+### [Decisions](../formal/Structures/Decisions.lean) · M01–03, M08–09, M14 · F02–03, F10, F14, F17, F19 · R01, R03–05, R14
+
+Imports `Structures.Session`.
+
+Derive shear, mass, gravity units and the single support lift. Recover actual objectives, order the full eligible list including ties and reject stale results. T22 reconstructs after a saved prefix. See the [decision study](decisions.md) for instances and controls.
+
+`shear_law`, `mass_change`, `gravity_units`, `one_lift`, `guided_equilibrium`, `guided_compliance`, `magnitude_spec`, `stress_peak`, `screen_spec`, `benefit_order`, `insert_permutation`, `insert_ordered`, `ranking_spec`, `accept_spec`, `stale_ranking`, `resume_ranking`.
+
 ## Trust and evidence boundary
 
 The formal development proves identities over exact rationals, finite
@@ -152,7 +168,7 @@ in M02 and M10. The Lean package checks the rational identities and
 error implications, without constructing a continuum mechanics model
 or proving correctness of a real-number runtime.
 
-T02–09 and T21 must already demonstrate the chosen actual operations and failure
+T02–09 and T21–22 must already demonstrate the chosen actual operations and failure
 branches on fixed data. T10–20 are separate obligations for the future
 general implementation. The arithmetic theorem cannot establish elapsed
 time, machine-level operation counts, peak memory, stability of a

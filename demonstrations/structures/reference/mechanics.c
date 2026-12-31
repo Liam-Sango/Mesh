@@ -1,17 +1,24 @@
 /* Dimensional examples use small normalized units. Integer products are
  * bounded here by the explicit fixture sizes, never by user input. */
-#include "check.h"
+#include "exact.h"
 
-static void field(int *matrix, int *load, size_t n, const char *const *want)
+static void result(int *matrix, int *load, size_t n, const char *const *want, Q *out)
 {
     MeshValue *a=csr(matrix,n), *p=NULL, *f=vector(load,n);
     MeshValue *l=ldlt(a,n,&p), *u=solve(l,f);
-    entries(u,n,want);
+    checked_column(u,n,out,want);
     mesh_value_release(u);
     mesh_value_release(l);
     mesh_value_release(p);
     mesh_value_release(f);
     mesh_value_release(a);
+}
+
+static void field(int *matrix, int *load, size_t n, const char *const *want)
+{
+    Q out[6];
+    CHECK(n <= COUNT(out));
+    result(matrix,load,n,want,out);
 }
 
 /* Fixed ends at -d and one free joint at zero. Length L, area 1,
@@ -37,7 +44,18 @@ static void truss(int dim, int length, int d[3][3])
             f[i]+=a[i*dim+j]*(dim==2 ? planar[j] : spatial[j]);
         CHECK(f[i]==-reaction[i]);
     }
-    field(a,f,(size_t)dim,(const char *[]){"1","2","3"});
+    Q actual[3];
+    result(a,f,(size_t)dim,(const char *[]){"1","2","3"},actual);
+    for (int i = 0; i < dim; ++i) {
+        int restored = 0;
+        for (int e = 0; e < dim; ++e) {
+            int extension = 0;
+            for (int j = 0; j < dim; ++j)
+                extension += d[e][j]*integral(actual[j]);
+            restored -= (e+1)*extension*d[e][i];
+        }
+        CHECK(restored == reaction[i]);
+    }
     printf("truss ok dimensions=%d load=%d,%d,%d reactions=balanced\n",dim,f[0],f[1],f[2]);
 }
 
@@ -63,11 +81,14 @@ static void frame(void)
             a[18]-=3;
         }
     }
-    field(a,load,6,(const char *[]){"1","5","9","2","16","12"});
+    Q answer[6];
+    result(a,load,6,(const char *[]){"1","5","9","2","16","12"},answer);
     /* Exact cantilever u=x, v=x²(6-x), v'=12x-3x². */
     for (int e=0;e<2;e++) {
         const int j=e+1;
-        int d[]={e*e*(6-e),12*e-3*e*e,j*j*(6-j),12*j-3*j*j};
+        int d[]={e ? integral(answer[1]) : 0, e ? integral(answer[2]) : 0,
+                 integral(answer[3*e+1]), integral(answer[3*e+2])};
+        CHECK(d[2] == j*j*(6-j) && d[3] == 12*j-3*j*j);
         int end[]={-6,-6*(2-e),6,6*(2-j)};
         for (int i=0;i<4;i++) {
             int x=0;
@@ -83,8 +104,10 @@ static void frame(void)
     field(spatial,(int[]){3,10,6,0,-12,0},6,(const char *[]){"1","2","2","3","-2","-3"});
     /* Uniform load 12 over a unit member gives free end forces (6,-1).
      * Support nodal forces minus equivalent fixed loads give (-12,-6). */
-    field(tip,(int[]){6,-1},2,(const char *[]){"3/2","2"});
-    CHECK(-12*3/2+6*2-6==-12 && -6*3/2+2*2-1==-6);
+    const int q = 12;
+    result(tip,(int[]){q/2,-q/12},2,(const char *[]){"3/2","2"},answer);
+    int twice_v = integral(mul(integer(2),answer[0])), slope = integral(answer[1]);
+    CHECK(-6*twice_v+6*slope-q/2==-12 && -3*twice_v+2*slope-q/12==-6);
     puts("beam ok tip=2,3 uniform=3/2,2 frame=2,16,12 torque-rotation=2");
 }
 
@@ -93,29 +116,39 @@ static void frame(void)
  * Rotation about local y has the opposite sign to the local z slope. */
 static void rotated(void)
 {
-    const int m[3][3] = {{1, 2, 2}, {2, 1, -2}, {-2, 2, -1}};
+    Q basis[3][3], answer[6];
+    CHECK(axes((int[]){1,2,2},(int[]){3,3,0},basis));
+    int m[3][3];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            m[i][j] = integral(mul(integer(3),basis[i][j]));
     const int k[6][6] = {
         {3, 0, 0, 0, 0, 0}, {0, 12, 0, 0, 0, -6}, {0, 0, 24, 0, 12, 0},
         {0, 0, 0, 5, 0, 0}, {0, 0, 12, 0, 8, 0}, {0, -6, 0, 0, 0, 4}
     };
     const int load[] = {3, 6, -12, 10, 0, 2};
     const int anchor[] = {-3, -6, 12, -10, -12, -8};
-    const int global[] = {11, 1, -2, -2, 17, -7}; /* three times the field */
+    int global[6]; /* three times the exported field */
     int a[36] = {0}, f[6] = {0}, reaction[6] = {0}, u[6] = {0};
     for (int i = 0; i < 6; i++) {
         for (int r = 0; r < 3; r++) {
             const int h = 3 * (i / 3) + r;
             f[i] += 3 * m[r][i % 3] * load[h];
             reaction[i] += 3 * m[r][i % 3] * anchor[h];
-            u[i] += m[i % 3][r] * global[h];
             for (int j = 0; j < 6; j++)
                 for (int s = 0; s < 3; s++)
                     a[i * 6 + j] += m[r][i % 3] * k[h][3 * (j / 3) + s] * m[s][j % 3];
         }
+    }
+    result(a, f, 6, (const char *[]){"11/3", "1/3", "-2/3", "-2/3", "17/3", "-7/3"}, answer);
+    for (int i = 0; i < 6; ++i)
+        global[i] = integral(mul(integer(3),answer[i]));
+    for (int i = 0; i < 6; ++i) {
+        for (int r = 0; r < 3; ++r)
+            u[i] += m[i % 3][r] * global[3*(i/3)+r];
         CHECK(u[i] % 9 == 0);
         u[i] /= 9;
     }
-    field(a, f, 6, (const char *[]){"11/3", "1/3", "-2/3", "-2/3", "17/3", "-7/3"});
     int work = 0;
     for (int i = 0; i < 6; i++) {
         int row = 0;
@@ -146,13 +179,13 @@ static void rotated(void)
     puts("spatial ok midpoint=7/8,-5/8 fibre=-2,6 force=0 moment=0 twice-energy=75");
 }
 
-static void correction_apply(void)
+static void correction_apply(const Q base[3])
 {
     const MeshNumberInput zero={0}, a=ratio(1,1), c=ratio(4,1);
     MeshNumberInput left[]={zero,zero,c,zero,zero,c}, right[]={zero,zero,a,zero,zero,a};
     const MeshLowRankInput raw={MESH_DOMAIN_Q,3,3,2,left,right,6,6};
     MeshValue *op=import_value("linear.low_rank@1",&raw,sizeof raw);
-    MeshValue *v=vector((int[]){2,1,1},3);
+    MeshValue *v=vector((int[]){integral(base[0]),integral(base[1]),integral(base[2])},3);
     MeshValue *y=run("S20.low_rank.apply.v1","linear.apply",op,v,NULL,"vector.number@1");
     entries(y,3,(const char *[]){"0","4","4"});
     mesh_value_release(y);
@@ -199,12 +232,12 @@ static void edits(void)
     puts("edits ok states=8 hits=6 coupled=repartitioned prescribed=5/2");
 }
 
-void mechanical(void)
+void mechanical(const Q base[3])
 {
     truss(2,5,(int[][3]){{3,4,0},{-4,3,0},{0}});
     truss(3,3,(int[][3]){{1,2,2},{2,1,-2},{-2,2,-1}});
     frame();
     rotated();
-    correction_apply();
+    correction_apply(base);
     edits();
 }

@@ -1,3 +1,4 @@
+rank ok intact=3 unsupported=2 nullity=1 permutation=checked indefinite=refused
 axes ok projected=orthonormal length=3 zero=refused parallel=refused
 interval ok pivots=positive x=17/38..5/11 y=15/19..9/11
 port ok S66+S67->S27 physical-equilibrium=12288 cases=4096

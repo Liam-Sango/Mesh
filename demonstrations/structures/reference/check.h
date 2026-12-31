@@ -34,7 +34,6 @@ MeshValue *solve(MeshValue *factor, MeshValue *load);
 MeshValue *family(const MeshRankOneFamilyInput *model);
 MeshValue *observe(MeshValue *response, MeshValue *row);
 MeshValue *evaluate(MeshValue *v, const uint64_t *z, size_t n, bool probe);
-void mechanical(void);
 void studies(void);
 void campaign(void);
 void sensitivity(void);

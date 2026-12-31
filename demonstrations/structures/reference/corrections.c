@@ -1,11 +1,11 @@
 /* Two independent axial paths share a loaded end. Each midpoint is a
  * private coordinate. The free order is end, upper, lower. Units kN, mm. */
-#include "check.h"
+#include "exact.h"
 
 static const int k[] = {4,-2,-2, -2,4,0, -2,0,4};
 static const int force[] = {4,0,0};
 
-static void sparse(void)
+static void sparse(Q responses[4][3])
 {
     MeshValue *a = csr(k,3), *pattern = NULL;
     MeshValue *factor = ldlt(a,3,&pattern);
@@ -15,7 +15,7 @@ static void sparse(void)
     for (size_t i=0;i<COUNT(loads);i++) {
         MeshValue *f = vector(loads[i],3);
         MeshValue *x = solve(factor,f);
-        entries(x,3,targets[i]);
+        checked_column(x,3,responses[i],targets[i]);
         MeshValue *r = run("S21.csr.apply.v1","linear.apply",a,x,NULL,"vector.number@1");
         const char *want[3];
         for (size_t j=0;j<3;j++)
@@ -89,15 +89,16 @@ static void switched(void)
     const MeshAttr axis={.key="axis",.kind=MESH_ATTR_U64,.as.u64=0};
     MeshValue *dr=run("S27.sensitivity.v1","calculus.sensitivity",r,NULL,&axis,
                       "system.rank1_response@1");
+    Q field[2][3], derivative[2][3];
     for (uint64_t i=0;i<2;i++) {
         MeshValue *v=evaluate(r,&i,1,false);
-        entries(v,3,want[i]);
+        checked_column(v,3,field[i],want[i]);
         mesh_value_release(v);
         v=evaluate(p,&i,1,true);
         scalar(v,want[i][0]);
         mesh_value_release(v);
         v=evaluate(dr,&i,1,false);
-        entries(v,3,i ? (const char *[]){"-1/25","-3/50","-1/50"}
+        checked_column(v,3,derivative[i],i ? (const char *[]){"-1/25","-3/50","-1/50"}
                       : (const char *[]){"4","6","2"});
         mesh_value_release(v);
     }
@@ -111,8 +112,11 @@ static void switched(void)
         MeshValue *mat = csr(modified, 3), *pattern = NULL;
         MeshValue *l = ldlt(mat, 3, &pattern);
         MeshValue *adjoint = solve(l, row);
-        entries(adjoint, 3, i ? (const char *[]){"2/5", "1/10", "1/5"}
+        Q dual[3];
+        checked_column(adjoint, 3, dual, i ? (const char *[]){"2/5", "1/10", "1/5"}
                               : (const char *[]){"1", "1", "1/2"});
+        Q d = mul(dual[1],field[i][1]);
+        CHECK(!sub(derivative[i][0],mul(integer(i ? -1 : 1),d)).n);
         mesh_value_release(adjoint);
         mesh_value_release(l);
         mesh_value_release(pattern);
@@ -125,19 +129,18 @@ static void switched(void)
     puts("responses ok S27 removal=4 reinforcement=8/5 derivatives=4,-1/25");
 }
 
-static void coupled(void)
+static void coupled(Q responses[4][3])
 {
     /* W and x0 are the three independently checked S67 results above. */
     MeshNumberInput a[9], b[6], w[6], change[4], f[3], u[3];
-    const int numerators[]={2,2,3,1,1,3};
     for (size_t i=0;i<9;i++)
         a[i]=ratio(k[i],1);
     for (size_t i=0;i<6;i++) {
         b[i]=ratio(i==2 || i==5,1);
-        w[i]=ratio(numerators[i],8);
+        w[i]=input(responses[1+i%2][i/2]);
     }
     for (size_t i=0;i<3;i++) {
-        u[i]=ratio(i ? 1 : 2,1);
+        u[i]=input(responses[0][i]);
         f[i]=ratio(force[i],1);
     }
     for (int t=4;t>=-2;t-=6) {
@@ -147,7 +150,8 @@ static void coupled(void)
         MeshValue *m=import_value("system.woodbury@1",&raw,sizeof raw);
         if (t==4) {
             MeshValue *v=run("S28.solve.v1","system.solve_updated",m,NULL,NULL,"vector.number@1");
-            entries(v,3,(const char *[]){"4/3","1/3","1/3"});
+            Q answer[3];
+            checked_column(v,3,answer,(const char *[]){"4/3","1/3","1/3"});
             mesh_value_release(v);
             /* Reassemble all elements and solve with a different method. */
             int both[9];
@@ -164,12 +168,25 @@ static void coupled(void)
             mesh_value_release(load);
             mesh_value_release(mat);
             /* I + 4 UᵀW has diagonal 5/2 and off-diagonal 1/2. */
-            MeshNumberInput small[]={ratio(5,2),ratio(1,2),ratio(1,2),ratio(5,2)};
+            MeshNumberInput small[4];
+            int right[2];
+            for (int i = 0; i < 2; ++i) {
+                right[i] = integral(mul(integer(t),responses[0][i+1]));
+                for (int j = 0; j < 2; ++j)
+                    small[2*i+j] = input(add(integer(i==j),mul(integer(t),responses[j+1][i+1])));
+            }
             const MeshBareissInput info={2,small,4};
             MeshValue *op=import_value("linear.bareiss@1",&info,sizeof info);
-            MeshValue *rhs=vector((int[]){4,4},2);
+            MeshValue *rhs=vector(right,2);
             v=run("S71.bareiss.solve.v1","linear.solve",op,rhs,NULL,"vector.number@1");
-            entries(v,2,(const char *[]){"4/3","4/3"});
+            Q z[2];
+            checked_column(v,2,z,(const char *[]){"4/3","4/3"});
+            for (int i = 0; i < 3; ++i) {
+                Q lifted = responses[0][i];
+                for (int j = 0; j < 2; ++j)
+                    lifted = sub(lifted,mul(z[j],responses[j+1][i]));
+                CHECK(!sub(lifted,answer[i]).n);
+            }
             mesh_value_release(v);
             mesh_value_release(rhs);
             mesh_value_release(op);
@@ -187,11 +204,12 @@ static void coupled(void)
 int main(void)
 {
     begin();
-    sparse();
+    Q responses[4][3];
+    sparse(responses);
     condensed();
     switched();
-    coupled();
-    mechanical();
+    coupled(responses);
+    mechanical(responses[0]);
     studies();
     campaign();
     sensitivity();

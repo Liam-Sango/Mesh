@@ -53,6 +53,8 @@ cat build/check.txt
 diff -u specification/evidence/check.txt build/check.txt
 make -s -C reference pipeline CFLAGS="-O2 -Werror" > build/pipeline.txt
 diff -u specification/evidence/pipeline.txt build/pipeline.txt
+make -s -C reference decisions CFLAGS="-O2 -Werror" > build/decisions.txt
+diff -u specification/evidence/decisions.txt build/decisions.txt
 make -s -C reference flagship CFLAGS="-O2 -Werror" > build/flagship.txt
 cat build/flagship.txt
 diff -u specification/evidence/flagship.txt build/flagship.txt
@@ -95,6 +97,7 @@ diff -u specification/evidence/axioms.txt build/axioms.txt
 - [Product and investigations](specification/product.md)
 - [Mechanics, reductions and arithmetic](specification/mathematics.md)
 - [Operation coverage and comparative costs](specification/operations.md)
+- [Material changes, ranked decisions and replay](specification/decisions.md)
 - [Formal coverage and assumptions](specification/proofs.md)
 - [Public Mesh calls and host work](specification/specialists.md)
 - [Embedding, formats and ownership](specification/architecture.md)

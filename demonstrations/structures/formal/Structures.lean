@@ -2,8 +2,10 @@ import Structures.Analysis
 import Structures.Assembly
 import Structures.Beam
 import Structures.Certification
+import Structures.Checks
 import Structures.Condensation
 import Structures.Costs
+import Structures.Decisions
 import Structures.Flagship
 import Structures.Linear
 import Structures.Numerics

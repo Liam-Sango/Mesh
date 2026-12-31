@@ -110,13 +110,19 @@ int main(int argc,char **argv)
         for (size_t i=0;i<12;i++)
             z[i]=(k>>i)&1;
         MeshValue *y=evaluate(probe,z,12,true);
-        char line[1024];
+        char line[1024], actual[1024];
         CHECK(fgets(line,sizeof line,expected) && strchr(line,'\n'));
         *strchr(line,'\n')=0;
-        scalar(y,line);
+        MeshBlob blob = {0};
+        OK(mesh_value_export(ctx, y, "text/canonical", NULL, 0, &blob));
+        CHECK(blob.size < sizeof actual && blob.size == strlen(line));
+        memcpy(actual, blob.data, blob.size);
+        actual[blob.size] = 0;
+        mesh_blob_release(ctx, &blob);
+        CHECK(!strcmp(actual,line));
         mesh_value_release(y);
         char *end=NULL;
-        const double a=strtod(line,&end);
+        const double a=strtod(actual,&end);
         CHECK(*end=='/');
         const double b=strtod(end+1,&end);
         const double result=a/b;
@@ -126,8 +132,9 @@ int main(int argc,char **argv)
         CHECK(fabs(result+x[at])<=1e-10);
         /* Recover all coordinates from the base shape, outside the probe
          * workload. This is also a check against the independent band solve. */
+        const double scale = result/(-base[at]);
         for (int i=0;i<N;i++)
-            CHECK(fabs(x[i]-base[i]*(result/(-base[at])))<=1e-10);
+            CHECK(fabs(x[i]-base[i]*scale)<=1e-10);
     }
     CHECK(fgetc(expected)==EOF && !ferror(expected) && !fclose(expected));
     mesh_value_release(probe);

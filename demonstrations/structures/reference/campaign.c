@@ -1,7 +1,7 @@
 /* Exhaust every combination of member, action and load position on
  * the four-bar model. Cramer's rule is used only for this 3x3 oracle.
  * No rank update or prepared information enters its physical assembly. */
-#include "check.h"
+#include "exact.h"
 
 static int det(const int *a)
 {
@@ -9,7 +9,7 @@ static int det(const int *a)
            a[2]*(a[3]*a[7]-a[4]*a[6]);
 }
 
-static void fraction(char *text, int x, int y)
+static void expected_text(char *text, int x, int y)
 {
     CHECK(x>=0 && y>0);
     int a=x, b=y;
@@ -47,7 +47,7 @@ void campaign(void)
     const int dir[][3]={{0,1,0},{1,-1,0},{0,0,1},{1,0,-1}};
     MeshNumberInput base[]={ratio(4,1),ratio(-2,1),ratio(4,1),ratio(-2,1),ratio(0,1),ratio(4,1)};
     MeshNumberInput weights[]={ratio(3,2),ratio(3,2)};
-    int best=0, best_den=1, worst=0, worst_den=1;
+    Q best = integer(0), worst = integer(0);
     unsigned hi=0, lo=0;
     for (int member=0;member<4;member++) {
         for (int load=0;load<3;load++) {
@@ -63,32 +63,31 @@ void campaign(void)
                 int x[3], d=physical(member,3*change-2,load,x);
                 char values[3][32];
                 for (int j=0;j<3;j++)
-                    fraction(values[j],x[j],d);
+                    expected_text(values[j],x[j],d);
                 MeshValue *answer=evaluate(r,signs,2,false);
-                entries(answer,3,(const char *[]){values[0],values[1],values[2]});
+                Q result[3];
+                checked_column(answer,3,result,(const char *[]){values[0],values[1],values[2]});
                 mesh_value_release(answer);
                 if (change == 0) {
                     const unsigned bit = 1u << (3 * member + load);
-                    if (!hi || x[0] * best_den > best * d) {
-                        best = x[0];
-                        best_den = d;
+                    if (!hi || sub(result[0],best).n > 0) {
+                        best = result[0];
                         hi = 0;
                     }
-                    if (!lo || x[0] * worst_den < worst * d) {
-                        worst = x[0];
-                        worst_den = d;
+                    if (!lo || sub(result[0],worst).n < 0) {
+                        worst = result[0];
                         lo = 0;
                     }
-                    if (x[0] * best_den == best * d)
+                    if (!sub(result[0],best).n)
                         hi |= bit;
-                    if (x[0] * worst_den == worst * d)
+                    if (!sub(result[0],worst).n)
                         lo |= bit;
                 }
             }
             mesh_value_release(r);
         }
     }
-    CHECK(best == 4 * best_den && worst == 0);
+    CHECK(!sub(best,integer(4)).n && !worst.n);
     CHECK(hi == 0x34bu && lo == 0x810u); /* 0,1,3,6,8,9 and 4,11 */
     /* Gravity is proportional to added area. Double the mass and
      * stiffness of the upper left bar. The midpoint load goes from
@@ -96,8 +95,9 @@ void campaign(void)
     int a[]={4,-2,-2,-2,6,0,-2,0,4};
     MeshValue *op=csr(a,3), *pattern=NULL, *f=vector((int[]){4,2,0},3);
     MeshValue *l=ldlt(op,3,&pattern), *u=solve(l,f);
-    entries(u,3,(const char *[]){"2","1","1"});
-    CHECK(4*1+2*1+2==4+2+2);
+    Q field[3];
+    checked_column(u,3,field,(const char *[]){"2","1","1"});
+    CHECK(4*integral(field[1])+2*integral(field[2])+2==4+2+2);
     mesh_value_release(u);
     mesh_value_release(l);
     mesh_value_release(f);

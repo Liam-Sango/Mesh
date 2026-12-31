@@ -7,11 +7,15 @@ compile = $(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic \
           $$($(PKG_CONFIG) --cflags mesh) -I"$(OUT)" public.c
 libs = $(LDFLAGS) $$($(PKG_CONFIG) --libs mesh) -lm $(LDLIBS)
 
-.PHONY: all prepare small large check flagship pipeline
-all: check flagship pipeline
+.PHONY: all prepare small large check flagship pipeline decisions
+all: check flagship pipeline decisions
+
+decisions: prepare
+	$(compile) exact.c decision.c $(libs) -o "$(OUT)/decisions"
+	"$(OUT)/decisions"
 
 pipeline: prepare
-	$(compile) pipeline.c $(libs) -o "$(OUT)/pipeline"
+	$(compile) exact.c pipeline.c $(libs) -o "$(OUT)/pipeline"
 	"$(OUT)/pipeline"
 
 prepare:
@@ -19,7 +23,7 @@ prepare:
 	mkdir -p "$(OUT)"
 
 small: prepare
-	$(compile) corrections.c mechanics.c studies.c campaign.c sensitivity.c $(libs) -o "$(OUT)/check"
+	$(compile) exact.c corrections.c mechanics.c studies.c campaign.c sensitivity.c $(libs) -o "$(OUT)/check"
 
 check: small
 	"$(OUT)/check"

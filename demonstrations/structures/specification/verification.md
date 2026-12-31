@@ -4,7 +4,7 @@
 
 ## Specification acceptance
 
-ST-T01–09 and ST-T21 must pass before handoff. Use one low-priority core on 64-bit
+ST-T01–09 and ST-T21–22 must pass before handoff. Use one low-priority core on 64-bit
 Linux, installed static Mesh 1.0.0 Release with built-ins, v1 default exact
 policy except T09's interval case. Default limits except $10^{17}$
 work, 128 MiB context live, 16 MiB emission and $2^{20}$ coefficient
@@ -100,14 +100,21 @@ as three times the member index plus load index. Maximum end translation
 
 **ST-T21.** Run [the connected cases](../reference/pipeline.c) with
 the same exact policy. Compare with [the capture](evidence/pipeline.txt).
-Follow M13. The first case must solve for the directions, build the
+Follow M13. Check both the constructed axes and free rank, including
+lifting the unsupported mode after pivoting. The port case must solve for the directions, build the
 reduced family from the actual result, then check the three independent
-physical equilibrium equations for each of 4,096 fields. The second
+physical equilibrium equations for each of 4,096 fields. The coupled case
 must use the new load and a non-diagonal correction, compare the two
 public routes with fresh assembly and match every cantilever coordinate.
-The third must certify the radius, enclose the independent R05 solution
+The enclosure case must certify the radius, enclose the independent R05 solution
 and refuse the singular pivot, invalid contraction and ambiguous decision.
 A substituted answer, missing check or stale input fails the test.
+
+**ST-T22.** Run the [connected study](../reference/decision.c) and
+compare its [capture](evidence/decisions.txt). Use the [M14 derivation
+and controls](decisions.md) for all nine orders, changed loads,
+material calculations and revision checks. The saved study must restore
+from physical inputs. Require rejection of stale or neutral proposals.
 
 Bound fixed C executions after compilation. Reserve 192 MiB address
 space per worker, 16 MiB generated certificate files, 8 KiB stdout
@@ -116,9 +123,10 @@ Run generation separately under the same address and file allowance
 with a 60 s target. Shell example from a standalone project root
 
 ```sh
-make -s -C reference small large pipeline CFLAGS="-O2 -Werror"
+make -s -C reference small large pipeline decisions CFLAGS="-O2 -Werror"
 (ulimit -v 196608; /usr/bin/time -f '%e %M' timeout 30 build/reference/check)
 (ulimit -v 196608; /usr/bin/time -f '%e %M' timeout 30 build/reference/pipeline)
+(ulimit -v 196608; /usr/bin/time -f '%e %M' timeout 30 build/reference/decisions)
 (ulimit -v 196608; /usr/bin/time -f '%e %M' timeout 150 build/reference/bridge build/reference/expected.txt)
 make -s -C reference all CC=clang-21 OUT=../build/clang CFLAGS="-O2 -Werror"
 ASAN_OPTIONS=detect_leaks=0 make -s -C reference all OUT=../build/san CFLAGS="-O1 -g -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
@@ -134,7 +142,7 @@ and retain failures. Never infer paired performance from this harness.
 The obligations below are frozen now. The full application does not
 exist yet. T10–20 test delivery of the same equations and operations
 with real files, APIs, sessions and measured work. No mathematical or
-reference obligation from T01–09 or T21 is replaced by these trials.
+reference obligation from T01–09 or T21–22 is replaced by these trials.
 
 Use generator `structures/1` with the M11 models. Fixed cases have no
 random seed. Publish original files, scripts and independent answers,

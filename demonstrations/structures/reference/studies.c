@@ -1,4 +1,4 @@
-#include "check.h"
+#include "exact.h"
 
 /* Use the measured hierarchy responses to form exact gains. IDs are in
  * increasing order. Include an unsuccessful and a zero-denominator row. */
@@ -32,6 +32,7 @@ static void hierarchy(void)
     int leaf[4]={0}, branch[2]={0}, old[4]={0};
     int builds=0, parents=0;
     Candidate rows[] = {{1,0,1,1,3}, {1,0,1,2,2}, {0,100,1,1,1}, {1,0,1,0,0}};
+    Q baseline = integer(0);
     const int variants[][4]={{2,2,2,2},{6,2,2,2},{6,6,2,2},{2,2,2,2}};
     for (int t=0;t<4;t++) {
         int dirty[2]={0};
@@ -51,25 +52,34 @@ static void hierarchy(void)
             }
         /* Each parent spring has stiffness 2. Let H = twice the sum
          * of its two child stiffnesses. Its condensed value is 2H/(4+H). */
-        double end=4/(2.0*branch[0]/(4+branch[0])+2.0*branch[1]/(4+branch[1]));
-        double reaction=0, sum=0;
-        for (int j=0;j<2;j++) {
-            double y=4*end/(4+branch[j]), interior=0;
-            sum+=2*(end-y);
-            for (int i=2*j;i<2*j+2;i++) {
-                double v=2*y/(2+old[i]);
-                CHECK(fabs(old[i]*v-2*(y-v))<1e-12);
-                reaction+=old[i]*v;
-                interior+=2*(y-v);
+        Q equivalent = integer(0);
+        for (int j = 0; j < 2; ++j)
+            equivalent = add(equivalent, fraction(2*branch[j],4+branch[j]));
+        Q end = mul(integer(4),inv_pos(equivalent));
+        Q reaction = integer(0), sum = integer(0);
+        for (int j = 0; j < 2; ++j) {
+            Q y = mul(end,fraction(4,4+branch[j])), interior = integer(0);
+            Q force = mul(integer(2),sub(end,y));
+            sum = add(sum,force);
+            for (int i = 2*j; i < 2*j+2; ++i) {
+                Q v = mul(y,fraction(2,2+old[i]));
+                Q load = mul(integer(old[i]),v);
+                Q transferred = mul(integer(2),sub(y,v));
+                CHECK(!sub(load,transferred).n);
+                reaction = add(reaction,load);
+                interior = add(interior,transferred);
             }
-            CHECK(fabs(interior-2*(end-y))<1e-12);
+            CHECK(!sub(interior,force).n);
         }
-        CHECK(fabs(sum-4)<1e-12 && fabs(reaction-4)<1e-12);
+        CHECK(!sub(sum,integer(4)).n && !sub(reaction,integer(4)).n);
         const int num[]={2,36,20,2}, den[]={1,19,11,1};
-        CHECK(fabs(end*den[t]-num[t])<1e-12);
+        CHECK(!sub(end,fraction(num[t],den[t])).n);
+        if (t == 0)
+            baseline = end;
         if (t == 1 || t == 2) {
-            rows[t-1].gain = 2 * den[t] - num[t];
-            rows[t-1].denominator = den[t];
+            Q gain = sub(baseline,end);
+            rows[t-1].gain = (int)gain.n;
+            rows[t-1].denominator = (int)gain.d;
         }
     }
     CHECK(builds==8 && parents==5);
@@ -164,7 +174,21 @@ static void contains(MeshInterval a, double value)
 
 static void irrational(void)
 {
-    const int64_t lo=707106781, hi=707106782;
+    /* Bisect the integer lattice at 1e-9 spacing. At most one tick of
+     * rounding in a half-step. A capped coarse pass cannot decide h > .7. */
+    int64_t lo = 0, hi = 1000000000;
+    int steps = 0;
+    while (hi-lo > 1) {
+        int64_t mid = lo+(hi-lo)/2, width = hi-lo;
+        if (2*mid*mid < INT64_C(1000000000000000000))
+            lo = mid;
+        else
+            hi = mid;
+        CHECK(2*(hi-lo) <= width+1);
+        if (++steps == 2)
+            CHECK(lo <= 700000000 && 700000000 <= hi);
+    }
+    CHECK(steps <= 30 && lo > 700000000);
     CHECK(2*lo*lo<INT64_C(1000000000000000000) && 2*hi*hi>INT64_C(1000000000000000000));
     const MeshInterval h = {nextafter(lo / 1e9, -INFINITY), nextafter(hi / 1e9, INFINITY)};
     const MeshInterval minus = {-1, -1};

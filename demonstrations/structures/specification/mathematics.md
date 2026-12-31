@@ -40,9 +40,11 @@ Reject moments or constraints on coordinates absent from the model.
 ## ST-M02 · Geometry and element work
 
 Set $c=(x_2-x_1)/L$ with $L^2=(x_2-x_1)^\top(x_2-x_1)$.
-In 2D use the perpendicular $(-c_y,c_x)$. In 3D project the supplied
+In 2D use the perpendicular $(-c_y,c_x)$. For a spatial frame project the supplied
 reference vector off $c$, normalize to form the local y-axis and take
-the cross product for z. Reject a parallel reference. Orthogonal rotation
+the cross product for z. Reject a parallel reference for a spatial
+frame. A truss in either dimension needs just its chord. Ignore the
+unused zero reference on a bar. Orthogonal rotation
 preserves inner products. Apply the same rotation to translations and
 rotations. Dual forces scatter by the transpose, since
 $v^\top T_e^\top p=(T_ev)^\top p$ for every virtual displacement $v$.
@@ -121,6 +123,32 @@ Superpose solutions only for fixed $A$ and matching constraint data.
 Combine physical loads first and use the prescribed lift once. For moving
 loads solve the stated nodal positions in order, with gravity included
 once per case. Envelope values retain the governing position and all ties.
+
+**Rank diagnostic.** F07 reports the algebraic rank of the symmetric
+free stiffness A, its dimension and nullity. Report the number of
+update columns and boundary dimension separately. A certified positive
+factor gives rank $n$. When a factor fails, distinguish arithmetic
+refusal and an unresolved pivot from a demonstrated mechanism. For the
+latter run independent host elimination on A with simultaneous row and
+column swaps, selecting the largest certified positive diagonal, first
+in order for ties. For pivot $a$ and lower column $a r$, write
+
+$$
+A(x,y) = (z, Dy-a r(r^\top y)+r z), \quad
+z=a(x+r^\top y).
+$$
+
+The input and output shears are invertible. Recurse on the trailing
+matrix $D-a r r^\top$. Every positive pivot adds one independent
+coordinate. The kernel has $x=-r^\top y$ at that step. At a certified
+zero block, each remaining coordinate is free. Lift a unit direction
+back and check it against A before reporting a null mode. For a positive
+semidefinite form a zero diagonal has a zero row, since an off-diagonal
+term would give opposite signs for small signed perturbations about
+that basis vector. A certified negative diagonal or a nonzero block
+with all diagonals zero fails this physical model. Uncertain signs
+require M10 refinement or unresolved status. A budget failure returns no
+rank. Never derive rank solely from a failed specialist call.
 
 ## ST-M04 · Independent interiors
 
@@ -261,7 +289,12 @@ $-z_j H q/D^2$ for sign $z_j$. Never label it a finite replacement.
 
 For a candidate compare actual fresh objective values with the base.
 Use compliance, absolute specified displacement, or maximum absolute
-declared fibre stress. Improvements are base minus candidate. Mass is
+stress across the declared observations. A bar contributes its signed
+axial stress once even when its section has no fibres. A frame contributes
+normal stress at every requested station and recovery fibre. Compare
+magnitudes and retain all tied locations in declaration order. With
+no applicable observation the stress objective is unavailable. Exclude
+the row for this metric and retain its diagnostic. Improvements are base minus candidate. Mass is
 $\sum_e \rho_e A_e L_e$. Rank descending improvement or improvement
 divided by positive added mass or cost. Positive denominators permit
 cross multiplication. Reject nonpositive denominators for that metric
@@ -311,11 +344,25 @@ endpoint has square above it. This brackets the root by its order cut,
 without positing a rational root. For example $1414213562/10^9$ and
 $1414213563/10^9$ bracket $\sqrt{2}$. T09 uses the same construction
 for $h=1/\sqrt{2}$ with bounds $707106781/10^9$ and $707106782/10^9$.
+Start with integer ticks 0 and $10^9$. Test the lower middle tick $m$
+by comparing $2m^2$ with $10^{18}$. The bracket shrinks to at most
+half its old width rounded up in ticks. A two-step budget cannot decide
+$h>7/10$, while a one-tick bracket decides it. Keep an exact endpoint
+if attained. Use a finer lattice if required.
 At each rational endpoint $t$, the diagonal discrepancy satisfies
 $2t^3-t=(2t^2-1)t$. Use the bracket throughout the scatter. Both bars have
 $E=A=1$. The diagonal is $2h^3=h$ and the mixed terms cancel.
 For displacement $(x,y)$ the stresses $(x+y)/2,(-x+y)/2$ give total
 force $(hx,hy)$.
+
+For irrational data interpret each root by the nested rational cuts.
+Enclose the polynomial expressions at each refinement using rational
+intervals. Each finite interval operation contains every admissible
+rational approximation, hence also the limiting value in the closed
+outer box by continuity. Only divide once the denominator box excludes
+zero. Retain exact signs and outward conversion across the public API.
+The kernel proves the rational containment steps. Passage to real limits
+is the interpretation of those cuts, outside the machine model.
 
 Propagate intervals with directed outward bounds for addition, subtraction,
 products (minimum and maximum of four corners) and division only when
@@ -572,3 +619,10 @@ span gives $1+(18/3+4/2)/2=5$ and $(18/2+4)/2=13/2$. The second
 adds tip increments 2 and 3 after rigid transport, giving
 $(5,13/2,27/2,19/2)$. Omitting the new line load or the changed
 support lift cannot reproduce these four values.
+
+## ST-M14 · Connected decisions
+
+The [material, load, ranking and replay derivation](decisions.md) is
+part of this specification. It covers a weighted load with one prescribed
+lift, mass and cost decisions, complete tie order and reconstruction
+from a saved physical state.

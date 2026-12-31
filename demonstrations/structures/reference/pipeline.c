@@ -1,70 +1,6 @@
 /* ST-T21. Carry exact public results into the next operator.
  * The host arithmetic below is deliberately limited to these small cases. */
-#include "check.h"
-#include <errno.h>
-
-typedef struct {
-    int64_t n, d;
-} Q;
-
-enum { LIMIT = 100000000 };
-
-static Q fraction(int64_t n, int64_t d)
-{
-    /* Two cross-products of reduced operands fit in int64_t. */
-    CHECK(d > 0 && n != INT64_MIN);
-    int64_t a = n < 0 ? -n : n, b = d;
-    while (b) {
-        int64_t r = a % b;
-        a = b;
-        b = r;
-    }
-    Q x = {n/a, d/a};
-    CHECK(-LIMIT < x.n && x.n < LIMIT && x.d < LIMIT);
-    return x;
-}
-
-static Q integer(int n) { return fraction(n, 1); }
-static Q add(Q x, Q y) { return fraction(x.n*y.d + y.n*x.d, x.d*y.d); }
-static Q mul(Q x, Q y) { return fraction(x.n*y.n, x.d*y.d); }
-static Q sub(Q x, Q y) { return add(x, (Q){-y.n, y.d}); }
-static Q inv_pos(Q x) { return fraction(x.d, x.n); }
-static Q absq(Q x) { return x.n < 0 ? (Q){-x.n, x.d} : x; }
-static Q maxq(Q x, Q y) { return sub(x,y).n > 0 ? x : y; }
-static MeshNumberInput input(Q x) { return ratio((int)x.n, (unsigned)x.d); }
-
-static Q read_scalar(MeshValue *v)
-{
-    char text[64], *end;
-    MeshBlob blob = {0};
-    OK(mesh_value_export(ctx, v, "text/canonical", NULL, 0, &blob));
-    CHECK(blob.size && blob.size < sizeof text);
-    memcpy(text, blob.data, blob.size);
-    size_t length = blob.size;
-    mesh_blob_release(ctx, &blob);
-    text[length] = '\0';
-    errno = 0;
-    int64_t n = strtoll(text, &end, 10), d = 1;
-    CHECK(!errno && end != text && n > -LIMIT && n < LIMIT);
-    if (*end == '/') {
-        char *den = end + 1;
-        d = strtoll(den, &end, 10);
-        CHECK(!errno && end != den && d > 0 && d < LIMIT);
-    }
-    CHECK(end == text + length);
-    return fraction(n, d);
-}
-
-static void read_column(MeshValue *x, size_t n, Q *out)
-{
-    for (size_t i = 0; i < n; ++i) {
-        MeshAttr index = {.key="index", .kind=MESH_ATTR_U64, .as.u64=i};
-        MeshValue *v = run("mesh.vector.entry.v1", "vector.entry", x, NULL,
-                           &index, "scalar.rational@1");
-        out[i] = read_scalar(v);
-        mesh_value_release(v);
-    }
-}
+#include "exact.h"
 
 static void column(MeshValue *factor, const int *rhs, size_t n, Q *out)
 {
@@ -296,44 +232,6 @@ static void enclosure(void)
     puts("certificate ok LDLt zero-pivot=refused contraction=1/3 radius=3/400 overlap=unresolved");
 }
 
-/* Construct the rotation used in T07 from an endpoint difference and
- * a non-orthogonal reference. The square roots here are exact integers. */
-static int direction(const Q in[3], Q out[3])
-{
-    Q square = integer(0);
-    for (int i = 0; i < 3; ++i)
-        square = add(square, mul(in[i],in[i]));
-    if (!square.n)
-        return 0;
-    int length = 1;
-    while (length < 16 && sub(integer(length*length),square).n < 0)
-        ++length;
-    CHECK(!sub(integer(length*length),square).n);
-    for (int i = 0; i < 3; ++i)
-        out[i] = mul(in[i],fraction(1,length));
-    return 1;
-}
-
-static int axes(const int delta[3], const int reference[3], Q frame[3][3])
-{
-    Q d[3], off[3], projection = integer(0);
-    for (int i = 0; i < 3; ++i)
-        d[i] = integer(delta[i]);
-    if (!direction(d,frame[0]))
-        return 0;
-    for (int i = 0; i < 3; ++i)
-        projection = add(projection,mul(frame[0][i],integer(reference[i])));
-    for (int i = 0; i < 3; ++i)
-        off[i] = sub(integer(reference[i]),mul(projection,frame[0][i]));
-    if (!direction(off,frame[1]))
-        return 0;
-    for (int i = 0; i < 3; ++i) {
-        int j = (i+1)%3, k = (i+2)%3;
-        frame[2][i] = sub(mul(frame[0][j],frame[1][k]),mul(frame[0][k],frame[1][j]));
-    }
-    return 1;
-}
-
 static void orientation(void)
 {
     const int delta[] = {1,2,2}, ref[] = {3,3,0};
@@ -352,6 +250,32 @@ static void orientation(void)
     puts("axes ok projected=orthonormal length=3 zero=refused parallel=refused");
 }
 
+/* A denominator crossing zero makes the quotient unresolved. For
+ * either fixed sign the two extreme endpoints certify the entire box. */
+static int quotient(Q left, Q right, Q low, Q high, Q *lower, Q *upper)
+{
+    CHECK(sub(right,left).n >= 0 && sub(high,low).n >= 0);
+    if (low.n <= 0 && high.n >= 0)
+        return 0;
+    Q a[] = {left,right}, b[] = {low,high};
+    for (int i = 0; i < 2; ++i)
+        for (int j = 0; j < 2; ++j) {
+            Q v = mul(a[i],inv_pos(absq(b[j])));
+            if (b[j].n < 0)
+                v = sub(integer(0),v);
+            if ((!i && !j) || sub(v,*lower).n < 0)
+                *lower = v;
+            if ((!i && !j) || sub(v,*upper).n > 0)
+                *upper = v;
+        }
+    for (int j = 0; j < 2; ++j) {
+        Q p = b[j].n > 0 ? *lower : *upper;
+        Q q = b[j].n > 0 ? *upper : *lower;
+        CHECK(sub(mul(p,b[j]),left).n <= 0 && sub(right,mul(q,b[j])).n <= 0);
+    }
+    return 1;
+}
+
 /* A certified two-row interval elimination. Last diagonal is in [3,3.1],
  * first pivot 4, off-diagonal -1. All interval endpoints are exact. */
 static void pivot_interval(void)
@@ -360,20 +284,111 @@ static void pivot_interval(void)
     Q high = sub(fraction(31,10),mul(l,integer(-1)));
     Q rhs = sub(integer(2),l);
     CHECK(low.n > 0 && rhs.n > 0);
-    Q y0 = mul(rhs,inv_pos(high)), y1 = mul(rhs,inv_pos(low));
+    Q y0, y1;
+    CHECK(quotient(rhs, rhs, low, high, &y0, &y1));
     Q x0 = mul(add(integer(1),y0),fraction(1,4));
     Q x1 = mul(add(integer(1),y1),fraction(1,4));
     /* Cramer's rule at either endpoint, with the second system
      * multiplied throughout by ten to keep the input integral. */
     CHECK(!sub(y0,fraction(900,1140)).n && !sub(y1,fraction(9,11)).n);
     CHECK(!sub(x0,fraction(510,1140)).n && !sub(x1,fraction(5,11)).n);
-    CHECK(!sub(mul(integer(-1),y1),fraction(-9,11)).n);
+    Q a, b;
+    CHECK(quotient(x0,x1,integer(-2),integer(-1),&a,&b));
+    CHECK(!sub(a,fraction(-5,11)).n && !sub(b,fraction(-17,76)).n);
+    CHECK(!quotient(x0,x1,integer(-1),integer(1),&a,&b));
+    CHECK(!quotient(x0,x1,integer(-1),integer(0),&a,&b));
     puts("interval ok pivots=positive x=17/38..5/11 y=15/19..9/11");
+}
+
+/* Host diagnostic on positive semidefinite stiffnesses. Symmetric
+ * complete diagonal pivoting separates one independent coordinate.
+ * A zero trailing block admits one free parameter per remaining row. */
+static int free_rank(const int a[9], Q mode[3])
+{
+    Q k[3][3];
+    int order[] = {0,1,2};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) {
+            CHECK(a[3*i+j] == a[3*j+i]);
+            k[i][j] = integer(a[3*i+j]);
+        }
+    for (int p = 0; p < 3; ++p) {
+        int pivot = p;
+        for (int i = p; i < 3; ++i) {
+            if (k[i][i].n < 0)
+                return -1;
+            if (sub(k[i][i],k[pivot][pivot]).n > 0)
+                pivot = i;
+        }
+        if (!k[pivot][pivot].n) {
+            for (int i = p; i < 3; ++i)
+                for (int j = p; j < 3; ++j)
+                    if (k[i][j].n)
+                        return -1;
+            /* Choose one unit vector in the zero block, backsolve in
+             * pivot order and verify against the untouched matrix. */
+            Q x[3] = {{0,1},{0,1},{0,1}};
+            x[p] = integer(1);
+            for (int i = p-1; i >= 0; --i) {
+                Q r = integer(0);
+                for (int j = i+1; j < 3; ++j)
+                    r = sub(r,mul(k[i][j],x[j]));
+                x[i] = mul(r,inv_pos(k[i][i]));
+            }
+            for (int i = 0; i < 3; ++i)
+                mode[order[i]] = x[i];
+            for (int i = 0; i < 3; ++i) {
+                Q r = integer(0);
+                for (int j = 0; j < 3; ++j)
+                    r = add(r,mul(integer(a[3*i+j]),mode[j]));
+                CHECK(!r.n);
+            }
+            return p;
+        }
+        int label = order[p];
+        order[p] = order[pivot];
+        order[pivot] = label;
+        for (int i = 0; i < 3; ++i) {
+            Q t = k[i][p];
+            k[i][p] = k[i][pivot];
+            k[i][pivot] = t;
+        }
+        for (int i = p; i < 3; ++i) {
+            Q t = k[p][i];
+            k[p][i] = k[pivot][i];
+            k[pivot][i] = t;
+        }
+        for (int i = p+1; i < 3; ++i) {
+            Q ratio_i = mul(k[i][p],inv_pos(k[p][p]));
+            for (int j = p+1; j < 3; ++j)
+                k[i][j] = sub(k[i][j],mul(ratio_i,k[p][j]));
+        }
+    }
+    return 3;
+}
+
+static void rank_check(void)
+{
+    const int guided[] = {4,-2,-2, -2,4,0, -2,0,4};
+    const int removed[] = {4,-2,-2, -2,2,0, -2,0,2};
+    Q mode[3];
+    CHECK(free_rank(guided,mode) == 3 && free_rank(removed,mode) == 2);
+    CHECK(integral(mode[0]) == 1 && integral(mode[1]) == 1 && integral(mode[2]) == 1);
+    /* The unsupported structure translates rigidly. A principal minor
+     * of order two remains nonsingular, so there is exactly one mode. */
+    for (int i = 0; i < 3; ++i)
+        CHECK(removed[3*i]+removed[3*i+1]+removed[3*i+2] == 0);
+    CHECK(removed[0]*removed[4] != removed[1]*removed[3]);
+    CHECK(free_rank((int[]){0,0,0, 0,2,-1, 0,-1,2},mode) == 2);
+    CHECK(integral(mode[0]) == 1 && !mode[1].n && !mode[2].n);
+    CHECK(free_rank((int[]){0,1,0, 1,0,0, 0,0,0},mode) == -1);
+    puts("rank ok intact=3 unsupported=2 nullity=1 permutation=checked indefinite=refused");
 }
 
 int main(void)
 {
     begin();
+    rank_check();
     orientation();
     pivot_interval();
     port();

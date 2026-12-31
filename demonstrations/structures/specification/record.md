@@ -22,11 +22,12 @@ boundary. Freeze an immutable commit outside the content it identifies.
 ## Coverage
 
 All IDs carry the ST prefix. A feature can require multiple checks.
-T01–09 and T21 are mandatory executed specification checks. T10–20 are planned
+T01–09 and T21–22 are mandatory executed specification checks. T10–20 are planned
 application acceptance checks. No product acceptance follows from a
 passing reference. Mappings to individual Lean declarations and trust
 boundaries are in [proofs](proofs.md). T21 additionally exercises F01, F05–09,
-F11–14, F16–17 and F21. See [operations](operations.md) for the inverse
+F11–14, F16–17 and F21. T22 adds the [connected decision
+study](decisions.md) for F02–04, F08–14, F17 and F19. See [operations](operations.md) for the inverse
 map, including the unprofitable small port.
 
 | Requirements | Preserved behavior and route | Reference | Future application |
@@ -44,14 +45,14 @@ map, including the unprofitable small port.
 
 ## Retained evidence
 
-Follow [the README](../README.md) and T01–09 plus T21. All models and programs
+Follow [the README](../README.md) and T01–09 plus T21–22. All models and programs
 are local original fixtures. Host Linux x86-64, Intel Core i7-1165G7,
 one low-priority core. No accelerator. No network or external benchmark
 data. Times of the verification harness are diagnostic only.
 
 - **ST-E01 · T01 passed.** Lean 4.36.0 with bundled Std and pinned Lake.
-  145 named theorems across 12 modules. [Trust report](evidence/axioms.txt)
-  SHA-256 `0440b92d663bb488d7637a4a3f7c7182e891fe93b3fddca5300b3695315993f5`.
+  174 named theorems across 14 modules. [Trust report](evidence/axioms.txt)
+  SHA-256 `135c9bf2576028be954f52cdca66135146bd994bc3e455824b77bb48d7a4e86c`.
   No assumptions beyond the three permitted foundations.
 - **ST-E02 · T02 passed.** [Flagship](evidence/flagship.txt) SHA-256
   `eeb31992dec333c6703b0ed0958c25434cf905a8cd28f2b34ebeed08e53c9157`.
@@ -84,12 +85,20 @@ data. Times of the verification harness are diagnostic only.
   the independent band comparison. These numbers describe the harness.
 
 - **ST-E05 · T21 passed.** [Connected calculations](evidence/pipeline.txt)
-  SHA-256 `6cfd07d44235963f2998aee2d4388a7d29e17a61428bdc3592cf0c149ee98f95`.
+  SHA-256 `8580e74b9d74f8046e1824d7c325628605866d0cbddf34bb0b5cb9538e830ee0`.
   Verified the T07 axes, signed pivot elimination, computed R05 to R07
   translation at 4,096 settings, coupled R05 to R08 and R09 corrections
   and the vector contraction bound. GCC, Clang and reference ASan/UBSan
-  agree under the E03 build conditions. Bounded GCC run took 0.06 s and
-  peaked at 8,008 KiB on this host.
+  agree under the E03 build conditions. Bounded GCC run took 0.20 s and
+  peaked at 8,248 KiB on this host.
+
+- **ST-E06 · T22 passed.** [Replayed ranking](evidence/decisions.txt)
+  SHA-256 `c9bdcef5c4caa9361e580ffe917f7ca1e9404120cb015745bfc8b99a0b75daa9`.
+  Physical properties, weighted loads, all nine objective orders,
+  stale rejection and restoration passed GCC, Clang and reference
+  ASan/UBSan under E03 conditions. Bounded GCC took 0.01 s and peaked
+  at 8,248 KiB. E02 and E03 numerical captures are unchanged after
+  replacing supplied intermediate values with actual exported quantities.
 
 | Claim | Disposition |
 | --- | --- |
@@ -105,7 +114,7 @@ This package requires independent Astra specification review at Extra
 High before assignment. The owner must approve a named snapshot and
 all G1–G6 specifications must complete review before application work.
 One dedicated Astra engineer at Extra High will own this directory.
-Deliver F01–22, A01–05 and T10–20, retain T01–09, T21 and all fixed physical,
+Deliver F01–22, A01–05 and T10–20, retain T01–09, T21–22 and all fixed physical,
 precision, arithmetic and comparison requirements. Bring any infeasible
 obligation, dependency or proposed change to the owner with reproducible
 evidence. A separate fresh Astra reviewer at Extra High must verify the

@@ -28,6 +28,16 @@ independent. Both may use a trusted common immutable input. The registered
 Mesh path must exercise the applicable substantive R02–13 calls. Report
 every host-only operation and the exact backend actually used.
 
+Use four spaces per level and the library's C11 warning set. Treat
+warnings as errors in the verification builds. Prefix exported functions
+with `st_`, public types with `St` and constants with `ST_`. Use
+`st_internal_` for cross-file private names. Prefer file-local helpers.
+Only install `include/structures/`. Document arguments, units, ownership,
+lifetime, admissibility, errors and failure outputs in each public header.
+Comment sign conventions, numerical invariants, exceptional branches
+and non-obvious bounds at their implementation. Separate unit, physical
+regression, backend comparison, resource and installed-consumer tests.
+
 ## ST-A02 · C interface and limits
 
 Use a version 1 configuration containing backend, policy, limits, case,
@@ -39,7 +49,7 @@ that does not construct command strings.
 | Function group | Contract |
 | --- | --- |
 | `st_model_create`, `st_model_read`, `st_model_write` | Deep-copy records or read bounded bytes, validate M01–03 and return an immutable owned `StModel`. Writing emits canonical records. |
-| `st_open`, `st_inspect` | Retain the model and create a private serial `StSession` with the caller's limits. Return active DOFs, revision, loads, selected method and preparation counters. Support independent sessions. |
+| `st_open`, `st_inspect` | Retain the model and create a private serial `StSession` with the caller's limits. Return active DOFs, free dimension, rank, nullity or M03 diagnostic, revision, loads, selected method and preparation counters. Support independent sessions. |
 | `st_apply`, `st_restore` | Validate one transaction of typed edits against a copy. Recompute all dependent data, then atomically publish the model, load and revision. Restore a named state without borrowing its handles. |
 | `st_solve`, `st_probe`, `st_sensitivity` | Solve full fields, scalar observations or derivatives for the selected case. Stream typed ordered records with IDs, units and precision. Always include a status. |
 | `st_study`, `st_rank`, `st_accept` | Evaluate isolated candidates or ordered load positions, return a versioned immutable result set, order eligible alternatives and apply a named row only against the matching revision. |
