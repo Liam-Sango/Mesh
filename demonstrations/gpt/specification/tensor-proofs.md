@@ -71,10 +71,11 @@ index columns of the rearranged weights. TensorWitness
 `GPT.Tensor.minor` proves the two products equal. In
 `GPT.Tensor.admissible` all four $16\times16$ factors are ones.
 The free update $W_{0,0}\gets W_{0,0}+1$ makes the selected minor
-$2\cdot1-1\cdot1=1$, as checked in `checks.c`.
+$2\cdot1-1\cdot1=1$, as checked in [inspect.c](../reference/inspect.c).
 `GPT.Tensor.outside` rules out **every** single-product representation
-of the edited matrix. Refuse such a checkpoint on this route. The minor
-test alone is only a necessary condition.
+of the edited matrix. The reference demonstrates mathematical exclusion.
+The application must refuse such a checkpoint on import. A zero minor
+alone is only a necessary condition.
 
 ## T05–T09. Derivatives and shared uses
 

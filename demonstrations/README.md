@@ -32,7 +32,7 @@ target in this list has been approved as a result.
 | G2 | [acoustics/](acoustics/README.md) | Simulate propagation and inspect receiver signals | Which excitations and boundaries preserve reusable spatial state? |
 | G3 | [inference/](inference/README.md) | Update probabilities as evidence changes | What limits the largest intermediate in exact inference? |
 | G4 | [structures/](structures/README.md) | Compare structural changes under load | How much of the solve survives a modification and result recovery? |
-| G5 | `gpt/` | Train, save and run a generative model | What storage and throughput are possible for the same learned function? |
+| G5 | [gpt/](gpt/README.md) | Train, save and run a generative model | What storage and throughput are possible for the same learned function? |
 | G6 | `analytics/` | Load data and answer a changing set of queries | When does reuse pay for constructing and maintaining groups? |
 
 ## What the specification references establish
@@ -52,8 +52,9 @@ derivations, observed results and limitations.
 | [G2 Acoustics](acoustics/specification/operations.md) | [Eight steps at 16,384²](acoustics/specification/record.md) require 8,388,608 representative pressure updates for 2,147,483,648 full-grid updates, **256×** fewer. | An edit that breaks the symmetry can require every site. Frequency analysis and frame output have separate costs. |
 | [G3 Inference](inference/specification/operations.md) | [Radial57](inference/specification/record.md) has 224 local coefficients for a joint table with $2^{57}$ entries, about **6.43 × 10¹⁴** times as many joint slots. | Intermediate tables depend on the graph and query. The small evidence-migration example takes more arithmetic than direct enumeration. |
 | [G4 Structures](structures/specification/operations.md) | [Bridge512](structures/specification/record.md) uses 57,344 prepared scalar probe operations against a sparse substitution floor of 95,150,080, over **1,659×** fewer. | The same comparison including a full field at every setting gives about 11.61×. The small guided case loses after setup. |
+| [G5 GPT](gpt/specification/operations.md) | [Expanded attention](gpt/specification/record.md) uses 1,024 factor coefficients for a 65,536-square operator with 4,294,967,296 entries, **4,194,304×** fewer coefficient slots. | The model still learns 501,952 parameters. Actual storage includes descriptors and activations. Matching the same trained model leaves quality against an independently trained ordinary GPT to be tested separately. |
 
-These are four different mathematical comparisons. Each uses the same
+These are five different mathematical comparisons. Each uses the same
 problem and observations on both sides. Logical dense sizes and direct
 schedule counts can be derived without allocating the largest conventional
 case. Whole-application timing, throughput, peak memory and maximum
