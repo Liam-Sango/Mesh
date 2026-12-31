@@ -1,6 +1,6 @@
 # G2 engineering contract
 
-[Workflow](product.md) · [Public Mesh routes](specialists.md) · [Tests](verification.md)
+[Workflow](product.md) · [Operations](operations.md) · [Public Mesh routes](specialists.md) · [Tests](verification.md)
 
 Everything below describes the eventual application. Only `formal/`
 and `reference/` have executable content at specification handoff.
@@ -30,6 +30,26 @@ optimized two-layer updates, precomputed neighbors and native fixed-width
 arithmetic where safe. Both native paths need exact widening for long
 runs. Use signed magnitude base-$2^{32}$ limbs and checked carry for
 small integer operations. No third-party arithmetic dependency is needed.
+
+### Coding and comments
+
+Use four spaces without tabs in C, lower-case snake case for functions
+and variables, `Ac` for public types, `AC_` for public constants and
+`ac_` for public functions. Keep file-local helpers `static`. Prefix
+cross-file private names with `ac_internal_` and declare them only in
+`include/internal/`. Public headers must compile independently and
+document arguments, units, indexing, valid ranges, invalid inputs,
+ownership, result lifetime, statuses and error-state guarantees.
+Comment face signs, coefficient normalization, proof-dependent
+integer bounds, split-step invariants, exceptional branches and cleanup
+at the code that relies on them. Link the relevant O and M IDs.
+
+Require warning-free C11 under GCC and Clang with
+`-Wall -Wextra -Wpedantic -Werror` and MSVC with `/W4 /WX`.
+Keep small module tests, independent numerical oracles, installed
+consumer tests and end-to-end workflows separate under `tests/`.
+Name tests by acceptance ID and case. Preserve the independent
+`reference/` binaries and keep large runs explicitly selectable.
 
 ## AC-A02 · Library and lifecycle
 

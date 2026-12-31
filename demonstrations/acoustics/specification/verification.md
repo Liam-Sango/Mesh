@@ -1,6 +1,6 @@
 # G2 verification and comparison protocol
 
-[Record](record.md) · [Mathematics](mathematics.md) · [Builds](architecture.md)
+[Record](record.md) · [Operations](operations.md) · [Proofs](proofs.md) · [Builds](architecture.md)
 
 ## Executable specification checks
 
@@ -42,6 +42,13 @@ T06 continues through step 25 with Mesh alone and checks the closed form
 there. `levels` counts both layers through step 10. `nnz` counts
 coalesced entries. `peak` and `output` are context bytes and `work`
 is charged work. The output total counts the diagnostic reads too.
+
+For calibration steps zero through four also compare twice the M05
+energy from Mesh pressures with the direct full-grid stiffness product.
+Use the tile multiplicity, count each bond exactly once and verify
+the exact difference against applied work and damping at steps 1–4.
+Check nonnegativity. This shorter diagnostic uses bounded fractions.
+The pressure and tape checks continue through the horizons above.
 
 **AC-T07**. Before propagating each case, independently change one copy
 of the gain, wall, past and current pressure, restoring after each
@@ -159,6 +166,57 @@ compilation with `/usr/bin/time -f '%e s %M KiB'`. Limit diagnostic
 stdout to 4 KiB per binary. Run the small cases with both compilers
 and sanitizers as for T02. The large target is opt-in for routine
 checks and required for handoff.
+
+## AC-T27 · Parameter construction and response
+
+Run `make -s -C reference experiment CFLAGS="-O2 -Werror"` from the
+project root. This target is also included in `make check`. Use the
+T17 context and process limits with `timeout 10 build/reference/experiment`.
+The [capture](evidence/check.txt) must agree exactly on results and
+counts. Check context bytes separately for the recorded ABI.
+
+Use a full $8×4$ grid with an initially proposed $4×4$ period, four
+steps, $h=1$ m, $\Delta t=1/2$ s, $c=1$ m/s, density three in row
+one and one elsewhere in kg/m³. Use $d=1$ in row zero and zero
+elsewhere. The lower face is pressure-release and the upper face
+absorbing with $Z=1$. Other links are periodic except at the screen.
+The pulse mask is $1/2$ in row zero. A second mask $1/4$ at
+$x\bmod4=1$ on that row drives the repeating table $0,1,0,-1$
+with phase one. Start from silence. Frames are compared at every
+physical site. Take pressure readings at $(4,2)$ on steps 1–4.
+
+1. Compare open, centered width two at pitch four and $j=1$, then
+   width one at pitch two and $j=2$. At step three require the open
+   reading to be nonzero, the screened reading zero and the moved
+   reading equal to the open reading. Expect the screened arrival
+   at step four. Each uses $D=40,K=5$.
+2. Remove bulk and impedance loss and the repeating source in the slit
+   job. Require exactly 1 J stored after the pulse with no losses.
+   Remove the remaining source too. Require silence and zero energy.
+3. At $W=4,b=1$ compare all three bins to direct even/odd quadratures.
+   The second channel has zero DC and Nyquist and $X_1=2$. Verify
+   undefined transfer there at the two unexcited bins. At 0.5 Hz
+   require $H=9i/2560$, $R=(2115-600i)/21481$ and squared magnitude
+   $225/21481$. Test a silent denominator and zero numerator separately.
+   For $W=8,k=1$ the independent table $1,1,0,0,0,0,0,0$ gives
+   $2+x-x^3$ for squared magnitude. Require a rational enclosure of
+   $2+\sqrt{2}$ of width at most $10^{-6}$ by 22 bisections.
+4. Independently change $Z$ at $(5,3)$ to two, add mask $1/8$ on
+   the repeating channel at $(0,0)$, or open the opposed pair across
+   $(0,1)$ and $(0,2)$. Reject the original period for each. Rebuild
+   at width eight and require full-grid equality with no savings.
+   Also reject one unpaired link, a proposed fold after changing
+   density at $(0,0)$ and an unstable $\Delta t=2$ s.
+5. In every admitted run check both pressure layers and all four
+   outward velocities at every site against [direct](../reference/first_order.c).
+   Compute stored energy, signed work, both losses and residual
+   independently at every step. Require exact zero residual and
+   final cumulative equality. Copy the entire completed state at
+   step two including the window prefix and continue against an
+   uninterrupted oracle. Test pixel threshold inequalities with
+   scale $1/256$ Pa and both clipping branches. Check one exact
+   eight-byte export per representative per step and live-byte
+   restoration. File parsing and external restore remain in T26.
 
 ## Physical application matrix, all planned
 

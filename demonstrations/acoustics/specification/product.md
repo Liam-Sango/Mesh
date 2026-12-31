@@ -1,6 +1,6 @@
 # G2 product specification
 
-[Home](../README.md) · [Design](architecture.md) · [Acceptance](verification.md)
+[Home](../README.md) · [Operations](operations.md) · [Design](architecture.md) · [Acceptance](verification.md)
 
 An acoustics engineer wants to know how changing a periodic barrier
 affects sound at several receivers. Where does the pulse arrive first?

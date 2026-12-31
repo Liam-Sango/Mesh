@@ -40,6 +40,12 @@ column is calculated. An optimized solver may reuse history storage.
   at **every logical cell** to a conventional full-grid solver.
   All 360,448 exact comparisons passed, with 640 Mesh pressure
   updates versus 163,840 conventional updates.
+- The [parameter-driven reference](reference/experiment.c) constructs
+  physical rows from density, speed, boundary types and two source
+  schedules. Eight runs matched an independent first-order solver at
+  every site and oriented face. Energy residuals were exactly zero.
+  The screened/open pressure-squared ratio at 0.5 Hz was 225/21481.
+  Local edits forced full-width recovery with no spatial savings.
 
 The [application specification](specification/product.md) requires
 interactive experiments, field and animation export, frequency sweeps,
@@ -99,7 +105,9 @@ diff -u specification/evidence/axioms.txt build/axioms.txt
 ## Project documents
 
 - [Product](specification/product.md) defines the future simulation, outputs and acceptance criteria.
+- [Operations](specification/operations.md) connects each required calculation to the checks and costs.
 - [Mathematics](specification/mathematics.md) derives propagation, admissibility, storage and limitations.
+- [Proofs](specification/proofs.md) maps the mathematical claims to the Lean development.
 - [Specialist mapping](specification/specialists.md) identifies the actual Mesh work and data layout.
 - [Architecture](specification/architecture.md) defines interfaces, packaging and lifecycle.
 - [Verification](specification/verification.md) separates present checks from future comparisons.

@@ -1,6 +1,6 @@
 # G2 mathematics
 
-[Product](product.md) · [Lean index](record.md) · [Mesh mapping](specialists.md)
+[Product](product.md) · [Operations](operations.md) · [Lean index](proofs.md) · [Mesh mapping](specialists.md)
 
 Use **M07–12** for the physical barrier and room experiments. They
 extend the spatial argument to 2D and 3D, restore SI materials and
@@ -175,8 +175,13 @@ $2\sum_j w_{ij}+r_i<4(8-\ell_i)$ at every site as a sufficient
 stability condition. The energy controls differences. A free constant
 mode can drift with nonzero mean velocity. No bound on arbitrary driven
 solutions or continuum error follows. [Energy.lean](../formal/Acoustics/Energy.lean)
-checks the local work and face identities and square bounds. The finite
-sum and incidence argument above is a paper derivation.
+checks the local work and face identities and square bounds.
+[Ledger.lean](../formal/Acoustics/Ledger.lean) proves the finite
+incidence sum, global work, nonnegativity and passive decay. Represent
+the restoring diagonal as a bond to a fixed-zero auxiliary vertex.
+Its velocity and pressure terms vanish. The extra stiffness charge
+there can be covered by any artificial mass greater than the charge,
+without altering any physical sum.
 
 ## AC-M06 · Cost and refutation
 
@@ -326,6 +331,16 @@ entry. An edit creates a fresh problem and certificate. Refused commands
 leave the last committed boundary available. A budget failure supplies
 no later observations.
 
+[Construction.lean](../formal/Acoustics/Construction.lean) models
+physical inputs, table indexing, first differences and the four face
+laws. For outgoing direction $j$ let $a=\lambda/\rho_e$ on a link
+and $a=\lambda/\rho_i$ on a ghost. Set velocity multipliers to
+$(a,-a)$ or $(a,0)$, respectively. Add $\lambda a$ to the tap or
+restoring coefficient. A rigid side contributes nothing. An impedance
+side adds $\lambda/(2Z)$ to loss and has no stored velocity. Construct
+the same material from projected inputs before propagation.
+[Balance.lean](../formal/Acoustics/Balance.lean) proves the resulting
+first-order balance at every step from rest.
 [Physical.lean](../formal/Acoustics/Physical.lean) proves finite-domain
 entry, offset and tap preservation, evolution, indexed observations and
 restart for arbitrary dimension. The velocity row stores the two
@@ -370,9 +385,10 @@ two retained numerator arrays and common scale. It proves that one
 gathered update followed by rotation preserves the encoding, then that
 the decoded reading at **any** logical site after **any** number of steps
 equals the direct physical field. This uses rational algebra with
-nonzero mass plus loss and positive scales. Clearing denominators
-establishes integrality as above. Packing, import, integer ranges and
-the C loop are checked separately.
+nonzero mass plus loss and positive scales.
+[Bounds.lean](../formal/Acoustics/Bounds.lean) proves LCM divisibility,
+integer scaling, integer dot products and the row-growth estimate.
+Packing, import, integer ranges and the C loop are checked separately.
 
 ## AC-M10 · Acoustic energy
 
@@ -407,8 +423,10 @@ each open face and $b_e p_i^2$ for a ghost. M07's strict test leaves
 a positive pressure coefficient and nonnegative velocity squares.
 The unforced ledger cannot grow. [Analysis.lean](../formal/Acoustics/Analysis.lean)
 proves the local site and edge identities, square split and repeated
-sum. Pairing faces, applying the M05 square bound and interpreting
-units are the finite summation argument here. The AC2 functional
+sum. [Ledger.lean](../formal/Acoustics/Ledger.lean) proves the
+finite sum and pressure stability with the same incidence convention
+as M05. Each counted ghost has zero exterior pressure at both times.
+The AC2 functional
 in M05 is a separate recurrence diagnostic.
 
 ## AC-M11 · Response, transmission and rendering
@@ -444,14 +462,36 @@ and denominator polynomials, conjugating by negating exponents.
 The complex values and phase are determined without trigonometric
 roundoff. The user display includes a numerical complex readout.
 Enclose each component to absolute width $10^{-6}$ in its stated
-units using rational bounds or mark the preview unresolved. For
-example bound $\pi$ via alternating arctangent series, reduce angles,
-bound sine and cosine by Taylor remainders and refine before interval
-division. Exact files and zero decisions never depend on this preview.
+units using rational bounds or mark the preview unresolved. Use
+$(\cos\theta,\sin\theta)=(-1,0)$ at $W=2$. Each doubling of $W$
+halves the angle. Its cosine and positive sine are the nonnegative
+square roots of $(1+c)/2$ and $(1-c)/2$ for preceding cosine $c$.
+Negate sine for the forward root. Intersect radicand bounds with
+$[0,1]$. Enclose each endpoint square root separately by exact bisection
+from $[0,1]$, comparing the squared midpoint with the endpoint.
+After $r$ halvings each endpoint bracket has width $2^{-r}$.
+
+Use interval Horner evaluation on ascending arrays traversed in reverse.
+Negation reverses endpoints. Add endpoints in order. Split at zero and
+negate negative intervals before multiplying nonnegative endpoints.
+For division multiply numerator and denominator by the conjugate of
+the denominator. Require a strictly positive lower endpoint for its
+sum of squares. For the resulting positive denominator interval,
+take extrema of the four endpoint quotients. Start with 16 bisections,
+double and recompute if a quotient is unsafe or a component remains
+too wide. Stop at the A05 limits and mark unresolved on failure.
+[Interval.lean](../formal/Acoustics/Interval.lean) checks the root
+and arithmetic enclosure rules. Exact files and zero decisions never
+depend on this preview.
 For $W=8,k=2$ the factors simply repeat $1,-i,-1,i$.
-This algebra and the pixel quantizer in A05 are deterministic functions
-of identical ordered observations (`analysis_equal`). The polynomial
-and encoding algorithms require separate application tests.
+[Spectrum.lean](../formal/Acoustics/Spectrum.lean) proves the signed
+power rule, coefficient collection, direct window correspondence,
+zero and phase decisions, conjugate product and clamped quantizer.
+The A05 pixel before clipping is the greatest integer at most
+$128+p/\text{scale}$. A negative fractional remainder in truncating
+integer division requires subtracting one. AC2 uses the same rule with
+its pressure unit and 16 levels per unit. Application tests cover
+canonical output and animation encoding.
 
 ## AC-M12 · Work, storage and limits
 
@@ -484,12 +524,17 @@ and every absolute integer row sum including the drive. Bound $z$
 by twice the sum of per-source absolute maxima after normalization.
 Induct using the row and rescale. Budget sign plus magnitude, check
 intermediates separately and widen **before** arithmetic. For the
-specific references $K=1$, actual normalized increments at most one,
+T17–19 references $K=1$, actual normalized increments at most one,
 nonnegative center, and $R=4D$ suffices. Hence $64^8=2^{48}$ and
 $640^6<2^{57}$. Even the uncollected flux evaluation is bounded by
 $16D(4D)^{n}$ at input step $n<T$, including the top-layer division
 after exact cancellation. Each aligned spectral sum is bounded by
-$8\cdot64^8$. General jobs may require much wider integers.
+$8\cdot64^8$. T27 checks each normalized absolute sum against four
+and normalized increment against one. With $K\le10$, $D\le360$,
+$T=4$, $10·1440^4<2^{46}$ bounds the representative magnitudes.
+The first-order oracle and ledger guard each separate rational
+addition, product and division. General jobs may require much wider
+integers.
 
 The flagship uses scaled signed 64-bit integers to obtain exact S21
 arithmetic and an eight-byte pressure slot. For T19 alone, a binary64

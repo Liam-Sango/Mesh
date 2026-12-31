@@ -1,6 +1,7 @@
 /* Exact periodic reduction. The host constructs the quotient and reads it
  * back. Mesh performs every driven two-level wave update. */
 #include "cases.h"
+#include "exact.h"
 
 #include <mesh/formats/matrix.h>
 #include <mesh/formats/vector.h>
@@ -124,8 +125,60 @@ static bool build(MeshContext *ctx, const Case *c, const Grid *g,
            format(*state, "vector.number@1");
 }
 
+/* AC2 energy at a small exact prefix. Compare one representative sum
+ * against every physical cell with both orientations weighted by half.
+ * The previous two unscaled levels also give independent external work. */
+typedef struct {
+    Q energy, current[MAX_TILE], history[MAX_TILE];
+} Calibration;
+
+static bool ledger(Calibration *old, const Case *c, const Grid *g, const int64_t *state,
+                   int64_t scale, size_t t)
+{
+    const size_t w = c->x, h = c->y, b = w*h;
+    Q stored = num(0), work = num(0), direct = num(0);
+    for (size_t i = 0; i < b; ++i) {
+        const size_t x = i % w, y = i / w;
+        const Cell a = g->medium[y*g->nx+x];
+        const Q u = frac(state[i], scale), v = frac(state[b+i], scale);
+        stored = add(stored, add(mul(num(8-a.loss), sq(sub(u,v))), mul(num(a.wall), mul(u,v))));
+        const size_t j[] = {y*w+(x+1)%w, ((y+1)%h)*w+x};
+        for (int k = 0; k < 2; ++k) {
+            const Q p = sub(u, frac(state[j[k]], scale));
+            const Q q = sub(v, frac(state[b+j[k]], scale));
+            stored = add(stored, mul(num(k ? a.north : a.east), mul(p,q)));
+        }
+        if (t) {
+            if (!eq(v, old->current[i]))
+                return false;
+            const Q jump = sub(u, old->history[i]);
+            const int z = t <= TAPE ? c->drive[t-1] : 0;
+            work = add(work, sub(mul(num(8*a.gain*z), jump), mul(num(a.loss), sq(jump))));
+        }
+        old->current[i] = u;
+        old->history[i] = v;
+    }
+    const size_t n = g->nx*g->ny;
+    for (size_t i = 0; i < n; ++i) {
+        const Cell a = g->medium[i];
+        const size_t x = i % g->nx;
+        const size_t face[] = {x ? i-1 : i+g->nx-1, x+1 == g->nx ? i+1-g->nx : i+1,
+                               (i+n-g->nx)%n, (i+g->nx)%n};
+        const int coeff[] = {a.west, a.east, a.south, a.north};
+        const Q u = frac(g->now[i], scale), v = frac(g->past[i], scale);
+        Q force = mul(num(a.wall), v);
+        for (int k = 0; k < 4; ++k)
+            force = add(force, mul(num(coeff[k]), sub(v, frac(g->past[face[k]], scale))));
+        direct = add(direct, add(mul(num(8-a.loss), sq(sub(u,v))), mul(u,force)));
+    }
+    if (stored.num < 0 || !eq(direct, mul(num((int64_t)(n/b)), stored)) ||
+        (t && !eq(sub(stored, old->energy), work)))
+        return false;
+    old->energy = stored;
+    return true;
+}
 static bool verify(MeshContext *ctx, const MeshPolicy *policy, const MeshValue *state,
-                   const Case *c, const Grid *g, size_t t, int64_t scale)
+                   const Case *c, const Grid *g, size_t t, int64_t scale, Calibration *cal)
 {
     const size_t cells = c->x * c->y;
     int64_t tile[MAX_DIM];
@@ -152,6 +205,8 @@ static bool verify(MeshContext *ctx, const MeshPolicy *policy, const MeshValue *
                 return false;
             }
         }
+    if (t <= 4 && !ledger(cal, c, g, tile, scale, t))
+        return false;
     if (cells == 1)
         return tile[0] == (int64_t)t * scale;
     if (!c->mixed && t == 1)
@@ -219,8 +274,9 @@ static bool run(const Case *c)
     bool ok = admits(&g, c->x, c->y) && challenges(c, &g) &&
               build(ctx, c, &g, &matrix, &state, &nnz);
     int64_t scale = 1;
+    Calibration cal = {0};
     for (size_t t = 0; ok && t <= STEPS; ++t) {
-        ok = verify(ctx, &policy, state, c, &g, t, scale);
+        ok = verify(ctx, &policy, state, c, &g, t, scale, &cal);
         if (!ok || t == STEPS)
             break;
         advance_dense(&g, t < TAPE ? scale * c->drive[t] : 0);
@@ -259,5 +315,6 @@ int main(void)
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i)
         if (!run(&cases[i]))
             return EXIT_FAILURE;
+    puts("AC2 energy and work exact at steps 0..4, five fixtures");
     return EXIT_SUCCESS;
 }

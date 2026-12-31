@@ -4,8 +4,20 @@ aliases ok grid=4x6 tile=1x2 nnz=11 levels=528 peak=8446 work=1508931 output=616
 channel ok grid=12x5 tile=4x5 nnz=135 levels=1320 peak=31550 work=11487269 output=3784
 array ok grid=128x128 tile=8x8 nnz=451 levels=360448 peak=89458 work=45030573 output=11528
 wide-25 ok grid=4x2 tile=1x1 nnz=6 levels=176 peak=7426 work=2641903 output=464
+AC2 energy and work exact at steps 0..4, five fixtures
 energy stored=9.158195038e-08 J absorbed=2.274335070e-12 J
 room ok tile=8x6x4 updates=1152 pressure-bytes=4608 peak=44886 work=15269416 export=9216 last=78538752000/16777216000000
 open ok tile=32x32x1 updates=8192 pressure-bytes=24576 peak=139530 work=65049216 export=65536 last=1064674784/4294967296
 screen ok tile=32x32x1 updates=8192 pressure-bytes=24576 peak=133258 work=64520488 export=65536 last=130249344/4294967296
 quarter-bin open=(-530542336,715204064) screen=(-55070464,107537024)
+open ok full=128 compact=64 D=40 K=5 E=671877881/1600000000 W=8967/8000 bulk=4485970351/6400000000 wall=189/10240000 residual=0 peak=21930 export=512
+slit ok full=128 compact=64 D=40 K=5 E=673624331/1600000000 W=8967/8000 bulk=4479029551/6400000000 wall=117/10240000 residual=0 peak=21482 export=512
+moved ok full=128 compact=64 D=40 K=5 E=2687584649/6400000000 W=8967/8000 bulk=4485970351/6400000000 wall=9/1280000 residual=0 peak=21482 export=512
+lossless ok full=128 compact=64 D=8 K=2 E=1/1 W=1/1 bulk=0/1 wall=0/1 residual=0 peak=21482 export=512
+silent ok full=128 compact=64 D=8 K=1 E=0/1 W=0/1 bulk=0/1 wall=0/1 residual=0 peak=21034 export=512
+bin=1/2Hz H=(0/1,9/2560) R=(2115/21481,-600/21481) |R|^2=225/21481
+W=4 all bins, unexcited DC/Nyquist, zero open and phase, W=8 norm enclosure
+changed-Z ok full=128 compact=128 D=360 K=5 E=5389014023/12800000000 W=8967/8000 bulk=4479029551/6400000000 wall=203/20480000 residual=0 peak=36822 export=1024
+isolated ok full=128 compact=128 D=40 K=10 E=88596649071/204800000000 W=3009/2560 bulk=152121010929/204800000000 wall=117/10240000 residual=0 peak=36810 export=1024
+one-slit ok full=128 compact=128 D=40 K=5 E=5384937223/12800000000 W=8967/8000 bulk=8962094027/12800000000 wall=27/2048000 residual=0 peak=37034 export=1024
+rejected period: impedance, mask, slit, density; rejected unpaired link and unstable dt

@@ -1,0 +1,77 @@
+# G2 proof index
+
+[Operations](operations.md) · [Mathematics](mathematics.md) · [Entry module](../formal/Acoustics.lean) · [Audit](../formal/Audit.lean) · [Trust report](evidence/axioms.txt)
+
+Prefix every name below with `Acoustics.`. All modules are local to the
+pinned Lean 4.36.0 package. Follow the [clean commands](../README.md)
+and T01. Each row names declarations, the hypotheses that matter and
+the next use. The AC2 profile and the physical ACP profile have distinct
+energy definitions. Neither theorem about energy assumes the correctness
+of a pressure reading from Mesh.
+
+## Spatial representation and steps
+
+| Operation | Formal dependency and use |
+| --- | --- |
+| O01–04 | [Wave](../formal/Acoustics/Wave.lean) defines `Cell`, `advance`, `step` and `evolve`. `balance` proves M01. `inside`, `entry` and `seam` take positive dividing lengths and a full rectangular equality check for each field. `commute` substitutes all four neighbors. `propagation` inducts over arbitrary horizons. `observations` covers ordered lists. `restart` factors at every step. `defect` rules out inconsistent gain or history. [Example](../formal/Acoustics/Example.lean) discharges entry for the translated pulse with `example_tiles`, `pulse_result`, `seam_receiver` and the negative `single_source`. |
+| O02–04 | [Operator](../formal/Acoustics/Operator.lean) `coalesce`, `scaled_row`, `scaled_step`, `factor_pos`, `scaled_run`, `finite_tape`, `recover` connect additive duplicate columns, two layers and a zero-extended tape to the exact denominator and decoded pressure. This model tolerates arbitrary rational pressure. The chosen integer coefficients and accepted entries establish integrality. |
+| O06–10 | [Physical](../formal/Acoustics/Physical.lean) defines `Grid`, `Material`, `Signal`, `extend` and `physicalStep`. `grid_entry` lifts each checked primitive field. `grid_seam` handles every signed offset and `grid_links` every tap list. `physical_commute` and `physical_run` preserve the whole field including oriented velocities and clock. `physical_observe` maps ordered point/time pairs, hence also a flattened box or duplicate probes. `physical_resume` composes all splits. `room_grid` and `flagship_grid` check concrete periods. |
+| O06–08 | [Construction](../formal/Acoustics/Construction.lean) `silent_tail`, `phase_wrap` and `inject_step` justify finite or repeated tables, silence before zero and first differences of weighted sums. Validate nonempty tables and phase range. `face` maps each boundary type to a tap, wall, loss and velocity pair. `face_impulse`, `link_impulse`, `ghost_impulse`, `flux_change` recover the signed momentum and pressure terms for positive densities. `assemble` includes bulk damping, density and speed. `law_projection` proves formation from primitive records commutes with projection even at interfaces. |
+| O07–10 | [Analysis](../formal/Acoustics/Analysis.lean) `eliminate` obtains M07 by subtraction. `pressure_balance` requires nonzero mass plus loss. Construction `preserve_balance` restores the first-order equation. [Balance](../formal/Acoustics/Balance.lean) `difference`, `assembled_change`, `rest_compatible` and `staggered_run` prove this equation from rest through every pressure advance with the actual assembled velocity updates. Keep exactly the active directions in the face list. At a cut mark both exposed sides, even if their boundary laws differ. |
+| O09–10 | Analysis `gather_links` and `strip_row` turn the preceding law into a scaled dot product. [Banks](../formal/Acoustics/Banks.lean) `scaled_lanes`, `bank_step`, `bank_run`, `bank_read` prove rescale, rotation and logical readout using positive common scales. Construction `constructed_read` composes the **primitive** full scene, formation, simulation and all-time observation. Analysis `room_seam` instantiates six coupled faces and a nonzero reading in 3D. |
+| O06, O15 | Construction `slit_repeats` applies on each active aperture axis for dividing pitches. Intersect the two Boolean decisions in 3D. `edited_slit` checks T27 parameters including four boundary types. `edit_conflict` applies to **any** changed primitive record across equal representatives. Each accepted change re-enters via `grid_entry` and `law_projection` with fresh state. A refused change leaves the previous state and traces unchanged. The full period satisfies divisibility by reflexivity. |
+
+## Global energy and stability
+
+[Energy](../formal/Acoustics/Energy.lean) gives the AC2 local identities
+`work`, `face_pair`, `split_product` and `face_bound`. Analysis supplies
+`site_energy`, `edge_energy`, `edge_storage`, `repeat_sum`. The finite
+argument is in [Ledger](../formal/Acoustics/Ledger.lean).
+
+1. O05 and O11 use a duplicate-free list of site labels and an ordered
+   list of bonds. Every bond has both endpoints in the list. Parallel
+   and self bonds are legal. Use one auxiliary fixed-zero site per
+   ghost or AC2 wall bond. The artificial mass there may be any value
+   at least one quarter of the incident charge. Its pressure, forcing
+   and energy vanish. No exterior pressure equation is required.
+   `total_add`, `total_sub`, `total_scale`, `total_zero`, `total_le`,
+   `deposit_total` and `incidence` turn endpoint scattering into an
+   exact finite sum, including opposite velocity signs.
+2. O05 uses `calibration_work` with the single-site M01 balance,
+   mass eight minus loss, source eight times gain times drive, and
+   diagonal wall as an extra bond. It returns twice the energy change.
+   O11 uses `global_work` with `staggered_run` and the two successive
+   impulses from `link_impulse` or `ghost_impulse`. The next impulse
+   needs only a preview. Multiply by half the cell volume for joules.
+   Apply `total_add` to the two loss components and `repeat_sum` to
+   the complete repeated lists of stored, source and loss terms. A
+   seam bond belongs to its starting site in each copy.
+3. `square_pos` and `stiffness_bound` allocate twice each open
+   conductance per endpoint and once each wall conductance at its
+   active site. `impulse_square` relates the velocity difference to
+   that allocation. `calibration_stability` and `pressure_stability`
+   give nonnegativity under the weak bound. M05 and M07 require
+   strict inequality on physical sites, leaving a positive margin.
+   `passive` proves nonincrease for zero work and nonnegative losses.
+   This is a discrete energy result. It supplies no arbitrary driven
+   amplitude limit or continuum guarantee.
+
+## Observation arithmetic and cost
+
+| Operation | Formal dependency and use |
+| --- | --- |
+| O12–14 | [Spectrum](../formal/Acoustics/Spectrum.lean) uses half-window $n=W/2$. `root_power` proves the signed exponent rule for every root with $x^n=-1$. `collected` equates coefficient scattering to direct evaluation against any rational basis probe. `bin_correct` specializes it to the conventional window sum for any input. `silent_iff` characterizes the exact zero vector by all linear probes, including coordinate projections. `undefined_iff` and `zero_phase` check the two ratio branches. `norm_correct` proves the entire folded double sum for multiplication by the conjugate. Apply separately to numerator and denominator. `division_check` proves the two rational quadratures and squared modulus at the quarter bin. `bin_example` checks the T27 excitation and silent bins. Analysis `analysis_equal` transports the original ordered samples and therefore the constructed polynomials across backends. |
+| O14 | [Interval](../formal/Acoustics/Interval.lean) treats the component in a linearly ordered field, allowing irrational values. `root_lower`, `bisect_root` give both bisection branches and width halving for a nonnegative square root. `positive_product`, `enclosure` propagate sign-split products, sums and negatives. `divide_enclosure` certifies a quotient by positive-denominator endpoint tests. Use the refinement and refusal rule in M11. Spectrum `clipped` proves range and both defining inequalities for the clamped floor. |
+| O02, O09, O16 | [Bounds](../formal/Acoustics/Bounds.lean) `clearing_pos`, `clears`, `scaled_integer`, `integer_dot` take the finite lists of normalized row coefficients and weighted table entries, producing integer-scaled terms and closing each dot product in the integers. Differences and rescaling use signed integer sums and products. `mag_product`, `dot_bound` apply to each partial row as well as the final result. `growth` iterates the largest row/shift multiplier. `flagship_width` checks numerical specializations and cumulative export. T27 checks each row and forcing bound and guards the separate rational arithmetic. |
+| O16 | Example `state_count`, `storage`, `sparse_bound` give two-layer and sparse AC2 counts with the three block bounds in M06. Bounds `layout`, `saving`, `strip_peak` give exact matched-layout factors and strict savings when multiplicity exceeds one and work is positive, plus the nine-lane descriptor and live vector bound. Physical `flagship_cost` checks both full and representative counts and bytes. No inference about process peaks or throughput. |
+
+M11 defines the exact spectral answer as rational coefficient arrays
+and pairs of those arrays. Lean works with that normal form. The
+identification of a primitive complex root with the power-of-two basis
+uses the elementary irreducibility argument in M11. The proofs do not
+formalize a complex-analysis library or the choice of a transcendental
+function implementation. Numerical previews use the separate algebraic
+enclosures. Admissibility checks, input units, indexing in C, ownership,
+serialization, machine widths, codec behavior and the actual public
+library remain independently testable obligations. T01 uses only the
+three named foundational axioms, with kernel evaluation for instances.
