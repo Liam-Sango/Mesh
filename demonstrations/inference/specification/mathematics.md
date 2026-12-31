@@ -73,6 +73,21 @@ return `impossible` and no posterior, explanation or conditional
 ranking. This is distinct from malformed input and a budget refusal.
 Retraction restores a neutral slot even if its old weight was zero.
 
+Compute the base mass once for each validated model without observation
+or event factors. Keep this positive rational across evidence edits.
+Compute the active mass separately, before any temporary query mask.
+By distributing the constant denominator,
+
+$$
+Z_e/Z=\sum_x (w(x)/Z)\prod_i e_i(x_i).
+$$
+
+If the two exact masses are exported as $a/d$ and $b/d$ in base and
+active order, use $b/a$ with $a,d>0$. This ratio is defined at $b=0$
+and may exceed one. Divide the event numerator by the **active** mass
+only when positive. [T24](verification.md) checks all three quantities
+with a nonunit base and nonunit active mass.
+
 For query axes $Q$ in user order compute for every tuple $q$
 
 $$
@@ -178,7 +193,24 @@ scopes, topology, mode or score layout requires recertification and
 fresh affected caches. Model edits start a new validated job. A rejected
 edit leaves the last committed state intact. A batch is one transition.
 Construct the complete new slot map first, including cleared slots,
-and invalidate the union of all changed dependencies. Checkpoint both
+and invalidate the union of all changed dependencies.
+
+For each live soft observation match the external axis ID first. Let
+$L$ be the old list of unique state names and $D$ the proposed list.
+Require equal lengths. For each destination index $j$ find the index
+$i$ with $L_i=D_j$, reject an absent or already used index, and stage
+$e'_j=e_i$. Every old index is consumed once, so the staged vector
+preserves the likelihood at each named state. Regenerate event masks
+by name as well. Holding the other coordinates fixed, each sum of
+a weight times this likelihood permutes exactly if the mechanism is
+unchanged by label. This includes a masked sum. A changed mechanism
+requires a new base and active mass even when the retained likelihoods
+are identical. Validate the new base and prepare fresh messages before
+publishing. On any failure retain the prior revision, factors, evidence
+and messages. Apply the same check independently to each live slot,
+committing only when all succeed.
+
+Checkpoint both
 canonical models, active evidence, revisions and cursor. The replay
 bundle also holds the actions and their imported inputs. A restored
 cache is empty and recomputed. Applying the per-action identity to each prefix

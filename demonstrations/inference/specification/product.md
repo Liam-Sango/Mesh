@@ -42,7 +42,7 @@ on both backends.
 | IN-F02 | Read or construct general discrete factor graphs including loops, disconnected regions and shared causes. Accept nonnegative rational potentials. Reject a model with zero total mass. |
 | IN-F03 | Inspect and replace priors, conditional tables and local weights. Preserve explicit zeros, state labels, scope order and exact fractions. Reject malformed dimensions and negative probabilities. |
 | IN-F04 | Mix binary and multivalued axes. Preserve distinct external IDs and the caller's axis and state order through internal reordering. |
-| IN-F05 | Insert, replace and retract hard observations or rational likelihoods. Show the active evidence, its mass and inconsistent evidence explicitly. Recovery must be possible by editing or clearing the evidence. |
+| IN-F05 | Insert, replace and retract hard observations or rational likelihoods. Show the active evidence, its mass, the exact ratio to base mass and inconsistent evidence explicitly. Recovery must be possible by editing or clearing the evidence. |
 | IN-F06 | Request singleton, joint or full tables, including observed variables. Return every cell in requested order, zeros included. A refused output must identify its size or limiting resource. |
 | IN-F07 | Evaluate conditional probabilities of named events under the current observations and report the evidence weight. For impossible evidence return the zero mass and an undefined status for dependent quantities. |
 | IN-F08 | Recover a globally most probable complete explanation with exact weight and posterior. Break ties by the first state tuple in declared variable and state order. |

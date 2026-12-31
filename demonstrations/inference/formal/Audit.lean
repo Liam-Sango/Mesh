@@ -177,3 +177,14 @@ import Inference
 #print axioms Inference.regional_diamond
 #print axioms Inference.backup_removed
 #print axioms Inference.repair_order
+#print axioms Inference.evidence_ratio
+#print axioms Inference.common_units
+#print axioms Inference.slot_lookup
+#print axioms Inference.migrated_pairs
+#print axioms Inference.migrated_value
+#print axioms Inference.migrated_mass
+#print axioms Inference.migration_rollback
+#print axioms Inference.migration_example
+#print axioms Inference.consumed_labels
+#print axioms Inference.migration_admitted
+#print axioms Inference.migration_work

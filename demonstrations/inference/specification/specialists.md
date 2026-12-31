@@ -69,6 +69,18 @@ All signed candidate comparisons fit a signed 32-bit long since the
 largest absolute cross product is at most $64^4\cdot3$.
 Use checked general rational arithmetic in the application.
 
+[T24](../reference/migration.c) keeps the state names and soft slot
+in R01 host data. Only the stable axis ID and positional arrays enter
+R02. `edit` builds the likelihood in destination order before R03–05.
+`prepare_session` reads the unobserved R06 total via R11 and releases
+that preparation. The active R05 handle remains immutable. `report`
+reads the active R06 total and all three R07 entries, applies a
+two-label unary mask on a separate preparation and reads its R06
+numerator. R14 forms both ratios using `fraction` on the exported
+counts in sixths. In this case the largest count is 29. The active
+mass may be zero, the base must be positive. Keep the original
+preparation alive until the staged replacement succeeds or is discarded.
+
 R05 counts an empty separator of product one at the root, in addition
 to the real edges. S52 allocates two directional cells for it per
 channel. For Radial57 use 446 numeric cells per channel, including the

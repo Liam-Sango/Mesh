@@ -19,3 +19,4 @@ import Inference.Recovery
 import Inference.Decisions
 import Inference.Validation
 import Inference.Work
+import Inference.Migration

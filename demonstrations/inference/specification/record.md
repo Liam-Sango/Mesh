@@ -26,21 +26,21 @@ IDs below use the IN prefix. [Product](product.md) defines F01–16,
 [mathematics](mathematics.md) M01–09 and [specialists](specialists.md)
 R01–15. [Proofs](proofs.md) maps each formal claim to declarations,
 assumptions, inputs and routes. [Verification](verification.md) defines
-all T IDs, commands, controls, matching rules and limits. The original coverage table below records T01–08. The
-[operation index](operations.md) adds T23 and the expanded T01 to
+all T IDs, commands, controls, matching rules and limits. The coverage table below includes T01–08 and T24. The
+[operation index](operations.md) links T23 and the expanded T01 to
 all applicable rows and identifies the remaining engineering tasks. All application tests T09–22
 are **planned**.
 
 | Requirement | Observable criterion and route | Specification evidence | Application checks |
 | --- | --- | --- | --- |
 | F01–03 | Preserve original joint, validate CPTs, factor scopes, DAG and editable records. M01–04, R01–07, R10 | T01–03, T05–06 on supplied models | T09–13, T15, T19 |
-| F04 | Domain, ordering and row identity. M01, M09, R01–04, R11 | T01–02, T05 ternary and tied rows | T11–13 |
-| F05 | Slot replacement, retraction, zero mass and recovery. M02, M05, R06–08, R12 | T01, T04, T07 | T09–10, T12, T14, T16 |
-| F06–07 | Ordered joint and conditional queries. M01–04, R05–11 | T01–05, T07 | T09–14, T18 |
+| F04 | Domain, ordering and row identity. M01, M09, R01–04, R11 | T01–02, T05 ternary and tied rows, T24 state labels | T11–13 |
+| F05 | Slot replacement, retraction, zero mass and recovery. M02, M05, R06–08, R12 | T01, T04, T07, T24 | T09–10, T12, T14, T16 |
+| F06–07 | Ordered joint and conditional queries. M01–04, R05–11 | T01–05, T07, T24 | T09–14, T18 |
 | F08 | Globally optimal complete assignment and ties. M06, R13 | T01–03, host maxima and pinned weights | T09–10, T12, T21 |
 | F09–10 | Event probabilities, scores, exact candidate changes. M02, M07–08, R08–09, R14 | T01, T03–05 | T09–12, T15 |
 | F11 | Reuse unchanged regions, invalidate affected observations. M05, R12 | T01, T04 | T10, T14, T22 |
-| F12 | Require a new certificate after structural changes. M03–05, R01–05 | T01, T05–06 and T08 controls | T11, T13–16 |
+| F12 | Require a new certificate after structural changes. M03–05, R01–05 | T01, T05–06, T08 and T24 controls | T11, T13–16 |
 | F13–14 | Correct visualization labels, checkpoint and trace. M05, R14 | T01 mathematical observations only | T10, T16, T19 |
 | F15 | Report capacity, accuracy, time, memory and limitations. M09, R01–15 | T01–08 counts and counters only | T09–11, T17–18, T21–22 |
 | F16 | A01–05 library lifecycle, builds, docs and independent embedding | Exported reference uses installed Mesh. ABI, file and platform behavior require integration tests | T16, T19–20 |
@@ -97,6 +97,9 @@ before acceptance. This record authorizes no merge, push or publication.
 
 ## Revised specification checks
 
+E04–05 refer to `702542155e6f12db209bb62183081861a66667b6`.
+Use the first 178 lines of the expanded audit to reproduce E04.
+
 - **IN-E04 · T01 passed.** [Trust report](evidence/axioms.txt), SHA-256
   `bd78a23b87aa4917cc643ea7229616606a54d930d12311145659b9b6276518c3`.
   Clean Lean 4.36.0, Lake 5.0.0-src+611c117 and bundled Std, 46 build
@@ -112,9 +115,25 @@ before acceptance. This record authorizes no merge, push or publication.
   peaks 8,116 and 8,028 KiB respectively. These are diagnostic results,
   separate from the context counters and all application claims.
 
-Use the [README](../README.md) commands for both C targets and the
+- **IN-E06 · T01 passed after corrections.** [Extended audit](evidence/axioms.txt),
+  SHA-256 `fb2cfb9e17996ff405396e968b1b6af837dbb7c073a9c5437df578ad17f42648`.
+  Clean Lean 4.36.0, Lake 5.0.0-src+611c117, 48 build jobs. All 189
+  declarations in 22 modules matched the audit. E04 prefix unchanged.
+  The 11 new theorems use only T01 foundations.
+- **IN-E07 · T24 passed.** [Label and mass capture](evidence/migration.txt),
+  SHA-256 `bad78bf3a16ba32f951cfdb5890932200038e35f73b10664cf0b4821a6d4f6ac`.
+  In a clean reference copy, GCC 15.2.0, Clang 21.1.8 and GCC with
+  ASan and UBSan reproduced T24 and the unchanged E02 and E05 captures.
+  Static Release Mesh 1.0.0, same instrumentation boundary as E03.
+  A separate T24 run with `ASAN_OPTIONS=detect_leaks=1` outside tracing
+  matched the capture. Bounded GCC measurements for `migration`, `check`
+  and `operations` were respectively 0.02 s and 8,080 KiB, 0.24 s
+  and 8,256 KiB, 0.04 s and 8,120 KiB. The T24 context peaked at
+  8,640 bytes. These combined diagnostic runs imply no timing advantage.
+
+Use the [README](../README.md) commands for the C targets and the
 [verification protocol](verification.md) for the bounded and instrumented
-variants. For E04–05 copy only `formal/` without `.lake/` and `reference/`
+variants. For E04–07 copy only `formal/` without `.lake/` and `reference/`
 into a clean directory. Set `PKG_CONFIG_PATH` to the installed package
 directory and `LEAN_NUM_THREADS=1`. Run each build and test serially on
 one low-priority CPU. Check theorem coverage from the exported root.
@@ -129,8 +148,10 @@ diff -u build/wanted build/actual
 | --- | --- | --- | --- |
 | G3-R1 | Original G3 lacked complete evidence for operations across bags, edits and decisions. Blocks revised handoff. | T23 and E04–05 exercise O01–12 with independent comparisons, including ties, impossible evidence and topology changes. | Pending independent review |
 | G3-R2 | Original G3 lacked a comparative operation ledger. Blocks revised handoff. | O13, Work proofs and T23 expose storage, intermediates, work and unfavorable cases. | Pending independent review |
+| IN-O04 · M02 | The earlier fixtures did not exercise division by a nonunit base mass. | E06–07, T24. Divide independent R06 exports to get 29/20. Check the separate subset posterior 17/29 and zero-likelihood branch. | Pending independent recheck |
+| IN-O08 · A03 | Earlier edits retained a hard observation but did not migrate a soft vector through a permutation of state labels. | E06–07, T24. Validate labels, migrate all components, check all active rows, reject five edits and recover unchanged results. | Pending independent recheck |
 
-**Current decision.** Revised specification awaiting independent review.
+**Current decision.** Author corrections complete, awaiting independent recheck.
 No application work authorized.
 
 ## Historical independent specification review

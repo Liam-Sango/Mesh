@@ -192,6 +192,11 @@ allowing additions, deletions and rewiring. Retain evidence by ID and
 state labels, rejecting incompatible changes. Hard evidence must
 still name an existing state. For a soft vector require the same
 state set and reorder by label. Reject incompatible live references.
+Follow the [M05 algorithm](mathematics.md) for each retained vector.
+Treat the validated positive base mass as part of the model revision.
+The `mass` response includes the base and active masses, evidence type
+and exact active-to-base ratio, including zero for impossible evidence.
+See [T24](verification.md) for the checked migration and rollback.
 The embedding edit API must also build revised models from individual
 edits in a single transaction.
 

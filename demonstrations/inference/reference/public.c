@@ -272,7 +272,9 @@ int main(void)
     cfg.budget.output_bytes = 8u * 1024 * 1024;
     check_status(mesh_context_create(&cfg, &ctx), "context");
     size_t initial = mesh_context_usage(ctx).live_bytes;
-#ifdef INFERENCE_OPERATIONS
+#if defined(INFERENCE_MIGRATION)
+    migration_cases();
+#elif defined(INFERENCE_OPERATIONS)
     investigations();
 #else
     feeder_cases();

@@ -176,3 +176,14 @@
 'Inference.regional_diamond' does not depend on any axioms
 'Inference.backup_removed' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Inference.repair_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.evidence_ratio' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.common_units' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.slot_lookup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.migrated_pairs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.migrated_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.migrated_mass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.migration_rollback' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.migration_example' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.consumed_labels' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.migration_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Inference.migration_work' does not depend on any axioms

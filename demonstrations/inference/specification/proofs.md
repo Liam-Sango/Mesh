@@ -32,7 +32,8 @@ exact rationals. Run the commands in the [README](../README.md).
 4. An action either preserves the job, edits declared slots, or reloads
    a whole validated model. `sequence_equal` covers every finite list
    of such frames. An observation with zero mass retains that mass and
-   uses `normal` for the undefined branch. Analytical functions of
+   uses `normal` for an undefined posterior. Its likelihood ratio
+   against the positive base remains defined. Analytical functions of
    equal answers agree. `explanation` separately proves optimality and
    first occurrence, using declared axis order for the explicit list.
 5. Mandatory acceptance concerns all admissible inputs. The small
@@ -232,6 +233,33 @@ splits hits from rebuilds. `radial_work`, `diamond_work`, `scored_diamond`
 and `regional_diamond` check substitutions. `output_floor` and
 `binary_saving` distinguish a required full output from local input
 savings on binary trees with at least five vertices.
+
+### [Migration](../formal/Inference/Migration.lean) · M02, M05, M09 · F03–07, F11–12
+
+Imports `Validation` and `Work`. R01–07, R11, R14–15.
+`evidence_ratio` applies `pipeline` to the base plan and the plan
+with active slots appended. Both share the same axes and world order.
+`product_append` separates the likelihood and `collect_scale` moves
+the inverse base mass into the sum. The result is the expectation under
+the original normalized law. Only the base must have positive mass.
+`common_units` justifies cancelling the common denominator in both T24
+ratios. Use `indicator_product` and `risk_equivalence` for the independent
+event pass, whose denominator is the positive active mass.
+
+Use distinct ordinals for distinct external state names. With unique
+old names, `consumed_labels` and `migration_admitted` equate the
+same-axis, length and distinct-match checks in `edit` with permutation
+admission. `slot_lookup`, `migrated_pairs` and `migrated_value` prove
+the destination order and preservation of each original name and
+rational, including zeros. `migrated_mass` proves that summing with any
+fixed label-indexed weight, including a subset mask, gives the same
+answer in either order. Fix all other axes, apply this equality and
+then sum the remaining axes. `migration_rollback` preserves the slot,
+job and even an arbitrary prior cache on incompatible labels or ID.
+`transaction` handles subsequent rejection of the staged model, or
+fresh reload on success. `migration_example` uses ordinals 0,1,2 for
+low, ok, high. `migration_work` checks the T24 arithmetic and cache
+substitution in [O04 and O08](operations.md).
 
 ## Verification boundary
 

@@ -115,6 +115,33 @@ application tests.
   [O03](operations.md) and `diamond_work`. Record the context peak
   separately for each binary. Do not aggregate their peaks.
 
+**IN-T24 · Unnormalized evidence and state migration.** Run the
+[third executable](../reference/migration.c) with the same compiler,
+instrumentation, timeout, address-space and context limits as T02–08,
+substituting `migration` for `check` in the Make target and binary.
+Compare [the exact capture](evidence/migration.txt).
+
+1. Use general potentials on axis 701. In order `low,ok,high`, use
+   $(2,3,5)/3$ and likelihood $(1,4,3)/2$. Without evidence the mass
+   is $10/3$. The three direct products in sixths are $(2,12,15)$.
+   Require all three R07 values and the R06 mass $29/6$. Compute
+   $Z_e/Z=29/20$ from the two R06 exports. The allowed subset
+   `low,high` contributes $17/6$. A third, masked R06 solve must give
+   conditional probability $17/29$. Recheck the live mass.
+2. Change the state order to `high,low,ok` with potentials $(5,2,3)/3$.
+   Keep the soft slot by name. Require the staged vector $(3,1,4)/2$,
+   fresh R07 rows $(15,2,12)/6$ and the same two ratios. Retaining
+   likelihoods by position would instead give total $22/6$.
+3. Reject replacement of `ok` by an unknown name, a duplicate `high`,
+   a shorter list, a different axis ID and a compatible order with
+   zero base mass. Only the last refusal needs R06. After each check
+   the committed ID, names, arity, values, revision, message handle,
+   base mass and live bytes. Then read all three R07 rows and repeat
+   both ratio calculations against the preserved state.
+4. Replace the likelihood on a separate solve with three zeros.
+   Require a zero active-to-base ratio. There is no event posterior.
+   Release every handle and restore the context live-byte baseline.
+
 ## Application tests, all planned
 
 Generator `inference/1` uses the fixed recipes above, exact rationals
@@ -130,9 +157,9 @@ snapshot, action log, answers and result records per session.
 | IN-T09 | **Quick.** T02 four binary variables. Run the two load outages in order then change the second to up and retract both. After each edit read the feeder posterior and mass. At both down read the complete joint table, the supply/feeder marginal, local feeder fault, expected number of down loads and MPE. Verify against all 16 assignments. Print differences and resource results offline under 128 MiB address space, 10 s and 16 MiB files per worker. |
 | IN-T10 | **Investigation.** Run the [product transcript](product.md) verbatim on Radial57, then on a fresh job run the complete T04 stream. For each state request the ordered supply/feeder joint, branch posterior, MPE, expected count of unavailable loads and risk of any down load. Verify the first-edge absorption, the M08 hand results including the all-down explanation at state 2, and each output against an independent tree pass. |
 | IN-T11 | **Redundancy.** T05 before and after replacement, then remove the backup. Compare the original, repaired and single-path risks $7/16,11/32,5/8$. For the single path define failure as path A unavailable with its original local rate. Preserve event meaning through an explicit output-down flag in each comparison file. Reintroduce B and verify exact recovery. |
-| IN-T12 | **Generality.** Read an unrelated multivalued inventory model. One stock axis with states 0,1,2 and prior $(1,2,3)/6$, binary backorder with conditional rows $(0,1),(1/2,1/2),(1,0)$. Use state IDs `zero`, `one`, `two` and `no`, `yes` in index order. Check the two orderings of the joint, every observed axis, the posterior stock given backorder $(1/2,1/2,0)$, and the soft likelihood $(1,2,0)$ on stock alone. Test negative integer scores, duplicated queries, an empty scope, isolated variables, nonunit potentials and T02 ties. |
+| IN-T12 | **Generality.** Read an unrelated multivalued inventory model. One stock axis with states 0,1,2 and prior $(1,2,3)/6$, binary backorder with conditional rows $(0,1),(1/2,1/2),(1,0)$. Use state IDs `zero`, `one`, `two` and `no`, `yes` in index order. Check the two orderings of the joint, every observed axis, the posterior stock given backorder $(1/2,1/2,0)$, and the soft likelihood $(1,2,0)$ on stock alone. Test negative integer scores, duplicated queries, an empty scope, isolated variables, nonunit potentials and T02 ties. Reproduce the T24 unnormalized evidence and event ratios. |
 | IN-T13 | **Model construction.** Read and create T02, T05 and T12 through records and the API. Change factor order and axis order with exact coordinate remapping. Compare the whole law on every small assignment. Include the two distinct laws with identical singleton marginals from M01. Reject cyclic CPTs, invalid row sums, arity mismatches, unchecked offsets, dangling references, zero base mass and the T08 decomposition. |
-| IN-T14 | **Incremental.** Compare T04 with fresh preparation after each action. Reject a duplicate slot and a bad last state in a batch without committing any part. Include the unchanged read, replacement with a zero likelihood, simultaneous edits on different feeders, late observation on 117 at 128 axes, topology change reconnecting branches and a subsequent reversal. Verify affected directions, hit counts and fresh equivalence. Require an actual clean regional hit and an actual rebuild on local changes. |
+| IN-T14 | **Incremental.** Compare T04 with fresh preparation after each action. Reject a duplicate slot and a bad last state in a batch without committing any part. Include the unchanged read, replacement with a zero likelihood, simultaneous edits on different feeders, late observation on 117 at 128 axes, topology change reconnecting branches and a subsequent reversal. Verify affected directions, hit counts and fresh equivalence. Require an actual clean regional hit and an actual rebuild on local changes. Repeat T24 through the model command and the embedding API, checking the cursor after each refusal. |
 | IN-T15 | **Candidate ranking.** Base T05 with $a=b=1/2$. Repair A, B or both by reducing each selected rate to $1/4$ with costs 1, 1 and 3, IDs A, B and AB. Expect improvements 3/32, 3/32 and 9/64. Check descending risk reduction AB, A, B and per-cost ranking A, B, AB, exact ties, an incompatible event, a zero posterior denominator, and unchanged base state after rejection. Compare observation of a component with changing its conditional row. |
 | IN-T16 | **Persistence and visualization.** Snapshot before and after state 5 in T04, on state 5 itself and after changing topology. Test all mesh/conventional resume pairs, the full replay bundle and duplicate-free prefix plus suffix. Inspect SVG and JSON IDs, arcs, incident scopes, evidence marks, values, invalidated regions and impossible labels. Mutate version, counts, cursor syntax and state references. Reject incompatible snapshots. |
 | IN-T17 | **Width and cutset.** Repeat T06 at fixed 20 axes for $k=2,4,6,8,10,12,16,20$. All other axes remain isolated. Request the singleton for axis 0 and the mass, then repeat with the first two clique axes conditioned and recombined by R09. Try splitting the clique into an invalid tree. Record first refusal, actual storage, work and all larger attempts. |

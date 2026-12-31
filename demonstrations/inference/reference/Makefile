@@ -5,8 +5,9 @@ OUT ?= ../build/reference
 
 check: CASES = feeders.c controls.c
 operations: CASES = -DINFERENCE_OPERATIONS investigation.c recovery.c
-.PHONY: check operations
-check operations:
+migration: CASES = -DINFERENCE_MIGRATION migration.c
+.PHONY: check operations migration
+check operations migration:
 	$(PKG_CONFIG) --atleast-version=1.0 mesh
 	mkdir -p "$(OUT)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic \

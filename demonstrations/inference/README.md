@@ -81,6 +81,18 @@ cat build/operations.txt
 diff -u specification/evidence/operations.txt build/operations.txt
 ```
 
+The [label edit check](reference/migration.c) reads two unnormalized
+Mesh totals, 10/3 before evidence and 29/6 after. Their ratio is the
+expected likelihood 29/20. The probability of the selected two-state
+event stays 17/29 after reordering three state labels and rejecting
+five invalid edits.
+
+```sh
+make -s -C reference migration CFLAGS="-O2 -Werror" > build/migration.txt
+cat build/migration.txt
+diff -u specification/evidence/migration.txt build/migration.txt
+```
+
 Counts and bytes are for the recorded static Linux build. On another
 ABI review counter differences separately. All exact results and the
 success exit must match. For a checkout without Mesh installed, first
