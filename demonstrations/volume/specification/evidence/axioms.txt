@@ -45,3 +45,5 @@
 'Volume.heat_total' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Volume.periodic_step' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Volume.periodic_total' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Volume.full_output' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Volume.diagonal_not_one' depends on axioms: [propext, Classical.choice, Quot.sound]

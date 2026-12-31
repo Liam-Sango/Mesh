@@ -39,4 +39,20 @@ theorem pulse_zero :
     compact (pick 1) (pick 1) (pick 1) (evolve [diffuse .zero] impulse) = 1/64 := by
   decide +kernel
 
+/-- The z=0 slice is the 2 by 2 identity. A single product would
+    have to give equal products on the two diagonals. -/
+def diagonal : Grid 2 2 1 :=
+  [⟨pulse, pulse, fun _ => 1⟩, ⟨fun i => 1 - pulse i, fun i => 1 - pulse i, fun _ => 1⟩]
+
+theorem diagonal_not_one (t : Term (Fin 2) (Fin 2) (Fin 1)) :
+    decode [t] ≠ decode diagonal := by
+  intro eq
+  have cross : decode [t] 0 0 0 * decode [t] 1 1 0 =
+      decode [t] 0 1 0 * decode [t] 1 0 0 := by
+    simp only [decode, outer, Rat.add_zero]
+    grind
+  rw [eq] at cross
+  exact (by decide +kernel : decode diagonal 0 0 0 * decode diagonal 1 1 0 ≠
+    decode diagonal 0 1 0 * decode diagonal 1 0 0) cross
+
 end Volume

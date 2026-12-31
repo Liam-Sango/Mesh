@@ -4,3 +4,5 @@ pulse-wrap ok checks=117 peak=9196 work=218260309 output=16605
 mixed-zero ok checks=657 peak=23166 work=387843343422 output=145228
 mixed-wrap ok checks=657 peak=23166 work=387843340059 output=144822
 volume-2048 ok checks=222 peak=6394630 work=2890062880 output=32032
+diagonal rank-limit=1 ok import=resource limit exceeded checks=0 peak=736 work=276 output=0
+diagonal rank-limit=2 ok import=ok checks=4 peak=5896 work=560397 output=692

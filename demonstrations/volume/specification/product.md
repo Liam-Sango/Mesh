@@ -2,8 +2,8 @@
 
 [Project home](../README.md) · [Mathematics](mathematics.md) · [Requirements index](record.md)
 
-**Status** — Proposed application, awaiting approval. Only the reference
-and proofs exist. The commands below describe the interface to implement.
+**Status** — Revised specification awaiting independent review. Only the
+reference and proofs exist. The commands below describe the interface to implement.
 
 ## User outcome
 
@@ -102,7 +102,12 @@ with explicit consent and sufficient budget. Charge for all those bytes.
 F01–F13 and the tests linked in the record are mandatory. The 2048³
 two-step workload must finish on the Mesh path under the specified
 envelope and pass the independent checks. It must remain possible to
-run a genuine small comparison without a large allocation. No measured
-speedup or process-memory factor is prescribed. Report an optimized
-conventional win when it occurs. Performance headlines require separate
-reproduction. Presentation media follow acceptance.
+run a genuine small comparison without a large allocation. No strict
+speedup or process-memory factor is prescribed. T14 requires no
+performance degradation against **each** conventional method at the
+specified boundaries. T17 requires refusal outside the admitted field
+family and a complete, checked full-volume export on a feasible case.
+Failure, inconclusive evidence or a missing mandatory result blocks
+acceptance even if the corresponding advantage claim is withdrawn.
+Performance headlines require separate reproduction. Presentation
+media follow acceptance.

@@ -77,6 +77,26 @@ terms is unchanged. Two branches may read the same state. Appending
 steps to a retained immutable state agrees with replay of the combined
 history. This identity concerns the mathematical state, not plan validity.
 
+### Preservation through a job
+
+Fix the validated M01 input, units and geometry, boundary, ordered
+expanded passes, heat labels and ordered query list. At prefix $t$ relate
+the dense state $U_t$ to the stored list $r_t$ when both have this same
+history and position, $r_t$ has the original $R$ terms on the original
+axes, and $U_t=D(r_t)$ **at every coordinate**. Entry uses the supplied
+list and its expansion. The step equality above and length preservation
+establish the relation at every prefix, including zero passes.
+
+For each legal query take its prefix, then apply M04 or the M05 branches
+without committing a pass. Equality for each read gives equality of the
+ordered sequence, including repeated queries, with identical coordinates,
+units and multiplicities. Replay reuses the same input and prefix. After
+a failed action the last complete prefix still applies. Refusals and
+partial output never satisfy a requested observation. Validation, clocks,
+serialization and rollback are host obligations checked by T08–T12.
+
+### Thermal step
+
 For one heat step $H$, use offsets $(-1,0,1)$ and weights
 $(1/4,1/2,1/4)$ on each axis. Equivalently, each directional pass is
 $I+\frac14\Delta_{\rm index}$ with second difference $[1,-2,1]$.
@@ -152,8 +172,8 @@ the input intervals must contain the intended values. Each operation must
 return a valid enclosure and the final widths must satisfy the declared
 observation tolerance. The interval implementation and C arithmetic are
 separate trust boundaries. See [the numerical tests](verification.md).
-Subdivision, approximation or truncation of a factor is a change of
-input unless separately specified.
+Fitting, truncation, coarsening the grid or omitting a requested read
+changes the job and cannot qualify.
 
 For a perturbed field with maximum error $e_t$, let $B_t$ be the product
 of the largest absolute row sums on the three axes. Each weighted sum
@@ -161,8 +181,25 @@ amplifies the previous error by at most its absolute row sum. If an
 additional local error is bounded by $\delta_t$, then
 $e_{t+1}\le B_t e_t+\delta_t$. Heat has $B_t\le1$. Projection may
 amplify error by $c$, a total by $N$, and a second difference by
-$4/h_d^2$. This derivation explains the width checks. Do not infer a
-rounding guarantee from exact identities.
+$4/h_d^2$. More precisely, let $e_0$ bound construction error in the
+decoded field and $\delta_t$ bound the maximum difference between a
+computed step and the exact step on that computed input. Include errors
+in weights and all conversions. Repeated substitution gives
+
+$$
+e_t\le e_0\prod_{j=0}^{t-1}B_j+
+\sum_{i=0}^{t-1}\delta_i\prod_{j=i+1}^{t-1}B_j .
+$$
+
+Empty products equal one. Through any supported history a read with
+absolute row norm $L$ and additional error $\eta$ has error at most
+$L e_t+\eta$ by the same argument. Add component bounds for sums,
+including the Laplacian, and account for physical scaling and export.
+This estimate is conditional on those local bounds. In the interval
+path, correct outward rounding at entry and at each primitive encloses
+the exact expression by induction. Containment and final width give
+an a posteriori bound even after cancellation. No universal binary64
+roundoff or width limit follows. T16 checks actual outputs independently.
 
 ## M07 — Cost model
 
@@ -183,7 +220,13 @@ the per-pass expression by $t$. For varying lengths sum the passes.
 An explicit tile of $m$ entries needs $O(Rm)$ scalar work and $m$
 outputs. A depth projection uses $O(P)$ work before any plane tile.
 A total also takes $O(P)$ work. Full output has an unavoidable $N$
-writes even for one term. Time and work units must be measured separately.
+writes even for one term. The full box visits $(i,j,k)$ in M01 address
+order. Tiling with at most $m$ live values changes the space for a tile,
+while $N$ values still cross the output boundary. For one scalar channel
+this is $8N$ bytes for packed binary64 or $16N$ for pairs of binary64
+endpoints. The actual CSV byte count includes coordinates, labels and
+the chosen numeric encoding. Charge reconstruction, copies, formatting
+and all writes on each backend. Time and work units are measured separately.
 
 For the fixed heat kernel an integer factor of magnitude at most $A$
 after $t$ passes can be written with denominator $4^t$ and numerator
@@ -222,6 +265,21 @@ payloads give 64 GiB and 144 KiB. The large C check uses intervals,
 not an eight-byte Mesh coefficient. The small mixed case has $N=60$
 and $P=36$. At $R=6$ on that grid, $P=72>N$ even before overhead.
 Neither compact input nor speedup is guaranteed for arbitrary data.
+
+### When separation fails
+
+High stored cost alone does not imply a field cannot be represented.
+Instead take an $n\times n\times 1$ array with $U_{ij0}=1$ for $i=j$
+and zero elsewhere. Each column of any $R$-term representation is in
+the span of its $R$ x profiles. The $n$ distinct unit columns are
+linearly independent, so $R\ge n$. A matching construction uses term
+$q$ with x and y indicators at $q$ and z factor one. At $n=2$ a
+single term would force the two diagonal products to agree, yet $1\ne0$.
+T05 checks that rank refusal and the complete two-term answer. At
+$n=513$ the field lies outside the 512-term job envelope. T17 must
+refuse it. Dropping the last term already changes $(512,512,0)$ from
+one to zero at input. Import tests the supplied count, without inferring
+minimum rank from a failed call.
 
 ## Worked two-cell boundary case
 

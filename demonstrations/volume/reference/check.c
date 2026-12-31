@@ -247,6 +247,38 @@ static bool check_limit(void)
     return mesh_context_destroy(ctx) == MESH_OK && refused && end.live_bytes == start && !end.emitted_bytes;
 }
 
+/* The 2 x 2 identity slice has no one-product representation. Test the
+ * same input at both limits so a general import failure cannot pass. */
+static bool check_rank(size_t limit)
+{
+    const Case c = {"diagonal", {2, 2, 1}, 2, false};
+    const MeshNumberInput z = number(0, 1), u = number(1, 1);
+    const MeshNumberInput factors[] = {u,z, u,z, u, z,u, z,u, u};
+    const MeshCpInput input = {MESH_DOMAIN_Q, ids, c.n, 3, c.terms, factors, 10};
+    const Dense expected = {{1, 0, 0, 1}, 1};
+    Trial t = {.policy = mesh_policy_default(), .domain = MESH_DOMAIN_Q};
+    MeshConfig cfg = mesh_config_default();
+    cfg.budget.max_rank = limit;
+    cfg.budget.live_bytes = 32u * 1024 * 1024;
+    cfg.budget.work_units = (size_t)UINT64_C(1000000000000);
+    if (mesh_context_create(&cfg, &t.ctx) != MESH_OK)
+        return false;
+    const size_t start = mesh_context_usage(t.ctx).live_bytes;
+    MeshValue *cp = NULL;
+    const MeshApiStatus s = mesh_value_import(t.ctx, "function.cp@1", &input, sizeof input, &cp);
+    bool pass = limit == 1 ? s == MESH_BUDGET && !cp :
+        s == MESH_OK && metadata(&t, cp, "function.cp@1") &&
+        window(&t, &c, cp, &expected, false, 0, 0) && t.checks == 4;
+    mesh_value_release(cp);
+    const MeshAccounting end = mesh_context_usage(t.ctx);
+    pass = mesh_context_destroy(t.ctx) == MESH_OK && pass && end.live_bytes == start &&
+           (limit != 1 || !end.emitted_bytes);
+    printf("diagonal rank-limit=%zu %s import=%s checks=%zu peak=%zu work=%zu output=%zu\n",
+           limit, pass ? "ok" : "FAIL", mesh_status_string(s), t.checks, end.peak_bytes,
+           end.charged_work, end.emitted_bytes);
+    return pass;
+}
+
 static bool run(const Case *c, bool large)
 {
     Trial t = {.policy = mesh_policy_default(), .domain = large ? MESH_DOMAIN_INTERVAL : MESH_DOMAIN_Q};
@@ -301,6 +333,7 @@ int main(void)
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i)
         if (!run(&cases[i], false))
             return EXIT_FAILURE;
-    return run(&(Case){"volume-2048", {2048, 2048, 2048}, 3, true}, true)
+    return run(&(Case){"volume-2048", {2048, 2048, 2048}, 3, true}, true) &&
+           check_rank(1) && check_rank(2)
            ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -100,6 +100,19 @@ theorem dense_slots (a b c : Nat) :
       List.finRange c).length = a*b*c := by
   simp [List.length_flatMap, repeat_sum, Nat.mul_assoc]
 
+/-- A full observation streams one scalar for each coordinate, even if
+    the stored term list is short. The last coordinate varies fastest. -/
+def coordinates (a b c : Nat) :=
+  (List.finRange a).flatMap fun i => (List.finRange b).flatMap fun j =>
+    (List.finRange c).map fun k => (i,j,k)
+
+theorem full_output (ss : List (Pass a b c)) (r : Grid a b c) :
+    let points := coordinates a b c
+    let values := points.map (fun p => compact (pick p.1) (pick p.2.1) (pick p.2.2) (evolve ss r))
+    values = points.map (fun p => conventional ss (decode r) p.1 p.2.1 p.2.2) ∧
+    values.length = a*b*c := by
+  exact ⟨tile ss r _, by simp [coordinates, List.length_flatMap, repeat_sum, Nat.mul_assoc]⟩
+
 theorem payload_example :
     2048 * 2048 * 2048 * 8 = 64 * 1024^3 ∧
     3 * (2048 + 2048 + 2048) * 8 = 144 * 1024 ∧

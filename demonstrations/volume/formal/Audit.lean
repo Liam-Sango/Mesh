@@ -47,3 +47,5 @@ import Volume
 #print axioms Volume.heat_total
 #print axioms Volume.periodic_step
 #print axioms Volume.periodic_total
+#print axioms Volume.full_output
+#print axioms Volume.diagonal_not_one

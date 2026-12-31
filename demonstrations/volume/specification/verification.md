@@ -2,7 +2,7 @@
 
 [Record](record.md) · [Mathematics](mathematics.md) · [Route map](specialists.md)
 
-T01–T05 are specification checks. T06–T16 are acceptance procedures
+T01–T05 are specification checks. T06–T17 are acceptance procedures
 for the future application. Run the [reproduction commands](../README.md)
 from a fresh project copy. A failed comparison stops a claim, even when
 the execution completed quickly.
@@ -60,7 +60,11 @@ of the second impulse response. Report only the observations executed.
 
 **T05 — Limits.** A fresh one-byte output budget must refuse an int64
 read of rational one with `MESH_BUDGET`, leave the output unchanged
-and emit nothing. Each numerical trial uses a fresh default v1 context,
+and emit nothing. Also import the exact 2 × 2 × 1 diagonal from M07
+twice. At `max_rank=1` require `MESH_BUDGET`, a null result and no
+emission. At `max_rank=2` require the R01 → R08 → R09 route to return
+[1,0,0,1] in order at time zero. The rank limit is the only change.
+Each numerical trial uses a fresh default v1 context,
 32 MiB tracked live limit, 16 MiB output and 10¹² work units. Require
 the initial live count after cleanup and successful destruction.
 Run the reference on a 64-bit host with a 128 MiB address-space cap
@@ -74,7 +78,12 @@ the tiny exact outputs can incur large admission and work charges.
 
 Provide deterministic presets with their generator revision, exact
 input file and SHA-256. Distribute the small files under the project
-license. Use the same term order on all paths.
+license. Use the same term order on all paths. T14 uses practical
+precision, unit spacings, zero origin and thermal diffusivity 1.
+At each named step issue queries in the listed order. A total or box
+integral returns two channels (sum, physical integral), depth returns
+two (sum, line integral) and gradient returns x, y, z. Keep all channels
+even where unit spacing makes values coincide.
 
 - **Quick.** 64³, unit spacing, zero origin, thermal diffusivity 1,
   periodic, three triangular plumes with centers at the three diagonal
@@ -88,15 +97,18 @@ license. Use the same term order on all paths.
 - **Representative.** 128 × 96 × 64, same profiles with centers at
   corresponding per-axis quarters, zero exterior. Include a fourth
   plume at (1,2,3) of amplitude 2 K, clipped at the boundary. Request
-  steps 0, 1, 2 and 8, a depth image, a central z section, both
-  integrals (full and 8³ corner), gradient and Laplacian on that corner,
+  at each of steps 0, 1, 2 and 8 a full depth image, the full section
+  at z index 32, both integrals (full and 8³ corner starting at the
+  origin), gradient and Laplacian on that corner,
   a first-center probe and a 9³ grid sampled at half spacing from the
   origin. Track heat loss near the face. Use the dense three-sweep method
   and both factored methods. This is a synthetic transient, not laboratory
   validation.
 - **Capacity.** Periodic with three diagonal unit impulses as T04.
   Use side lengths 32, 64, 128, 256, 512, 1024 and 2048. Centers are
-  quarter points, observations scale by translating the T04 windows.
+  quarter points. At H and H² request the centered boxes in increasing
+  center order followed by the origin, the corresponding depth windows
+  in that order, then the total, using T04 geometry.
   Compare logical voxel counts, not side lengths. Attempt all feasible
   points on the common ladder. The 2048 case is mandatory on Mesh.
 - **Structure.** Fix 32³. Vary R over 1, 3, 16, 128, 512, including
@@ -119,6 +131,17 @@ license. Use the same term order on all paths.
   Use checked signed 64-bit arithmetic. Run one complete history per cold
   trial. For prepared repeats use the final observation set on the same
   retained H² state, with the counts in the protocol below.
+- **Full output.** Use the 32³ capacity input. After two passes request
+  only `2 box 0 0 0 32 32 32` with explicit full export consent. Check
+  the 32,768 CSV values in M01 order against the sum of the three
+  products of the T04 five-tap responses, including every zero. Count
+  the actual stream bytes. The logical packed payload alone would be
+  256 KiB for binary64 or 512 KiB for endpoint pairs.
+
+The resulting numeric row counts **per observed step** are 84 for
+quick, 39,646 for representative, 140 for capacity, 47 for structure
+and 32,768 for full output. A pair of endpoints occupies one row.
+T04's reference counts fewer channels than the capacity application.
 
 Use 512 MiB process memory, 120 s wall time and 32 MiB required numeric
 output per worker for other application presets unless a test explicitly
@@ -132,14 +155,14 @@ allocation and distinguish the estimate from a measured refusal. Never
 deliberately exhaust host memory. Do not stop at a first refusal.
 Charge all streamed output. An admission gap is not a capacity proof.
 
-Quick and representative workflows must pass on all three backends.
-Capacity must pass on Mesh across the ladder. Require all methods on
-the 32³ capacity case and the first two structure ranks plus the R = 6
-counterexample. Record other ladder points even if refused. A successful
-point requires all requested values, checks and cleanup within budget.
+Quick, representative and full output must pass on all three backends.
+Capacity must pass on Mesh and native factored C across the ladder.
+Require dense capacity through 256³ and all methods on the first two
+structure ranks plus the R = 6 counterexample. Record other ladder
+points even if refused. A successful point requires all requested
+values, checks and cleanup within budget.
 Report a limit with its diagnostic or the explicit preflight arithmetic.
-An incorrect answer is always a failure. The prepared observation
-experiment is separate from the required cold cases.
+An incorrect answer is always a failure.
 
 ## Application acceptance tests
 
@@ -153,28 +176,35 @@ experiment is separate from the required cold cases.
 | T11 | Save after two passes, terminate the worker, restore in a fresh process with a new context and advance six. Compare with eight uninterrupted passes. Verify all exported queries, metadata and preview orientation. A diagnostic must leave the next evolution unchanged. |
 | T12 | Reject wrong counts, bad units, offset overflow, nonfinite data, invalid tap tables, unknown versions, invalid sizes and excess output. Test allocation failure, partial write, cancelled sink and refusal followed by a valid call. Check outputs, cleanup and diagnostics. |
 | T13 | Exercise the public consumer with two inputs, two independent serial sessions and a rejected query. Compare against separate command runs. Check static and shared linkage, leak and undefined-behavior diagnostics on supported hosts. |
-| T14 | Execute both scaling series and the comparison protocol below. Preserve actual outcomes, including slowdowns, blocked cases and unattempted points. Recalculate summaries independently. |
+| T14 | Execute both scaling series and every required comparison below. Preserve actual outcomes, including slowdowns, blocked cases and unattempted points. Recalculate summaries and each performance decision independently. |
 | T15 | Use a new source via VOL1, a changed coordinate and a different kernel. Round-trip the input, verify the worked session and confirm a downstream user needs no Mesh checkout. Review installed headers, examples, licensing and offline documentation. |
 | T16 | Check exact, enclosed and conventional numerical paths independently, including cancellation, near zero, wide intervals and range refusals. Demonstrate that violating a tolerance prevents a favorable comparison. |
+| T17 | Submit the M07 513 × 513 × 1 diagonal with 513 terms and a time-zero point at (512,512,0) via VOL1 and caller descriptors. Require an unsupported term count before execution on each backend. No fitting or partial result. Pass the full output case on all three. Request the same full box operation on the 2048³ capacity input at H². At least 8,589,934,592 CSV rows exceed the 32 MiB cap even at one byte each. Require preflight refusal with the count, no allocation of the full result and no published prefix. |
 
 ## Comparison protocol
 
-The independent small dense oracle and its rational expectations check
-the mathematical meaning. For application comparisons use an optimized
-dense CPU implementation with separable passes and a separate conventional
-C implementation operating directly on the supplied factors. Permit
-blocking, reuse and streaming on both. Describe caches and update costs.
-Do not require a dense allocation from a conventional method that
-does not need it. State when an optimized result applies only to the
-chosen implementation.
+### Methods and fidelity
+
+The independent 27-tap oracle checks correctness outside timing. For
+T14 compare Mesh separately with two conventional C11 methods, pinned
+to the candidate revision. Dense expands M01 once and applies separable
+sweeps in z, y, x order, reusing buffers and exploiting contiguous z
+access. Native factored applies the same axis rows to the supplied
+profiles, using M04 contractions for reductions and evaluating only
+requested coordinates. Both may block, stream and reuse state. Neither
+calls Mesh. Record the actual schedules, compiler, settings and caches
+before collecting trials. A benefit over dense alone cannot establish
+an advantage over native factored.
 
 Start from the same input bytes, output list, hardware limits and
 numerical task. On small exact fixtures require rational equality.
-For practical comparisons, compute independent exact or high-precision
-reference answers for the requested checks. Use evaluated rational
-profiles and independent direct summation for small cases. At large scales
-use analytic T04 values or independent per-axis reference calculations
-on specified samples. For an output of reference magnitude v define
+For practical comparisons check every required output, including the
+saved file, order, position, units and multiplicity. Expand the quick,
+representative and structure inputs independently with rational arithmetic.
+Use the 27-tap stencil, direct differences and direct reductions, with
+checked multiword intermediates as needed. For capacity and full output
+use the analytic T04 impulse products. Repeated reads must meet the
+same checks. For an exact reference value v define
 `tol = 1e-8 + 1e-10 * abs(v)` in that output's units. Reject nonfinite
 answers. A point estimate must be within tol. A Mesh interval must contain
 the reference and have width at most tol, with the stricter T04 width
@@ -182,35 +212,79 @@ on the impulse task. If the oracle has uncertainty, use an independently
 certified enclosure and require the comparison to hold throughout it,
 or mark the result inconclusive. Do not claim equivalent certification
 for binary64 versus interval arithmetic. If certification is required,
-compare only methods that provide it.
+compare only methods that provide it. In T16 test the validator with
+exact values at each inclusive bound and just beyond it. Resolve threshold comparisons
+using exact values of the reported numbers or certified bounds. Leave
+unresolved decisions inconclusive.
 
-Use serial isolated workers, release flags, equal optimization policy
-and no fast-math. Time with a monotonic clock. Separate parse, construct,
-import, plan, compute, extract, required output and disposal. Also measure
-the complete worker. Exclude independent validation and optional plots.
-Record cold runs and compatible repeats (1, 2, 8 and 32 observation
-sets) separately. Count rebuilds. Identify the first observed crossover,
-if any. A common preparation cost may be reported separately but must
-appear in end-to-end results.
+### T14 required comparisons
 
-For comparative publication, predeclare cases, timer resolution and host.
-Use one untimed warmup then 12 matched blocks rotating the six orders of
-three methods twice. For a feasible pair alone alternate the order six
+| Workload | Dense | Native factored | Protected measurements per pair |
+| --- | --- | --- | --- |
+| Cold quick, representative and full output | All | All | Whole-run elapsed |
+| Cold capacity | 32³ through 256³ | 32³ through 2048³ | Whole-run elapsed at each listed size |
+| Cold structure | R = 1, 3 and the mixed R = 6 case | Same | Whole-run elapsed per case |
+| Prepared quick and structure | Quick and the three required structure cases | Same | Whole-run elapsed, prepared elapsed and sets per second at each repeat count |
+
+Use one thread, the same isolated Linux host and local filesystem, fresh
+processes and output directories, matched Release flags and no fast-math.
+No prior process state or result caches. Leave the OS file cache intact.
+Time each complete run directly with a monotonic clock from common
+input preparation through disposal. Include generation, reading the
+identical VOL1 bytes, validation of inputs, import or expansion,
+planning, passes, extraction, host work, required CSV and replay files,
+the final requested section preview for quick and representative,
+recording results and closing outputs. Record phase times separately.
+Exclude only independent verification, comparison summaries and optional
+plots. Accumulate output and work charges across the worker's lifetime.
+The cold case executes its full history and query list once.
+
+For prepared runs generate and read the same source, advance to H²,
+then issue only the final query set k = 1, 2, 8 or 32 times on the same
+state. Start a fresh worker per k. Allow the same state and intermediate
+reuse on all paths. Count every repeated result, including copies and
+writes. Measure the complete run including setup, any rebuild and final
+cleanup, and separately the elapsed time from the first prepared query
+through the last required output. Protected throughput is k divided by
+that prepared time in seconds. Report the first observed crossover, if
+any. Run the remaining structure points cold and prepared, and attempt
+the larger dense capacity points cold, as scaling diagnostics. Keep every
+result separate from required comparisons. No timing from a refusal.
+
+### T14 decision rule
+
+For acceptance and publication, record host and timer resolution first.
+Use one untimed warmup per method then 12 matched blocks rotating the six
+orders of three methods twice. For a feasible pair alone alternate the order six
 times each. Keep interruptions and timeouts in the log. Repeat a whole
-block only for documented external interruption. Require 12 valid blocks
-for timing claims. Report median paired time ratios and the range from
-third to tenth ordered ratios as a distribution-free median interval
-(about 96% coverage for independent continuous trials). If the interval
-contains one, or independence is doubtful, make no directional claim.
-Do not generalize one case to the product. A single quick run needs no
-statistical claim.
+block only for documented external interruption. Require 12 valid blocks.
+For each protected measure form **Mesh divided by comparator** in the
+same block. Sort the 12 positive ratios and report their median and
+the third and tenth order statistics as the interval endpoints
+(about 96% coverage for the median under independent continuous trials,
+per comparison). Use unrounded ratios for decisions.
 
-Measure peak resident memory on a fresh worker using the OS high-water
-counter with units and platform recorded. Label unsupported values
-unavailable. Report Mesh context counters separately. For time and memory
-divide conventional by Mesh at the same scope. For capacity divide largest
-successful tested voxel counts in the reverse direction. Require positive
-denominators. Record limits not reached and gaps in the ladder. No ratios
+- **Elapsed time** passes when the upper endpoint is at most 1 and
+  fails when the lower endpoint exceeds 1.
+- **Throughput** passes when the lower endpoint is at least 1 and
+  fails when the upper endpoint is below 1.
+
+All other intervals, unresolved clock readings or doubtful independence
+are inconclusive. Only strict separation supports a directional
+claim. A missing, invalid, failed or inconclusive mandatory check blocks
+acceptance, even with no performance claim. Keep decisions per case, k,
+measure and comparator. Never average away a regression. The standalone
+demo run is indicative only.
+
+Measure peak resident memory on a fresh Linux worker using `wait4`
+`ru_maxrss` in KiB, including resident shared pages. Use no child
+processes or external devices in a worker. Label unsupported values
+unavailable. Report Mesh context counters separately. For optional
+reduction factors only, divide conventional time or memory by Mesh at
+the same scope and recompute the paired interval in that direction.
+For capacity divide the largest successful tested voxel count on Mesh
+by that on the comparator. Require positive denominators. Record limits
+not reached and gaps in the ladder. No ratios
 from failed, missing or incomparable observations.
 
 ### Report contract
@@ -220,12 +294,15 @@ and input digests, environment, compilation and invocation, budget and
 worker method. Store an array of observations keyed by case, backend,
 phase and trial. Include requested and actual backend, route IDs, status,
 reason, duration in ns, process peak in bytes, context counters, dimensions,
-term count, output size, validation method, expected and observed values,
-tolerance and evidence paths. Store large integer counts and exact values
+term count, actual output rows and bytes per file, validation method,
+expected and observed values, tolerance and evidence paths. Store large
+integer counts and exact values
 as decimal or fraction strings, finite elapsed and byte counts as integer
 strings, and unavailable values as null with a reason. Status distinguishes
 success, mismatch, refusal, unsupported, timeout, unattempted and error.
 Comparison records identify numerator and denominator observations, scope,
-units, statistic, uncertainty and whether measured, derived or projected.
+units, k, statistic, uncertainty, per-gate verdict and whether measured,
+derived or projected. Record order, clock resolution, live and peak
+context bytes, phase deltas for work and emitted bytes, and refusal stage.
 Retain raw samples and exclusion reasons. Publish a reproduction command,
 digests and independently checked summary with any promoted result.

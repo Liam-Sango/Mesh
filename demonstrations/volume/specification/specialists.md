@@ -35,6 +35,11 @@ The reference checks all operation outputs for format, domain and
 guarantee and verifies tile lengths. Axis order is tested numerically
 on unequal lengths. It does not inspect private factor storage.
 
+T05 also tests the original CP at time zero. At a one-term budget
+R01 refuses the two-term diagonal. In a fresh context allowing two
+terms, R01 feeds R08 directly, then R09 reads all four entries.
+The host must separately enforce the VOL1 term limit before import.
+
 ## Edges and lifetime
 
 Start with R01 and R02. Keep the input until R03 returns, then release

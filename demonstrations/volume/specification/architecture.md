@@ -83,7 +83,7 @@ individual maxima do not imply that every combination fits.
 | Field | Inclusive supported values |
 | --- | --- |
 | File and tokens | Up to 64 MiB per job and 64 bytes per token, at most 1,048,576 input coefficients |
-| Grid and resampling shape | 1–2048 per axis, 1–512 CP terms for the source |
+| Grid and resampling shape | 1–2048 per axis, 1–512 CP terms for the source. Reject more terms as unsupported on every backend. |
 | Numeric tokens | Signed numerator of magnitude at most 2²⁴ and denominator 1, 2, 4, …, 2¹⁶, integers treated as denominator one |
 | Kernel | 1–31 taps per axis, signed integer offsets from −2048 through 2048 inclusive |
 | History and queries | 0–256 operations, at most 256 expanded passes and 1–4096 queries per job |
@@ -131,7 +131,9 @@ The file consists of these records in order.
 | `sample x y z` | Trilinear interpolation in physical coordinates. |
 | `resample ox oy oz hx hy hz a b c` | New physical origin, positive spacings and dimensions for sampled output. |
 
-Query extents do not redefine the source dimensions. Emit in job order
+An explicit box covering the entire source counts as consent to export
+the full field. Enforce the same byte and time limits as for any other
+query. Query extents do not redefine the source dimensions. Emit in job order
 or include a stable query ordinal if streamed out of order. A saved job
 includes the original factors, full history, boundary and observations,
 never serialized Mesh handles. No lossy rewriting. Replaying a saved job

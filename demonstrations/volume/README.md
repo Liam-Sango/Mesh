@@ -1,8 +1,9 @@
 # Mesh Volume
 
-**G1 specification and executable references.** The complete application
-has not been implemented. The material here defines a scientific field
-processor and checks its central calculations on the public Mesh API.
+**G1 specification and executable references.** The revised
+specification passed independent review and awaits owner approval. The complete application has not been
+implemented. The reference checks discrete field operations on the
+public Mesh API.
 
 The reference filters three separated heat sources on a logical
 2,048 × 2,048 × 2,048 grid twice. It reads neighborhoods, projected
@@ -19,6 +20,9 @@ The **466,034×** figure is a rounded ratio of input coefficient counts.
 The large run uses interval scalars. See [the record](specification/record.md)
 for observed storage and the distinction between input representation,
 working memory and application performance.
+No application timing or memory advantage has been demonstrated.
+Acceptance requires the original field and all requested outputs,
+with separate performance checks against dense and native factored C.
 
 ## Read the specification
 
@@ -59,15 +63,18 @@ export PKG_CONFIG_PATH="$PWD/build/prefix/lib/pkgconfig"
 make -C reference check
 ```
 
-Expect five lines marked `ok` following the version. A nonzero exit
+Expect seven lines marked `ok` following the version. A nonzero exit
 means at least one requirement failed. The counters are Mesh-tracked peak
-bytes, charged v1 work units and emitted bytes per context. The final run
-checks 222 values, not all 8.6 billion voxels. For a bounded repeat on
-Linux with GNU time and coreutils, use
+bytes, charged v1 work units and emitted bytes per context. The large
+run checks 222 observations of a field with 8.6 billion voxels. The last
+two lines check refusal of a two-term diagonal at a one-term limit and
+all four values when the limit is raised to two. For a bounded repeat
+on Linux with GNU time and coreutils, use
 
 ```sh
 (ulimit -v 131072; /usr/bin/time -f '%e s %M KiB' timeout 10 build/reference/check > build/check.txt)
 cat build/check.txt
+diff -u specification/evidence/check.txt build/check.txt
 ```
 
 [The oracle](reference/dense.c) and [Mesh check](reference/check.c)
