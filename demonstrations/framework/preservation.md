@@ -16,14 +16,14 @@ An advantage applies only to the cases where those commitments hold.
 | G1 Volume | Same field at the original coordinates, boundaries, operators and observations | Storage and intermediate evaluation | A field outside the admitted separation and a full output request |
 | G2 Acoustics | Equations, material, domain, grid, time step, initial and boundary conditions, forcing, propagation and requested traces and fields | Spatial state and update representation | A nonrepeating excitation, an asymmetric boundary and a seam crossing |
 | G3 Inference | Joint distribution, evidence, normalization, impossible evidence behavior and requested probabilities | Factorization, elimination order and local state tables | Dependencies or evidence that destroy reuse |
-| G4 Analytics | Original records including duplicates and nulls, updates, query semantics, types, overflow and required ordering | Grouping, maintenance and shared evaluation | An update splitting a group and a query that distinguishes its members |
-| G5 Structures | Geometry, material laws, discretization, constraints, loads, solution criterion and recovered responses | Organization of assembly, solve and recovery | A change outside the reusable correction space |
-| G6 GPT | The same learned function on the declared input domain, tokenizer, context, logits, cache semantics and decoding behavior | Exact parameter representation and execution | A weight update or checkpoint outside the representable family and a near-tied decision |
+| G4 Structures | Geometry, material laws, discretization, constraints, loads, solution criterion and recovered responses | Organization of assembly, solve and recovery | A change outside the reusable correction space |
+| G5 GPT | The same learned function on the declared input domain, tokenizer, context, logits, cache semantics and decoding behavior | Exact parameter representation and execution | A weight update or checkpoint outside the representable family and a near-tied decision |
+| G6 Analytics | Original records including duplicates and nulls, updates, query semantics, types, overflow and required ordering | Grouping, maintenance and shared evaluation | An update splitting a group and a query that distinguishes its members |
 
-For G6 derive both evaluations from one checkpoint. A structured model
+For G5 derive both evaluations from one checkpoint. A structured model
 may supply the checkpoint if the conventional model expands exactly those
 weights. State the representable family and the cost of obtaining it.
-G6 includes training. Preserve the objective, data order, random
+G5 includes training. Preserve the objective, data order, random
 stream, optimizer state and update semantics in the declared coordinates.
 Show correspondence through updates and resume. Dense unconstrained
 training can leave a structured family. A different training problem,
