@@ -38,7 +38,7 @@ PKG_CONFIG_FILE := $(LIB_DIR)/mesh.pc
 
 # Check development commands before compiling. Library builds and installs
 # remain usable on machines without Python.
-PYTHON_GOALS := test test-quick test-specialist test-compatibility test-full test-sanitize \
+PYTHON_GOALS := test test-quick test-specialist test-compatibility test-inputs test-full test-sanitize \
                 test-optimized test-coverage corpus check-examples docs docs-check registry-docs route-index-check benchmark-%
 ifneq ($(filter $(PYTHON_GOALS),$(MAKECMDGOALS)),)
 ifneq ($(shell python3 -c 'import sys; print(int(sys.version_info >= (3, 10)))'),1)
@@ -79,6 +79,8 @@ test: corpus $(ABI_OBJECT) $(TEST_PROGRAMS) check-examples route-index-check $(R
 	python3 tests/integration/version_metadata_test.py
 	python3 tests/compatibility/public_compatibility_test.py $(REGISTRY_DUMP)
 	python3 tests/integration/inventory_test.py
+	python3 tests/integration/input_inventory_test.py
+	python3 tests/integration/input_coverage_test.py
 	python3 tests/integration/release_snapshot_test.py
 	python3 tools/check_layout.py
 	@set -e; for program in $(TEST_PROGRAMS); do "$$program"; done
@@ -86,7 +88,7 @@ test: corpus $(ABI_OBJECT) $(TEST_PROGRAMS) check-examples route-index-check $(R
 # Focused runs build only the requested executables. Keep selection out of
 # normal library builds so consumers do not acquire a Python dependency.
 TEST_SUITES := unit specialists integration regression resources properties composition fuzz stress
-.PHONY: test-specialist test-quick test-full test-sanitize test-optimized test-coverage test-compatibility $(addprefix test-,$(TEST_SUITES))
+.PHONY: test-specialist test-quick test-inputs test-full test-sanitize test-optimized test-coverage test-compatibility $(addprefix test-,$(TEST_SUITES))
 ifneq ($(filter test-specialist,$(MAKECMDGOALS)),)
 SELECTED := $(shell python3 tools/mesh_test_inventory.py --select "$(SPECIALIST)")
 ifeq ($(strip $(SELECTED)),)
@@ -106,7 +108,7 @@ test-compatibility: $(REGISTRY_DUMP) $(ABI_OBJECT)
 	python3 tests/integration/version_metadata_test.py
 	python3 tests/compatibility/public_compatibility_test.py $<
 
-test-full test-sanitize test-optimized test-coverage:
+test-inputs test-full test-sanitize test-optimized test-coverage:
 	python3 tools/run_test_profile.py $(@:test-%=%) "$(BUILD_DIR)/$(@:test-%=%)"
 
 $(PKG_CONFIG_FILE): cmake/mesh.pc.in Makefile VERSION include/mesh/mesh.h

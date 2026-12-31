@@ -197,7 +197,7 @@ def verify(source, work, full, commit, failure_prefix, log_directory):
     run(build / 'mesh_registry_dump', output=work / 'registry.txt')
     run('ctest', '--test-dir', build, '-j1', '--no-tests=error', '-V', output=work / 'replay.txt')
     run(py, 'tools/mesh_registration_checks.py', work / 'registry.txt', work / 'replay.txt',
-        '--require-oracles', '--matrix', work / 'matrix.json')
+        '--require-oracles', '--require-inputs', '--matrix', work / 'matrix.json')
     run(py, 'tools/mesh_registry_docs.py', build / 'mesh_registry_dump', '--check')
     # Freeze the reviewed inventory explicitly. Editing both an inventory
     # and its generator must not silently shrink a release candidate.

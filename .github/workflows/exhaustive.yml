@@ -31,6 +31,7 @@ jobs:
             build/make/optimized/replay.txt
             build/make/optimized/matrix.json
             build/make/optimized/memory-coverage.*
+            build/make/optimized/input-coverage.*
 
   focused-verification:
     strategy:
@@ -105,6 +106,31 @@ jobs:
             build/make/coverage/specialist-coverage.json
             build/make/coverage/matrix.json
             build/make/coverage/memory-coverage.*
+            build/make/coverage/input-coverage.*
+
+  functional-inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare functional evidence on the same ABI
+        run: |
+          CC=gcc make -j1 BUILD_DIR=build/gcc test-inputs
+          CC=clang make -j1 BUILD_DIR=build/clang test-inputs
+          python3 tools/mesh_input_coverage.py build/gcc/inputs build/clang/inputs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mesh-functional-inputs
+          retention-days: 14
+          path: |
+            build/*/inputs/input-*
+            build/*/inputs/matrix.json
+            build/*/inputs/memory-coverage.json
+            build/*/inputs/registry.txt
+            build/*/inputs/replay.txt
 
   benchmark-oracles:
     runs-on: ubuntu-latest

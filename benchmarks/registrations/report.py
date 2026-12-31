@@ -344,6 +344,15 @@ def validate_capacity(row):
             f"{row['pin']}: inconsistent root capacity witness")
 
 
+def check_result_format(pin, output, actual, domain):
+    # The registry's nominal scalar can specialize to the fixture's arithmetic domain.
+    require(actual == output or
+            (output.startswith("scalar.") and actual == SCALAR_OUTPUTS.get(domain)) or
+            (pin == "S27.extrema.v1" and actual == "tuple@1" and domain in (4, 7)) or
+            (pin == "S30.recurrence.advance.v1" and actual == "vector.u64@1" and domain == 1),
+            f"{pin}: incorrect result format")
+
+
 def validate_measurement(row, registration, limits, clock):
     pin = registration["implementation"]
     require(row["pin"] == pin and row["operation"] == registration["operation"] and
@@ -378,14 +387,8 @@ def validate_measurement(row, registration, limits, clock):
                 f"{pin}: invalid operand export evidence")
     require([v["format"] for v in row["inputs"]] == registration["inputs"].split(","),
             f"{pin}: incorrect operand formats")
-    # The registry's nominal scalar can specialize to the fixture's arithmetic domain.
-    output, result = registration["output"], row["result"]
-    actual, domain = result["format"], result["domain"]
-    require(actual == output or
-            (output.startswith("scalar.") and actual == SCALAR_OUTPUTS.get(domain)) or
-            (pin == "S27.extrema.v1" and actual == "tuple@1" and domain in (4, 7)) or
-            (pin == "S30.recurrence.advance.v1" and actual == "vector.u64@1" and domain == 1),
-            f"{pin}: incorrect result format")
+    result = row["result"]
+    check_result_format(pin, registration["output"], result["format"], result["domain"])
     if row["variant"] and result["guarantee"] == 1:
         bounds = row.get("enclosures")
         require(bounds and all(len(pair) == 2 and

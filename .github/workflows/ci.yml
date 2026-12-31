@@ -104,7 +104,7 @@ jobs:
           cmake --build out --target mesh_registry_dump
           out/mesh_registry_dump > "$RUNNER_TEMP/mesh-registry.txt"
           python3 tools/mesh_registration_checks.py "$RUNNER_TEMP/mesh-registry.txt" \
-            "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles --require-sanitizers --matrix out/matrix.json
+            "$RUNNER_TEMP/mesh-registration-test.txt" --require-oracles --require-inputs --require-sanitizers --matrix out/matrix.json
       - name: Retain test evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -113,6 +113,7 @@ jobs:
           retention-days: 7
           path: |
             out/matrix.json
+            out/input-coverage.*
             out/memory-coverage.json
             out/memory-coverage.md
             ${{ runner.temp }}/mesh-registry.txt
@@ -141,6 +142,9 @@ jobs:
             "$dir/tests/integration/adapters_test"
             "$dir/tests/integration/extension_test"
             "$dir/tests/composition/implicit_pipeline_test"
+            "$dir/tests/composition/vt_plan_composition_test"
+            "$dir/tests/properties/vt_layouts_test"
+            "$dir/tests/properties/vt_representations_test"
             "$dir/tests/stress/plan_reuse_stress_test"
             "$dir/tests/specialists/factor_graph_test"
             "$dir/tests/specialists/dag_test"
