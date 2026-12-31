@@ -36,6 +36,12 @@ mandatory requirements from experimental targets.
 
 ## Mathematics and public API
 
+Link the project-local `specification/operations.md` and
+`specification/proofs.md`. Apply the [operation requirements](operations.md).
+Keep the record as an index. Link to the cost, evidence and finding IDs
+for each operation. Identify any mandatory reduction, its threshold,
+the precise input and output, and its current decision.
+
 | Claim | Equation and premises | Lean declaration and file | Trust report | Reference case and correspondence | State |
 | --- | --- | --- | --- | --- | --- |
 

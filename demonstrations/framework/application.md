@@ -4,8 +4,8 @@
 
 The deliverable is an application someone can use and extend. Design the
 smallest complete user workflow first. Apply the [preservation contract](preservation.md)
-to both the quick comparison and the full workload. The mathematical reference only
-establishes that the central calculation is feasible.
+to both the quick comparison and the full workload. The [operation inventory](operations.md)
+must cover every core calculation, including analysis and recovery.
 
 ## Specification package
 
@@ -18,6 +18,8 @@ it by requirement ID from the other documents.
 | `README.md` | What a person can do, the project's status, supported builds, reproduction steps, limitations and license. Label planned commands until verified. |
 | `specification/product.md` | Who uses the product, the complete workflow, required features, examples of useful results, configurable inputs, defaults, non-goals and failure behavior. |
 | `specification/mathematics.md` | What the application computes and under which assumptions, including the conventional and structured formulations. |
+| `specification/operations.md` | Which operations realize each required action, how the C fixtures exercise them and what each one costs on both paths. |
+| `specification/proofs.md` | Which Lean declarations establish each operation, its assumptions, valid composition, numerical contract and resource bounds. |
 | `specification/specialists.md` | Which stages run through Mesh, the public contracts used, how stages connect and what remains in host code. |
 | `specification/architecture.md` | Modules, interfaces, state transitions, ownership, storage, build modes, data formats, dependencies and portability. |
 | `specification/verification.md` | Reference methods, datasets, acceptance tests, tolerances, resource envelopes and comparative experiments. |
@@ -81,9 +83,10 @@ mathematics independent of the Mesh path. Sharing input parsing and
 result formatting is fine. Do not derive the expected answer using the
 same transformation or Mesh call under test.
 
-- Include a hand-checkable fixture and a nontrivial case exercising the
-  central composition through to the requested observation. Verify every
-  critical transition and the result independently.
+- Include a hand-checkable fixture and nontrivial cases covering every
+  required mathematical operation and composition through to the requested
+  observation. Verify each critical transition independently. A fixture
+  can serve many operations if it runs and checks each one.
 - For [plan reuse](../../docs/guides/graphs-and-plans.md), specify which
   inputs may change. Run again with a compatible change where allowed
   and compare with a fresh calculation. Test an incompatible change and
@@ -111,6 +114,12 @@ through a silent fallback.
   in a separate project-local area and C sources grouped by responsibility
   under `src/`. Keep the entry point thin. Document public contracts,
   units, numerical guarantees, ownership and non-obvious invariants.
+- Restate the coding contract in the export. Name the public symbol
+  prefix, private naming and header boundaries, four-space indentation,
+  warning policy and test organization. Document arguments, units,
+  ownership, invalid inputs, result lifetime and error behavior in the
+  public headers. Comment mathematical invariants, sign conventions,
+  exceptional branches and non-obvious bounds at their implementation.
 - Specify initialization, configuration, execution, reuse, cancellation
   where supported, result extraction and teardown. Define status values,
   output state on failure, cleanup of partial results, allocation limits

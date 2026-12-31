@@ -29,7 +29,7 @@ without editing the candidate under assessment.
 | --- | --- |
 | Scope agreed | User task, meaningful output, conventional methods, boundaries, unsupported cases and candidate claims identified. |
 | Mathematics checked | Definitions, assumptions, pipeline, error and cost obligations in [mathematics](mathematics.md) traced to a clean proof build and reviewed trust report. |
-| Reference checked | Minimal conventional and public Mesh calculations run within their envelope. Critical routes, outputs, reuse, limits and correspondence are recorded. |
+| Reference checked | Minimal conventional and public Mesh calculations run within their envelope. Each [required operation](operations.md) and its compositions have passed, with independent answers and comparative costs. |
 | Specification reviewed | Complete [product and engineering package](application.md), [comparison protocol](measurement.md), requirement coverage and reviewer reproduction. Resolve all blocking findings and recheck corrections. |
 | Implementation authorized | All G1–G6 packages have completed independent review. Owner approves a named specification snapshot and assignment. Record the decision, exact scope and allowed paths. Stop here without approval. |
 | Candidate ready | Implementation owner supplies a complete project and evidence against every approved requirement, including all three build modes. |
@@ -67,10 +67,12 @@ a baseline, guarantee, workload or measurement boundary changes the claim.
 
 ## Independent checks
 
-For the specification, trace a representative requirement in both
-directions from user output to mathematical claim, Lean statement,
-registration or host step, reference case and planned acceptance test.
-Then check the index for omissions across *all* mandatory requirements.
+For the specification, trace **every** mandatory mathematical operation
+in both directions from user output to mathematical claim, Lean statement,
+registration or host step, executable C case, cost comparison and application
+test. Check the [operation inventory](operations.md) for missing cases.
+Recompute the numerical comparisons and distinguish counted work, derived
+bounds and measurements. A missing link blocks the decision.
 A user-interface requirement may have no theorem. A theorem about storage
 may have no time measurement. State the reason for each inapplicable link.
 

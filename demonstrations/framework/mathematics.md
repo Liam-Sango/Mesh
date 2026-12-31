@@ -20,6 +20,12 @@ answer that question.
 | Costs | Derive storage, work, output and peak intermediate bounds for both approaches. Identify structural parameters that determine whether the advantage persists. |
 | Limits | Give a concrete example outside the assumptions, the observable behavior there and a case where a conventional approach may win. State what would refute the proposed advantage. |
 
+Maintain [the complete operation inventory](operations.md) alongside
+this document. Every mathematical stage requires machine-checked
+coverage, including any parameter construction or analysis that affects
+a requested result. Link general proofs to the concrete operations
+they discharge and demonstrate the actual compositions in C.
+
 Use stable equation and obligation IDs from the [record](record.md).
 List each symbol once with its domain, unit, dependence on problem size
 and any finite machine range required by the implementation.

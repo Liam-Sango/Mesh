@@ -14,8 +14,9 @@ offline run should let a user inspect the result and repeat the comparison.
 
 **G0 defines the specification process.** The [preservation contract](framework/preservation.md)
 requires the same mathematical task and observations throughout. Each
-package starts with a specification, Lean proofs and a small executable
-reference. The existing [examples](../examples/README.md) teach the
+package must meet the [mathematical completeness rule](framework/operations.md).
+Every core operation requires a Lean proof, a C demonstration and a
+resource comparison before implementation. The existing [examples](../examples/README.md) teach the
 API and the [benchmarks](../benchmarks/README.md) measure individual
 operations. Neither establishes an application result.
 
@@ -40,7 +41,8 @@ target in this list has been approved as a result.
    required outputs and conventional methods before selecting Mesh routes.
 2. Write the [mathematics and Lean obligations](framework/mathematics.md).
    Account for the entire calculation, including the largest intermediate.
-3. Check the proposed specialist combinations in a small C reference.
+3. Complete the operation and proof indexes. Run each calculation and
+   its critical combinations in the C references.
    Write the [product and engineering specification](framework/application.md)
    and the [comparison protocol](framework/measurement.md).
 4. Have an independent reviewer check the complete package. Resolve the

@@ -85,6 +85,10 @@ smaller output or relaxed accuracy belongs to a different experiment.
 
 ## Evidence required before claiming an advantage
 
+Apply the [operation requirements](operations.md) even to host work
+and stages without a claimed gain. A correct observation requires both
+transport of its inputs and a correct calculation of the observation.
+
 1. Name the invariant, admissible domain, contrary input and actual
    comparator. Check the exact calculation, numerical execution and
    produced outputs independently. Preserve failures in the record.

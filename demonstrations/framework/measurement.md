@@ -6,6 +6,16 @@ In `specification/verification.md`, define the experiment before choosing
 results. A user should be able to tell which calculation ran, how its
 answer was checked and what each number includes.
 
+## Evidence due at specification review
+
+Fill in the [operation inventory](operations.md) for the whole workflow
+before assigning the application. Cost comparisons for individual
+mathematical operations are due with the proofs and executable fixtures.
+Separate each stage's one-time and repeated cost from those of the
+complete workflow. State any fixed resource target and a failing case.
+Use the full application later to measure matched elapsed time, process
+memory, throughput and capacity under the rules below.
+
 ## Specify the workload
 
 Define named cases with immutable input or generator revisions, seeds,
