@@ -173,11 +173,21 @@ sum and incidence argument above is a paper derivation.
 
 ## AC-M06 · Cost and refutation
 
-Two pressure levels need $2L$ versus $2B$ scalar slots, a ratio
-$(N_x/p_x)(N_y/p_y)$ for positive dimensions. Sixteen repeats on **each**
-axis give 256. On the 128 × 128 test, the two counts are 32,768 and 128.
-A structure-aware native stencil also needs only 128. These identities
-exclude the tape, matrix and replacement vector.
+The full stencil evaluates M01 at $L$ sites per step. M02 lets M03
+advance the same field with $B$ new pressure rows per step. The result
+remains in that representation at every step, so for $T>0$ the ratio is
+
+$$
+\frac{TL}{TB}=\frac{2L}{2B}=\frac{N_x}{p_x}\frac{N_y}{p_y}.
+$$
+
+The first fraction counts new pressure evaluations over the run. The
+second counts retained pressure values across two time levels, also
+defined at step zero. T05 uses $L=16{,}384$, $B=64$ and $T=10$, giving
+163,840 versus 640 updates and 32,768 versus 128 retained values.
+Both ratios are 256. A pressure evaluation counts one new site value
+regardless of the arithmetic used to produce it. History copies, drive
+shifts, reconstruction and output are accounted for separately.
 
 Each top row has at most seven nonzeros, the copy rows have $B$ and
 the tape has $H-1$. Thus $Z\le 8B+H-1$. CSR stores $D+1$ offsets, $Z$

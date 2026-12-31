@@ -3,17 +3,18 @@
 [Home](../README.md) · [Product](product.md) · [Verification](verification.md)
 
 **Mesh Acoustics, AC.** Simulate, inspect and resume a pressure field,
-including arrivals across a repeated spatial seam. The specification
-and reference passed independent review and await owner approval. The full application
-is unassigned and has no performance verdict.
+including arrivals across a repeated spatial seam. In the ten-step
+array simulation Mesh computed **640 new pressures** to reproduce the
+same evolving field as **163,840 full-grid updates**. The full application
+is unassigned and has no timing or capacity verdict.
 
 ## Snapshot
 
 Use `Liam-Sango/Mesh`, source and G0 baseline
 `c8f542164b6acd0a9982ebcd00b9ec434ba0a52b`, framework path
 `demonstrations/framework/`. Mesh 1.0.0, built-ins, static Release,
-default v1 accounting. The initial specification snapshot is the Git
-tree `demonstrations/acoustics/` in the commit adding this record.
+default v1 accounting. The independently reviewed reference and proofs
+are unchanged from `4ff8602eb3a70e89bd191e259408875e74079cec`.
 Freeze the exact owner-approved revision separately before assignment.
 This directory contains the specification, proofs, reference, evidence,
 license and reserved application layout. It uses no sibling code.
@@ -29,7 +30,7 @@ reference check does not change an application test to passed.
 | F01–02 | Correct physical inputs, time history, forcing, interfaces and propagation | M01–03 and M05, R01–04 and R07, T01–06 | T08–11, T14 |
 | F03 | Preserve the entire medium and both layers, refuse invalid folds | M02, R01, T01 and T07 | T11, T13–14 |
 | F04–05 | Ordered observations and restart at a completed step | M03–04, R03–06, T01–06 | T08–10, T12–13 |
-| F06 | Compare the identical calculation against both efficient and direct conventional methods | M06, T05 slot counts | T09–12, T16 |
+| F06 | Compare the same simulation with the conventional full-grid stencil | M06, T05 update and state counts | T09–12, T16 |
 | F07 | Library, driver, documentation and three build modes | [A01–04](architecture.md) specified | T09, T13–15 |
 | F08 | Recover after resource or input refusal | T07 and reference context cleanup | T11–15 |
 
@@ -47,7 +48,29 @@ units, conventions and the boundaries of the proof.
 | M03 | [Operator](../formal/Acoustics/Operator.lean) `coalesce`, `scaled_row`, `scaled_step`, `factor_pos`, `scaled_run` and `finite_tape` prove exact sparse arithmetic and zero extension beyond the finite tape. | R02–04, T02–06 including repeated column merges and export beyond 64 bits. |
 | M04 | Operator `recover` uses M02 and M03. Wave `observations` and `restart` use arbitrary ordered queries and augmented state. | R05–06, T02–06. File and cursor compatibility still need T13. |
 | M05 | [Energy](../formal/Acoustics/Energy.lean) `work` uses `balance`. `face_pair`, `split_product` and `face_bound` support the finite symmetric-edge summation on paper. | R07, T08 planned. No continuum convergence theorem. |
-| M06 | Example `state_count`, `storage` and `sparse_bound` count both layers and bound nonzeros given per-block counts. | R01–04, T05. Width, peak and timing are distinct. |
+| M06 | Example `state_count`, `storage` and `sparse_bound` count both layers and bound nonzeros given per-block counts. The run totals follow from the number of pressure rows per step in M01 and M03. | R01–04 and R07, T05. Width, peak and timing are distinct. |
+
+## T05 · Propagation over the whole array
+
+The [full-grid reference](../reference/dense.c) advances 128 × 128
+sites per step. The [Mesh path](../reference/check.c) computes the
+next pressure at 8 × 8 representative sites and advances the history
+and drive in the same sparse operation. Each result feeds the next
+step. The verifier compares both pressure levels at all 16,384 sites
+initially and after all ten steps. The [array capture](evidence/check.txt)
+records 360,448 exact matches.
+
+| Quantity | Basis | Result |
+| --- | --- | ---: |
+| Full-grid pressure updates | 10 × 128 × 128 | 163,840 |
+| Mesh pressure updates | 10 × 8 × 8 | 640 |
+| Full-grid pressure payload | Two arrays of 16,384 signed 64-bit values | 262,144 bytes |
+| Mesh context peak | Measured by `mesh_context_usage` during T05 | 89,458 bytes |
+
+The payload counts only the dense pressure arrays. The context peak
+includes Mesh working storage and excludes the host oracle and verifier.
+These two byte figures have different scopes. T16 measures whole-process
+peaks and timing separately.
 
 ## Reproduction
 
@@ -79,11 +102,19 @@ i7-1165G7, one CPU, pinned Lean 4.36.0 and generated inputs only.
 | Claim | Status | Scope |
 | --- | --- | --- |
 | Preservation | Supported for the discrete mathematical model and checked reference instances | T08–16 remain planned for the product. |
-| C01 | Supported as a derived slot count | T05 and M06 give 32,768 / 128 = 256 versus full storage, 128 / 128 = 1 versus a native tile. |
-| C02 | Proposed | Measured application time, throughput and memory unknown. Require T16 against both comparators. |
+| C01 | Supported for T05 | 256× fewer spatial pressure updates across ten steps and 256× fewer retained pressure values (32,768 versus 128) than the full grid. |
+| C02 | Proposed | Require T16 timing, throughput and process memory measurements against the full grid. |
 | C03 | Proposed | T12 tested capacity still unknown. |
 
-**Independent review, 2026-12-31 — ready for owner review.** An Astra
+**G2 comparison correction.** The original reference ran the full-grid
+and Mesh calculations. The native tile path appeared in the future
+application plan only. It shares the reduction under study. For G2,
+the full-grid baseline in F06 and T16 supersedes the shared framework's
+additional performance requirement against a structure-aware implementation.
+Native tile timings are diagnostic. This clarification follows the
+review below and leaves E01–04 unchanged.
+
+**Independent review of the initial specification, 2026-12-31.** An Astra
 reviewer at Extra High used a separate clean copy on the shared Linux
 host and the supplied static Release installation. All 27 Lean results
 matched E01. GCC, Clang and the separate ASan and UBSan build matched

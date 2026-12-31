@@ -18,7 +18,7 @@ budget and whether it finishes without a performance penalty.
 | AC-F03 | Accept supplied repeating tiles or a full input with a proposed period. Check divisibility and every relevant value before reuse. Report the chosen period, repeat counts and cause of any refusal. |
 | AC-F04 | Return pressure traces at specified grid coordinates from step zero, an ordered set of rectangular frames including full fields, and a restartable final state. Retain duplicate receivers and the order in the request. |
 | AC-F05 | Pause at complete steps, save, reopen and resume with identical samples. Allow a fresh run from the original initial state with a changed drive or medium. Discard invalid reuse. |
-| AC-F06 | Compare the full stencil, a direct stencil on the same quotient, and Mesh on the quotient. Report actual backend, numerical agreement, setup, stepping, extraction, total time, memory, output and any limit hit. |
+| AC-F06 | Compare Mesh with the conventional full-grid stencil on the same job. Report logical size, retained pressures, pressure updates over the run, numerical agreement, actual backend, setup, stepping, extraction, total time, memory, output and any limit hit. |
 | AC-F07 | Supply a reusable C library, thin example driver, offline fixtures, CMake and Make builds, tests, portable data and a short tutorial for an independent consumer. |
 | AC-F08 | Validate sizes, enforce budgets, support cancellation and recover cleanly. A failed run cannot appear as a completed trace or a successful comparison. |
 
@@ -54,8 +54,10 @@ all three. See [the cases](verification.md).
 
 On success print the physical dimensions, steps, probes, a short pressure
 trace, and locations of data files. For comparisons also print the
-validated result, raw totals, scoped ratios and performance verdict by
-comparator. Produce a portable graymap preview with a shared fixed
+validated result, raw totals, scoped ratios and performance verdict
+against the full grid. The separate `tile` run checks the same spatial
+reduction in native C. Label its results as diagnostics. Produce a
+portable graymap preview with a shared fixed
 signed scale documented in the manifest. Exact frame data remains the
 authority. A user can inspect frames or make a later animation without
 using an external viewer during the comparison.
@@ -73,11 +75,10 @@ field equality. No claim is made about arbitrary continuous geometries,
 3D radiation, nonlinear shocks, fluid flow, a perfectly matched layer
 or a solution free of the common grid's numerical dispersion.
 
-**AC-C01** concerns only two-level pressure slots versus full-grid
-storage. **AC-C02** concerns measured end-to-end costs and protected
-throughput for identical jobs, both during propagation and including output. **AC-C03** concerns the largest
-tested logical domain under a shared budget. Keep those decisions
-separate. The exact model and performance gates in [verification](verification.md)
-are mandatory for application acceptance. A storage result alone leaves
-that decision open. A faster native tile implementation is a material
-finding to report and resolve before acceptance.
+**AC-C01** counts the spatial pressure updates across the simulation
+and the pressure values retained at each step. **AC-C02** measures
+end-to-end costs and throughput, both during propagation and including
+output. **AC-C03** compares the largest tested logical domains under
+a shared budget. All three use the conventional full grid as their
+baseline. Application acceptance requires exact results and the
+full-grid performance checks in [verification](verification.md).

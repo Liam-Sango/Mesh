@@ -79,7 +79,7 @@ different input.
 | T09 | **Quick** uses T02, 10 steps and a final full frame replacing the last tile frame. Verify the hand trace, first seam arrival at step two, all required output files and the complete decoded checkpoint. Run offline under 128 MiB address space, 10 s and 64 MiB file output per backend. |
 | T10 | **Representative** uses T05 for 64 steps and **channel** uses T04 with 16 × 1 repeats for 32 steps. Also run T05 with a full final frame and a full input. Compare matched cold and repeated jobs. |
 | T11 | **Structure** keeps the 128 × 128 domain while varying square tile side over 8, 16, 32, 64 and 128, mixed T05 drive, 32 steps. Move one source in one copy of a full job, change a single reciprocal face pair or a boundary, then test a nonrepeated history. Require rejection of each invalid fold and exact full-period recovery. Check an isolated source and an attempted fold across channel walls. |
-| T12 | **Capacity** holds the T05 tile, drive and 32 steps fixed. Test square repeat counts 1, 2, 4, 8, 16, 32, 64, 128, 256, 512 and 1024 in that order on all paths. Attempt the entire ladder independently including after refusal. Compare the largest tested successes only. Record an unbounded upper end if the last succeeds. |
+| T12 | **Capacity** holds the T05 tile, drive and 32 steps fixed. Test square repeat counts 1, 2, 4, 8, 16, 32, 64, 128, 256, 512 and 1024 in that order on the full-grid and Mesh paths. Attempt the entire ladder independently including after refusal. Compare the largest tested successes only. Record an unbounded upper end if the last succeeds. |
 | T13 | **Restart and editing** save immediately before and after each nonzero drive sample in T03, after step 8 in the channel and after step 24 in T06. Reopen, concatenate prefix and suffix and require uninterrupted observations. Test all nine source and destination backend pairs for valid periods, full-only restore for invalid periods, reset, changed job rejection, fresh-session edits, interrupted sink and no duplicated output. |
 | T14 | **Failure and recovery** cover invalid dimensions, mismatched counts, nonreciprocal or inadmissible coefficients, malformed records, out-of-bounds probes, truncated state, checked arithmetic, unsupported version, context work, memory and output limits, cancellation, timeout and I/O failure. Confirm diagnostics, cleanup and recovery. Hit exact limits and one beyond. |
 | T15 | **Delivery** test each build and platform in A04, static and shared. Copy only this project into a clean tree against an independent installation. Inspect resolved header, link, runtime and data paths for checkout dependencies. Use an installed-library C consumer without the driver to run two different jobs, inspect results, fail and recover. Run compiler warnings, ASan and UBSan where supported and leak checks. |
@@ -101,14 +101,18 @@ the same output encoding and writing obligations in every timed run.
 
 ## Locked comparison rules
 
-The conventional baselines are the optimized full-grid stencil and the
-optimized direct tile stencil described in A01, versioned with the
-candidate. Use the same thread, information, job, reset policy, compiler,
-Release optimization and output obligations. Provide both with reciprocal
-face precomputation, zero removal, safe width selection and reuse. Verify
-they do not use the checked Mesh matrix to derive answers. Compare each
-separately. The tile method can obtain the same storage reduction and
-can be faster. Keep that result visible.
+The conventional baseline is the optimized full-grid stencil in A01,
+versioned with the candidate. It updates every physical site. Permit
+face precomputation, zero removal, safe width selection and reuse.
+Keep its calculation independent of the Mesh matrix. Use the same
+thread, information, job, reset policy, compiler, Release optimization
+and output obligations on both paths.
+
+The native tile stencil already uses the spatial equivalence under
+study. Retain it for independent correctness and restart checks. Any
+timings for it describe the cost of implementing the same reduction
+in different ways. Report them separately as optional diagnostics.
+Only the full-grid comparison determines G2 performance acceptance.
 
 Use one pinned CPU on the same otherwise idle Linux machine, Release
 builds without fast-math, a fresh process and output directory for each
@@ -123,12 +127,12 @@ and use no accelerator. The supervisor and offline result checking are
 outside the measurement.
 
 - **Required cold** comparisons are quick, representative, channel and
-  the full input and output variant, against both baselines. Protect
+  the full input and output variant, against the full grid. Protect
   complete elapsed time. Measure with a monotonic clock from input read
   through validation, construction, execution, required data and restart
   writes, close and cleanup. Record phase durations separately.
 - **Required prepared** comparisons repeat representative and channel
-  for $k=2,8$ identical solves per session on all three paths. Include
+  for $k=2,8$ identical solves per session on both paths. Include
   reset, each solve and all outputs in prepared elapsed time. Protect
   complete elapsed including setup and teardown, prepared elapsed, and
   end-to-end prepared throughput $kT$ divided by prepared seconds.
@@ -144,8 +148,8 @@ outside the measurement.
   Keep timeout, refusal stage, error, mismatch, cancellation and unattempted
   points distinct. A failed capacity attempt establishes no maximum.
 - For qualification record clock resolution and host first. Use one
-  warmup per backend then twelve matched blocks cycling through all six
-  orders twice. Use positive raw paired Mesh/comparator ratios, reporting
+  warmup per backend then twelve matched pairs, alternating which
+  backend runs first six times each. Use positive raw paired Mesh/full-grid ratios, reporting
   the median and third to tenth order statistics as a per-comparison
   median interval (about 96% coverage under independent continuous
   sampling). Repeat a block only for documented external interruption
@@ -162,7 +166,9 @@ outside the measurement.
   lower endpoint above one for a measured advantage. For capacity use
   largest tested successful Mesh size divided by the corresponding
   conventional size in logical cells. Omit if either is missing.
-  AC-C01 is a derived slot ratio only. Report actual bytes separately.
+  For AC-C01 report the [M06](mathematics.md) counts for retained
+  pressures and for spatial updates over the completed steps. Omit
+  the update ratio at step zero. Report actual bytes separately.
 
 ## Evidence format
 

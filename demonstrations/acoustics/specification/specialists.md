@@ -19,7 +19,7 @@ required.
 | AC-R04 | Mesh specialist S21. R02 then R03 or previous R04. | `mesh_call_specialist` pinned to `S21.csr.apply.v1` with `linear.apply`, no attributes. Exact `vector.number@1` in Z, length $D$, input to the next step and R05. |
 | AC-R05 | Mesh core. R03 or R04 only. | `mesh.vector.entry.v1` with `vector.entry` and one `index` of type `MESH_ATTR_U64`, zero-based. Exact `scalar.bigint@1` in Z. |
 | AC-R06 | Host, AC-M04. One R05 value, time and logical selection. | Read via `mesh_value_get_i64` where proven in range or export `text/canonical` with no attributes for general exact integers. Interpret with denominator $8^n$. Restore order, repeat and stream logical observations. |
-| AC-R07 | Conventional C, independent of R02–06. | Apply the physical flux differences in AC-M01 on either the full grid or the admitted tile. Compare exact scaled numerators. The present oracle uses the full grid only. |
+| AC-R07 | Full-grid C baseline, independent of R02–06. | Apply the physical flux differences in AC-M01 at every logical site. Compare exact scaled numerators. A separate native tile implementation is planned as a diagnostic of the same reduction. |
 
 CSR row offsets begin at zero and end at $Z$. Accumulate coincident
 indices, remove zeros and sort each row by increasing column. The final

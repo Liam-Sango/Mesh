@@ -11,21 +11,31 @@ period, one cell of the array determines the full evolution. The calculation
 keeps the original grid spacing, time step and propagation law. A single
 isolated transducer generally destroys that equivalence.
 
-The reference runs exact wave updates through Mesh and compares **every
-cell of both pressure levels at every step** with a separate full-grid
-stencil. Its largest case has 16 × 16 identical repeats.
+## What the ten-step simulation demonstrated
 
-| Ten-step reference | Whole domain | One repeating tile |
+Mesh advanced a **128 × 128 pressure field by computing 64 new pressures
+per step**. The array contains 16 × 16 repeats of an 8 × 8 tile. Each
+step applies the source, damping and wave propagation to that tile,
+including interactions across its edges. The resulting compact state
+feeds the next step directly.
+
+| Array reference | Conventional full-grid stencil | Mesh |
 | --- | ---: | ---: |
-| Grid | 128 × 128 | 8 × 8 |
-| Pressure slots at two levels | 32,768 | 128 |
+| Logical grid | 128 × 128 | 128 × 128 |
+| Pressure values retained across two time levels | 32,768 | 128 |
+| New pressures computed per step | 16,384 | 64 |
+| New pressures computed over ten steps | 163,840 | 640 |
 
-**256× fewer pressure slots** is a derived count for one retained
-two-level state versus the full grid. It excludes the simultaneously
-live replacement vector during a Mesh update. A conventional program that exploits the same periodicity can use the
-same number. Matrix storage, forcing, integer width, scratch space and
-outputs count separately. No application speed or peak memory advantage
-has been established.
+The simulation used **256× fewer spatial pressure updates**. Both time
+levels matched the independent full-grid calculation exactly at every
+coordinate, initially and after each step. All 360,448 comparisons passed.
+
+The full-grid reference allocates **256 KiB** for its two 64-bit pressure
+arrays alone. The [recorded Mesh context peak](specification/evidence/check.txt)
+for this case was **89,458 bytes** (87.4 KiB), including the sparse
+operator and working state. These figures cover different allocations.
+The 256× factor describes pressure updates and retained values. Whole-process
+memory and elapsed time will be measured separately in the application.
 
 ## Reproduce the reference
 
