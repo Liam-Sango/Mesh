@@ -146,12 +146,27 @@ diff -u build/wanted build/actual
 
 | Finding | Revision and impact | Author correction | Recheck |
 | --- | --- | --- | --- |
-| G3-R1 | Original G3 lacked complete evidence for operations across bags, edits and decisions. Blocks revised handoff. | T23 and E04–05 exercise O01–12 with independent comparisons, including ties, impossible evidence and topology changes. | Pending independent review |
-| G3-R2 | Original G3 lacked a comparative operation ledger. Blocks revised handoff. | O13, Work proofs and T23 expose storage, intermediates, work and unfavorable cases. | Pending independent review |
-| IN-O04 · M02 | The earlier fixtures did not exercise division by a nonunit base mass. | E06–07, T24. Divide independent R06 exports to get 29/20. Check the separate subset posterior 17/29 and zero-likelihood branch. | Pending independent recheck |
-| IN-O08 · A03 | Earlier edits retained a hard observation but did not migrate a soft vector through a permutation of state labels. | E06–07, T24. Validate labels, migrate all components, check all active rows, reject five edits and recover unchanged results. | Pending independent recheck |
+| G3-R1 | Original G3 lacked complete evidence for operations across bags, edits and decisions. Blocks revised handoff. | T23 and E04–05 exercise O01–12 with independent comparisons, including ties, impossible evidence and topology changes. | Verified on recheck |
+| G3-R2 | Original G3 lacked a comparative operation ledger. Blocks revised handoff. | O13, Work proofs and T23 expose storage, intermediates, work and unfavorable cases. | Verified on recheck |
+| IN-O04 · M02 | The earlier fixtures did not exercise division by a nonunit base mass. | E06–07, T24. Divide independent R06 exports to get 29/20. Check the separate subset posterior 17/29 and zero-likelihood branch. | Verified on recheck |
+| IN-O08 · A03 | Earlier edits retained a hard observation but did not migrate a soft vector through a permutation of state labels. | E06–07, T24. Validate labels, migrate all components, check all active rows, reject five edits and recover unchanged results. | Verified on recheck |
 
-**Current decision.** Author corrections complete, awaiting independent recheck.
+**Ready for an owner decision, 2026-12-31.** An independent Astra
+reviewer at Extra High requested changes to
+`702542155e6f12db209bb62183081861a66667b6`. The specification authors
+resolved the two remaining gaps in T24 at
+`04e813330326811eaea5d1d1ebdabb3158d9c827`. The reviewer verified
+both corrections on a clean export using the shared host and installed
+static Mesh 1.0.0. All 189 Lean declarations and all three GCC 15.2.0
+captures matched E06 and E02, E05, E07 respectively, including bounded
+C reruns. The independent recheck used GCC. The wider compiler and
+instrumentation checks for this revision were performed by the authors.
+
+In particular the actual masses $10/3$ and $29/6$ gave $29/20$ before
+and after relabeling. Positional reuse would give $22/6$ for the
+second mass. The reviewer confirmed the event probability $17/29$,
+the five rollback checks, the zero evidence case and the 88 versus 142
+arithmetic comparison. No blocking findings remain.
 No application work authorized.
 
 ## Historical independent specification review
