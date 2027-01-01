@@ -1,0 +1,6 @@
+name = "analytics"
+version = "0.1.0"
+defaultTargets = ["Analytics"]
+
+[[lean_lib]]
+name = "Analytics"

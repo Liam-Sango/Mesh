@@ -1,0 +1,163 @@
+import Analytics
+
+-- Costs.lean
+#print axioms Analytics.Costs.payload
+#print axioms Analytics.Costs.storage
+#print axioms Analytics.Costs.footprint
+#print axioms Analytics.Costs.visits_eq
+#print axioms Analytics.Costs.sweeps
+#print axioms Analytics.Costs.dot
+#print axioms Analytics.Costs.row_bound
+#print axioms Analytics.Costs.cross
+#print axioms Analytics.Costs.join_bound
+#print axioms Analytics.Costs.billion
+#print axioms Analytics.Costs.checked_add
+#print axioms Analytics.Costs.retail_terms
+#print axioms Analytics.Costs.widths
+#print axioms Analytics.Costs.scenario
+#print axioms Analytics.Costs.compile_year
+#print axioms Analytics.Costs.compiled
+
+-- Kernels.lean
+#print axioms Analytics.Kernels.make_row
+#print axioms Analytics.Kernels.projection
+#print axioms Analytics.Kernels.prepared
+#print axioms Analytics.Kernels.report
+#print axioms Analytics.Kernels.flagship
+#print axioms Analytics.Kernels.adaptive
+#print axioms Analytics.Kernels.tariff_ok
+#print axioms Analytics.Kernels.reject
+#print axioms Analytics.Kernels.reject_id
+#print axioms Analytics.Kernels.one_side
+#print axioms Analytics.Kernels.factor
+#print axioms Analytics.Kernels.composition
+#print axioms Analytics.Kernels.occurrences
+#print axioms Analytics.Kernels.tariff_join
+#print axioms Analytics.Kernels.eliminate
+#print axioms Analytics.Kernels.rank_one
+#print axioms Analytics.Kernels.diagrams
+#print axioms Analytics.Kernels.cohorts
+
+-- Logic.lean
+#print axioms Analytics.Logic.table
+#print axioms Analytics.Logic.where_clause
+#print axioms Analytics.Logic.cents
+#print axioms Analytics.Logic.sign
+#print axioms Analytics.Logic.tax_row
+#print axioms Analytics.Logic.tax
+#print axioms Analytics.Logic.numerator
+#print axioms Analytics.Logic.two_points
+#print axioms Analytics.Logic.envelope
+#print axioms Analytics.Logic.width
+#print axioms Analytics.Logic.witness
+
+-- Relations.lean
+#print axioms Analytics.Rel.expand_nil
+#print axioms Analytics.Rel.expand_cons
+#print axioms Analytics.Rel.expand_append
+#print axioms Analytics.Rel.expand_units
+#print axioms Analytics.Rel.units_ok
+#print axioms Analytics.Rel.Represents.union
+#print axioms Analytics.Rel.expand_project
+#print axioms Analytics.Rel.Represents.project
+#print axioms Analytics.Rel.match_iff
+#print axioms Analytics.Rel.expand_select
+#print axioms Analytics.Rel.Represents.select
+#print axioms Analytics.Rel.mem_support
+#print axioms Analytics.Rel.unique_nodup
+#print axioms Analytics.Rel.mem_unique
+#print axioms Analytics.Rel.Represents.unique
+#print axioms Analytics.Rel.Represents.distinct
+#print axioms Analytics.Rel.expand_addWeight
+#print axioms Analytics.Rel.addWeight_keys
+#print axioms Analytics.Rel.coalesce_ok
+#print axioms Analytics.Rel.coalesce_keys
+#print axioms Analytics.Rel.Represents.coalesce
+#print axioms Analytics.Rel.pack_ok
+#print axioms Analytics.Rel.pack_keys
+#print axioms Analytics.Rel.exact_count
+#print axioms Analytics.Rel.Represents.weight
+#print axioms Analytics.Rel.Represents.mass
+#print axioms Analytics.Rel.Represents.nonnull
+#print axioms Analytics.Rel.Represents.total
+#print axioms Analytics.Rel.Represents.extrema
+#print axioms Analytics.Rel.Represents.aggregate
+#print axioms Analytics.Rel.no_values
+#print axioms Analytics.Rel.avg_denominator
+#print axioms Analytics.Rel.Represents.countDistinct
+#print axioms Analytics.Rel.bucket_iff
+#print axioms Analytics.Rel.Represents.groups
+#print axioms Analytics.Rel.Represents.having
+#print axioms Analytics.Rel.scale_step
+#print axioms Analytics.Rel.Represents.scale
+#print axioms Analytics.Rel.Represents.bind
+#print axioms Analytics.Rel.Represents.inner
+#print axioms Analytics.Rel.Represents.leftJoin
+#print axioms Analytics.Rel.Represents.existence
+#print axioms Analytics.Rel.equi_iff
+#print axioms Analytics.Rel.order_sorted
+#print axioms Analytics.Rel.Represents.orderBy
+#print axioms Analytics.Rel.expand_limit
+#print axioms Analytics.Rel.Represents.top
+#print axioms Analytics.Rel.tie_rule
+#print axioms Analytics.Rel.report
+#print axioms Analytics.Rel.Worked.witness
+
+-- Retail.lean
+#print axioms Analytics.Retail.recover
+#print axioms Analytics.Retail.entry
+#print axioms Analytics.Retail.member
+#print axioms Analytics.Retail.distinct
+#print axioms Analytics.Retail.once
+#print axioms Analytics.Retail.all_ids
+#print axioms Analytics.Retail.flatten
+#print axioms Analytics.Retail.exact_bag
+#print axioms Analytics.Retail.unique_items
+#print axioms Analytics.Retail.packing
+#print axioms Analytics.Retail.restore_record
+#print axioms Analytics.Retail.adaptive
+#print axioms Analytics.Retail.adaptive_full
+#print axioms Analytics.Retail.split_needed
+#print axioms Analytics.Retail.edits
+#print axioms Analytics.Retail.sorted_edits
+
+-- Scenarios.lean
+#print axioms Analytics.Scenarios.repeat_eq
+#print axioms Analytics.Scenarios.scan_eq
+#print axioms Analytics.Scenarios.compile_eq
+#print axioms Analytics.Scenarios.jet
+#print axioms Analytics.Scenarios.sensitivity
+#print axioms Analytics.Scenarios.settings
+#print axioms Analytics.Scenarios.reduction
+#print axioms Analytics.Scenarios.grid
+#print axioms Analytics.Scenarios.target
+#print axioms Analytics.Scenarios.truncation
+#print axioms Analytics.Scenarios.partition
+#print axioms Analytics.Scenarios.allNull
+#print axioms Analytics.Scenarios.centered
+#print axioms Analytics.Scenarios.covariance
+#print axioms Analytics.Scenarios.rollup
+#print axioms Analytics.Scenarios.instanceData
+#print axioms Analytics.Scenarios.expanded
+#print axioms Analytics.Scenarios.mean
+#print axioms Analytics.Scenarios.positive
+#print axioms Analytics.Scenarios.visits_eq
+#print axioms Analytics.Scenarios.fixtureCosts
+
+-- State.lean
+#print axioms Analytics.State.point
+#print axioms Analytics.State.roundtrip
+#print axioms Analytics.State.decrement
+#print axioms Analytics.State.credit_ok
+#print axioms Analytics.State.replace
+#print axioms Analytics.State.insert
+#print axioms Analytics.State.contribution
+#print axioms Analytics.State.delta
+#print axioms Analytics.State.step
+#print axioms Analytics.State.replay
+#print axioms Analytics.State.observe
+#print axioms Analytics.State.patch
+#print axioms Analytics.State.skip
+#print axioms Analytics.State.stop
+#print axioms Analytics.State.reuse
+#print axioms Analytics.State.stale

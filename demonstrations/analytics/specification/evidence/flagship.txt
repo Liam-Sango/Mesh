@@ -1,0 +1,11 @@
+transactions=320000000 groups=100000 logical_bytes=20480000000 dictionary=6400000 counted_packed=6400000 payload_ratio=3200
+incidence=500x100000 nnz=91250
+incidence=160x100000 nnz=100000
+year=2025 first_group_net=2773984000000 avg_gross=288800000/240000 second_raw=465104000000/240000
+S21_to_S14 records=291600000 tariff_numerator=10140565381440000
+S21_plan_runs=256 stale=recompiled exact_outputs=128000 last_net=3291804504736000 band_classes=160 adaptive_verified=256
+retail_settings=1000 units=1166395200 cost=352253388800 value_sum=388445757812800000 derivative_sum=1166395200000000
+incidence=500x100000 nnz=91250
+incidence=160x100000 nnz=100000
+updates=10000 revenue_rechecks=5000000 membership_scan=320000000 all_final_bins=equal edit_bytes=80000
+S21_pins=1011 readouts=134821 mesh_peak=35086950 emitted=1079468 work=7284952655 restored=yes

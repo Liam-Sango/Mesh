@@ -1,0 +1,64 @@
+# Mesh Analytics · G6 decision record
+
+G6 specifies editable analytical queries preserving every record and
+the complete ordered observation sequence. This directory contains
+the specification, Lean proofs and bounded C witnesses. The independent
+verdict is recorded against the frozen source revision in a later entry.
+Owner approval, application assignment, integration and publication remain
+pending.
+
+| Identity | Decision |
+| --- | --- |
+| Contract | Stage G0 in `demonstrations/framework` at `9fee3df7ca249d49d946bb1910a9eede53f4ab1f`. The decisions needed for export are restated locally. |
+| Baseline | `development` at `e105e33c2fe53c4991a7b5c980d87b3ed2ea28f5`. Mesh 1.0.0 source and headers last changed at `c76bc9d2043ff6d7c03d28a6e1cda6d357a746d8`. All built-ins, CMake Release, static, testing, examples and benchmarks off, no experimental model. |
+| Environment | x86-64 Linux, GCC 15.2.0, Clang 21.1.8, Lean 4.36.0 and bundled Std, no external Lean dependencies. Project and included data MIT. |
+| Scope | [Product F01–24 and A–E](product.md), [engineering contract](architecture.md), [mathematics M01–16](mathematics.md) including [relations](relations.md) and [scenarios](scenarios.md). |
+| Trace | [O01–23, reverse feature map and cost ledger](operations.md), [proof declarations](proofs.md), [routes R0–10](specialists.md), [T0–9 and commands](verification.md). All application tests T6–9 planned. |
+
+## Evidence index
+
+The commit identifies all source and configuration files. The
+[manifest](evidence/SHA256SUMS) identifies inputs and retained output
+independently. Paths start at the project root. The verification recipe
+defines the command, envelope, data and exact acceptance rule for each.
+
+| ID | Check | Observed in the specification reference |
+| --- | --- | --- |
+| E0 | [Build](evidence/build.txt) and [trust audit](evidence/axioms.txt) | T0 passed. Seven modules and all 148 named theorems. |
+| E1 | [records](evidence/records.txt) | T1 passed. All three joined groups, 4/7, [−12,10], ID split and merge, transactional reload, 17 tax settings at three cutoffs. Actual activity 352 records, 260 payloads. |
+| E2 | [joins](evidence/joins.txt) | T2 passed. Tiny tuple frequencies agree. Four S14 endpoints agree with one billion matches, product sum 191,998,859,783. |
+| E3 | [scenarios](evidence/scenarios.txt) | T3 passed. Price total 23,999,880,000, tangent sum 72,000,000, tick 5 and three inverse refusals. Exact fractional covariance. |
+| E4 | [routes](evidence/routes.txt) | T4 passed. S15, S33 and S60 agree before and after restriction. One-byte cap refused cleanly. |
+| E5 | [flagship](evidence/flagship.txt) | T5 passed. 291,600,000 eligible rows, tariff numerator 10,140,565,381,440,000. Last net 3,291,804,504,736,000. 1,000 price pairs, 10,000 corrections and full final membership checked. |
+| E6 | [Process envelope](evidence/process.txt) | GCC references passed. Largest combined reference peak 53,912 KiB on this host. Clang and GCC address/undefined-behavior instrumented clients reproduced the five stdout files. Mesh itself was an uninstrumented static release build. Leak detection disabled. |
+
+## Claim decisions at author check
+
+| Claim | Scope | Disposition |
+| --- | --- | --- |
+| Preservation | Exact slot, typed value, query, decision, correction and readout laws within M01–15. Full C implementation remains outside the theorem. | Passed T0–5. Product acceptance planned. |
+| C01 | 20,480,000,000 versus 6,400,000 bytes, equal 64-byte payloads, Retail320 only | Mandatory **3,200×** passed by derivation and E5. M05 accounts for counts, membership and the 2,800× alternate boundary. |
+| C02 | Direct versus 160-class tariff evaluations, 256 settings | Supported derived count after preparation. E5 checks all values. |
+| C03–05 | Aggregate pair sums, incremental maintenance, compiled price work | Supported for the separate schedules in O18, O13, O15. No measured speed ratio. |
+| Application memory and capacity | Process peaks and largest validated size under common limits | Proposed. T8 planned. |
+| Elapsed and throughput | Separate paired cold and prepared bounds on each T7 workload | Unverified. T7 planned. No database engine performance conclusion. |
+
+## Findings and assignment
+
+The initial R2 experiment bound a varying-width discount input and
+encountered a stale plan. The author changed basis to payable points
+with the corresponding negative intercept, proved K `prepared`, and
+reran every setting and the incompatible-shape case. This correction
+does not weaken the recorded stale response. Full snapshots, flat
+ingestion costs, DuckDB performance and commercial data remain outside
+the reference result.
+
+After independent review of all G1–G6 packages, the owner may approve
+a named revision for implementation. Assign one dedicated Astra engineer
+at Extra High the `demonstrations/analytics/` directory alone. Start by
+reproducing T0–5. Deliver F01–24, A–E, all T6–9 results, both build
+systems, three use modes, public C contracts, documentation and raw
+evidence. Follow the dependency and license limits in architecture.
+Return changes of equations, precision, workload, comparator, mandatory
+routes, dependency or budget to the owner. A separate non-author reviewer
+must reproduce the candidate. No assignment or publication is implied.

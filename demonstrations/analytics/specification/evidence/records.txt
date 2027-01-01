@@ -1,0 +1,7 @@
+csv_and_json=ordered_exact
+left_rows=9 present=7 sum=4 avg=4/7 min=-3 max=6 distinct=3 having_order=-12,10
+tax_settings=17 filter_rebuilds=3
+identity_split=pass merged=pass edits=pass reload=pass deleted_min_rebuilt=5
+activity rows=352 groups=260 exact_line_total=38992
+unique=512 ratio=1 capacity=refused invalid_csv=refused overflow=refused tied_limit=pass
+S21_pins=5 readouts=13 mesh_peak=70730 emitted=104 work=616824 restored=yes
