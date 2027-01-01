@@ -2,10 +2,9 @@
 
 G6 specifies editable analytical queries preserving every record and
 the complete ordered observation sequence. This directory contains
-the specification, Lean proofs and bounded C witnesses. The independent
-verdict is recorded against the frozen source revision in a later entry.
-Owner approval, application assignment, integration and publication remain
-pending.
+the specification, Lean proofs and bounded C witnesses. Independent specification review returned **ready** on 2027-01-01
+for `4c2d642470973ca93b2c7a3434dee75c2c0e447d`. Owner approval,
+application assignment, integration and publication remain pending.
 
 | Identity | Decision |
 | --- | --- |
@@ -61,6 +60,36 @@ recorded against the subsequent source revision.
 | G6-R3 | Blocking F09/F14 O12. The tax path conflated an absent taxable basis with zero. | Track positive present count, return NULL on empty and all-missing projections and zero on known zero. E1 repeats all cutoffs and rates. T `nullable_tax` proves the branch. |
 | G6-R4 | Blocking E O17. The rounded inverse refusal did not exercise a derivative request. | E3 tests four forbidden requests with explicit reason and no output before the admitted sweep. P `guarded` and `refused` establish the branch. |
 | G6-R5 | Clarification M01–02/M13 and T8. A bag alone loses slot order. The sparse SQL report needs defined behavior on missing bins. | S `initial`, `recover`, `advance` and `readout` now explicitly take the retained directory into account. M06 and T8 distinguish absent SQL groups and internal zeros. E6 identifies the instrumented compiler. |
+
+## Independent recheck · 2027-01-01
+
+**Ready for specification handoff** at
+`4c2d642470973ca93b2c7a3434dee75c2c0e447d` under G0
+`9fee3df7ca249d49d946bb1910a9eede53f4ab1f`. The same independent
+Astra reviewer at Extra High, with no implementation role, closed
+G6-R1 through G6-R5. The reviewer inspected a fresh export without
+modifying the checkout. This decision entry follows the reviewed
+commit so that it can identify that commit exactly.
+
+* T0 passed all ten manifest entries and 157 Lean audits. Only the
+  three allowed foundations appeared. Stored-directory entry, recovery,
+  step and readout now include the retained references.
+* T1–5 passed under GCC 15.2. Plain Clang 21.1.8 and GCC ASan/UBSan
+  also passed on the two changed clients, `records` and `scenarios`.
+  All nine stdout captures matched the retained evidence byte for byte.
+  The reviewer used a separate export on the shared host and the same
+  installed static Mesh 1.0.0. The library itself was uninstrumented
+  and leak detection was disabled.
+* The reviewer retested the 25-cent token after restoring a same-age
+  99-cent snapshot and the invalid −5 category. Both were rejected.
+  Empty and missing tax bases remained NULL, a known zero remained
+  numeric and all four unsupported derivative cases withheld output
+  with their specified reason. The T8 empty-bin distinction was checked.
+* Independent arithmetic reproduced C01, the retail totals and
+  the 191,998,859,783 joined product sum. The reviewer's timed Make
+  invocation for the flagship used 17.18 CPU seconds and 53,948 KiB
+  peak. This is a separate reproduction envelope. It includes Make
+  and cannot be used as an application performance comparison.
 
 ## Assignment
 
