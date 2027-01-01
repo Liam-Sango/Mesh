@@ -2,6 +2,7 @@
  * n=16 form every entry of each transformed key instead of allocating
  * W. This second oracle checks the readout, not a dense timing. */
 #include "core.h"
+#include <float.h>
 
 static double lift(const double *v, int n, int i)
 {
@@ -23,14 +24,41 @@ static void materialize(const double *x, double *out, int n)
             }
 }
 
+/* Independent full feature oracle at 256 positions. Lift both sides
+ * without first rounding the transformed key into the reverse tape. */
+static void wide_lift(const long double *f, long double *out)
+{
+    for (unsigned i=0; i<65536; ++i)
+        out[i]=f[i>>12]*f[16+((i>>8)&15)]*f[32+((i>>4)&15)]*f[48+(i&15)];
+}
+
+/* Reproduce the earlier binary64 path at a single recorded edge. */
+double feature_probe(const Layer *query, const Layer *key)
+{
+    double *x=space(2*65536,sizeof *x);
+    materialize(query->q,x,16);
+    materialize(key->z,x+65536,16);
+    double y=(float)(dot(x,x+65536,65536)/256);
+    free(x);
+    return y;
+}
+
 void head_open(Run *r)
 {
+    if (r->backend==SCHEDULED) {
+        schedule_open(r);
+        return;
+    }
     Model *m = r->model;
     if (m->shape.family != EXPANDED)
         return;
     int n = m->shape.n, N = n*n*n*n;
     const double *a = m->w + m->shape.factor;
-    if (r->backend == COMPACT) {
+    if (r->backend==WIDE) {
+        CHECK(n==16 && LDBL_MANT_DIG>=64);
+        r->wide_keys=space((size_t)N*r->limit,sizeof(long double));
+        r->wide_query=space(N,sizeof(long double));
+    } else if (r->backend == COMPACT) {
         const uint64_t dims[] = {n,n,n,n};
         r->weight = matrix(a, 4, 1, dims, dims);
     } else if (r->backend == FEATURES) {
@@ -59,11 +87,15 @@ void head_open(Run *r)
 
 void head_close(Run *r)
 {
+    if (r->schedule)
+        schedule_close(r);
     for (int i = 0; i < r->count; ++i)
         mesh_value_release(r->cache[i]);
     mesh_value_release(r->weight);
     free(r->query);
     free(r->matrix);
+    free(r->wide_keys);
+    free(r->wide_query);
     free(r->keys);
 }
 
@@ -75,6 +107,8 @@ void transform(Run *r, Layer *l, int t)
         l->q[i] = tanh(l->q[i]);
         l->k[i] = tanh(l->k[i]);
     }
+    if (r->schedule)
+        return; /* schedule_scores produces z and the local products. */
     /* Retained factors for the common backward pass. Mesh owns the
      * actual score cache. The dense comparator stores all N coordinates. */
     for (int a = 0; a < 4; ++a)
@@ -84,6 +118,15 @@ void transform(Run *r, Layer *l, int t)
         MeshValue *key = cp(l->k, 4, 1, dims);
         r->cache[t] = apply(r->weight, key);
         mesh_value_release(key);
+    } else if (r->backend==WIDE) {
+        long double q[64], z[64]={0};
+        for (int i=0; i<64; ++i) {
+            q[i]=l->q[i];
+            for (int j=0; j<16; ++j)
+                z[i]+=(long double)m->w[m->shape.factor+16*i+j]*l->k[(i/16)*16+j];
+        }
+        wide_lift(q,r->wide_query);
+        wide_lift(z,r->wide_keys+(size_t)t*N);
     } else if (r->backend == FEATURES) {
         materialize(l->q,r->query,n);
         materialize(l->z,r->keys+t*N,n);
@@ -112,6 +155,13 @@ double score(Run *r, Layer *l, Layer *k, int s, MeshValue *q)
         CHECK(lo*(n*n)==b.lower && hi*(n*n)==b.upper);
         return certified((MeshInterval){lo,hi});
     }
+    if (r->backend==WIDE) {
+        long double y=0;
+        const long double *z=r->wide_keys+(size_t)s*N;
+        for (int i=0; i<N; ++i)
+            y+=r->wide_query[i]*z[i];
+        return (float)(y/256);
+    }
     if (r->backend == FEATURES)
         return (float)(dot(r->query,r->keys+s*N,N)/(n*n));
     if (r->backend == DENSE) {
@@ -127,12 +177,12 @@ double score(Run *r, Layer *l, Layer *k, int s, MeshValue *q)
 }
 
 void pull_scores(const Model *m, Layer *l, Layer *k, double bar,
-                 double *dq, double *dz)
+                 double *dq, double *dz, const double *saved)
 {
     int n = m->shape.n;
     double b[4], prefix[5] = {1}, suffix = 1;
     for (int a = 0; a < 4; ++a) {
-        b[a] = dot(l->q+a*n, k->z+a*n, n);
+        b[a] = saved ? saved[a] : dot(l->q+a*n, k->z+a*n, n);
         prefix[a+1] = prefix[a] * b[a];
     }
     /* Never divide by a dot product. A single zero can have nonzero adjoint. */

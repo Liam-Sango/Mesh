@@ -177,6 +177,25 @@ import GPT
 #print axioms GPT.Recompute.visits
 #print axioms GPT.Recompute.payload
 
+-- Retained.lean
+#print axioms GPT.Retained.up
+#print axioms GPT.Retained.down
+#print axioms GPT.Retained.up_pull
+#print axioms GPT.Retained.down_pull
+#print axioms GPT.Retained.cache_pull
+#print axioms GPT.Retained.cached_gradient
+#print axioms GPT.Retained.extend
+#print axioms GPT.Retained.causal
+#print axioms GPT.Retained.join
+#print axioms GPT.Retained.straddle
+#print axioms GPT.Retained.reuse
+#print axioms GPT.Retained.invalidate
+#print axioms GPT.Retained.edge_gap
+#print axioms GPT.Retained.edge_midpoints
+#print axioms GPT.Retained.reject_neighbour
+#print axioms GPT.Retained.replay_sound
+#print axioms GPT.Retained.replay_store
+
 -- Rewrite.lean
 #print axioms GPT.Rewrite.reassoc
 #print axioms GPT.Rewrite.flip
@@ -233,6 +252,30 @@ import GPT
 #print axioms GPT.Routes.bounded_apply
 #print axioms GPT.Routes.bounded_tied
 #print axioms GPT.Routes.bounded_fixture
+
+-- ScheduleCost.lean
+#print axioms GPT.ScheduleCost.maps
+#print axioms GPT.ScheduleCost.rank_two
+#print axioms GPT.ScheduleCost.attention
+#print axioms GPT.ScheduleCost.packed
+#print axioms GPT.ScheduleCost.unique
+#print axioms GPT.ScheduleCost.calls
+#print axioms GPT.ScheduleCost.storage
+#print axioms GPT.ScheduleCost.limits
+#print axioms GPT.ScheduleCost.refinement
+#print axioms GPT.ScheduleCost.full_pair
+
+-- ScheduledGraph.lean
+#print axioms GPT.Scheduled.left_map
+#print axioms GPT.Scheduled.maps_eq
+#print axioms GPT.Scheduled.row_eq
+#print axioms GPT.Scheduled.block_eq
+#print axioms GPT.Scheduled.output_eq
+#print axioms GPT.Scheduled.update
+#print axioms GPT.Scheduled.sample_eq
+#print axioms GPT.Scheduled.command_eq
+#print axioms GPT.Scheduled.trajectory
+#print axioms GPT.Scheduled.reload
 
 -- Session.lean
 #print axioms GPT.Session.byte_roundtrip

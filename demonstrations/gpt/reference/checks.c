@@ -53,7 +53,7 @@ static void polynomial(int zeros)
             }
         }
     double dq[8]={0}, dz[8]={0}, dk[8]={0};
-    pull_scores(m,&l,&l,1,dq,dz);
+    pull_scores(m,&l,&l,1,dq,dz,NULL);
     pull_key(m,&l,dz,dk,g);
     for (int i=0; i<16; ++i) {
         CHECK(direct[i]==(i<8 ? dq[i] : dk[i-8]));
@@ -135,7 +135,7 @@ static void finite_rank(void)
             ff(STRUCTURED,DENSE,r,down,w,x,z);
             memset(dx,0,sizeof dx);
             memset(dw,0,sizeof dw);
-            ff_back(STRUCTURED,r,down,w,x,b,dx,dw);
+            ff_back(STRUCTURED,r,down,w,x,b,dx,dw,NULL);
             double dx2[F]={0}, dw2[416*MAXR]={0}, tmp[192]={0}, out[F]={0};
             for (int t=0; t<r; ++t) {
                 double *A=w+416*t, *B=A+a*c;

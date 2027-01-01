@@ -40,6 +40,19 @@ quality check on different learned functions. The first R=2 quality
 screen missed its threshold. Read the follow-up and timing limitations
 before interpreting a speed or quality claim.
 
+## Equivalent execution schedules
+
+[Three-way checks](specification/schedules.md) start from the same
+weights and compare conventional evaluation, Mesh's built-in
+operations and a batched schedule using Mesh's public extension API.
+At context 256 they check all 32,896 specialized causal scores and all
+122,880 structured feed-forward outputs in separate models, including
+replay, gradients, AdamW state and decoding after restore. The schedule
+retains intermediates for training. It reduces the two R=2 maps from
+92,160 to 64,512 nominal multiplications per token including reverse,
+before interval arithmetic and any refinement. It also needs extra
+tape storage. These counts describe the changed operations only.
+
 ## Reproduce locally
 
 Run from this directory with an installed Mesh 1.0.0, all built-ins,
@@ -59,6 +72,7 @@ make -s -C reference practical
 make -s -C reference control
 make -s -C reference statistics
 make -s -C reference generate
+make -s -C reference schedules
 ```
 
 The check compares complete short tapes, gradients, parameters and
@@ -68,7 +82,10 @@ and control measure training, cached inference and validation, including
 adverse results. Statistics exercises acceptance decisions and recounts
 the retained captures. Generate compares greedy and sampled 64-byte
 continuations on all three trained models and reports the raw bytes in
-hex. Run `make -s -C reference all` for all eight. For timing, use a
+hex. Schedules needs a wider `long double` with at least 64 significand bits.
+The retained near-boundary regression uses the Linux x86-64 arithmetic
+profile in [the record](specification/record.md). Allow 512 MiB resident
+for this comparison. Run `make -s -C reference all` for all nine. For timing, use a
 single worker and no other benchmark jobs. Expect the timing and
 memory counters to vary. See [how to compare](specification/verification.md).
 The fixed regression programs use the included bytes. Do not replace

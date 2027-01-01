@@ -2,9 +2,9 @@
 
 **Mesh GPT, Stage G5.** Preserve the same learned function and training
 trajectory through representation changes. Compare ordinary GPT quality
-separately. Specification and fixed references only. Independent specification
-review **ready** on 2026-12-31. Owner decision and implementation
-assignment pending.
+separately. Specification and fixed references only. The original independent specification review returned **ready** on
+2026-12-31. The 2027-01-01 schedule extension has its own review
+record. Owner decision and implementation assignment pending.
 
 ## Revision and requirement index
 
@@ -20,11 +20,11 @@ identifying a file by a revision that includes its own hash.
 
 | Requirements | Authoritative definition and checks | State |
 | --- | --- | --- |
-| F01–27 | [Observable requirements](product.md) and [inverse operation, cost and case mapping](operations.md), including engineering-only O19 | Mathematical cases checked. Application planned |
-| M01–13 | [Mathematics](mathematics.md), [proof dependencies](proofs.md) and E1 | Algebra and stated conditional bounds passed |
-| MESH-1–5, H1–6, R1–7 | [Execution map](specialists.md), [additional contracts](routes.md) and E2–9 | Passed, including required adverse behavior |
-| GPT-T01–22 | [Tests and expected observations](verification.md), E1–9 | Deterministic checks passed. Comparative outcomes below |
-| C01–06 | [Formulas](operations.md), E1–9 | Scoped counts supported. Measured claims separate |
+| F01–28 | [Observable requirements](product.md) and [inverse operation, cost and case mapping](operations.md), including engineering-only O19 | Mathematical cases checked. Application planned |
+| M01–14 | [Mathematics](mathematics.md), [proof dependencies](proofs.md) and E1 | Algebra and stated conditional bounds passed |
+| MESH-1–6, H1–7, R1–7 | [Execution map](specialists.md), [additional contracts](routes.md) and E2–10 | Passed, including required adverse behavior |
+| GPT-T01–27 | [Tests and expected observations](verification.md), E1–10 | Deterministic checks passed. Comparative outcomes below |
+| C01–07 | [Formulas](operations.md), E1–10 | Scoped counts supported. Measured claims separate |
 | A01–05 engineering | [Handoff](architecture.md) | Specified. Production checks planned |
 | GPT-A01–07 | [Application protocol](verification.md) | Planned. No qualification yet |
 
@@ -38,11 +38,12 @@ worker, GCC 15.2.0, C11 -O2 -ffp-contract=off and warning flags in
 [Makefile](../reference/Makefile). No accelerator. Time commands use
 CLOCK_MONOTONIC. Run `make -s -C reference compile`, then from this
 directory use `build/reference/network MODE datasets/guide.txt` for
-check, pilot, practical, control and generate. Run `build/reference/operators` and
+check, pilot, practical, control, generate and schedules. Run `build/reference/operators` and
 `build/reference/routes` directly. For statistics, pass the pilot,
 practical and control captures in that order to `build/reference/summary`.
 For the resource capture wrap each
 executable separately with `/usr/bin/time -f 'elapsed_s=%e peak_KiB=%M status=%x'`.
+For schedules add `cpu_s=%U+%S` after elapsed seconds.
 The [process observations](evidence/resources.txt) cover the entire
 named reference, including all backends in that process. Do not interpret
 them as isolated application memory or per-route memory savings.
@@ -50,7 +51,7 @@ The host governor can pause computation. Elapsed time includes pauses.
 
 | ID | Capture | Reproduction result |
 | --- | --- | --- |
-| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 56 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 349 public theorem checks, permitted foundations only |
+| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 62 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 386 public theorem checks, permitted foundations only |
 | E2 | [check](evidence/check.txt) | Standard, 4×4 and 4×16 Expanded and R=2 Structured. Independent ordinary scalar oracle passed. Full short tapes, stores, gradients, moments, three updates and two kinds of resume equal. Post-update inspection of 131,072 cells and 34 selector probes passed. Largest smooth directional discrepancy about 5.01e−8. All rank derivatives checked, 32 exact dyadic refinements |
 | E3 | [scales](evidence/scales.txt) | n=2,4,8,16 and five-axis stress. Full flagship dot −96,875,520, host arbitrary-input bilinear result 146,975. W reports 106,624 bytes. Five-axis dot −968,755,200. No large W allocated |
 | E4 | [routes](evidence/routes.txt) | Seven optional comparisons, exact results, binding recovery, growth and budget failures. See [costs and observed work](routes.md) |
@@ -59,6 +60,7 @@ The host governor can pause computation. Elapsed time includes pauses.
 | E7 | [control](evidence/control.txt) | Shared initialization control and 256-token context. 32,896 causal pairs in head zero. Largest selected logit error versus smooth recomputation 2.61e−11 or less |
 | E8 | [statistics](evidence/statistics.txt) | All simulated gate decisions, censoring, paired ratio directions and calibration checks passed. Signed three-seed means reproduced within 2e−9 from printed values. The illustrative panel does not supply application data |
 | E9 | [generate](evidence/generate.txt) | For every architecture, eight matched updates then two 64-byte continuations. All 73 rows, stores, bytes and final streams match within each same-model pair. Greedy repeats `e`. The sampled text is not coherent |
+| E10 | [schedules](evidence/schedules.txt) | Three-way equality on both 256-position training cases and all short cases. 534,474 scheduled model stores including recomputation and feedback. Extra scalar replays certified. One binary64-only counterexample preserved |
 
 Clang 21.1.8 built a copied reference against a separately copied
 installed prefix. Check, scales, routes, statistics and generate matched
@@ -134,7 +136,7 @@ claim is authorized.
 | G5-I04 | The activation-replay verification capture overlapped the proof build. Preserve all trials and document the additional isolated comparison |
 | G5-I05 | Extra derivative budget and rank challenges refused as documented in R5 and R7. No fallback success credited |
 
-## Independent specification audit
+## Original independent specification audit
 
 Independent Astra, Extra High, returned **changes required** at
 `fa56d2ce33015b4d66a7169065a7b887d3e246d6`. Clean export on the
@@ -153,14 +155,14 @@ decision is retained alongside the independent recheck below.
 | G5-R05 | F10,17 O08,13, numerical domain | Positive-weight assumption could fail on exponent underflow. Require rejection and no stream commit. M10 and T18 add tiny-temperature and extreme softmax cases |
 | G5-R06 | F20–21 O06 C01,04, precision | Fixed-width byte examples could imply exact storage of arbitrary products. Separate count from rounded byte illustrations. M13 fixes export semantics. E1 proves the 93-bit example and selector identities. T09 checks the trained inspection output. Correct the historical decode median to 43.37 |
 
-## Decision and limits
+## Original decision and limits
 
 On 2026-12-31 the independent Astra reviewer at Extra High rechecked
 `03891e44a6dd5c9065eb870e942795e9415ba86a` against G0.
 **Ready for specification handoff.** G5-R01 through G5-R06 closed.
 The reviewer checked the corrected inspection pointer and mathematical
 exclusion wording separately. No change to a proof, workload, reference
-or capture followed the reviewed snapshot.
+or capture followed that review before the original decision at `b57b4f9`.
 
 The reviewer used a clean Git export with a copied installed Mesh
 prefix on the same host. All 14 checksums, 56 build jobs and 349 public
@@ -202,6 +204,37 @@ collapse to one repeated byte on all three architectures. These short
 runs establish execution and expose limitations. Controlled application
 quality, cold and prepared latency, training and generation throughput,
 and capacity remain **unverified** under GPT-A01–07.
+
+## Schedule extension, 2027-01-01
+
+The [M14 supplement](schedules.md) extends `b57b4f90ead2abaad45276ac7259e8372001a36f`.
+E1 and the manifest cover the extended package. E2–9, their timing
+fields and original resource rows retain the original measurements.
+E10 adds a fresh process and a separate resource row. A copied
+Clang 21.1.8 build reproduced E2–4 and E8–10 byte for byte. Use the README
+and the unchanged host, library and compiler profile above. Include
+the wider arithmetic requirements and the public v1 extension header.
+
+| Finding | Impact and disposition |
+| --- | --- |
+| G5-X01, F07 O05,16,20 | Binary64 explicit features missed the correct store at (98,36) by one binary32 step on the new 256-position workload. E10 rejects the old result. Independent outward bounds, explicit wider features, built-ins and scheduled evaluation agree. The 32-position E6 evidence keeps its original boundary |
+| G5-X02, F08 O07,16,20 | A coarse enclosure for learned factors straddled a binary32 boundary. E10 uses the M13 certified wider scalar replay. One built-in and three scheduled replays covered 192 and 576 terms respectively. The unresolved zero-centre probe remains a refusal at the coarse test |
+| G5-X03, F12–19 O09–16,20 | E10 compares each gradient vector, both moments, weights and all replayed stores through training. After restoration each lane consumes the same feedback and finishes with identical stream state |
+| G5-X04, F21,28 C07 | At 256 positions, nominal attention forward and reverse together save 2,367,488 products. The corresponding R=2 feed-forward saving is 7,077,888 products before interval and replay costs. Additional retained host arrays and repeated imports are charged separately |
+
+Across the E10 model calls the largest outward tile width was below
+4.18e−14. The largest upper bound on the distance between an exact
+changed scalar and its binary32 store was below 5.96e−8. The maximum
+uses both endpoints of the original interval even if it was refined.
+It bounds a local store. The same-model observed difference at the
+agreed stores and decisions was zero. The separate `certified` total
+in the context footer counts direct single-cell helper successes,
+including probes and both paths, excluding the wider replay routine.
+The registered baseline increased by 3,064 bytes and returned to that
+level before destruction. Process peak was 403,536 KiB, Mesh peak
+2,348,674 bytes and cumulative emission 45,432,864 bytes, all within
+the reference limits. The combined comparison provides no isolated
+runtime measurement of MESH-6.
 
 ## Assignment
 

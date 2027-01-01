@@ -13,11 +13,11 @@ retained console text to 64 KiB per invocation. Separate proof envelope
 4 GiB, 15 minutes active CPU. Allow host scheduling pauses. Do not use
 the timing fixture to assert an absolute wall limit under contention.
 
-All 22 rows are required. Each ID has prefix GPT-. E1–E9 identify exact
+All 27 rows are required. Each ID has prefix GPT-. E1–E10 identify exact
 captures in [record](record.md). R1–7 and the tensor T labels in other
 files are local to their own indexes. Trials use fixed inputs, checked
 before results are interpreted. All reference programs fail closed on
-a correspondence error. Exploratory performance and ordinary training
+a correspondence error. For T23–27 also require the [wider arithmetic profile and case matrix](schedules.md). Exploratory performance and ordinary training
 screens must report unfavorable outcomes without turning them into
 numerical failures.
 
@@ -45,6 +45,11 @@ numerical failures.
 | T20 | Independently recount C01–06, actual ABI sizes, every route's context restoration and work. Keep all paired raw observations and the independent architecture screen | E1–7 |
 | T21 | `statistics` checks signed panel maximum at the limit and one representable step past it, missing data, first crossing and censoring, median calibration, reverse-ordered pairs, both directions, binomial counts, zero denominators and every verdict. Recount six-pair ratios and both three-seed means | E8 |
 | T22 | `generate` checks 8 consecutive aligned training updates, the entire 9-byte prompt, 64-byte continuations with and without stochastic sampling and final states on both paths for all three models | E9 |
+| T23 | Signed and zero axes, one and two vanishing dots, explicit pullback, basis image, incompatible rank and ambiguous interval rejection | E10 |
+| T24 | Dense, built-in and tiled learned paths, seed 17. Compare every intermediate store, tape row and gradient. Sweep R=1,2,4,6,8 plus n=16 | E10 |
+| T25 | Both full 256-position training cases. Independently enclose score (98,36), reject its binary64 neighbour and require certified learned-cell replay on both Mesh paths | E10 |
+| T26 | Recomputed stores and full gradient, stale schedule detection, optimizer state, snapshot, five-byte prompt and four feedback decisions per case | E10 |
+| T27 | Recount C07. Check call and store counts, context baseline with and without registration, packed offsets and additional retained bytes | E1,10 |
 
 **Independent answers.** [oracle.c](../reference/oracle.c) checks every
 one of Standard's 493,248 initial slots from seed 17 by independent

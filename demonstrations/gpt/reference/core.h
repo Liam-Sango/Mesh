@@ -17,7 +17,7 @@
 enum { D = 96, V = 256, F = 384, H = 24, L = 4, T = 256, MAXQ = 136,
        MAXP = 501952, MAXR = 8 };
 typedef enum { STANDARD, EXPANDED, STRUCTURED } Family;
-typedef enum { DENSE, COMPACT, SMOOTH, FEATURES, HOST } Backend;
+typedef enum { DENSE, COMPACT, SMOOTH, FEATURES, HOST, SCHEDULED, WIDE } Backend;
 typedef struct {
     int norm1, query, key, value, output, norm2, up, down;
 } Block;
@@ -28,7 +28,7 @@ typedef struct {
 } Layout;
 /* Ordered pre-softmax and pre-residual stores for paired trials.
  * A diagnostic buffer belongs to the caller, never to a checkpoint. */
-typedef struct { size_t used; double values[32768]; } Trace;
+typedef struct { size_t used; double values[2*T*(D+F)]; } Trace;
 int trace_equal(const Trace *, const Trace *);
 typedef struct {
     Trace *trace;
@@ -48,8 +48,10 @@ typedef struct {
 typedef struct { double x[L+1][D], y[D], p[V]; } Boundary;
 typedef struct {
     Model *model;
+    struct Schedule *schedule;
     Backend backend;
     double *matrix, *keys, *query;
+    long double *wide_keys, *wide_query;
     MeshValue *weight, *cache[T];
     int count, limit;
     Token *tokens;
@@ -58,8 +60,9 @@ typedef struct {
 } Run;
 typedef struct {
     MeshContext *ctx;
-    size_t baseline, applied, contracted, evaluated, rounded, refined;
-    double max_width;
+    size_t baseline, registration, tiles, applied, contracted, evaluated, rounded, refined;
+    size_t tile_stores, wider[2], terms[2];
+    double max_width, tile_width, tile_error;
 } Meter;
 extern Meter meter;
 void start_meter(void);
@@ -82,16 +85,27 @@ double checkpointed(Model *, Backend, const unsigned char *, int, double *, doub
 void reverse(Run *, const unsigned char *labels, double *grad, double scale);
 double step(Model *, double *);
 int sample(const double *, int size, int k, double temp, uint32_t ticket);
+void snapshot(Model *, const Model *, const unsigned char *, unsigned, unsigned char *);
+void check_schedules(const unsigned char *);
+void schedule_open(Run *);
+void schedule_close(Run *);
+int schedule_current(const Run *);
+void schedule_ff(Run *, int t, int down, const double *, double *);
+void schedule_scores(Run *, Layer *, int t, double *);
+const double *saved_row(const Run *, int t, int slot);
 void head_open(Run *);
+double feature_probe(const Layer *query, const Layer *key);
 void head_close(Run *);
 void transform(Run *, Layer *, int t);
 double score(Run *, Layer *, Layer *, int s, MeshValue *);
 void pull_scores(const Model *, Layer *, Layer *, double bar,
-                 double *dq, double *dz);
+                 double *dq, double *dz, const double *saved);
 void pull_key(const Model *, Layer *, double *dz, double *dk, double *dw);
+double ff_refine(int rank, int down, const double *, const double *, int index,
+                 MeshInterval bound, int tiled);
 void ff(Family, Backend, int r, int down, const double *, const double *, double *);
 void ff_back(Family, int r, int down, const double *, const double *,
-             const double *, double *, double *);
+             const double *, double *, double *, const double *saved);
 void linear(const double *, const double *, double *, int in, int out);
 void linear_back(const double *, const double *, const double *,
                  double *, double *, int in, int out);

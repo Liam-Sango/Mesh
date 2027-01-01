@@ -141,33 +141,40 @@ inductive Answer where
   | generated (byte : Byte) (value : V C)
   | refused
 
-def step (route : Bool) (spec : Layout p n r) (data : List Byte) (s : State ρ) :
+/-- Common command semantics parameterized by the loss node and ordered
+    readout. Changing a schedule never changes the transition rules. -/
+def stepWith (lossNode : State ρ → List Byte → Nat → Nat → Node p.rows)
+    (readout : State ρ → List Byte → V C) (data : List Byte) (s : State ρ) :
     Action → State ρ × Answer
   | .train len count =>
     if len = 0 ∨ count = 0 ∨ 256 < len ∨ data.length ≤ s.cursor+count*len then (s,.refused)
     else
-      let z := batch p hm shape rnd route spec s data len count
+      let z := lossNode s data len count
       (optimize p (m:=m) rnd s z (count*len),.loss z.x)
   | .validate text =>
     if text.length < 2 ∨ 257 < text.length then (s,.refused)
     else
       let q := {s with cursor := 0}
-      (s,.loss (batch p hm shape rnd route spec q text (text.length-1) 1).x)
+      (s,.loss (lossNode q text (text.length-1) 1).x)
   | .prefill text =>
     if text = [] ∨ 256 < text.length then (s,.refused)
-    else ({s with prompt:=text},.logits (inspect p hm shape rnd route spec s text))
+    else ({s with prompt:=text},.logits (readout s text))
   | .sample k temp =>
     if s.prompt = [] ∨ k = 0 ∨ 256 < k ∨ temp < 0 then (s,.refused)
     else
-      let x := inspect p hm shape rnd route spec s s.prompt
+      let x := readout s s.prompt
       match generate m x shape.vocab.rows k temp s.seed with
       | (none,_) => (s,.refused)
       | (some b,seed) => ({s with seed, prompt:=append 256 s.prompt b}, .generated b x)
   | .reject => (s,.refused)
 
+def step (route : Bool) (spec : Layout p n r) (data : List Byte) (s : State ρ) :=
+  stepWith p (m:=m) shape rnd (batch p hm shape rnd route spec)
+    (inspect p hm shape rnd route spec) data s
+
 theorem action (spec : Layout p n r) (data : List Byte) (s : State ρ) (a : Action) :
     step p hm shape rnd true spec data s a = step p hm shape rnd false spec data s a := by
-  cases a <;> simp only [step,inspect,batch_equivalence,logits]
+  cases a <;> simp only [step,stepWith,inspect,batch_equivalence,logits]
 
 def run (route : Bool) (spec : Layout p n r) (data : List Byte) (s : State ρ) :
     List Action → State ρ × List Answer

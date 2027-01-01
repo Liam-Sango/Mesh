@@ -3,7 +3,7 @@
 [Operation inventory](operations.md) · [Executable checks](verification.md) · [Trust report](evidence/axioms.txt)
 
 [GPT.lean](../formal/GPT.lean) imports all obligations through NNPrefix,
-Accounting, Numerics, Routes, Inspection and Statistics. Lean 4.36.0 and bundled Std, Apache-2.0,
+Accounting, Numerics, Routes, Inspection, Statistics, ScheduledGraph and ScheduleCost. Lean 4.36.0 and bundled Std, Apache-2.0,
 no additional packages. The [lock file](../formal/lake-manifest.json)
 has no external entries. [Audit.lean](../formal/Audit.lean) lists the
 fully qualified declaration of each public theorem, grouped by source.
@@ -24,7 +24,7 @@ The following local indexes are part of this specification.
   cache theorems. Entry modules are GPT.NN and GPT.NNPrefix.
 * [Tensor algebra](tensor-proofs.md) maps local obligations T01–T17
   to GPT.TensorCosts and its imports. These T labels denote tensor
-  lemmas, distinct from the project tests GPT-T01–GPT-T22.
+  lemmas, distinct from the project tests GPT-T01–GPT-T27.
 * [Route index](routes.md) maps R1–R7 to GPT.Routes and the tensor
   lemmas. These checks include changes to representation and domain,
   point order, shared graph derivatives and budget-conditional reuse.
@@ -78,3 +78,16 @@ finite differences without precision stores, and application-sized
 projections under the store rule. The measured runtime, distribution
 of generated language and held-out quality require experiments.
 Neither equivalence nor a parameter count proves them.
+
+## M14 and O20
+
+The [schedule proof map](schedules.md) links every additional theorem
+and its C case. [Retained](../formal/GPT/Retained.lean) specializes
+the dense directional derivatives to saved data, proves prefix extension
+and checks the interval replay rule. [ScheduledGraph](../formal/GPT/ScheduledGraph.lean)
+instantiates the actual graph with both contraction orders and uses
+the same `Session.stepWith` transition rules as both original backends.
+[ScheduleCost](../formal/GPT/ScheduleCost.lean) counts the changed
+kernels and checks the packed offsets. The proof of an identical
+command trace operates on the stated mathematical graph. C checks
+the finite arithmetic assumptions and exact observations on fixed runs.

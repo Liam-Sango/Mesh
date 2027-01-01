@@ -296,3 +296,12 @@ refutes equivalence. A missing materialization charge, an unachieved
 ratio or a slower paired run refutes the corresponding resource claim
 only. A worse independently trained model fails its quality test. These
 decisions remain separate.
+
+## Retained contractions
+
+**M14.** The [schedule specification](schedules.md) defines the causal
+row and rectangular intermediates, reverse recurrences, cache invariant,
+precision refinement and costs. It applies M13 to each changed store.
+All other M01–13 inputs, parameter coordinates, host reductions and
+decision rules carry over unchanged. The execution order never grants
+permission to change the total rank or the order of nonlinearities.

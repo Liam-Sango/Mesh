@@ -38,7 +38,7 @@ void start_meter(void)
 void stop_meter(void)
 {
     MeshAccounting a = mesh_context_usage(meter.ctx);
-    CHECK(a.live_bytes == meter.baseline);
+    CHECK(a.live_bytes == meter.baseline+meter.registration);
     ok(mesh_context_destroy(meter.ctx));
     printf("S17.apply=%zu S15.contract=%zu S15.evaluate=%zu certified=%zu "
            "max_width=%.9g peak=%zu charged=%zu emitted=%zu restored=yes\n",

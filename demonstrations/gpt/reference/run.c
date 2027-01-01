@@ -132,7 +132,7 @@ static int compatible(const uint32_t *h, Layout d)
            h[3]==(unsigned)d.rank && h[4]==(unsigned)d.count && h[6]<4900 && h[8]<=T;
 }
 
-static void snapshot(Model *out, const Model *m, const unsigned char *prompt,
+void snapshot(Model *out, const Model *m, const unsigned char *prompt,
                      unsigned count, unsigned char *result)
 {
     FILE *file = tmpfile();
@@ -542,7 +542,9 @@ int main(int argc, char **argv)
     CHECK(f && fread(corpus,1,sizeof corpus,f)==sizeof corpus);
     CHECK(fgetc(f)==EOF && !ferror(f) && !fclose(f));
     start_meter();
-    if (!strcmp(argv[1],"check")) {
+    if (!strcmp(argv[1],"schedules")) {
+        check_schedules(corpus);
+    } else if (!strcmp(argv[1],"check")) {
         studies();
         printf("checkpoint_bytes/token=%zu full_bytes/token=%zu\n",
                sizeof(Boundary)+sizeof(Layer),sizeof(Token));

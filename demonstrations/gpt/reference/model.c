@@ -208,11 +208,14 @@ static void one_layer(Run *r, int t, int b, const double *input, double *out)
     for (int h = 0; h < 4; ++h) {
         int j = h*H + (wide ? 4*n-H : 0);
         double scores[T]={0};
-        for (int s = 0; s <= t; ++s) {
-            Layer *k = at_layer(r,s,b);
-            scores[s] = wide && !h ? score(r,l,k,s,q)
-                : dot(l->q+j,k->k+j,H)/sqrt(H);
-        }
+        if (wide && !h && r->schedule)
+            schedule_scores(r,l,t,scores);
+        else
+            for (int s = 0; s <= t; ++s) {
+                Layer *k = at_layer(r,s,b);
+                scores[s] = wide && !h ? score(r,l,k,s,q)
+                    : dot(l->q+j,k->k+j,H)/sqrt(H);
+            }
         if (wide && !h)
             observe(r,scores,t+1);
         CHECK(isfinite(softmax(scores,t+1,l->prob[h])));
@@ -226,10 +229,16 @@ static void one_layer(Run *r, int t, int b, const double *input, double *out)
         l->mid[i] += input[i];
     norm(w+u.norm2, l->mid, l->b);
     Family f = b==0 ? layout.family : STANDARD;
-    ff(f,r->backend,layout.rank,0,w+u.up,l->b,l->pre);
+    if (f==STRUCTURED && r->schedule)
+        schedule_ff(r,t,0,l->b,l->pre);
+    else
+        ff(f,r->backend,layout.rank,0,w+u.up,l->b,l->pre);
     for (int i = 0; i < F; ++i)
         l->post[i] = gelu(l->pre[i]);
-    ff(f,r->backend,layout.rank,1,w+u.down,l->post,out);
+    if (f==STRUCTURED && r->schedule)
+        schedule_ff(r,t,1,l->post,out);
+    else
+        ff(f,r->backend,layout.rank,1,w+u.down,l->post,out);
     if (f==STRUCTURED) {
         observe(r,l->pre,F);
         observe(r,out,D);
@@ -347,10 +356,12 @@ void reverse(Run *r, const unsigned char *labels, double *g, double scale)
             Layer *l = at_layer(r,t,b);
             Grad *a = d+t;
             double post[F] = {0}, db[D] = {0};
-            ff_back(f,layout.rank,1,w+u.down,l->post,a->dx,post,g+u.down);
+            ff_back(f,layout.rank,1,w+u.down,l->post,a->dx,post,g+u.down,
+                    f==STRUCTURED && r->schedule ? saved_row(r,t,1) : NULL);
             for (int i = 0; i < F; ++i)
                 post[i] *= dgelu(l->pre[i]);
-            ff_back(f,layout.rank,0,w+u.up,l->b,post,db,g+u.up);
+            ff_back(f,layout.rank,0,w+u.up,l->b,post,db,g+u.up,
+                    f==STRUCTURED && r->schedule ? saved_row(r,t,0) : NULL);
             norm_back(w+u.norm2,l->mid,db,a->dx,g+u.norm2);
             linear_back(w+u.output,l->att,a->dx,a->da,g+u.output,D,D);
         }
@@ -370,7 +381,8 @@ void reverse(Run *r, const unsigned char *labels, double *g, double scale)
                     for (int i = h*H; i < (h+1)*H; ++i)
                         d[s].dv[i] += p*d[t].da[i];
                     if (wide && !h)
-                        pull_scores(r->model,l,k,bar,d[t].dq,d[s].dz);
+                        pull_scores(r->model,l,k,bar,d[t].dq,d[s].dz,
+                                    r->schedule ? saved_row(r,t,s) : NULL);
                     else
                         for (int i = j; i < j+H; ++i) {
                             d[t].dq[i] += bar*k->k[i]/sqrt(H);

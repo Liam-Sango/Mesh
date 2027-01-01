@@ -8,3 +8,4 @@ statistics elapsed_s=0.00 peak_KiB=2456 status=0
 generate elapsed_s=10.96 peak_KiB=93888 status=0
 pilot-overlap elapsed_s=36.73 peak_KiB=163012 status=0
 practical-overlap elapsed_s=17.22 peak_KiB=55092 status=0
+schedules elapsed_s=78.87 cpu_s=33.94+0.74 peak_KiB=403536 status=0

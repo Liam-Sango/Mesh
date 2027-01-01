@@ -1,10 +1,11 @@
 # G5 execution and ownership map
 
 Use public Mesh 1.0.0, built-ins enabled, Release static, v1 policy,
-64-bit host. [The record](record.md) pins the library. No new
-registrations, extensions or private headers. The following mappings
-cover the network and operator captures. The [R1–R7 route file](routes.md)
-specifies all supplemental registrations, graph ports, costs, budgets
+64-bit host. [The record](record.md) pins the library. No private headers or changes
+to the installed registry. E2–9 use only existing public registrations.
+E10 additionally registers [MESH-6](schedules.md) in its own context.
+The following mappings cover the built-in paths. The [R1–R7 route file](routes.md)
+specifies the supplemental built-in registrations, graph ports, costs, budgets
 and bindings for the alternative representations and derivatives.
 
 ## Public path
@@ -45,8 +46,8 @@ before a new model, release the weight and verify context live bytes
 return to baseline before destruction.
 
 [checks.c](../reference/checks.c) exercises all ranks, S17 and both S15
-paths. Its grid-only exact refinement is a named host calculation,
-reported separately. A failed check terminates a reference process.
+paths. Its grid-only exact refinement and E10's wider learned-cell
+refinement are named host calculations, reported separately. A failed check terminates a reference process.
 The application must instead unwind and return a typed status.
 Never present a diagnostic, a reference-side direct answer or the
 standalone host mode sweep as execution by Mesh.
@@ -61,6 +62,11 @@ standalone host mode sweep as execution by Mesh.
 | H4 M07–09 | Analytic pullback in canonical coordinates, clip and update. Exhaustive small monomial derivative, independent explicit FFN derivative and smooth directional probes | Same reverse formulas applied to the actual Mesh-driven activation tape. Matrix and vector gradients are host work. R5 separately exercises Mesh derivatives |
 | H5 M10–11 | Token sorting, CDF, resume, context rebuild and validation | Same boundary. Check byte decisions as well as logits and probabilities |
 | H6 M12–13 | Count, sample explicit rows and columns, reverse, time and verify | [operators.c](../reference/operators.c) checks arbitrary input sweeps on host. It separately applies the product vectors through MESH-1–5. Measure charged work, emitted bytes, tracked peak and stored operator bytes |
+
+H7 in [M14](schedules.md) imports each operator once per run, batches
+a complete row or projection, exports the tape and checks the store.
+H4 consumes the retained nominal values. H2 adds an explicit wider
+feature calculation for the 256-position comparison. Rebuild on reload.
 
 For H1 [oracle.c](../reference/oracle.c) supplies an independent scalar
 check of the conventional blocks. H6 [inspect.c](../reference/inspect.c)

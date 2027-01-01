@@ -8,6 +8,13 @@ how much of that advantage reaches a real training and generation session.
 The [reference](../README.md) answers the mathematical question. This
 document fixes the behavior of the subsequent application.
 
+The specification decision requires same-model mathematical equivalence,
+correct gradients and state transitions, bounded numerical stores and
+preserved decisions, demonstrated storage and work reductions, and
+working C paths through Mesh. Overhead and learning quality against
+other architectures are separate diagnostics. Training at scale and
+measured application performance belong to the application review.
+
 ## Models and controls
 
 | User choice | Learned architecture | Stored parameters | Comparison |
@@ -91,6 +98,7 @@ uses [the fixed tests](verification.md) and the [reverse mapping](operations.md)
 | F25 | User requests a report or export | JSON Lines, raw samples, logits and checkpoint round trip without presentation tools. Include failed attempts |
 | F26 | Integrator copies or embeds project | Opt-in checkout build, installed-only standalone and two independent consumer sessions with failure recovery |
 | F27 | Researcher runs diagnostics | Exact CP/TT/MPO, thin and block factorizations, fused and separate plans, directional derivatives and curvature, hostile rank growth, five-axis stress and checkpoint recomputation |
+| F28 | Developer compares evaluation orders on one checkpoint | [M14](schedules.md) compares the conventional expansion, built-in Mesh and batched Mesh through causal attention and both FFN maps. Include retained reverse data, certified refinement, replay, reload, invalidation, decisions and the complete cost boundary |
 
 Defaults are four layers, four heads, context 256, width 96, hidden 384,
 vocabulary 256, Expanded n=16, Structured R=2, one sequence, eight positions,

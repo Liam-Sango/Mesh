@@ -6,8 +6,8 @@ All rows are GPT operations. F and M refer to the product and equation
 IDs, T to GPT tests in verification.md. For each operation the cited
 test is the reference decision, including its adverse case. E1 is the
 Lean audit, E2 the network check, E3 the scale sweep, E4 the exact
-specialist comparison, E5–7 the training and paired probes, E8 their analysis
-and E9 longer continuations. All proof
+specialist comparison, E5–7 the training and paired probes, E8 their analysis,
+E9 longer continuations and E10 the schedule comparison. All proof
 and deterministic correspondence checks below passed on the candidate.
 The quality screen and runtime evidence have separate outcomes. No
 application requirement has been accepted.
@@ -37,10 +37,18 @@ equally to both routes. Include validation and output even at parity.
 | O13 | F15–17 M10 | H5. Decoding.top_k, greedy, select and seam, Session.action. T15–18,22 E2,5–7,9 fixed ticket seam, same bytes and invalid choices | Insertion order takes at most V(V−1)/2 comparisons and moves, O(V) scratch. Positive temperature adds k exponentials, divisions, two sums and up to k comparisons. One draw versus none for greedy. Common |
 | O14 | F16,18 M10–11 | H2,H5. NN.Prefix.model_prefix, key_image, cache_update and prompt_logits. T09–10,16–17,22 E2,7,9 full prefix replays and shifted positions | C04. Valid append adds one row and l score edges per head. Rebase or stale weights force full reconstruction at the new positions. No constant-cost eviction claim |
 | O15 | F13,19 M09,11 | H4,H5. Session.batch_equivalence, pipeline, resume, Recompute.same and visits. T13–17 E2 continue from training and sampling snapshot, verify exact restored rows | Write and read every parameter and both moments, counters and prefix. No cache in interchange. Compare C06. Activation replay adds one forward block sweep before reverse |
-| O16 | F10,17,24 M13 | H2–5, Numerics.sound, cell, refine, decision and zero_drift. T08–09,11,17–19,22 E2,3,5–6,9 and R7 | Check two finite endpoints per exported scalar. A straddle requires exact refinement or refusal. Eighth-grid direct refinement costs 2Rab products and Rab adds per requested cell plus conversions. No free certainty |
+| O16 | F10,17,24 M13 | H2–5, Numerics.sound, cell, refine, decision and zero_drift. T08–09,11,17–19,22 E2,3,5–6,9 and R7 | Check two finite endpoints per exported scalar. A straddle requires certified refinement or refusal. Eighth-grid direct refinement costs 2Rab products and Rab adds per requested cell plus conversions. No free certainty |
 | O17 | F20–21,27 M05–08 | [R1–R7](routes.md), GPT.Routes and GPT.Tensor indexes. T02,06–09,18,20 E4 including failed ranks and changed bindings | See R1–R7 prepared and cold table for exact, TT/MPO, low-rank, block transform, derivative and plan comparisons including losses |
 | O18 | F21–23,25 M04,12–13 | H5,H6. NN.validation, Accounting.peak, Statistics.panel, first, censor, ratios, endpoints, gates and guard. T15,19–21 E2–8. Check raw arrays, ordered logits, relative timings and quality differences | Linear over observed rows, report bytes and trials, O(t log t) with production merge sort for t timing observations. Ratios only on valid positive denominators. Pilot quality mixed, timings indicative |
 | O19 | F24–26 A01–05 | Engineering delivery only, planned GPT-A01–07. File format semantics in O01,13–16, arithmetic of reports in O18 | Actual file bytes, library consumer and driver overhead counted at application review |
+
+## Schedule extension
+
+**O20, F28, M14.** [Scheduled forward, pullback, replay and decision
+map](schedules.md) extends O05,07,10–16 with MESH-6 and H7. See
+GPT-T23–27, E1 and E10. **C07** accounts for both nominal arithmetic
+and the additional transfers, checks, refinement and tape storage.
+C03 and C05 describe the original built-in route.
 
 ## Derived costs and named boundaries
 
@@ -125,9 +133,9 @@ The checkpointed version holds boundaries, readout and one layer pool
 at 27,520 bytes per position. Add the reverse array (624 doubles per
 position), model, gradient, cache, stack temporaries and host allocator
 overhead on either route. Paired instrumentation records E scores or
-l(F+D) structured activations per pass per lane. The fixed short trace
-reserves 32,768 doubles and one size counter per lane, 262,152 bytes
-here. Replays check and release the duplicate suffix. A full application
+l(F+D) structured activations per pass per lane. The original short trace reserved 32,768 doubles per lane.
+The extended diagnostic reserves 245,760 doubles and one size counter
+per lane, 1,966,088 bytes here, enough for two full structured passes. Replays check and release the duplicate suffix. A full application
 must budget the actual length or compare in chunks. Cross-check C sizes from core.h. Use one
 microbatch window at a time. No tape from a finished window is retained.
 For the complete high-water model use the maximum simultaneous sum over

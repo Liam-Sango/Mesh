@@ -1,6 +1,7 @@
 /* A term is A[c,a] followed by B[e,b], acting on a by b.
  * The down map has independently learned factors. */
 #include "core.h"
+#include <float.h>
 
 typedef struct { int a,b,c,e; } Shape;
 
@@ -18,9 +19,48 @@ static int64_t eighth(double x)
     return (int64_t)(x*8);
 }
 
-static double refine(Shape d, int rank, const double *w, const double *x,
-                     int u, int v, MeshInterval bound)
+static int grid(const double *x, int n)
 {
+    for (int i=0; i<n; ++i)
+        if (!(fabs(x[i])<=4 && x[i]*8==trunc(x[i]*8)))
+            return 0;
+    return 1;
+}
+
+/* Replay just the ambiguous scalar, in independent r,i,j order.
+ * Binary32 factors multiply exactly in the wider format. Enclose the
+ * product with X and every partial sum before the single final cast. */
+static double wider(Shape d, int rank, const double *w, const double *x,
+                    int u, int v, MeshInterval bound, int tiled)
+{
+    CHECK(FLT_RADIX==2 && FLT_MANT_DIG==24 && LDBL_MANT_DIG>=64 &&
+          LDBL_MIN_EXP<=-300 && LDBL_MAX_EXP>=257);
+    long double lo=0, hi=0;
+    for (int r=0; r<rank; ++r)
+        for (int i=0; i<d.a; ++i)
+            for (int j=0; j<d.b; ++j) {
+                double a=w[r*416+u*d.a+i], b=w[r*416+d.a*d.c+v*d.b+j];
+                CHECK(fabs(a)<=FLT_MAX && fabs(b)<=FLT_MAX && a==(float)a && b==(float)b);
+                long double p=(long double)a*b*x[i*d.b+j];
+                lo=nextafterl(lo+nextafterl(p,-INFINITY),-INFINITY);
+                hi=nextafterl(hi+nextafterl(p,INFINITY),INFINITY);
+            }
+    CHECK(isfinite(lo) && isfinite(hi) && lo<=bound.upper && bound.lower<=hi);
+    lo=fmaxl(lo,bound.lower);
+    hi=fminl(hi,bound.upper);
+    CHECK(lo>=-FLT_MAX && hi<=FLT_MAX && lo<=hi && (float)lo==(float)hi);
+    ++meter.wider[tiled];
+    meter.terms[tiled]+=rank*d.a*d.b;
+    return (float)lo==0 ? 0:(float)lo;
+}
+
+double ff_refine(int rank, int down, const double *w, const double *x,
+                 int index, MeshInterval bound, int tiled)
+{
+    Shape d=dims(down);
+    int u=index/d.e, v=index%d.e;
+    if (!grid(w,rank*416) || !grid(x,d.a*d.b))
+        return wider(d,rank,w,x,u,v,bound,tiled);
     int64_t t=0;
     for (int r=0; r<rank; ++r)
         for (int i=0; i<d.a; ++i)
@@ -50,7 +90,7 @@ static void mesh_map(Shape d, int rank, const double *w, const double *x, double
             uint64_t at[] = {i,j};
             MeshInterval bound = entry(result, 2, at);
             y[i*d.e+j] = fits_cell(bound) ? certified(bound)
-                                           : refine(d,rank,w,x,i,j,bound);
+                                           : ff_refine(rank,d.a==16,w,x,i*d.e+j,bound,0);
         }
     mesh_value_release(result);
     mesh_value_release(input);
@@ -90,7 +130,7 @@ void ff(Family f, Backend mode, int rank, int down, const double *w,
 /* Differentiate the smaller intermediate. The two loops correspond to
  * A (X B^T) on expansion and (A X) B^T on contraction. */
 void ff_back(Family f, int rank, int down, const double *w, const double *x,
-             const double *dy, double *dx, double *dw)
+             const double *dy, double *dx, double *dw, const double *saved)
 {
     Shape d = dims(down);
     int a=d.a, b=d.b, c=d.c, e=d.e;
@@ -101,10 +141,12 @@ void ff_back(Family f, int rank, int down, const double *w, const double *x,
     for (int r = 0; r < rank; ++r) {
         const double *A = w+r*416, *B = A+c*a;
         double *dA = dw+r*416, *dB = dA+c*a;
-        double z[192] = {0}, dz[192] = {0};
+        double tmp[192] = {0}, dz[192] = {0};
+        const double *z=saved ? saved+192*r : tmp;
         if (!down) {
-            for (int i = 0; i < a; ++i)
-                linear(B, x+i*b, z+i*e, b, e);
+            if (!saved)
+                for (int i = 0; i < a; ++i)
+                    linear(B, x+i*b, tmp+i*e, b, e);
             for (int u = 0; u < c; ++u)
                 for (int i = 0; i < a; ++i) {
                     dA[u*a+i] += dot(dy+u*e, z+i*e, e);
@@ -114,10 +156,11 @@ void ff_back(Family f, int rank, int down, const double *w, const double *x,
             for (int i = 0; i < a; ++i)
                 linear_back(B, x+i*b, dz+i*e, dx+i*b, dB, b, e);
         } else {
-            for (int u = 0; u < c; ++u)
-                for (int i = 0; i < a; ++i)
-                    for (int j = 0; j < b; ++j)
-                        z[u*b+j] += A[u*a+i]*x[i*b+j];
+            if (!saved)
+                for (int u = 0; u < c; ++u)
+                    for (int i = 0; i < a; ++i)
+                        for (int j = 0; j < b; ++j)
+                            tmp[u*b+j] += A[u*a+i]*x[i*b+j];
             for (int u = 0; u < c; ++u)
                 linear_back(B, z+u*b, dy+u*e, dz+u*b, dB, b, e);
             for (int u = 0; u < c; ++u)
