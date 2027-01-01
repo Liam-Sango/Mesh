@@ -269,4 +269,31 @@ theorem fixtureCosts :
     14*3+7+2+4*3 = 63 ∧ (3+4*6)*8 = 216 ∧
     2*3+4 = 10 ∧ 2+3+2+5 = 12 := by rw [visits_eq]; decide
 
+inductive Rule where
+  | fixed | rounded | ranked | predicate | variableMembers
+  deriving DecidableEq
+inductive Refusal where
+  | rounding | discrete | newCohort
+  deriving DecidableEq
+
+def differentiate (m : Model) (p : Int) : Rule → Except Refusal (Int × Int)
+  | .fixed => .ok (forward m p)
+  | .rounded => .error .rounding
+  | .ranked | .predicate => .error .discrete
+  | .variableMembers => .error .newCohort
+
+theorem guarded (rs : List Row) (p : Int) (r : Rule) (y d : Int) :
+    differentiate (compile rs) p r = .ok (y,d) ↔
+      r = .fixed ∧ y = raw rs p (p+1) ∧
+      2*d = raw rs (p+1) (p+1+1) - raw rs (p-1) (p-1+1) := by
+  obtain ⟨a,b,c⟩ := sensitivity rs p
+  rw [← c]
+  cases r <;> simp [differentiate,a,b,eq_comm] <;> omega
+
+theorem refused (m : Model) (p : Int) :
+    differentiate m p .rounded = .error .rounding ∧
+    differentiate m p .ranked = .error .discrete ∧
+    differentiate m p .predicate = .error .discrete ∧
+    differentiate m p .variableMembers = .error .newCohort := ⟨rfl,rfl,rfl,rfl⟩
+
 end Analytics.Scenarios

@@ -1,5 +1,5 @@
-records elapsed_s=0.00 user_s=0.00 sys_s=0.00 peak_KiB=3352 status=0
+records elapsed_s=0.00 user_s=0.00 sys_s=0.00 peak_KiB=3348 status=0
 joins elapsed_s=2.27 user_s=2.26 sys_s=0.01 peak_KiB=18932 status=0
-scenarios elapsed_s=0.03 user_s=0.03 sys_s=0.00 peak_KiB=3640 status=0
+scenarios elapsed_s=0.17 user_s=0.05 sys_s=0.00 peak_KiB=3508 status=0
 routes elapsed_s=0.00 user_s=0.00 sys_s=0.00 peak_KiB=3576 status=0
 flagship elapsed_s=16.68 user_s=16.58 sys_s=0.08 peak_KiB=53912 status=0

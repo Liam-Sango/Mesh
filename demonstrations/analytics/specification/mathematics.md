@@ -25,6 +25,13 @@ index or insert the new tuple, then credit one occurrence. Restore by
 replaying slots including tombstones into a fresh dictionary. Thus
 bag expansion is a permutation of the live rows. Equivalently encode
 each slot by the index of its key and decode at that index. The
+stored invariant `State.Valid` requires **both** the bag permutation
+and a retained reference per original slot, including tombstones.
+Reversing two unequal rows preserves the bag and violates the second
+condition. The abstract step decodes that directory, applies the edit,
+updates counts and re-encodes. In-place code touches the affected
+slot and counts instead. Verify the same relation by examining each
+reference after edits. The
 dictionary order is immaterial provided every reference follows it.
 This construction works on arbitrary finite admitted inputs. Its
 worst case is one key per row. A pure function can use a smaller key
@@ -92,7 +99,10 @@ raw gross moment and net. A zero count yields NULL ratios. The compact
 matrix $A_{kg}$ is $m_g$ when the row qualifies and has key $k$, zero
 otherwise. Its 500 rows have 91,250 initial nonzeros in total. Applying
 it to the four columns gives $n,H,B,V$. Report the two exact ratios
-$H/n,B/n$. Calculate all net values at $p=0,\ldots,255$ by applying
+$H/n,B/n$. Fixed arrays always carry all 500 cells. When a smaller
+workload leaves a cell empty, store zeros internally and omit it from
+the SQL group stream. A requested dense summary emits its zero count
+and NULL measures. Calculate all net values at $p=0,\ldots,255$ by applying
 the matrix with rows $(V-10000H,H)$ to $(1,10000-p)$.
 This keeps the same parameter width throughout the sweep. The joined
 tariff uses one right value $2+(k\bmod3)$ per bin. Multiply both count
@@ -169,7 +179,7 @@ variance. Two rows (1,3) and (2,2) give means (3,5)/2 and covariance
 deletion, restore, coalesce and no change. Each state satisfies M01–M02,
 so any subsequent query can apply M03–M12. Preserve the current store
 on refusal. An immutable snapshot identity plus a complete query
-signature identifies cached results. Allocate a fresh identity at reload
+signature identifies cached results. Use the live store identity, local incarnation, persisted edit age and query identity. Allocate a fresh incarnation at reload
 even if the persisted version matches. Prepared parameters may vary only
 where a parametric identity holds. Discard stale outputs before retrying.
 

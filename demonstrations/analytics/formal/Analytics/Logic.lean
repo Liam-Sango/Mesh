@@ -48,6 +48,17 @@ theorem tax {α : Type} {l : Bag α} {xs : List α} (h : Represents l xs)
     applyRow f (sparse p l) * (10000+t) = scan p (fun x => f x*(10000+t)) xs := by
   rw [tax_row,projection h]
 
+/-- p includes the present-price test. A zero sum with positive mass
+    is different from a missing taxable basis. -/
+theorem nullable_tax {α : Type} {l : Bag α} {xs : List α} (h : Represents l xs)
+    (p : α → Bool) (f : α → Int) (t : Int) :
+    (if mass (select (fun x => some (p x)) l) = 0 then none
+     else some (applyRow f (sparse p l) * (10000+t))) =
+    (if (xs.filter p).isEmpty then none else some (scan p (fun x => f x*(10000+t)) xs)) := by
+  have hp : keeps (fun x => some (p x)) = p := by funext x; simp [keeps]
+  rw [(h.select _).mass,hp,tax h]
+  cases xs.filter p <;> rfl
+
 theorem numerator (rs : List Scenarios.Row) (x y : Scenarios.Row → Int) :
     let w := Scenarios.massOf rs
     let a := Scenarios.sum x rs

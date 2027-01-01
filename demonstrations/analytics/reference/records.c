@@ -8,6 +8,7 @@ typedef struct { int key,qty,cents,active,day; } Row;
 typedef struct {
     Row dict[CAP];
     int mult[CAP], ref[CAP], groups, slots, age;
+    uint64_t incarnation; /* Local to a live store, never serialized. */
 } Store;
 typedef struct { int rows, known; int64_t total, lo, hi; } Stats;
 
@@ -114,7 +115,7 @@ static int parse(const char *p, Row *a)
     return field(&p,0,',',&a->key) && field(&p,0,',',&a->qty) &&
            field(&p,1,',',&a->cents) && field(&p,0,',',&a->active) &&
            field(&p,0,'\n',&a->day) && !*p && a->qty!=NIL && a->day!=NIL &&
-           (a->active==0 || a->active==1 || a->active==NIL);
+           (a->key==NIL || a->key>=0) && (a->active==0 || a->active==1 || a->active==NIL);
 }
 
 static int format(char *line, size_t n, Row r)
@@ -145,6 +146,8 @@ static void save(FILE *f, const Store *s)
 
 static int restore(FILE *f, Store *s)
 {
+    if (s->incarnation==UINT64_MAX)
+        return 0;
     Store temp={0};
     char line[128], tail=0;
     int count=0, age=0;
@@ -164,6 +167,7 @@ static int restore(FILE *f, Store *s)
     if (fgetc(f)!=EOF || ferror(f))
         return 0;
     temp.age=age;
+    temp.incarnation=s->incarnation+1;
     invariant(&temp);
     *s=temp;
     return 1;
@@ -195,14 +199,14 @@ static void add(Stats *s, Row r, int times)
 
 /* A nullable left join to dimension keys [1,NULL,1]. Repeated matches
  * are separate occurrences. The host retains NULL/empty indicators. */
-static void report(const Store *s)
+static void report(const Store *s, const Row *raw)
 {
     const int keys[]={1,NIL,1};
     Stats plain[3]={0}, compact[3]={0}, all={0};
     int64_t distinct[CAP];
     int nd=0;
     for (int i=0; i<s->slots; ++i) {
-        Row x=at(s,i);
+        Row x=raw[i];
         if (x.active!=1 || x.day<0 || x.day>364)
             continue;
         CHECK(x.key==NIL || x.key==1 || x.key==2);
@@ -284,34 +288,61 @@ static void report(const Store *s)
 
 /* The day cutoff changes the selection. Discard old coefficients and
  * compute the new taxable basis. A rate is in integer basis points. */
-static void taxes(const Store *s)
+typedef struct { int present; int64_t numerator; } Money;
+
+static Money taxed(int64_t basis, int present, int rate)
+{
+    return (Money){present!=0,present ? basis*(10000+rate):0};
+}
+
+static void taxes(const Store *s, const Row *raw)
 {
     for (int cutoff=1; cutoff<=365; cutoff+=182) {
         size_t indices[CAP], off[]={0,0};
-        int64_t weights[CAP], amounts[CAP], basis;
+        int64_t weights[CAP], amounts[CAP], basis=0;
+        int present=0;
         for (int g=0; g<s->groups; ++g) {
             Row r=s->dict[g];
             amounts[g]=0;
-            if (selected(r) && r.day<cutoff && r.cents!=NIL) {
+            if (s->mult[g] && selected(r) && r.day<cutoff && r.cents!=NIL) {
+                present+=s->mult[g];
                 indices[off[1]]=g;
                 weights[off[1]++]=s->mult[g];
                 amounts[g]=(int64_t)r.cents*r.qty;
             }
         }
-        MeshValue *m=csr(1,s->groups,off,indices,weights);
-        project(m,1,s->groups,amounts,&basis);
-        mesh_value_release(m);
+        if (present) {
+            MeshValue *m=csr(1,s->groups,off,indices,weights);
+            project(m,1,s->groups,amounts,&basis);
+            mesh_value_release(m);
+        }
         for (int t=0; t<=2000; t+=125) {
             int64_t expected=0;
+            int count=0;
             for (int id=0; id<s->slots; ++id) {
-                Row r=at(s,id);
-                if (r.active==1 && r.day>=0 && r.day<cutoff && r.cents!=NIL)
+                Row r=raw[id];
+                if (r.active==1 && r.day>=0 && r.day<cutoff && r.cents!=NIL) {
                     expected+=(int64_t)r.cents*r.qty*(10000+t);
+                    ++count;
+                }
             }
-            CHECK(basis*(10000+t)==expected);
+            Money result=taxed(basis,present,t);
+            CHECK(present==count && result.present==(count>0));
+            CHECK(!result.present || result.numerator==expected);
         }
     }
-    puts("tax_settings=17 filter_rebuilds=3");
+}
+
+static void nullable_tax(void)
+{
+    Store s={0};
+    Row r[]={{1,1,NIL,1,0},{1,1,0,1,0}};
+    taxes(&s,r);
+    CHECK(edit(&s,0,r));
+    taxes(&s,r);
+    CHECK(edit(&s,1,r+1));
+    taxes(&s,r);
+    puts("tax_settings=17 filter_rebuilds=3 empty=NULL missing=NULL known_zero=0");
 }
 
 /* DISTINCT uses structural equality. Unlike COUNT(DISTINCT key), it
@@ -371,11 +402,18 @@ static int plus(int64_t a, int64_t b, int64_t *out)
     return 1;
 }
 
-typedef struct { int version; int64_t amount; } Cached;
+/* This fixture has one cacheable query. The token is borrowed only
+ * during its store's lifetime. An imported age may repeat after reload. */
+typedef struct {
+    const Store *owner;
+    uint64_t incarnation;
+    int version;
+    int64_t amount;
+} Cached;
 
 static Cached prepare(const Store *s)
 {
-    Cached c={s->age,0};
+    Cached c={s,s->incarnation,s->age,0};
     for (int g=0; g<s->groups; ++g) {
         Row x=s->dict[g];
         if (selected(x) && x.cents!=NIL)
@@ -386,10 +424,27 @@ static Cached prepare(const Store *s)
 
 static int fetch(const Store *s, Cached c, int64_t *out)
 {
-    if (c.version!=s->age)
+    if (c.owner!=s || c.incarnation!=s->incarnation || c.version!=s->age)
         return 0;
     *out=c.amount;
     return 1;
+}
+
+static void same_age_restore(void)
+{
+    Store a={0}, b={0};
+    CHECK(edit(&a,0,&(Row){1,1,3,1,0}) && edit(&b,0,&(Row){1,1,5,1,0}));
+    Cached old=prepare(&a);
+    int64_t v=99;
+    CHECK(!fetch(&b,old,&v) && v==99);
+    FILE *f=tmpfile();
+    CHECK(f);
+    save(f,&b);
+    rewind(f);
+    CHECK(restore(f,&a) && a.age==old.version && !fetch(&a,old,&v) && v==99);
+    CHECK(fetch(&a,prepare(&a),&v) && v==5 && at(&a,0).cents==5);
+    CHECK(!fclose(f));
+    puts("same_age_reload=invalidated rebuilt=5");
 }
 
 static void mutations(Store *s)
@@ -497,18 +552,23 @@ int main(int argc, char **argv)
     CHECK(argc==3);
     start();
     Store s={0};
+    Row raw[CAP];
     FILE *f=fopen(argv[1],"rb");
     char line[128];
     CHECK(f && fgets(line,sizeof line,f) && !strcmp(line,"key,units,price,active,day\n"));
     while (fgets(line,sizeof line,f)) {
         Row x;
-        CHECK(parse(line,&x) && edit(&s,s.slots,&x));
+        CHECK(parse(line,&x) && s.slots<CAP);
+        raw[s.slots]=x;
+        CHECK(edit(&s,s.slots,&x));
     }
     CHECK(!ferror(f) && !fclose(f) && s.slots==8 && s.groups==6);
     invariant(&s);
     Row x;
     CHECK(parse("\"1\",-2,-0.05,1,-1\n",&x) && x.cents==-5);
     CHECK(!parse("1,1,0.333,1,0\n",&x) && !parse("1,1,9223372036854775808.00,1,0\n",&x));
+    CHECK(!parse("-1,1,1.00,1,0\n",&x) && !parse("1,,1.00,1,0\n",&x));
+    CHECK(!parse("1,1,1.00,1,\n",&x) && !parse("1,1,1.00,2,0\n",&x));
     Stats empty={0};
     CHECK(empty.rows==0 && !empty.known);
     add(&empty,(Row){1,1,NIL,1,0},1);
@@ -524,11 +584,15 @@ int main(int argc, char **argv)
     int64_t v=99;
     CHECK(!plus(INT64_MAX,1,&v) && !plus(INT64_MIN,-1,&v) && v==99);
     CHECK(plus(-3,7,&v) && v==4);
-    report(&s);
-    taxes(&s);
+    for (int i=0; i<s.slots; ++i)
+        CHECK(same(raw[i],at(&s,i)));
+    report(&s,raw);
+    taxes(&s,raw);
+    nullable_tax();
     distinct_keys(&s);
     tied_limit();
     mutations(&s);
+    same_age_restore();
     activity(argv[2]);
     Store unique={0};
     for (int i=0; i<CAP; ++i) {

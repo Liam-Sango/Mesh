@@ -175,4 +175,59 @@ theorem reuse (q : Nat × Nat → Int) (old now : Nat × Nat) :
 theorem stale (v q k : Nat) (x : Int) : fetch (v,q) (v+1,k) x = none := by
   simp [fetch]
 
+structure Token where
+  store : Nat
+  incarnation : Nat
+  version : Nat
+  query : Nat
+  deriving DecidableEq
+
+def cached (a b : Token) (value : Int) := if a = b then some value else none
+
+theorem valid_cache (q : Token → Int) (old now : Token) :
+    cached old now (q old) = if old = now then some (q now) else none := by
+  by_cases h : old = now <;> simp [cached,h]
+
+theorem on_restore (old : Token) (age : Nat) (x : Int) :
+    cached old {old with incarnation := old.incarnation + 1, version := age} x = none := by
+  have ne : old ≠ {old with incarnation := old.incarnation + 1, version := age} := by
+    intro h
+    have hi := congrArg Token.incarnation h
+    simp at hi
+  exact ite_eq_right ne
+
+/-- Unlike a bag alone, a stored directory witnesses the actual slot order. -/
+structure Stored (α : Type) where
+  bag : Bag α
+  refs : List (Option Nat)
+
+def save (s : Slots α) (bs : Bag α) : Stored α :=
+  ⟨bs, s.map (encode (bs.map Prod.fst))⟩
+
+def load (d : Stored α) : Slots α := d.refs.map (decode (d.bag.map Prod.fst))
+
+def Valid (s : Slots α) (d : Stored α) : Prop :=
+  Represents d.bag (rows s) ∧ d.refs = s.map (encode (d.bag.map Prod.fst))
+
+theorem initial (s : Slots α) : Valid s (save s (pack (rows s))) :=
+  ⟨pack_ok _,rfl⟩
+
+theorem recover {s : Slots α} {d : Stored α} (h : Valid s d) : load d = s := by
+  rw [load,h.2]
+  exact roundtrip h.1
+
+/-- The abstract update reads the actual stored slots. Keep on failure,
+    update counts for a change, and reindex after compaction. -/
+theorem advance {s t : Slots α} {d : Stored α} {cs : Bag α}
+    (h : Valid s d) (op : Step (load d) d.bag t cs) :
+    Valid t (save t cs) ∧ load (save t cs) = t := by
+  rw [recover h] at op
+  have ht : Valid t (save t cs) := ⟨step h.1 op,rfl⟩
+  exact ⟨ht,recover ht⟩
+
+theorem readout {s : Slots α} {d : Stored α} (h : Valid s d)
+    (p : α → Truth) (f : α → Option Int) :
+    load d = s ∧ aggregate f (select p d.bag) = direct f ((rows s).filter (keeps p)) :=
+  ⟨recover h,(h.1.select p).aggregate f⟩
+
 end Analytics.State

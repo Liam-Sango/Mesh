@@ -46,9 +46,9 @@ time is used to assess performance.
 | Test | Required case and independent comparison | Result |
 | --- | --- | --- |
 | T0 | Clean build and all theorem dependencies under the allowed foundations | Passed E0 |
-| T1 | Typed report, all aggregates, nulls, tie orders, refusal recovery and original ID reconstruction. Independently enumerate raw occurrences. Check all seven activity sums. | Passed E1 |
+| T1 | Typed report, all aggregates, absent versus zero taxable amount, invalid category and missing fields, tie orders, same-age cache refusal and original ID reconstruction. Independently enumerate raw occurrences. Check all seven activity sums. | Passed E1 |
 | T2 | Compare complete tiny pair frequencies and all four large endpoints with the indexed join. Left record i uses key i mod 1000 and value 1+i mod 23. Right j uses floor(j/1000) and 1+3j mod 31. One million rows per side. | Passed E2 |
-| T3 | Compare all price values and symmetric differences, duplicate grid, exact inverse, rounded refusal, both moments and all masks to direct expansion. | Passed E3 |
+| T3 | Compare all price values and symmetric differences, duplicate grid, exact inverse, rounded, discrete and changing-membership refusals, both moments and all masks to direct expansion. | Passed E3 |
 | T4 | Compare all three route values against direct joining for both filters. Reject a scalar read under a one-byte output cap without publishing. | Passed E4 |
 | T5 | M04 generator, annual scan, M06 joined outputs, 256 discounts, 160 classes, stale recovery, 1,000 price points, 10,000 ordered moves. Recount every net bin at each step. Replay all IDs and recalculate every maintained component at the end. | Passed E5 |
 
@@ -107,7 +107,8 @@ T8 varies N at fixed G=100,000 using 1, 4, 16, 64, 256, 1,600 and
 3,200 repetitions per group, IDs cycling through all groups. Also run
 N=3,200,000 with G=100, 10,000, 100,000, 800,000 and N. Use M04 payloads
 at these indices and an ordinary slot directory. Use the M06 annual
-report with 1, 2, 4, 16, 64 and 256 settings. Request full export
+report, omitting empty cells from SQL output while comparing all 500
+internal bins, with 1, 2, 4, 16, 64 and 256 settings. Request full export
 separately on the first point. For capacity use the first grid at 256
 settings, then 6,400 and 12,800 repetitions per group. Stop after that
 point or an external safety stop. Attempt every point even after

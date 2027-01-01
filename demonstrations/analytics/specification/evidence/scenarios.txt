@@ -1,3 +1,4 @@
+SC2 derivative_refusals=rounded,rank,predicate,membership no_output=yes
 SC1-2 q=72 cost=96 settings=1000 sum=23999880000 derivative_sum=72000000
 SC1-2 Mesh charged_work=9508466921 emitted_bytes=40000 cumulative_peak_bytes=11544
 SC3 four tree evaluations including repeated price passed

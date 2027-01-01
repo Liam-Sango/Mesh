@@ -45,6 +45,7 @@ import Analytics
 #print axioms Analytics.Logic.sign
 #print axioms Analytics.Logic.tax_row
 #print axioms Analytics.Logic.tax
+#print axioms Analytics.Logic.nullable_tax
 #print axioms Analytics.Logic.numerator
 #print axioms Analytics.Logic.two_points
 #print axioms Analytics.Logic.envelope
@@ -143,6 +144,8 @@ import Analytics
 #print axioms Analytics.Scenarios.positive
 #print axioms Analytics.Scenarios.visits_eq
 #print axioms Analytics.Scenarios.fixtureCosts
+#print axioms Analytics.Scenarios.guarded
+#print axioms Analytics.Scenarios.refused
 
 -- State.lean
 #print axioms Analytics.State.point
@@ -161,3 +164,9 @@ import Analytics
 #print axioms Analytics.State.stop
 #print axioms Analytics.State.reuse
 #print axioms Analytics.State.stale
+#print axioms Analytics.State.valid_cache
+#print axioms Analytics.State.on_restore
+#print axioms Analytics.State.initial
+#print axioms Analytics.State.recover
+#print axioms Analytics.State.advance
+#print axioms Analytics.State.readout

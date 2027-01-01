@@ -153,6 +153,26 @@ static MeshValue *expression(Totals t)
     return load("expression.dag@1", &e, sizeof e);
 }
 
+typedef enum { FIXED, ROUNDED, RANKED, PREDICATE, VARIABLE_MEMBERS } Rule;
+typedef enum { ALLOWED, LINE_ROUNDING, DISCRETE, NEW_COHORT } Decision;
+
+/* Select this route only for the fixed polynomial and unchanged cohort.
+ * Refusals must not expose a plausible but meaningless tangent. */
+static Decision differentiate(Rule rule, MeshValue *dag, MeshValue *point,
+                              MeshValue *dir, MeshValue **pair)
+{
+    *pair=NULL;
+    if (rule==ROUNDED)
+        return LINE_ROUNDING;
+    if (rule==RANKED || rule==PREDICATE)
+        return DISCRETE;
+    if (rule!=FIXED)
+        return NEW_COHORT;
+    *pair=pin("S45.expression.forward.v1", "calculus.directional_derivative",
+              dag, point, dir);
+    return ALLOWED;
+}
+
 static void pricing(Totals t)
 {
     int64_t one = 1, total = 0, sensitivity = 0;
@@ -161,8 +181,15 @@ static void pricing(Totals t)
     MeshValue *dp = pin("S25.poly.derivative.v1", "calculus.partial", poly, NULL, NULL);
     for (int64_t p = 0; p < STEPS; ++p) {
         MeshValue *point = vector(1, &p);
-        MeshValue *pair = pin("S45.expression.forward.v1", "calculus.directional_derivative",
-                              dag, point, dir);
+        MeshValue *pair=NULL;
+        if (!p) {
+            CHECK(differentiate(ROUNDED,dag,point,dir,&pair)==LINE_ROUNDING && !pair);
+            CHECK(differentiate(RANKED,dag,point,dir,&pair)==DISCRETE && !pair);
+            CHECK(differentiate(PREDICATE,dag,point,dir,&pair)==DISCRETE && !pair);
+            CHECK(differentiate(VARIABLE_MEMBERS,dag,point,dir,&pair)==NEW_COHORT && !pair);
+            puts("SC2 derivative_refusals=rounded,rank,predicate,membership no_output=yes");
+        }
+        CHECK(differentiate(FIXED,dag,point,dir,&pair)==ALLOWED && pair);
         int64_t y = read_scalar(part(pair, 0)), dy = read_scalar(part(pair, 1));
         mesh_value_release(pair);
         CHECK(y == direct(p, false));

@@ -24,13 +24,13 @@ defines the command, envelope, data and exact acceptance rule for each.
 
 | ID | Check | Observed in the specification reference |
 | --- | --- | --- |
-| E0 | [Build](evidence/build.txt) and [trust audit](evidence/axioms.txt) | T0 passed. Seven modules and all 148 named theorems. |
-| E1 | [records](evidence/records.txt) | T1 passed. All three joined groups, 4/7, [−12,10], ID split and merge, transactional reload, 17 tax settings at three cutoffs. Actual activity 352 records, 260 payloads. |
+| E0 | [Build](evidence/build.txt) and [trust audit](evidence/axioms.txt) | T0 passed. Seven modules and all 157 named theorems. |
+| E1 | [records](evidence/records.txt) | T1 passed. All three joined groups, 4/7, [−12,10], ID split and merge, rejected same-age cache, transactional reload, 17 tax settings at three cutoffs. Actual activity 352 records, 260 payloads. |
 | E2 | [joins](evidence/joins.txt) | T2 passed. Tiny tuple frequencies agree. Four S14 endpoints agree with one billion matches, product sum 191,998,859,783. |
 | E3 | [scenarios](evidence/scenarios.txt) | T3 passed. Price total 23,999,880,000, tangent sum 72,000,000, tick 5 and three inverse refusals. Exact fractional covariance. |
 | E4 | [routes](evidence/routes.txt) | T4 passed. S15, S33 and S60 agree before and after restriction. One-byte cap refused cleanly. |
 | E5 | [flagship](evidence/flagship.txt) | T5 passed. 291,600,000 eligible rows, tariff numerator 10,140,565,381,440,000. Last net 3,291,804,504,736,000. 1,000 price pairs, 10,000 corrections and full final membership checked. |
-| E6 | [Process envelope](evidence/process.txt) | GCC references passed. Largest combined reference peak 53,912 KiB on this host. Clang and GCC address/undefined-behavior instrumented clients reproduced the five stdout files. Mesh itself was an uninstrumented static release build. Leak detection disabled. |
+| E6 | [Process envelope](evidence/process.txt) | GCC references passed. Largest combined reference peak 53,912 KiB on this host. Plain Clang clients and address/undefined-behavior instrumented GCC clients reproduced the five stdout files. Mesh itself was an uninstrumented static release build. Leak detection disabled. |
 
 ## Claim decisions at author check
 
@@ -43,7 +43,26 @@ defines the command, envelope, data and exact acceptance rule for each.
 | Application memory and capacity | Process peaks and largest validated size under common limits | Proposed. T8 planned. |
 | Elapsed and throughput | Separate paired cold and prepared bounds on each T7 workload | Unverified. T7 planned. No database engine performance conclusion. |
 
-## Findings and assignment
+## Independent findings and corrections
+
+On 2027-01-01 a non-author Astra reviewer at Extra High returned
+**changes required** on `7b0e7a0cff301cb3967845eb9ab9403460eb2f1a`.
+The reviewer exported the commit separately, regenerated the activity
+file, verified the ten original checksums, all 148 initial theorem
+reports and five GCC outputs, and independently recomputed Retail320
+and the join. The initial snapshot and its evidence remain in local
+Git. The author owns the following corrections. Independent recheck is
+recorded against the subsequent source revision.
+
+| Finding | Severity, affected operation and contrary observation | Correction and regression evidence |
+| --- | --- | --- |
+| G6-R1 | Blocking F03/F18 O14. Reloading another table of the same age returned the previous total. Author reproduced 3 instead of 5, reviewer 25 instead of 99. | Cache identity includes live store and a fresh local incarnation. E1 rejects both cross-store and same-age tokens. S `on_restore` covers even equal ages. |
+| G6-R2 | Blocking F02 O01. A negative present category passed the CSV reader. | Require nonnegative key or NULL. E1 also rejects missing quantity, missing day and invalid Boolean. Check all decoded slots against saved raw input. |
+| G6-R3 | Blocking F09/F14 O12. The tax path conflated an absent taxable basis with zero. | Track positive present count, return NULL on empty and all-missing projections and zero on known zero. E1 repeats all cutoffs and rates. T `nullable_tax` proves the branch. |
+| G6-R4 | Blocking E O17. The rounded inverse refusal did not exercise a derivative request. | E3 tests four forbidden requests with explicit reason and no output before the admitted sweep. P `guarded` and `refused` establish the branch. |
+| G6-R5 | Clarification M01–02/M13 and T8. A bag alone loses slot order. The sparse SQL report needs defined behavior on missing bins. | S `initial`, `recover`, `advance` and `readout` now explicitly take the retained directory into account. M06 and T8 distinguish absent SQL groups and internal zeros. E6 identifies the instrumented compiler. |
+
+## Assignment
 
 The initial R2 experiment bound a varying-width discount input and
 encountered a stale plan. The author changed basis to payable points

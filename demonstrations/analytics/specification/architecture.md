@@ -91,7 +91,7 @@ subset of the supported types, prescribed scale and nullable columns.
 
 | Profile | Columns and constraints |
 | --- | --- |
-| sales | `key,units,price,active,day`. Optional category, signed units, optional money, optional Boolean, required day. |
+| sales | `key,units,price,active,day`. Optional category, required signed units, optional money, optional Boolean, required day. |
 | retail | `day,region,category,item,qty,cents,bps,band`. M04 dimensions and integer units. Require discount plus adjustment within [0,10000]. Actual CSV uses explicit IDs by position. Generator shortcut only for the complete certified sequence. |
 | activity | `project,lines`. Nonnegative code 0–6 and count. |
 | scenarios | `units,cost,weight,copies,mask`. Optional first two values, positive exposure and copies, mask 0–3. Apply SC1–6 bounds or validate extended bounds. |
@@ -101,7 +101,9 @@ subset of the supported types, prescribed scale and nullable columns.
 then exactly that many canonical rows or `#` tombstones with no header
 or trailing data. The fixture limits slots to 512 and age to 999,999,999.
 Restore validates counts and age first and builds a new store before
-publication. For the product use `AN2,profile,slots,version` followed
+publication. A cache token belongs to the live store, its current
+incarnation and edit age. Advance the incarnation after successful
+restore, rejecting exhaustion. Never reuse tokens after store teardown. For the product use `AN2,profile,slots,version` followed
 by the typed header and one record per slot in the same canonical grammar.
 Store custom column types, scales and nullability in an additional
 schema line for the custom profile. No raw C structs or Mesh handles.
