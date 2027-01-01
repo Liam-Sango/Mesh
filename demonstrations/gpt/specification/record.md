@@ -247,6 +247,47 @@ FFN it establishes a saving against the executed coefficient rebuild,
 with no strict verdict against free preparation. Neither comparison
 uses Standard GPT as a proxy for the same model.
 
+## Independent schedule review
+
+**Ready for G0 specification handoff, 2027-01-01.** A fresh Astra
+reviewer at Extra High, with no authorship role, reviewed
+`9b9ddc0af5c0ff5e40b091b8f85a323350acee1c` and the final proof
+and specification delta at `4ee464cbad3446e61d5f2cfbd0ea19ddcc22bb65`.
+The C and corpus trees are identical at both revisions. No blocking
+findings remain. The owner decides on application work.
+
+The reviewer used a clean Git export with a separately copied installed
+Mesh prefix on the same host. All nine C targets passed. Seven matched
+exactly. Pilot and practical matched after excluding only `train_s`,
+`decode_s`, `sum_s` and `diagnostic_s`. Reanalysis reproduced the initial
+R=2 quality screen failure. The independent E10 process peaked at
+403,356 KiB. The final proof check covered all 15 hashes, a 62-job
+Lake graph and 389 distinct public theorem reports, byte-identical to
+E1 with only the permitted foundations. The reviewer independently
+recounted C07, including both conventional methods and the limit on
+the claim for prepared weights.
+
+For an additional check the reviewer exported the actual initial
+256-position forward inputs and output trace in a separate C harness.
+Convert each point array to integer numerators over a common power of
+two. Compute the four bilinear sums and their scaled product exactly.
+Recompute each rectangular map in the opposite contraction order,
+using the actual post-GELU inputs for the down map. Compare each exact
+integer ratio to the two adjacent binary32 midpoints, including parity
+at equality. All 32,896 scores, 98,304 up outputs and 24,576 down
+outputs matched. The reviewer also independently reconstructed the
+projections and factors at (98,36) from guide bytes and seed 17. The
+exact score is inside the E10 enclosure and about 0.0012731 binary32
+steps above the lower midpoint. The integrator independently checked
+that edge and all 384 up outputs at position 27, including the refined
+cell (15,15).
+
+The temporary C and Python integer checks supplement the retained C and Lean
+evidence. They cover those initial windows under the shared host
+arithmetic profile. Later states use the recorded replay and equality
+tests. The review supplies no platform diversity or verified compiler.
+Application quality and performance qualification remain open.
+
 ## Assignment
 
 The owner authorized the G5 package only. Source, proofs and evidence
