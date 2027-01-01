@@ -264,6 +264,9 @@ import GPT
 #print axioms GPT.ScheduleCost.limits
 #print axioms GPT.ScheduleCost.refinement
 #print axioms GPT.ScheduleCost.full_pair
+#print axioms GPT.ScheduleCost.conventional
+#print axioms GPT.ScheduleCost.conventional_full
+#print axioms GPT.ScheduleCost.guarded
 
 -- ScheduledGraph.lean
 #print axioms GPT.Scheduled.left_map

@@ -124,4 +124,57 @@ theorem full_pair :
     (maps 2).2.2.1,(maps 2).2.2.2.1]
   decide
 
+/-- E10's explicit feature comparator builds the reverse tape in
+    binary64 and independently recomputes the keys at wider precision.
+    Each lifted coordinate takes three products on each side. -/
+def wideForward (t : Nat) :=
+  work (edges t) t (2*localSlots 4 16 + 2*3*width 4 16) (width 4 16)
+def widePair (t : Nat) := wideForward t + pullKeys 4 16 (edges t) t
+
+def directMaps (r : Nat) := (r+1)*denseBoth
+def directPair (t r : Nat) := (directMaps r + freshBack r)*t
+
+theorem conventional (t r : Nat) :
+    wideForward t = (2048+6*65536)*t + 65536*edges t ∧
+    widePair t = (4096+6*65536)*t + (65536+208)*edges t ∧
+    directMaps r = (r+1)*73728 ∧
+    directPair t r = ((r+1)*73728 + 26880*r)*t := by
+  rw [directPair,directMaps,(maps r).1,(crossover r).1,widePair,wideForward,work,
+    (shapes 4 16).2.1,show width 4 16 = 65536 by decide,repeated,repeated,(reverse_counts ..).2]
+  omega
+
+/-- Charge up to four corner products in addition to every nominal
+    forward product, plus two scaling checks per stored score. -/
+def guardedAttention (t : Nat) :=
+  scheduled t + 4*work (edges t) t (localSlots 4 16) (meshDot 4 16).1 + 2*edges t
+
+/-- The grid scan tests at most 416r+384 inputs with two products
+    each. The integer branch uses three scales by eight per operand as written
+    and two products per triple. The wider branch uses only two.
+    Bound both with the larger down-map dimension. -/
+def guardedMaps (t r replays : Nat) :=
+  (5*hostBoth r + retainedBack r + 2*(384+96))*t +
+  replays*(2*(416*r+384) + 11*r*384)
+
+theorem conventional_full :
+    wideForward 256 = 2257059840 ∧ widePair 256 = 2264426496 ∧
+    directMaps 2 * 256 = 56623104 ∧ directPair 256 2 = 70385664 ∧
+    (denseBoth + freshBack 2)*256 = 32636928 := by
+  rw [(conventional 256 2).1,(conventional 256 2).2.1,(conventional 256 2).2.2.1,
+    (conventional 256 2).2.2.2,limits.1,(crossover 2).1,(maps 2).1]
+  decide
+
+theorem guarded (n : Nat) (h : n ≤ 3) :
+    guardedAttention 256 = 17822464 ∧
+    120*guardedAttention 256 < width 4 16 * edges 256 ∧
+    guardedMaps 256 2 n ≤ 38813568 ∧
+    guardedMaps 256 2 n < directPair 256 2 ∧
+    (denseBoth + freshBack 2)*256 < guardedMaps 256 2 0 := by
+  have att : guardedAttention 256 = 17822464 := by
+    rw [guardedAttention,limits.2.1,score_boundary.2.1,limits.1]
+  rw [att,limits.1,show width 4 16 = 65536 by decide,conventional_full.2.2.2.1,
+      conventional_full.2.2.2.2]
+  simp only [guardedMaps,(crossover 2).2.1,(maps 2).2.1]
+  refine ⟨trivial,by decide,?_,?_,by decide⟩ <;> omega
+
 end GPT.ScheduleCost

@@ -56,6 +56,16 @@ and outlive sessions. No terminal, paths, process exit or ambient RNG in
 the library. Null release and destroy are harmless. Caller serializes
 one session and any callbacks. Separate sessions can run independently.
 
+For F28 the diagnose request takes case `schedules`, with the ordered
+result rows defined in [M14](schedules.md). Keep the extension local to
+the diagnostic context. Use its declared working precision or an
+equivalent verified wider implementation. If that profile is unavailable,
+report UNSUPPORTED for that diagnostic. If an eligible computation
+cannot resolve a required store, report AMBIGUOUS. Preserve the case,
+location and bounds. Exercise these results on platforms with narrower
+`long double`. Keep the full reference pass on the recorded profile
+mandatory. A refusal supplies no positive equivalence evidence.
+
 ## A02. Modules and state
 
 | Location | Owns and implements |

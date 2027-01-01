@@ -152,6 +152,13 @@ cold actions where applicable to report scaling and capacity. Neither
 A01 nor A03 adds a relative speed threshold. Maintain fidelity on every
 valid case. Capacity evidence cannot waive an A02 gate.
 
+For F28, A06 must run the full schedules diagnostic on the reference
+profile and check the same observations as E10. On other profiles test
+the declared wider implementation or the explicit unsupported result
+as defined in [A01](architecture.md). Include the context registration
+and native blob lifetimes in A07. Keep the independent A02 performance
+workloads and their prepared conventional baselines unchanged.
+
 ### Conventional baseline and gates
 
 Use a tuned ordinary C or optimized single-thread BLAS CPU path, blocked,

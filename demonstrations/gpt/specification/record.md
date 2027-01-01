@@ -51,7 +51,7 @@ The host governor can pause computation. Elapsed time includes pauses.
 
 | ID | Capture | Reproduction result |
 | --- | --- | --- |
-| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 62 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 386 public theorem checks, permitted foundations only |
+| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 62 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 389 public theorem checks, permitted foundations only |
 | E2 | [check](evidence/check.txt) | Standard, 4×4 and 4×16 Expanded and R=2 Structured. Independent ordinary scalar oracle passed. Full short tapes, stores, gradients, moments, three updates and two kinds of resume equal. Post-update inspection of 131,072 cells and 34 selector probes passed. Largest smooth directional discrepancy about 5.01e−8. All rank derivatives checked, 32 exact dyadic refinements |
 | E3 | [scales](evidence/scales.txt) | n=2,4,8,16 and five-axis stress. Full flagship dot −96,875,520, host arbitrary-input bilinear result 146,975. W reports 106,624 bytes. Five-axis dot −968,755,200. No large W allocated |
 | E4 | [routes](evidence/routes.txt) | Seven optional comparisons, exact results, binding recovery, growth and budget failures. See [costs and observed work](routes.md) |
@@ -211,7 +211,10 @@ The [M14 supplement](schedules.md) extends `b57b4f90ead2abaad45276ac7259e8372001
 E1 and the manifest cover the extended package. E2–9, their timing
 fields and original resource rows retain the original measurements.
 E10 adds a fresh process and a separate resource row. A copied
-Clang 21.1.8 build reproduced E2–4 and E8–10 byte for byte. Use the README
+Clang 21.1.8 build reproduced E2–4 and E8–10 byte for byte. GCC
+client sanitizer runs for the same six modes matched those captures
+with the flags above plus `quarantine_size_mb=8` in ASAN_OPTIONS.
+Use the README
 and the unchanged host, library and compiler profile above. Include
 the wider arithmetic requirements and the public v1 extension header.
 
@@ -235,6 +238,14 @@ level before destruction. Process peak was 403,536 KiB, Mesh peak
 2,348,674 bytes and cumulative emission 45,432,864 bytes, all within
 the reference limits. The combined comparison provides no isolated
 runtime measurement of MESH-6.
+
+The [C07 conventional comparison](schedules.md) includes the cost of
+forming every coefficient or feature in the two conventional witnesses.
+The explicit dot count alone exceeds 120 times the guarded
+multiplication bound for the attention subcalculation. For the
+FFN it establishes a saving against the executed coefficient rebuild,
+with no strict verdict against free preparation. Neither comparison
+uses Standard GPT as a proxy for the same model.
 
 ## Assignment
 

@@ -41,6 +41,7 @@ itself must never require a terminal, renderer, network service or downloader.
 
 ```sh
 mesh-gpt demo --report quick.jsonl
+mesh-gpt diagnose --case schedules --report schedules.jsonl
 mesh-gpt train --model expanded --n 16 --backend mesh --data datasets/guide.txt --split 4900 --length 8 --batch 1 --steps 8 --seed 17 --save run.gpt
 mesh-gpt inspect --load run.gpt --operator 0,0 --rows 0,65535 --report rows.jsonl
 mesh-gpt validate --load run.gpt --data datasets/guide.txt --split 4900 --backend features
@@ -49,6 +50,14 @@ mesh-gpt train --load run.gpt --data datasets/guide.txt --steps 2 --save continu
 mesh-gpt compare --load run.gpt --backend both --case representative --report study.jsonl
 mesh-gpt train --model structured --rank 4 --data own.bin --split 8192 --length 32 --batch 2 --steps 16 --save alternate.gpt
 ```
+
+For F28 select `diagnose` with case `schedules` from either interface.
+Run the [T23–27 matrix](schedules.md) in isolated scratch sessions
+using the included guide and seed 17. Return the three route IDs,
+counts, bounds, replay counts and state and decision comparisons for
+each case. Preserve the original binary64 disagreement as a negative
+test. The caller's checkpoint and stream stay unchanged. This diagnostic
+does not select a new default or replace any application benchmark.
 
 The default demo builds the same n=4 Expanded checkpoint twice from seed
 17, trains one eight-token window, validates, generates two bytes on each

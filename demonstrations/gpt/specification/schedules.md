@@ -161,7 +161,7 @@ processor or elementary library satisfies them is outside these claims.
 | M13 stores and ambiguous replay | Retained `join`, `straddle`, `replay_sound`, `replay_store`, `edge_gap`, `edge_midpoints` and `reject_neighbour` with Numerics.sound, cell and zero_drift | T23,25, opposing terms with nominal zero and unresolved coarse bounds, `ff_refine`, `edge_check` and ordered traces |
 | M03–09, complete first block through tied output and optimizer | [Scheduled](../formal/GPT/ScheduledGraph.lean) `left_map`, `maps_eq`, `row_eq`, `block_eq`, `output_eq` and `update` | T24–26, [model.c](../reference/model.c) plus [session](../reference/schedule_check.c), every active gradient, parameter and moment |
 | M10–11, replay and all finite command lists | Retained `reuse`, `invalidate`, Scheduled `sample_eq`, `command_eq`, `trajectory` and `reload` with Session.stepWith and Recompute.same | T26, stale revision rejected before reuse, full and replayed stores and gradients, conventional snapshot restored on the new schedule, greedy and stochastic feedback |
-| C07 counts and offsets | [ScheduleCost](../formal/GPT/ScheduleCost.lean) `maps`, `rank_two`, `attention`, `packed`, `unique`, `calls`, `storage`, `limits`, `refinement`, `full_pair` | T27, fixed store counts, actual invocations, native payload sizes, registration and release checks |
+| C07 counts and offsets | [ScheduleCost](../formal/GPT/ScheduleCost.lean) `maps`, `rank_two`, `attention`, `packed`, `unique`, `calls`, `storage`, `limits`, `refinement`, `full_pair`, `conventional`, `conventional_full` and `guarded` | T27, fixed store counts, actual invocations, native payload sizes, registration and release checks |
 
 ## C07. Savings and their costs
 
@@ -179,6 +179,45 @@ apply, including the 4,194,304× coefficient reduction for W alone.
 | Both structured maps forward | $19200R$ per token | $10752R$ per token | $8448R$ |
 | Both structured maps reverse | $26880R$ per token | $21504R$ per token | $5376R$ |
 | Structured total at R=2 and 256 | 23,592,960 | 16,515,072 | 7,077,888 |
+
+**Conventional comparison at the same 256 positions.** In WIDE the
+binary64 reverse preparation and the independent wider transform
+each take $1024l$ products. The two explicit lifts take $6Nl$, three
+multiplications per feature on each side, with $N=65{,}536$. The dots
+take $NE$. DENSE reconstructs R products per coefficient at each use
+and multiplies by the input. Both conventional implementations use
+the original factor-coordinate pullback in reverse.
+
+| Same-model path in E10 | Nominal forward products | Nominal reverse products | Combined |
+| --- | ---: | ---: | ---: |
+| Explicit features, WIDE | 2,257,059,840 | 7,366,656 | 2,264,426,496 |
+| Scheduled attention | 2,499,072 | 5,261,312 | 7,760,384 |
+| Explicit FFN coefficients, DENSE R=2 | 56,623,104 | 13,762,560 | 70,385,664 |
+| Scheduled FFN R=2 | 5,505,024 | 11,010,048 | 16,515,072 |
+
+For a conservative scalar multiplication comparison, charge four
+additional corner products per nominal scheduled forward product, and
+two inverse-scale checks per output. Reverse consumes nominal values.
+This gives at most **17,822,464** multiplications for attention when
+all scores resolve directly as in E10. The explicit dot loops alone
+require **2,155,872,256**, over 120 times that upper bound. This
+bound needs no credit for lifting or building an explicit W.
+
+For R=2 allow up to three refined cells in one forward and reverse
+pair. Per cell add up to $2(416R+384)$ multiplications for the grid
+test and $11R\cdot384$ for replay. This covers even the integer
+branch's three scales per operand and two products per triple. The
+resulting upper bound is **38,813,568**, below the executed DENSE
+total. The comparison changes if the dense coefficients are available
+at no setup cost. Two pre-expanded maps with the original reverse
+would use 32,636,928 nominal products. The conservative scheduled
+bound exceeds that count even with no replays, so it establishes
+no strict advantage over that prepared alternative. Count rebuilding
+after an update separately. The bounds concern scalar multiplications
+in the named contractions, pullbacks and checks. They exclude divisions,
+additions, other operations, address arithmetic, data movement, common
+layers and verification-only probes. They are independent of the cost
+of different scalar precisions on a processor.
 
 The new FFN forward schedule beats the two pre-expanded dense maps
 (73,728 multiplies per token) through R=6 and loses at R=8. C05
