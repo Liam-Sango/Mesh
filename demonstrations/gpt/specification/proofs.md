@@ -79,9 +79,11 @@ the proof kernel. Verify them separately at the stated boundary.
 
 [The C checks](verification.md) compare complete tapes on short runs,
 finite differences without precision stores, and application-sized
-projections under the store rule. The measured runtime, distribution
-of generated language and held-out quality require experiments.
-Neither equivalence nor a parameter count proves them.
+projections under the store rule. For a fixed model, the history
+results below carry equality through learning, validation and decoding.
+They imply equal predictive behavior under the declared premises.
+Experiments determine the actual loss attained, the comparison with
+Standard and the runtime on a given machine.
 
 ## M14 and O20
 

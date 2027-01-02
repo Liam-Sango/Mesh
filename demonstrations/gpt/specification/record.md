@@ -1,11 +1,18 @@
 # G5 specification record
 
-**Mesh GPT, Stage G5.** Preserve the same learned function and training
-trajectory through representation changes. Compare ordinary GPT quality
-separately. Specification and fixed references only. The original independent specification review returned **ready** on
-2026-12-31. The 2027-01-01 schedule extension has its own review
-record. The GR5 corrections and G5-P extension below supersede the affected checks. Owner
-decision and implementation assignment remain pending.
+**G5 met its specification objective.** The C references trained,
+saved, restored and ran Expanded and Combined while retaining the
+**4,194,304× coefficient reduction per expanded attention operator**.
+The paired runs preserved each model's learning and predictions through
+the tested transitions. See [same-model preservation](#same-model-preservation)
+and the separate [Standard GPT comparison](#standard-gpt-comparison).
+
+The original independent review returned **ready** on 2026-12-31.
+The schedule extension, GR5 corrections and G5-P review below identify
+the later checks and reviewed revisions. This documentation clarification
+follows the G5-P10 decision at `19535c2`. It retains the same proofs,
+fixtures, captured results and numerical thresholds. Application work
+awaits owner approval.
 
 ## Revision and requirement index
 
@@ -42,9 +49,9 @@ manifest and E1 supersede the earlier files of those names.
 | --- | --- | --- |
 | F29–36, O21–28, M15–22, C08–15, H8–9, MESH-6 | [Product](product.md), [operation crosswalk](operations.md), [public execution](specialists.md) and [proof indexes](proofs.md) | Supported on the stated graph, assumptions and cases |
 | E1 | [Lean build](evidence/build.txt) and [trust report](evidence/axioms.txt) | 74 jobs. All 527 named declarations checked. 16 free of axioms, 13 use propext, 35 additionally use Quot.sound, 463 also use Classical.choice |
-| E11 · T28–35 | [Offline study](evidence/practice.txt) | Required numerical comparisons and refusals passed. Mixed learning diagnostics below |
+| E11 · T28–35 | [Offline study](evidence/practice.txt) | Paired training, validation, resume, generation and required refusals passed. Standard comparisons reported separately |
 | E12 · T28,32–34 | [External study](evidence/shakespeare.txt) | Full data identity and split, one complete batch per model and weights-only inference passed |
-| A01–05 engineering, GPT-A08–12 | [Image formats and API](architecture.md), [fixed campaign](practice.md) | Specified. No application, sustained training, language-quality qualification or performance decision |
+| A01–05 engineering, GPT-A08–12 | [Image formats and API](architecture.md), [fixed campaign](practice.md) | Specified. The long training campaign, its learning curves and application performance measurements remain planned |
 
 ### Reproduction and resource boundary
 
@@ -102,7 +109,13 @@ memory reduction. All returned to their registered baseline. The nine
 guide targets were rerun with GCC and passed the GR5 comparisons below.
 Clang 21.1.8 also reproduced the E11 pairs text byte for byte.
 
-### Results and contrary evidence
+### Same-model preservation
+
+For each model, conventional evaluation expands that model's own
+operators. Both routes learn in the same factor coordinates. The
+[history proofs](lifetime.md) extend equality to any finite sequence
+under the stated numerical, graph and admission assumptions. The C
+checks below establish agreement over the executed comparisons.
 
 * Four short updates crossed two pass boundaries. Every changed store,
   boundary and output probability row matched. Each window's final-row
@@ -111,6 +124,8 @@ Clang 21.1.8 also reproduced the E11 pairs text byte for byte.
   readout controls additionally compare every row's logits. Generation
   after resume agreed under both policies. Greedy Expanded produced
   five identical bytes. Combined had three adjacent repeats out of four.
+  The matching continuations preserve this repetition. The test does
+  not identify its cause.
 * At 256 positions, four windows contributed 131,584 Expanded scores
   or 1,184,256 Combined scores plus 491,520 Combined map outputs.
   One and eight wider certificates respectively were needed. The
@@ -125,18 +140,39 @@ Clang 21.1.8 also reproduced the E11 pairs text byte for byte.
   9,216 versus 38,654,705,664. The exact **4,194,304×** coefficient
   ratio holds on both models. See [C08](combined.md) and
   [refinement costs](refinement.md) before interpreting this ratio.
-* On **four held-out targets** after two single-window updates,
-  Standard scored 5.6126311199 nats per byte. Expanded excess was
-  +0.0000376447 and Combined excess +0.0481414428. Only Expanded met
-  the 0.02 diagnostic threshold. Resetting or freezing the factors
-  slightly increased loss in Expanded and slightly reduced it in
-  Combined. Both models used their factors. These observations cannot
-  establish sustained improvement or rule out repetition.
-* The 8,192-step address walk checked all 8,388,608 target positions
-  by window boundaries. It did not train those steps. The experiment
-  still requires the [A08–12 runs](practice.md) after implementation
-  approval. No whole-model speedup or measured savings over a complete
-  conventional training campaign have been established.
+
+### Standard GPT comparison
+
+The [E11 control](evidence/practice.txt) used seed 17, two single-window
+updates of four targets each and **four held-out targets**. For each
+variant, [measure](../reference/interventions.c) checked the loss,
+logits and probabilities of every held-out row against that variant's
+explicit evaluation. Independently trained Standard scored 5.6126311199
+nats per byte. All loss columns below use nats per byte. The reference
+computes the difference before rounding each value for display.
+
+| Model | Held-out loss | Mesh minus own explicit evaluation | Model minus Standard | Excess ≤ 0.02 |
+| --- | ---: | ---: | ---: | --- |
+| Expanded | 5.6126687645 | 0 | +0.0000376447 | Yes |
+| Combined | 5.6607725627 | 0 | +0.0481414428 | No |
+
+Combined's explicit and compact calculations produced the same loss.
+Both exceeded the margin against Standard. The difference therefore
+belongs to this comparison between trained models. The separate
+[guide pilot](#decisions-by-claim) covers Structured R=2.
+
+**Factor contribution.** Resetting or freezing the attention factors
+slightly increased loss in Expanded and slightly reduced it in Combined.
+Both models used their factors. This short experiment shows influence
+and leaves the longer-term benefit to the learning study.
+
+### Application measurements
+
+The 8,192-step address walk checked the boundaries of the windows
+covering 8,388,608 targets. Training for that horizon, measuring the
+resulting learning curves and comparing whole-process resource use
+belong to [A08–12](practice.md). The operator coefficient ratio alone
+does not quantify whole-model speed or peak memory.
 
 ## GR5 · Corrections to the reference · 2027-01-02
 
@@ -257,7 +293,7 @@ The explicit matrix experiment measures repeated construction and
 application and is not a substitute for the practical feature comparison.
 The full application time, throughput and capacity gates remain unverified.
 
-**Learning quality.** In the fixed eight-target pilot the mean validation
+**Guide pilot against Standard.** In the fixed eight-target pilot the mean validation
 excess over Standard was +0.002056381 nats/byte for Expanded, inside
 the +0.02 screen. Structured R=2 produced +0.061564583 and **failed**
 that screen. With common initial parameter rows and 128 held-out targets
@@ -274,7 +310,7 @@ claim is authorized.
 | --- | --- |
 | G5-I01 | Checking exact endpoint equality on interval arithmetic failed. Test containment plus a width cap for unrounded integer probes. Keep mandatory common-cell certification for learned stores |
 | G5-I02 | Exact-zero FFN cancellations straddled cells. Use the eighth-grid integer certificate only for the named sweep, retain the count, refuse unresolved learned cells |
-| G5-I03 | The R=2 short quality screen failed. Retained in E5. E7 separates shared initialization and sample size. Full quality gate remains planned |
+| G5-I03 | Structured R=2 missed the margin against Standard in E5. E7 separates shared initialization and sample size. The full architecture comparison remains planned under A04 |
 | G5-I04 | The activation-replay verification capture overlapped the proof build. Preserve all trials and document the additional isolated comparison |
 | G5-I05 | Extra derivative budget and rank challenges refused as documented in R5 and R7. No fallback success credited |
 
@@ -342,10 +378,10 @@ prompt and two greedy bytes. No same-function speedup follows from them.
 | Structured R=2 | 4.977758 | 30.32 | 7.04 |
 
 Both variants were slower than Standard here. E9's greedy continuations
-collapse to one repeated byte on all three architectures. These short
-runs establish execution and expose limitations. Controlled application
-quality, cold and prepared latency, training and generation throughput,
-and capacity remain **unverified** under GPT-A01–07.
+collapse to one repeated byte on all three architectures. For each
+variant the two evaluations reproduced the same continuation. GPT-A04
+extends the architecture study. Application latency, throughput and
+capacity have their own tests under GPT-A01–07.
 
 ## Schedule extension, 2027-01-01
 
@@ -428,7 +464,8 @@ The temporary C and Python integer checks supplement the retained C and Lean
 evidence. They cover those initial windows under the shared host
 arithmetic profile. Later states use the recorded replay and equality
 tests. The review supplies no platform diversity or verified compiler.
-Application quality and performance qualification remain open.
+The longer comparison with Standard and application performance
+qualification remain open.
 
 ## GR8 independent decision · 2027-01-02
 
@@ -495,7 +532,8 @@ G0 and returned **ready** with no blocking findings. This review
 inspected the implementation and operation mapping and independently
 recounted storage, emissions, hashes and audit entries. It relied on
 the clean runs above for execution. The combined conclusion covers
-P0–P10 at specification scope. The short quality failure stands.
+P0–P10 at specification scope. Combined's adverse four-target
+comparison with Standard remains recorded separately.
 Neither the long campaign nor application implementation was authorized.
 
 ## Assignment

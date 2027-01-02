@@ -49,7 +49,10 @@ Return actual route, condition, observation count, stats and requested raw
 spans in the result. Return a verification field with value certified,
 matched or unverified under M13. Standalone conventional execution
 without certificates or a complete matched trace is unverified. Never
-silently promote it from the OK status alone. Emit requested inspection
+silently promote it from the OK status alone. The verification field
+describes execution of the selected model. Report the Standard GPT
+comparison in its own [comparison record](verification.md#machine-readable-results)
+and preserve the execution status for either outcome. Emit requested inspection
 rows and columns in the M13 format and preserve the caller's order. Views borrow until result release. Copy result bytes
 out of Mesh before destroying their context. Results retain their allocator
 and outlive sessions. No terminal, paths, process exit or ambient RNG in

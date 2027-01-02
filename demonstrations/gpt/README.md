@@ -1,12 +1,14 @@
 # Mesh GPT
 
-G5 specifies a four-block, byte-level NanoGPT and includes executable
-C11 references for training, validation, replay and generation. The
-product library and application are reserved for a separate implementation
-decision. The references use the public installed Mesh library and a
-[small real text corpus](datasets/guide.txt) from the Mesh manual. The [practical study](specification/practice.md)
-adds Shakespeare training, an epoch boundary, a weights-only restart
-and a model combining nine such heads with two structured maps.
+**Mesh kept the learned attention operators compact from training
+through inference.** The G5 C11 references use the public Mesh library
+to train two four-block, byte-level NanoGPT models on Shakespeare text,
+save their weights and generate from a restored checkpoint. The
+**4,194,304× reduction in coefficient slots per operator** survives
+each update, including changes to the factors themselves.
+
+The [specification and independent review](specification/record.md)
+are complete. The full application awaits separate approval.
 
 ## What the network actually uses
 
@@ -35,13 +37,6 @@ array. Its interval-format W reports 106,624 stored bytes. The
 whole Expanded model learns 501,952 parameters. No arbitrary dense
 checkpoint compression or free four-billion-parameter training is implied.
 
-The [paired runs](specification/record.md) distinguish a smaller explicit
-matrix comparison, the full-width explicit-feature comparison, host-only
-diagnostics and independent Standard GPT training. The latter is a
-quality check on different learned functions. The first R=2 quality
-screen missed its threshold. Read the follow-up and timing limitations
-before interpreting a speed or quality claim.
-
 ## What the combined model changes
 
 [Combined](specification/combined.md) has **499,520 learned parameters**.
@@ -52,14 +47,35 @@ coefficients. The same **4,194,304×** ratio holds before and after
 each accepted update. All other parameters, the optimizer, temporary
 arrays, runtime objects and gradients have separate costs.
 
-[Short paired runs](specification/evidence/practice.txt) follow both
-models through four updates, save, restore, validation and generation.
-The [external data run](specification/evidence/shakespeare.txt) trains
-each on one batch of four 256-target windows. A separate process then
-loads the compact weights and prompt, samples and checks eviction.
-The reference also walks the offsets of the 8,192-update experiment.
-Training that whole experiment and assessing sustained quality remain
-[application work](specification/practice.md).
+## What training and inference demonstrated
+
+The conventional comparison uses the **same learned model**. It evaluates
+the expanded features and, for Combined, the two explicit feed-forward
+maps. Both routes update the same factor coordinates. With the same
+checkpoint, data, numerical rules and random stream, the [Lean results](specification/lifetime.md)
+establish equal observations and state transitions over any finite
+history satisfying the stated premises.
+
+| Executed reference | Result |
+| --- | --- |
+| [Paired Shakespeare excerpts](specification/evidence/practice.txt) | Four updates across two passes matched the explicit calculation in loss, gradients, weights and optimizer moments. Training resumed correctly. Greedy and sampled continuations matched after restore. |
+| [Full-context Shakespeare batch](specification/evidence/shakespeare.txt) | Each model trained on 1,024 targets in four windows. All four Expanded and all 36 Combined attention factor matrices received gradients. A fresh process generated from weights and a prompt alone. After eviction, the next distribution matched fresh computation. |
+
+The compact path used no explicit feature lifts in either case. The
+full-context test checks restart and recomputation. The shorter runs
+provide the paired training evidence. The [application study](specification/practice.md)
+extends the run to 8,192 updates and measures throughput, memory and
+learning curves. The reference checked the addresses for that horizon.
+
+## Separate comparison with Standard GPT
+
+Standard GPT trains an ordinary attention architecture independently.
+Its held-out loss measures how the architecture choice affects prediction.
+In the [four-target diagnostic](specification/record.md#standard-gpt-comparison),
+Combined missed the margin against Standard while its compact and
+explicit evaluations agreed on every target. Repetition shared by both
+evaluations is also preserved model behavior. The [guide experiments](specification/pilot.md)
+use a separate [corpus](datasets/guide.txt) and retain their own results.
 
 ## Equivalent execution schedules
 

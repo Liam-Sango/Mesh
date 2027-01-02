@@ -8,10 +8,12 @@ test is the reference decision, including its adverse case. E1 is the
 Lean audit, E2 the network check, E3 the scale sweep, E4 the exact
 specialist comparison, E5–7 the training and paired probes, E8 their analysis,
 E9 longer continuations, E10 the schedule comparison, E11 the offline
-study and E12 the external data check. All proof
-and deterministic correspondence checks below passed on the candidate.
-The quality screen and runtime evidence have separate outcomes. No
-application requirement has been accepted.
+study and E12 the external data check. The proof and deterministic
+correspondence checks passed on the candidate. O21–27 trace compact
+training and inference. O18 and O28 separately report loss against
+Standard and the effect of changing learned components.
+The [record](record.md) distinguishes these outcomes from measured
+performance. Application acceptance remains a later decision.
 
 ## Operation inventory
 
@@ -67,7 +69,7 @@ run under the reference limits, [E11–12](record.md) preserve the results.
 | O25 | F33 [M19](lifetime.md) | Lifetime.trajectory, append, cache and invalidation cases. tile_planned, engine_bind and feedback. T32–33 | C12. Bind one or eleven weight handles, up to 256 row plans and two map plans. Compare prepared conventional reuse. Eviction repeats the prefix work |
 | O26 | F34 [M20](lifetime.md) | Lifetime.roundtrip and inference_trace. snapshots.c, restart_case. T29,33 | C13. Linear encoding and parse plus a corpus scan per training image operation. With q retained bytes, 128+q+20P training versus 56+q+4P inference bytes. Same format for both routes |
 | O27 | F35 [M21](lifetime.md) | Cost.horizon, shakespeare, files and boundary. addresses and context_case. T28,34 | C14. Count committed, attempted, replayed and measured work separately. Use simultaneous peak over owned buffers and process high-water figures |
-| O28 | F36 [M22](lifetime.md) | Alignment and Control lemmas. align, fit, measure, contrast and controls in interventions.c. T35 | C15. Copy only homologous addresses. Charge a second trained model per freeze trial and one separate evaluation per intervention, plus full probability and logit comparisons |
+| O28 | F23,36 [M22](lifetime.md) | Alignment and Control lemmas. T35 in [interventions.c](../reference/interventions.c). fit and measure check each model against its explicit evaluation. controls and contrast separately compare architectures and interventions. See [E11 decisions](record.md#standard-gpt-comparison) | C15. Copy only homologous addresses. Charge a second trained model per freeze trial and one separate evaluation per intervention, plus full probability and logit comparisons |
 
 ## Derived costs and named boundaries
 

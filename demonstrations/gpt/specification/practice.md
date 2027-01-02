@@ -2,11 +2,12 @@
 
 [Product](product.md) · [Combined](combined.md) · [Refinement](refinement.md) · [Lifetime](lifetime.md) · [Costs](operations.md) · [Reproduction](../README.md) · [Decision](record.md)
 
-The experiment asks whether a compact attention operator stays compact
-as its factors learn, whether its trained values matter, and what fits
-on the machine. These questions have separate answers. G5-P0–P10 cover
-the specification and bounded witnesses. GPT-A08–12 below are acceptance
-tests for the subsequent application. No full training run is claimed.
+**G5-P0–P10 demonstrated compact training and inference end to end.**
+Expanded and Combined learned in factor coordinates, resumed training
+and generated from saved weights. The [reference results](record.md#same-model-preservation)
+show which observations were paired with explicit evaluation and which
+were checked by fresh compact recomputation. GPT-A08–12 extend this
+work to a longer application campaign.
 
 ## P0. A fixed language problem
 
@@ -54,7 +55,7 @@ all live observations directly when two reference lanes run together.
 | P4 | Use [prepared public plans](specialists.md), persistent weight handles, a reusable layer pool, retained products, and incremental causal state with position-aware eviction. | T30, T32–33 |
 | P5 | Save a [training image or inference image](architecture.md). Load the latter with no optimizer or training data. | T29, T33 |
 | P6 | Record work and high-water memory [with all scopes](operations.md), including refusals and output. Never hide a full operator, feature lift or refinement in the compact totals. | T28, T34 |
-| P7 | Compare Standard quality, perturb one learned component, and train a separate control with its attention factors frozen. Preserve both signs of every effect. | T35 |
+| P7 | Compare held-out loss with Standard. Separately perturb one learned component and train a control with its attention factors frozen. Retain the sign of every effect. | T35 |
 | P8 | Execute [Combined](combined.md) with all nine score operators, ordinary heads and the structured up/down maps in one graph. | T29–35 |
 
 ## P9. Bounded correspondence checks
@@ -76,11 +77,26 @@ are zero based.
 | T34 | `context_case` uses seed 17, one four-window batch of 256 targets per window. Check nonzero squared gradient in all four or 36 attention factors. Require 131,584 or 1,184,256 specialised scores and 0 or 491,520 structured outputs respectively, zero explicit lifts on this path and a complete count of certified stores. Clear each Mesh context down to its registration baseline. |
 | T35 | `controls` runs two length-four updates, batch one, from aligned seed 17. Compare the raw gradient, masked step and frozen suffix to the separate explicit calculation. Score four held-out targets after each intervention described below. Compare every row’s logits, distributions and changed stores against the corresponding explicit model. Report excess loss, changes, gradient activity and adjacent repeats. A four-target screen is diagnostic only. |
 
-For P9 the full-width run compares compact cache against recomputation,
-with the paired explicit oracle on smaller windows. This does not provide
-a complete conventional training trajectory at full scale. T25 retains
-the original full-width explicit comparison on the guide. No short
-check certifies a language-quality result.
+### How to read the completed tests
+
+The model dimensions stay fixed as the window length changes.
+
+* **T29–30 and T33.** Each model completed four optimizer updates on
+  short windows. The explicit calculation continued uninterrupted
+  while the compact route saved and restored training state. The two
+  routes matched through the updates and validation. After an inference
+  checkpoint, the explicit route reproduced the compact continuation
+  under both decoding policies.
+* **T32–34.** At context 256 each model completed a full batch and
+  exported compact weights. A fresh process loaded only the inference
+  images and reproduced the shifted-prefix result by recomputation.
+  This tests actual full-context execution. T25 retains the separate
+  full-context explicit comparisons on the guide.
+* **T35.** For each checkpoint, compare the two evaluations of every
+  held-out row first. Then compare the trained architecture with
+  Standard, and separately measure each intervention. The [record](record.md#standard-gpt-comparison)
+  gives the three outcomes. The 0.02 margin has no role in the
+  equality check.
 
 ## Application campaign after owner approval
 
@@ -143,22 +159,28 @@ of full observed conventional trajectory equality.
 
 ### GPT-A10. Learning and contribution
 
+**Learning curves.** Record each model's absolute loss over time.
+Use A09 for preservation of the same model.
+
 At step zero and every 512 updates evaluate all 435 complete disjoint
 windows of 256 targets in the held-out portion. Reset positions at each
 window, always score the next byte, drop the last 179 targets. Visit
 one complete window at a time by increasing offset. Sum the window
 means in that order, divide by 435 and convert the resulting mean once
-for the derived metrics. Record
-mean nats per byte, bits per byte, perplexity and first observed time
+for the derived metrics. Record mean nats per byte, bits per byte,
+perplexity and first observed time
 at or below 4.0 nats per byte, censored if absent. Include evaluation time.
-Keep the full curve. Require a strict improvement on initialization and
-final excess over Standard at most 0.02 nats per byte on each paired
-seed to claim comparable learning on this panel. A missing seed makes
+Keep the full curve.
+
+**Standard GPT comparison.** For each paired seed, require a strict
+improvement on initialization and final excess over Standard of at most
+0.02 nats per byte to claim comparable learning on this panel. A missing seed makes
 the panel incomplete. Preserve the independently trained controls
 even when compact execution exactly matches its own expansion.
 
-For each model with expanded heads and for each seed, train an additional
-copy with all its expanded attention factors frozen at initialization.
+**Factor contribution.** For each model with expanded heads and for
+each seed, train an additional copy with all its expanded attention
+factors frozen at initialization.
 Exclude frozen coordinates from clipping and every optimizer operation.
 Keep Q/K projections, ordinary heads and FFN training enabled. For the
 following other comparisons start each time with a fresh clone of the

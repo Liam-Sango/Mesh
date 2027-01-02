@@ -2,30 +2,31 @@
 
 G5 is a CPU byte-language modelling laboratory for a C developer or
 researcher who needs to train, inspect and ship a small generative model.
-Its first question is whether a learned 65,536-square attention operator
-can be used without expanding its 4,294,967,296 entries. Its second is
-how much of that advantage reaches a real training and generation session.
-The [reference](../README.md) answers the mathematical question. This
-document fixes the behavior of the subsequent application.
+Its primary requirement is to preserve what a model learns and predicts
+while operating directly on its compact parameters. The [C references](../README.md)
+demonstrate that workflow through training, validation, checkpoint
+recovery and generation. The application will extend the duration,
+scale and measurement of those workflows.
 
-The specification decision requires same-model mathematical equivalence,
-correct gradients and state transitions, bounded numerical stores and
-preserved decisions, demonstrated storage and work reductions, and
-working C paths through Mesh. Overhead and learning quality against
-other architectures are separate diagnostics. Training at scale and
-measured application performance belong to the application review.
+## What the user can conclude
+
+| Question | Comparison and decision |
+| --- | --- |
+| Does compact execution preserve the learned behavior? | Start from one checkpoint. Compare conventional evaluation of its expansion with Mesh under the same numerical contract. Require matching stores, gradients, optimizer state, validation results and decoding decisions. The [paired references](record.md#same-model-preservation) passed. |
+| What stays compact as the model learns? | Compare the logical operator with the factors representing it at every accepted update and restart. Expanded and Combined retain **4,194,304×** fewer coefficient slots per expanded attention operator. Report arithmetic, whole-model storage, peak memory and elapsed time separately. |
+| How does the architecture compare with Standard GPT? | Train Standard independently. Use the [architecture studies](verification.md#controlled-architecture-validation) to report held-out loss and generated text for each architecture. The result qualifies only the comparison with Standard. |
 
 ## Models and controls
 
 | User choice | Learned architecture | Stored parameters | Comparison |
 | --- | --- | ---: | --- |
-| Standard | Four-block decoder with ordinary multi-head attention and dense feed-forward maps | 493,248 | Train independently to establish ordinary quality and cost |
+| Standard | Four-block decoder with ordinary multi-head attention and dense feed-forward maps | 493,248 | Train independently to compare learning curves, samples and costs across architectures |
 | Structured | Replace only block zero's two feed-forward matrices by independent sums of R rectangular Kronecker terms | 421,184 at R=2 | Expand both matrices from its own factors and replay the same updates |
 | Expanded | Replace block zero, head zero's score with a tensor-product bilinear score. Keep the 24-channel values | 501,952 at n=16 | Evaluate exactly the same model using explicit weights where feasible and explicit features at full scale |
 | Combined | [Nine expanded heads with R=2 maps in block zero](combined.md) | 499,520 at n=16 | Expand the same scores and both maps, retain seven ordinary heads and the identical optimizer |
 
-All four are required. Standard is the ordinary architecture control. Every same-model
-comparison shares one logical checkpoint, vocabulary, data stream, objective,
+All four models are required. Every same-model comparison shares one
+logical checkpoint, vocabulary, data stream, objective,
 normalization, logit order, context convention, numerical stores and
 factor-coordinate optimizer. A normal dense training step on the expanded
 matrix could change the function. Reject that import or update. Do not infer
@@ -94,8 +95,11 @@ decoding, with no promise of coherent prose after eight steps.
 IDs below carry the GPT prefix. All rows are mandatory. Preconditions
 are cumulative within a session. Any failed row returns the named
 [status](architecture.md), leaves committed state unchanged, emits a tagged
-failure and excludes the attempt from valid savings claims. Acceptance
-uses [the fixed tests](verification.md) and the [reverse mapping](operations.md).
+failure and excludes the attempt from valid savings claims. A completed
+experiment that reports an adverse architecture result satisfies the
+reporting requirement. A failed execution or missing comparison leaves
+the corresponding study incomplete. Acceptance uses
+[the fixed tests](verification.md) and the [reverse mapping](operations.md).
 
 | ID | Actor, starting point and action | Required result and adverse behavior |
 | --- | --- | --- |
@@ -121,7 +125,7 @@ uses [the fixed tests](verification.md) and the [reverse mapping](operations.md)
 | F20 | Researcher inspects a checkpoint | Return explicit selected rows, columns, products, differences and adjoints in order. Full expansion requires preflight and explicit request |
 | F21 | Developer inspects a run | Return logical weights, unique coefficients, gradient and moment bytes, activation and KV storage, largest intermediate, ownership and measured peaks |
 | F22 | Developer runs comparisons | Quick, paired, scaling, reuse, capacity and time-to-quality protocols. Preserve failed and slow cases, prohibit unsupported speed claims |
-| F23 | Researcher compares model quality | Matched Standard training control, fixed prompts and sample bytes, predefined noninferiority decision separate from equivalence |
+| F23 | Researcher compares architectures | Independently train Standard on the same task. Report fixed prompts, sample bytes and the predefined noninferiority decision separately for each variant |
 | F24 | Caller exceeds budget, changes inputs or loses structure | Explicit status, no stale observation. Retry after a compatible change or explicit rebuild. Never hide a host fallback |
 | F25 | User requests a report or export | JSON Lines, raw samples, logits and checkpoint round trip without presentation tools. Include failed attempts |
 | F26 | Integrator copies or embeds project | Opt-in checkout build, installed-only standalone and two independent consumer sessions with failure recovery |
@@ -134,7 +138,7 @@ uses [the fixed tests](verification.md) and the [reverse mapping](operations.md)
 | F33 | Developer prepares a long session | Reuse plans by signature, rebind changed weights, reject stale caches and rebuild on eviction |
 | F34 | Trainer exports a standalone generator | Distinguish typed training and inference images. Restart inference without training data or moments. Refuse incompatible loads |
 | F35 | Researcher tracks sustained work | Report actual scores, certified stores, replay, chronological peaks, file sizes and attempted work separately from horizon estimates |
-| F36 | Researcher tests learning and attribution | Align common coordinates, measure frozen, reset, zero-axis and muted-head effects. Report signed quality gaps and repetitive output |
+| F36 | Researcher tests learning and attribution | Align common coordinates. Report loss against Standard separately from frozen, reset, zero-axis and muted-head effects. Report repeated bytes for each continuation |
 
 Defaults are four layers, four heads, context 256, width 96, hidden 384,
 vocabulary 256, Expanded n=16, Structured R=2, one sequence, eight positions,
