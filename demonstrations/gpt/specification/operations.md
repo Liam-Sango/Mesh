@@ -7,7 +7,8 @@ IDs, T to GPT tests in verification.md. For each operation the cited
 test is the reference decision, including its adverse case. E1 is the
 Lean audit, E2 the network check, E3 the scale sweep, E4 the exact
 specialist comparison, E5–7 the training and paired probes, E8 their analysis,
-E9 longer continuations and E10 the schedule comparison. All proof
+E9 longer continuations, E10 the schedule comparison, E11 the offline
+study and E12 the external data check. All proof
 and deterministic correspondence checks below passed on the candidate.
 The quality screen and runtime evidence have separate outcomes. No
 application requirement has been accepted.
@@ -49,6 +50,24 @@ map](schedules.md) extends O05,07,10–16 with MESH-6 and H7. See
 GPT-T23–27, E1 and E10. **C07** accounts for both nominal arithmetic
 and the additional transfers, checks, refinement and tape storage.
 C03 and C05 describe the original built-in route.
+
+## Practical study
+
+Use H8 and MESH-6 for the prepared path and H9 for the additional
+host work. These rows extend O01–20. The linked chapters contain the
+cost schedules, proof substitutions and actual observations. [T28–35](practice.md)
+run under the reference limits, [E11–12](record.md) preserve the results.
+
+| ID | Requirement | Formal and C correspondence | Comparative cost |
+| --- | --- | --- | --- |
+| O21 | F29 [M15](combined.md) | Combined.forward_eq, logits_eq, cache_rows. Mixed forward, replay, adjoints and mapped optimizer in ensemble.c and trajectory.c, T29–35 | C08. Nine specialised scores per edge using C07, seven ordinary heads, one pair of C07 maps per token. Count Q/K projections at their actual widths on both sides |
+| O22 | F30 [M16](refinement.md) | Refinement proof map and refine.c. Resolve positive and signed ties, failed range and incompatible certificates, T31 and all changed stores | C09. Endpoint checks per store plus charged retries by kernel. Include exact scratch. Require the same store from the conventional evaluation |
+| O23 | F31 [M17](lifetime.md) | Epoch indexing, complete and short batches. addresses, advance_checked, T28–29 | C10. One division-based position check per update, B·l targets, O(1) cursor, one linear input verification pass. Same input on both sides |
+| O24 | F32 [M18](lifetime.md) | Lifetime.history and combined. Check every window against the explicit lane and every commit against its uninterrupted state. T29–30 | C11. C06 per step plus actual replay and validation. The paired fixture runs the streamed oracle twice per training window for independent commit checks |
+| O25 | F33 [M19](lifetime.md) | Lifetime.trajectory, append, cache and invalidation cases. tile_planned, engine_bind and feedback. T32–33 | C12. Bind one or eleven weight handles, up to 256 row plans and two map plans. Compare prepared conventional reuse. Eviction repeats the prefix work |
+| O26 | F34 [M20](lifetime.md) | Lifetime.roundtrip and inference_trace. snapshots.c, restart_case. T29,33 | C13. Linear encoding and parse plus a corpus scan per training image operation. With q retained bytes, 128+q+20P training versus 56+q+4P inference bytes. Same format for both routes |
+| O27 | F35 [M21](lifetime.md) | Cost.horizon, shakespeare, files and boundary. addresses and context_case. T28,34 | C14. Count committed, attempted, replayed and measured work separately. Use simultaneous peak over owned buffers and process high-water figures |
+| O28 | F36 [M22](lifetime.md) | Alignment and Control lemmas. align, fit, measure, contrast and controls in interventions.c. T35 | C15. Copy only homologous addresses. Charge a second trained model per freeze trial and one separate evaluation per intervention, plus full probability and logit comparisons |
 
 ## Derived costs and named boundaries
 

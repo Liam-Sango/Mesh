@@ -76,7 +76,7 @@ There is no truncation or new precision store inside a term.
 
 [tiles.c](../reference/tiles.c) registers `gpt.tile@1` and one primitive
 `gpt.schedule.contract.v1` for `gpt.contract` via the installed public
-`mesh_extension.h` API in the E10 context only. This reference
+`mesh_extension.h` API in the E10 and [practice](practice.md) contexts only. This reference
 extension exposes multiple enclosed results and a nominal reverse
 tape in one native payload. The existing public CP path observes one
 enclosed scalar per contraction or evaluation. MESH-6 supplements it.

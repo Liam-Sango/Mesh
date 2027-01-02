@@ -3,7 +3,8 @@
 [Operation inventory](operations.md) · [Executable checks](verification.md) · [Trust report](evidence/axioms.txt)
 
 [GPT.lean](../formal/GPT.lean) imports all obligations through NNPrefix,
-Accounting, Numerics, Routes, Inspection, Statistics, ScheduledGraph, ScheduleCost and Correspondence. Lean 4.36.0 and bundled Std, Apache-2.0,
+Accounting, Numerics, Routes, Inspection, Statistics, ScheduledGraph, ScheduleCost, Correspondence,
+Combined, Refinement, Lifetime, LifetimeCache and LifetimeAudit. Lean 4.36.0 and bundled Std, Apache-2.0,
 no additional packages. The [lock file](../formal/lake-manifest.json)
 has no external entries. [Audit.lean](../formal/Audit.lean) lists the
 fully qualified declaration of each public theorem, grouped by source.
@@ -94,3 +95,24 @@ the same `Session.stepWith` transition rules as both original backends.
 kernels and checks the packed offsets. The proof of an identical
 command trace operates on the stated mathematical graph. C checks
 the finite arithmetic assumptions and exact observations on fixed runs.
+
+## M15–22 and O21–28
+
+The 400 earlier declarations and 127 additions are audited together.
+Use these three indexes for the exact theorem, dependency, assumption
+and executable checks at each new boundary.
+
+| Module | Audited declarations | Scope |
+| --- | ---: | --- |
+| [Combined](combined.md) | 35 | Physical addresses, mixed heads and maps, logits, derivatives, cache and trajectory |
+| [Refinement](refinement.md) | 29 | Interval intersection, corner products, fixed-point range, parity, rounding, exact cells and refusal assumptions |
+| [Lifetime, LifetimeCache, LifetimeAudit](lifetime.md) | 63 | Epoch arithmetic, traces and persistence, aligned controls, frozen coordinates, interventions, counts and live storage |
+
+A trace theorem requires the corresponding graph, operands, observation
+rules and shared admission decisions. It gives equality for any finite
+accepted history under those hypotheses. The concrete paired tests
+check these premises at specific windows. A typed image theorem starts
+after parsing and compatibility validation. A cost bound over a list
+of samples requires that all relevant live allocations were counted.
+The trust boundary includes C and compiler arithmetic, the digest
+provider, the public runtime and system measurements.

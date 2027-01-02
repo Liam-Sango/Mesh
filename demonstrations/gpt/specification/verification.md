@@ -13,7 +13,12 @@ retained console text to 64 KiB per invocation. Separate proof envelope
 4 GiB, 15 minutes active CPU. Allow host scheduling pauses. Do not use
 the timing fixture to assert an absolute wall limit under contention.
 
-All 27 rows are required. Each ID has prefix GPT-. E1–E10 identify exact
+All 35 rows are required. The first 27 follow below. [T28–35](practice.md)
+add epoch, combined, refinement, plan, persistence and intervention
+checks. Run both additional targets for complete evidence. The same
+limits apply separately to each pairs, batch and restore process.
+Use the arithmetic profile of T23–27 and OpenSSL libcrypto for these
+checks. Each ID has prefix GPT-. E1–E12 identify exact
 captures in [record](record.md). R1–7 and the tensor T labels in other
 files are local to their own indexes. Trials use fixed inputs, checked
 before results are interpreted. All reference programs fail closed on
@@ -134,6 +139,11 @@ rows. Finite differences and smooth replay are empirical cross-checks.
 A sampled large check cannot establish all entries by itself.
 
 ## Application acceptance after authorization
+
+The [practice campaign](practice.md) adds GPT-A08–12 to GPT-A01–07.
+Record the model, profile, seed, horizon, exact validated sample and
+restart points. A successful short trajectory does not complete any
+sustained-training or independent learning gate.
 
 All rows below are planned. Use the pinned guide, policy and seeds in
 [pilot](pilot.md), same ABI/data order per pair. Application trials use

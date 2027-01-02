@@ -3,7 +3,7 @@
 Use public Mesh 1.0.0, built-ins enabled, Release static, v1 policy,
 64-bit host. [The record](record.md) pins the library. No private headers or changes
 to the installed registry. E2–9 use only existing public registrations.
-E10 additionally registers [MESH-6](schedules.md) in its own context.
+E10 and both practice targets additionally register [MESH-6](schedules.md) in their own contexts.
 The following mappings cover the built-in paths. The [R1–R7 route file](routes.md)
 specifies the supplemental built-in registrations, graph ports, costs, budgets
 and bindings for the alternative representations and derivatives.
@@ -111,3 +111,42 @@ image. An activation store has a different precision contract.
 use the same target-aware softmax. Attention requests probabilities
 and a shifted log partition only. [run.c](../reference/run.c) checks
 the split before any allocation or graph evaluation in `try_train`.
+
+## H8 · Prepared Mesh execution for E11 and E12
+
+Use MESH-6 with the same domain, policy and native format as the
+[schedule reference](schedules.md). [tile_planned](../reference/tiles.c)
+imports one input value for the current row, compiles a public
+two-input graph for `gpt.contract` on first use, checks the single
+output and verifies `implementation=gpt.schedule.contract.v1` in
+`mesh_plan_explain`. Each dispatch uses `mesh_plan_run`, with a new
+input and the correct bound weight. Export, validate, copy required
+cells and release the input, result and blob. No host substitution
+after a failed registration, plan, execution or export.
+
+One [engine](../reference/ensemble.c) fixes the context, registry,
+policy, operand roles, family and coefficient shapes. Under those
+conditions key its causal plans by row length 1–256, with distinct
+up and down slots at R=2. Different heads can reuse the plan, never
+one another's weights or projected keys. On commit or training reload
+retire the old values, invalidate the prefix and import one causal
+weight per expanded head and one value per structured map. Reuse a
+plan only while its entire signature is unchanged. Keep the owning
+revision live for training, with fresh immutable buffers for inference.
+Release plans and values before destroying the context. Return to the
+registered live baseline. A changing registry needs a fresh context.
+
+## H9 · Practice host work
+
+The host owns the [aligned controls](../reference/interventions.c),
+[epochs and replay](../reference/trajectory.c), input validation,
+serialization, optimizer, scalar [refinement](refinement.md), ordinary
+network and pullbacks. The conventional check streams explicit features
+and expands both structured maps. Report those costs separately.
+The `compact` rows measure one engine. The `gpt.schedule.contract.v1`
+rows sum all calls and final certificate paths in a context, including
+any second engine used for comparison. The built-in S17 and S15 counters
+and their `certified` field are zero on this extension path. The same
+line's live peak, work and emitted bytes cover the entire context.
+Release a phase before starting the next. Sum work and emission within
+each process for the [reference limits](verification.md).

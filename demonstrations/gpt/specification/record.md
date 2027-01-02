@@ -4,7 +4,7 @@
 trajectory through representation changes. Compare ordinary GPT quality
 separately. Specification and fixed references only. The original independent specification review returned **ready** on
 2026-12-31. The 2027-01-01 schedule extension has its own review
-record. The GR5 corrections below supersede the affected checks. Owner
+record. The GR5 corrections and G5-P extension below supersede the affected checks. Owner
 decision and implementation assignment remain pending.
 
 ## Revision and requirement index
@@ -28,6 +28,115 @@ identifying a file by a revision that includes its own hash.
 | C01–07 | [Formulas](operations.md), E1–10 | Scoped counts supported. Measured claims separate |
 | A01–05 engineering | [Handoff](architecture.md) | Specified. Production checks planned |
 | GPT-A01–07 | [Application protocol](verification.md) | Planned. No qualification yet |
+
+## G5-P0–10 · Practical study · 2027-01-02
+
+This extension starts from the reviewed Stage G snapshot
+`759c3e289d38853651f1e28925f6244c017f474d`. The C and Lean sources
+and both local inputs are pinned at
+`d830cada6bdf002e0e3d9aea84c97e9ff6275fec`. The original test cases,
+negative results and application gates remain in force. The current
+manifest and E1 supersede the earlier files of those names.
+
+| Additional obligations | Evidence | Decision |
+| --- | --- | --- |
+| F29–36, O21–28, M15–22, C08–15, H8–9, MESH-6 | [Product](product.md), [operation crosswalk](operations.md), [public execution](specialists.md) and [proof indexes](proofs.md) | Supported on the stated graph, assumptions and cases |
+| E1 | [Lean build](evidence/build.txt) and [trust report](evidence/axioms.txt) | 74 jobs. All 527 named declarations checked. 16 free of axioms, 13 use propext, 35 additionally use Quot.sound, 463 also use Classical.choice |
+| E11 · T28–35 | [Offline study](evidence/practice.txt) | Required numerical comparisons and refusals passed. Mixed learning diagnostics below |
+| E12 · T28,32–34 | [External study](evidence/shakespeare.txt) | Full data identity and split, one complete batch per model and weights-only inference passed |
+| A01–05 engineering, GPT-A08–12 | [Image formats and API](architecture.md), [fixed campaign](practice.md) | Specified. No application, sustained training, language-quality qualification or performance decision |
+
+### Reproduction and resource boundary
+
+Follow the [README](../README.md) and use the full [P0 source and
+digests](practice.md). The [manifest](evidence/SHA256SUMS) has 20
+entries. Use the original Linux CPU and compiler profile below and
+OpenSSL libcrypto 3.5.5. The [resource capture](evidence/resources-practice.txt)
+gives clean build and audit, offline pairs, batch and restore, then
+external batch and restore in order. Use one low-priority pinned worker.
+The times include contention and serve only to check the CPU envelope.
+Use the Makefile for a transient handoff. For separate reproduction
+build `make -s -C reference ../build/reference/practice`, then run
+these from the project root with a fresh private temporary directory.
+
+```sh
+set -eu
+p=$(mktemp -d)
+exe=build/reference/practice
+timed() {
+    /usr/bin/time -o "$p/time" -a -f "$1 elapsed_s=%e cpu_s=%U+%S peak_KiB=%M status=%x" "$exe" "$@"
+}
+timed pairs datasets/scene.txt > "$p/pairs"
+timed batch datasets/scene.txt "$p/offline" > "$p/batch"
+timed restore "$p/offline" > "$p/restore"
+timed batch datasets/scene.txt "$p/full" build/shakespeare.txt > "$p/external"
+timed restore "$p/full" > "$p/restart"
+cmp "$p/full" "$p/offline"
+cmp "$p/restore" "$p/restart"
+cat "$p/pairs" "$p/batch" "$p/restore" | cmp - specification/evidence/practice.txt
+cat "$p/external" "$p/restart" | cmp - specification/evidence/shakespeare.txt
+sha256sum "$p/full"
+cat "$p/time"
+```
+
+Keep or dispose of the scratch files locally. The 4,006,512-byte
+pair of weights-only images had SHA-256
+`c14f7bebcae38fd7422cb57644b4d12ba1852edf1b59f489f78321a33899c6f0`
+for **both** inputs. Only the declared split and derived training
+position fields differed in the batch reports. They share the actual
+first batch and held-out prompt. Each restart received just the image
+pair. No training arrays or corpus are required to generate from them.
+
+| Reference process | Mesh emitted bytes | Highest tracked live bytes per context | Maximum process RSS, KiB |
+| --- | ---: | ---: | ---: |
+| Pairs | 17,837,362 | 343,851 | 76,628 |
+| Batch | 204,525,546 | 1,613,842 | 75,940 |
+| Restore | 153,675,732 | 2,796,340 | 89,376 |
+
+Sum emission across contexts in a process, take peak resident memory
+over that process, and keep process boundaries visible. This is the
+cost of the reference including its checks. The two processes exchange
+files. Splitting them isolates the generator and keeps each invocation
+within the predeclared output budget. Neither count is a total-session
+memory reduction. All returned to their registered baseline. The nine
+guide targets were rerun with GCC and passed the GR5 comparisons below.
+Clang 21.1.8 also reproduced the E11 pairs text byte for byte.
+
+### Results and contrary evidence
+
+* Four short updates crossed two pass boundaries. Every changed store,
+  boundary and output probability row matched. Each window's final-row
+  logits and specialised attention, accumulated gradient, loss and each
+  committed optimizer state agreed with the explicit route. The paired
+  readout controls additionally compare every row's logits. Generation
+  after resume agreed under both policies. Greedy Expanded produced
+  five identical bytes. Combined had three adjacent repeats out of four.
+* At 256 positions, four windows contributed 131,584 Expanded scores
+  or 1,184,256 Combined scores plus 491,520 Combined map outputs.
+  One and eight wider certificates respectively were needed. The
+  separate midpoint tests exercised all three exact routes. Each
+  attention factor received a nonzero gradient. The compact engines
+  reported zero explicit lifts. After training, fresh inference emitted
+  byte 105 or 101 respectively and the shifted prefix matched a fresh
+  evaluation. This longer case checks recomputation. The short paired
+  cases supply the conventional comparison for Combined.
+* Each accepted update retains 1,024 coefficients per operator,
+  equivalent to 4,294,967,296 logical entries. Nine such operators give
+  9,216 versus 38,654,705,664. The exact **4,194,304×** coefficient
+  ratio holds on both models. See [C08](combined.md) and
+  [refinement costs](refinement.md) before interpreting this ratio.
+* On **four held-out targets** after two single-window updates,
+  Standard scored 5.6126311199 nats per byte. Expanded excess was
+  +0.0000376447 and Combined excess +0.0481414428. Only Expanded met
+  the 0.02 diagnostic threshold. Resetting or freezing the factors
+  slightly increased loss in Expanded and slightly reduced it in
+  Combined. Both models used their factors. These observations cannot
+  establish sustained improvement or rule out repetition.
+* The 8,192-step address walk checked all 8,388,608 target positions
+  by window boundaries. It did not train those steps. The experiment
+  still requires the [A08–12 runs](practice.md) after implementation
+  approval. No whole-model speedup or measured savings over a complete
+  conventional training campaign have been established.
 
 ## GR5 · Corrections to the reference · 2027-01-02
 
@@ -58,7 +167,7 @@ cross-tape comparison at cursor 4893. The other commands do not invoke
 that check. Compare E2–4 and E7–10 byte for byte, running E8 on the
 retained inputs. For E5 and E6 remove only the numeric time values
 following `_s=` on both sides before comparing. All these comparisons
-passed. The [16 digests](evidence/SHA256SUMS) include the corpus and
+passed. The original 16 digests at `759c3e2` include the corpus and
 both generations of process measurements.
 
 ## Reproduction
@@ -84,7 +193,7 @@ The host governor can pause computation. Elapsed time includes pauses.
 
 | ID | Capture | Reproduction result |
 | --- | --- | --- |
-| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 64 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 400 public theorem checks, permitted foundations only |
+| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Current build and trust report above. GR5 at `759c3e2` used 64 jobs and 400 public checks. Lean 4.36.0, Lake 5.0.0-src+611c117, permitted foundations only |
 | E2 | [check](evidence/check.txt) | Standard, 4×4 and 4×16 Expanded and R=2 Structured. Independent ordinary scalar oracle passed. Full short tapes, stores, gradients, moments, three updates and two kinds of resume equal. Post-update inspection of 131,072 cells and 34 selector probes passed. GR5 added uniform loss, batch admission and 968 structured inspection requests with differences. Largest smooth directional discrepancy about 5.01e−8. All rank derivatives checked, 32 exact dyadic refinements |
 | E3 | [scales](evidence/scales.txt) | n=2,4,8,16 and five-axis stress. Full flagship dot −96,875,520, host arbitrary-input bilinear result 146,975. W reports 106,624 bytes. Five-axis dot −968,755,200. No large W allocated |
 | E4 | [routes](evidence/routes.txt) | Seven optional comparisons, exact results, binding recovery, growth and budget failures. See [costs and observed work](routes.md) |

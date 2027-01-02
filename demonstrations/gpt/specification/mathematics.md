@@ -316,3 +316,36 @@ precision refinement and costs. It applies M13 to each changed store.
 All other M01–13 inputs, parameter coordinates, host reductions and
 decision rules carry over unchanged. The execution order never grants
 permission to change the total rank or the order of nonlinearities.
+
+## M15–22. Practical compact training and inference
+
+These additional definitions govern the [practice profile](practice.md).
+They retain the same byte task, host operations, optimizer, differential
+through each precision store and sampling rule. The comparison changes
+only the implementation of a fixed model. Standard and interventions
+are separate experiments.
+
+* [M15](combined.md) fixes the mixed projection widths, coordinate
+  map, causal graph, forward and reverse passes for Combined. Apply
+  M05 to each of its nine operators and M06 to the first block only.
+* [M16](refinement.md) gives the executable M13 refinement. For this
+  profile only, when dividing a score interval endpoint by 256 loses
+  bits, widen the quotient by one representable neighbour outwards
+  before the cell test. Reject inconsistent evidence. Refine from the
+  original operands of the current revision. Neither a wider point
+  estimate nor a previous revision's certificate licenses a store.
+* [M17–20](lifetime.md) define the cyclic sequence of complete batches,
+  accepted and refused transitions, equality over histories, valid
+  projected rows, persistence and the read-only projection. The final
+  complete update of a pass advances to the next epoch at origin.
+* [M21–22](lifetime.md) count horizons, work, allocation and image
+  boundaries and state the aligned-coordinate, masking, intervention
+  and comparison rules. The proof of equal representation does not
+  imply that disabling an operator has a beneficial or adverse effect.
+
+An activation, gradient, moment or weight involving a changed address
+must follow the corresponding M15 coordinate on both routes. There is
+no optimizer state indexed by a logical matrix entry. Every accepted
+update produces another instance of the same shape. This invariant
+allows the operator coefficient ratio to persist across a history even
+when the learned values change.

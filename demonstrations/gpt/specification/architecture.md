@@ -38,12 +38,12 @@ void gpt_release(gpt_result *);
 void gpt_destroy(gpt_session *);
 ```
 
-Config contains immutable family, shape, seed, backend, step and byte
+Config contains immutable profile, family, shape, seed, backend, step and byte
 limits, a corpus span and split, optional allocator triple, cancellation
 callback and context. Copy input bytes at creation or use a versioned
 read-at callback with declared size and stable corpus ID, borrowed for
 session lifetime. Request tag selects train, validate, prefill, sample,
-inspect, compare or diagnose. Supply window length, batch, count, prompt,
+inspect, compare, diagnose, run a control or export inference weights. Supply window length, batch, count, prompt,
 temperature, k, view mask and ordered row or column indices as appropriate.
 Return actual route, condition, observation count, stats and requested raw
 spans in the result. Return a verification field with value certified,
@@ -143,6 +143,46 @@ prompt length. Three P-wide binary64 arrays precede the raw prompt.
 It tests the state transition and layout mismatch. It is never accepted
 as the production interchange format.
 
+### Practice profile wire format
+
+The [practice study](practice.md) uses separate v2 image kinds for
+Standard (0), Expanded (1) and Combined (3), n=16 and R=2. The magic
+identifies the whole fixed profile, including the M16 store policy,
+M17 epoch rule and M09 optimizer. Reject unknown profiles. Do not
+reinterpret a v1 image or the guide's internal codec. Use the same
+little-endian and atomic-write requirements. Limit the practice split
+and byte offsets within a pass to u32. Check sizes before arithmetic.
+
+| Byte offset | Common header or training-only extension |
+| ---: | --- |
+| 0 | Eight ASCII bytes `MGPTTR02` for training or `MGPTIN02` for inference |
+| 8 | Four u32 fields in order, family, active P, prefix length q in 0–256, current sampling stream |
+| 24 | Training only. Eight u32 fields, seed, committed step, epoch, next cursor, split, length, batch, freeze-attention flag (0 or 1) |
+| 56 | Training only. One u64 corpus byte length |
+| 64 | Training only. SHA-256 of the original corpus as 32 raw bytes |
+
+After the 96- or 24-byte header put q prefix bytes, P binary32 weights
+in physical order, then **only for training** P binary64 first moments
+and P binary64 second moments. Append the raw 32-byte SHA-256 of the
+preceding bytes. No padding. Use the exact [M20 lengths](lifetime.md)
+and position equations. Validate before exposing any state. Compare
+each immutable field to the requested experiment, including data
+identity, freeze mask, seed, model and geometry, before accepting an
+image into that experiment. A standalone load may adopt a supported
+self-described configuration. Loading a training image advances local
+revision even at the same step. Never deserialize a binding or plan.
+
+[snapshots.c](../reference/snapshots.c) implements the bounded
+self-describing codec. It checks internal consistency and the supplied
+training data. The paired fixture separately compares the decoded
+state to its expected checkpoint. The Lean typed load starts after
+these checks. Allocate a fresh, correctly sized immutable weight buffer
+per inference image. Do not overwrite a bound view. The file passed
+between the two C processes contains the Expanded image followed by
+the Combined image at q=256. This ordering is a test fixture. Each
+application export is a single image. Inference requires no corpus,
+moment arrays or training cursor. Reject attempts to train it.
+
 For raw output write byte IDs in order, no text transcoding. A matrix
 export starts with ASCII `MGPTAR01`, u32 rank, u64 extents in dimension
 order, then row-major finite binary64 values. The report names each
@@ -155,10 +195,11 @@ all bytes. Pair it with [the observation schema](verification.md).
 Use CMake 3.20+, Make and pkg-config, C11 standard library, platform
 timing and resource APIs, libm where separate, Mesh and a disclosed
 permissively licensed digest provider. Bundle no compiler, third-party
-model or external corpus. Record dependency versions, licenses and
+model or full external corpus. Include the [scene provenance](practice.md) with the fixture. Record dependency versions, licenses and
 notices. No build-time network or mandatory Lean, scripting or media
 dependency for consumers. Keep the [MIT license](../LICENSE) and origin
-of the included guide. These commands are acceptance targets for the
+of the included guide. The two additional C targets use OpenSSL libcrypto
+for SHA-256. This dependency is local to the demonstration. These commands are acceptance targets for the
 application phase, from the indicated source directories.
 
 ```sh

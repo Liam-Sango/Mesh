@@ -4,7 +4,9 @@ G5 specifies a four-block, byte-level NanoGPT and includes executable
 C11 references for training, validation, replay and generation. The
 product library and application are reserved for a separate implementation
 decision. The references use the public installed Mesh library and a
-[small real text corpus](datasets/guide.txt) from the Mesh manual.
+[small real text corpus](datasets/guide.txt) from the Mesh manual. The [practical study](specification/practice.md)
+adds Shakespeare training, an epoch boundary, a weights-only restart
+and a model combining nine such heads with two structured maps.
 
 ## What the network actually uses
 
@@ -39,6 +41,25 @@ diagnostics and independent Standard GPT training. The latter is a
 quality check on different learned functions. The first R=2 quality
 screen missed its threshold. Read the follow-up and timing limitations
 before interpreting a speed or quality claim.
+
+## What the combined model changes
+
+[Combined](specification/combined.md) has **499,520 learned parameters**.
+Blocks 0–3 have 3, 2, 2 and 2 expanded heads respectively. Block zero
+also uses two rank-two feed-forward maps. The nine independent logical
+operators together have 38,654,705,664 entries, specified by 9,216
+coefficients. The same **4,194,304×** ratio holds before and after
+each accepted update. All other parameters, the optimizer, temporary
+arrays, runtime objects and gradients have separate costs.
+
+[Short paired runs](specification/evidence/practice.txt) follow both
+models through four updates, save, restore, validation and generation.
+The [external data run](specification/evidence/shakespeare.txt) trains
+each on one batch of four 256-target windows. A separate process then
+loads the compact weights and prompt, samples and checks eviction.
+The reference also walks the offsets of the 8,192-update experiment.
+Training that whole experiment and assessing sustained quality remain
+[application work](specification/practice.md).
 
 ## Equivalent execution schedules
 
@@ -91,6 +112,30 @@ memory counters to vary. See [how to compare](specification/verification.md).
 The fixed regression programs use the included bytes. Do not replace
 their corpus to reproduce the recorded evidence.
 
+### Reproduce the practical study
+
+For these additional targets use the same arithmetic profile, OpenSSL
+libcrypto headers and library available to pkg-config, and a writable
+temporary directory with 5 MiB free for two serialized images.
+The offline command uses [two short passages](datasets/scene.txt)
+and includes the control panel. The second command requires your own
+unmodified copy of the [pinned input](specification/practice.md).
+Neither command fetches data. An absent external run must be reported.
+
+```sh
+mkdir -p build
+make -s -C reference practice > build/practice.txt
+diff -u specification/evidence/practice.txt build/practice.txt
+make -s -C reference shakespeare SHAKESPEARE="$PWD/build/shakespeare.txt" > build/shakespeare.txt.log
+diff -u specification/evidence/shakespeare.txt build/shakespeare.txt.log
+```
+
+These comparisons assume the recorded compiler and runtime environment.
+Avoid redirecting into the input file. See the [record](specification/record.md)
+for separate resource accounting and the independent review.
+
+### Dependencies and proofs
+
 For a local installation from a Mesh checkout only, first run
 
 ```sh
@@ -111,8 +156,10 @@ diff -u specification/evidence/axioms.txt build/axioms.txt
 
 ## Implementation package
 
-- [Product, three models and planned commands](specification/product.md)
+- [Product, four models and planned commands](specification/product.md)
 - [Mathematical construction and numerical semantics](specification/mathematics.md)
+- [Shakespeare protocol and predeclared decisions](specification/practice.md)
+- [Combined graph](specification/combined.md), [certified stores](specification/refinement.md) and [training and inference state](specification/lifetime.md)
 - [Operations, costs and crossovers](specification/operations.md)
 - [Checked proof obligations and assumptions](specification/proofs.md)
 - [Mesh registrations and host work](specification/specialists.md)

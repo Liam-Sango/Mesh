@@ -22,8 +22,9 @@ measured application performance belong to the application review.
 | Standard | Four-block decoder with ordinary multi-head attention and dense feed-forward maps | 493,248 | Train independently to establish ordinary quality and cost |
 | Structured | Replace only block zero's two feed-forward matrices by independent sums of R rectangular Kronecker terms | 421,184 at R=2 | Expand both matrices from its own factors and replay the same updates |
 | Expanded | Replace block zero, head zero's score with a tensor-product bilinear score. Keep the 24-channel values | 501,952 at n=16 | Evaluate exactly the same model using explicit weights where feasible and explicit features at full scale |
+| Combined | [Nine expanded heads with R=2 maps in block zero](combined.md) | 499,520 at n=16 | Expand the same scores and both maps, retain seven ordinary heads and the identical optimizer |
 
-All ship. Standard is the ordinary architecture control. Every same-model
+All four are required. Standard is the ordinary architecture control. Every same-model
 comparison shares one logical checkpoint, vocabulary, data stream, objective,
 normalization, logit order, context convention, numerical stores and
 factor-coordinate optimizer. A normal dense training step on the expanded
@@ -50,6 +51,24 @@ mesh-gpt train --load run.gpt --data datasets/guide.txt --steps 2 --save continu
 mesh-gpt compare --load run.gpt --backend both --case representative --report study.jsonl
 mesh-gpt train --model structured --rank 4 --data own.bin --split 8192 --length 32 --batch 2 --steps 16 --save alternate.gpt
 ```
+
+For a [G5-P session](practice.md), the future equivalent commands are
+
+```sh
+mesh-gpt train --profile practice --model combined --backend scheduled --data input.txt --split 1003854 --length 256 --batch 4 --steps 8192 --seed 17 --save learned.gpt
+mesh-gpt export-inference --load learned.gpt --save weights.gpt
+mesh-gpt generate --load weights.gpt --prompt 'ROMEO:' --temperature 0.8 --top-k 8 --count 4096 --output sample.bin
+```
+
+The practice profile admits Standard, Expanded and Combined at fixed
+n=16 and R=2 wherever those settings apply. Supply the same batch
+geometry and split on restart or inherit them from a training image.
+Only this profile repeats complete batches across epochs. At the end
+of each pass discard the incomplete remainder. Never join bytes across
+the wrap or split. Other sessions keep the single pass rule. An empty
+saved prefix is valid. Require a nonempty prompt before predicting
+the next byte. The scheduled path uses the public prepared plans.
+Expose the same controls, interventions and observations to embedders.
 
 For F28 select `diagnose` with case `schedules` from either interface.
 Run the [T23–27 matrix](schedules.md) in isolated scratch sessions
@@ -82,7 +101,7 @@ uses [the fixed tests](verification.md) and the [reverse mapping](operations.md)
 | --- | --- | --- |
 | F01 | Caller supplies a byte span including zero and 255 | One token per byte, reversible raw output, empty training input invalid |
 | F02 | Trainer selects a corpus, split, windows and batch size | Disjoint train and validation segments, every target present, ordered offsets, stop before incomplete batch |
-| F03 | Caller creates one of the three models | Report dimensions, R or n, active parameter count and admitted routes before allocation. Reject unsupported layouts |
+| F03 | Caller creates one of the four models | Report dimensions, R or n, active parameter count and admitted routes before allocation. Reject unsupported layouts |
 | F04 | Trainer creates or imports the initial state | Deterministic seeded weights and separate sample stream, zero counters and moments. Reject a free dense replacement |
 | F05 | Model looks up an input and its position | Elementwise sum, reset at window origin, same table at readout. Accumulate repeated token gradients |
 | F06 | Ordinary block computes four causal heads | No future contribution, correct scaling, value concatenation and output projection. Preserve one-token case |
@@ -108,6 +127,14 @@ uses [the fixed tests](verification.md) and the [reverse mapping](operations.md)
 | F26 | Integrator copies or embeds project | Opt-in checkout build, installed-only standalone and two independent consumer sessions with failure recovery |
 | F27 | Researcher runs diagnostics | Exact CP/TT/MPO, thin and block factorizations, fused and separate plans, directional derivatives and curvature, hostile rank growth, five-axis stress and checkpoint recomputation |
 | F28 | Developer compares evaluation orders on one checkpoint | [M14](schedules.md) compares the conventional expansion, built-in Mesh and batched Mesh through causal attention and both FFN maps. Include retained reverse data, certified refinement, replay, reload, invalidation, decisions and the complete cost boundary |
+| F29 | Trainer selects Combined | Validate the fixed layout, train and decode through both rewrites together. Reject any free logical-matrix edit |
+| F30 | A specialised store is ambiguous | Recompute only the affected scalar from the same operands, record precision and bound, refuse an unresolved result before consumption |
+| F31 | Trainer repeats complete ordered batches | Report split, digest, pass, cursor and exact counts. Refuse a pass with no complete batch |
+| F32 | Caller interleaves training, validation, restore and replay | Preserve the entire accepted history, including gradient accumulation, committed optimizer, read observations and decisions |
+| F33 | Developer prepares a long session | Reuse plans by signature, rebind changed weights, reject stale caches and rebuild on eviction |
+| F34 | Trainer exports a standalone generator | Distinguish typed training and inference images. Restart inference without training data or moments. Refuse incompatible loads |
+| F35 | Researcher tracks sustained work | Report actual scores, certified stores, replay, chronological peaks, file sizes and attempted work separately from horizon estimates |
+| F36 | Researcher tests learning and attribution | Align common coordinates, measure frozen, reset, zero-axis and muted-head effects. Report signed quality gaps and repetitive output |
 
 Defaults are four layers, four heads, context 256, width 96, hidden 384,
 vocabulary 256, Expanded n=16, Structured R=2, one sequence, eight positions,

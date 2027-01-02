@@ -153,7 +153,7 @@ score, which is why the check observes scores before normalization.
 ### O21. Execution order and checks
 
 [ensemble.c](../reference/ensemble.c) uses `engine_bind` to import nine
-weight values and the two structured pairs. `planned` reuses the
+weight values and the two structured maps. `planned` reuses the
 [MESH-6](schedules.md) public plans by shape. The plan for prefix length
 $t+1$ can process different operator values. Reuse of **results** also
 requires matching weights, revision, position and prefix. Replace the
@@ -298,7 +298,7 @@ observed execution remain separate correspondence checks.
 | M02, M15 physical entry | `layout`, `block_room`, `q_partition`, `q_coverage`, `index_unique`, `index_coverage`, `slot_unique`, `slot_coverage`, `initial_factor`, `positive_diagonal` | `GPT.Session.init_bound`, representable endpoints for the diagonal bound. `initialize`, `special`, `ordinal`, `engine_bind` |
 | M05–06 exact operators | `contraction`, `dense_score`, `dense_map`, `scheduled_row`, `scores_eq`, `pair_eq` | `GPT.NN.Prefix.key_image`, `GPT.Tensor.cp_dot`, `GPT.Rewrite.score`, `GPT.Rewrite.map_eq`, `GPT.Scheduled.left_map`. `explicit_row`, `compact_row`, `project` |
 | M03–04, M07–09 compositions | `point_eq`, `stack_eq`, `forward_eq`, `logits_eq`, `gradient` | `GPT.NN.Node.extensional` and `GPT.NN.Node.paired` enforce equality of the reverse functions for every parameter. M14 retained pullbacks. `layer`, `readout`, `pull_edge`, `backward_layer`, `window`, `step_prefix` |
-| M10–11 cache and trace | `point_prefix`, `stack_prefix`, `prefix_tape`, `causal`, `cache_rows`, `append`, `trajectory` | `GPT.NN.Prefix.heads_prefix`, `GPT.Session.invalidate` and `GPT.Session.stepWith`. [GPT.Lifetime.combined](../formal/GPT/LifetimeCache.lean) instantiates the graph with epoch, freeze and restore rules. `feedback`, `perform`, `reload` |
+| M10–11 cache and trace | `point_prefix`, `stack_prefix`, `prefix_tape`, `causal`, `cache_rows`, `append`, `trajectory` | `GPT.NN.Prefix.heads_prefix`, `GPT.Session.invalidate` and `GPT.Session.stepWith`. [GPT.Lifetime.combined](../formal/GPT/LifetimeCache.lean) instantiates the graph with epoch, freeze and restore rules. `feedback`, `advance_checked`, `reload` |
 | C08 and trace indices | `Cost.sizes`, `Cost.row_range`, `Cost.unique_score`, `Cost.map_range`, `Cost.products`, `Cost.context`, `Cost.live` | `GPT.Accounting.triangle`, `GPT.ScheduleCost.packed`, `GPT.ScheduleCost.unique`, `GPT.ScheduleCost.attention`, `GPT.ScheduleCost.maps` and `GPT.Tensor.flagship`. `edge`, `record`, `same_stores`, `engine_new` |
 
 The graph proof needs a positive exponential and positive root for
