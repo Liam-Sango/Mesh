@@ -17,7 +17,7 @@ Training *training(Family f, unsigned seed, unsigned len, unsigned batch, unsign
 
 /* The caller owns the scratch gradient. No final partial batch may
  * straddle the split. Roll over immediately after the last complete job. */
-static int perform(Training *s, Engine *e, const Byte *data, size_t bytes, double *g,
+int advance_checked(Training *s, Engine *e, const Byte *data, size_t bytes, double *g,
                    double *loss, double *norm_out, Engine *oracle, double *other)
 {
     Model *m=&s->model;
@@ -62,7 +62,7 @@ static int perform(Training *s, Engine *e, const Byte *data, size_t bytes, doubl
 int advance(Training *s, Engine *e, const Byte *data, size_t bytes, double *g,
             double *loss, double *norm_out)
 {
-    return perform(s,e,data,bytes,g,loss,norm_out,NULL,NULL);
+    return advance_checked(s,e,data,bytes,g,loss,norm_out,NULL,NULL);
 }
 
 static void same_state(const Training *x, const Training *y)
@@ -159,7 +159,7 @@ void exercise(Family f, const Byte *data)
     CHECK(!usage(compact).calls && !l[0] && !g[0]);
     size_t size=0;
     for (int j=0; j<4; ++j) {
-        CHECK(perform(a,compact,data,SCENE,x,l,g,explicit,y));
+        CHECK(advance_checked(a,compact,data,SCENE,x,l,g,explicit,y));
         CHECK(advance(b,explicit,data,SCENE,y,l+1,g+1));
         CHECK(l[0]==l[1] && g[0]==g[1] && !memcmp(x,y,count*sizeof *x));
         same_state(a,b);
@@ -203,7 +203,7 @@ void exercise(Family f, const Byte *data)
     close_phase();
 }
 
-void context_case(Family f, const Byte *data, size_t size, unsigned split)
+void context_case(Family f, const Byte *data, size_t size, unsigned split, FILE *file)
 {
     open_phase();
     Training *a=training(f,17,T,4,split);
@@ -242,26 +242,40 @@ void context_case(Family f, const Byte *data, size_t size, unsigned split)
     engine_free(e);
     close_phase();
 
-    /* Discard the complete training state. Both subsequent sessions
-     * start from a weights-only image and receive no training arrays. */
-    Prompt p={.stream=m->stream};
+    /* The independent inference process receives a prefix and stream
+     * but no dataset, learned moments, pointers or training cursor. */
+    Prompt p={.stream=m->stream,.count=T};
+    memcpy(p.bytes,data+split,T);
     Image image=export_model(view(a),&p);
-    int count=m->shape.count;
+    CHECK(fwrite(image.data,1,image.length,file)==image.length);
+    free(image.data);
     free(a);
+}
+
+void restart_case(Family f, FILE *file)
+{
+    int count=layout_for(NULL,f,16,2,0).count;
+    Image image={.length=56+T+4u*count};
+    image.data=space(image.length,1);
+    CHECK(fread(image.data,1,image.length,file)==image.length);
     double *weights=space(count,sizeof(double));
     View v;
-    CHECK(load_model(image,&v,weights,&p));
+    Prompt p;
+    CHECK(load_model(image,&v,weights,&p) && v.layout.family==f && p.count==T);
     free(image.data);
+    Byte saved[T];
+    memcpy(saved,p.bytes,T);
+    p.count=0;
     open_phase();
     Engine *cached=engine_new(v,T,0,0), *fresh=engine_new(v,T,1,0);
     Reading x,y;
     for (int i=0; i<T; ++i)
-        feedback(cached,&p,data[split+i],&x);
+        feedback(cached,&p,saved[i],&x);
     int token=choose(x.logits,V,8,.8,&p.stream);
     CHECK(token>=0);
     feedback(cached,&p,(Byte)token,&x);
     Byte ref[T+1];
-    memcpy(ref,data+split+1,T-1);
+    memcpy(ref,saved+1,T-1);
     ref[T-1]=(Byte)token;
     ref[T]=0;
     CHECK(p.count==T && !memcmp(ref,p.bytes,T));

@@ -106,28 +106,43 @@ static void addresses(unsigned n)
 
 int main(int argc, char **argv)
 {
-    CHECK(argc==2 || argc==3);
-    Byte scene[SCENE];
-    read_input(argv[1],scene,SCENE);
-    addresses(1003854);
-    if (argc==3) {
-        const unsigned n=1115394, split=1003854;
-        Byte *data=space(n,1);
-        read_input(argv[2],data,n);
-        CHECK(!memcmp(data,scene,SPLIT) && !memcmp(data+split,scene+SPLIT,SCENE-SPLIT));
-        printf("full input=%u split=%u updates=%u tail=%u targets=%u\n",
-               n,split,(split-1)/1024,(split-1)%1024,8192u*1024);
-        context_case(EXPANDED,data,n,split);
-        context_case(COMBINED,data,n,split);
-        free(data);
+    CHECK(argc>=3 && argc<=5);
+    if (!strcmp(argv[1],"restore")) {
+        CHECK(argc==3);
+        FILE *in=fopen(argv[2],"rb");
+        CHECK(in);
+        restart_case(EXPANDED,in);
+        restart_case(COMBINED,in);
+        CHECK(fgetc(in)==EOF && !ferror(in) && !fclose(in));
         return 0;
     }
-    check_refinement();
-    exercise(EXPANDED,scene);
-    exercise(COMBINED,scene);
-    controls(EXPANDED,scene);
-    controls(COMBINED,scene);
-    context_case(EXPANDED,scene,SCENE,SPLIT);
-    context_case(COMBINED,scene,SCENE,SPLIT);
+    Byte scene[SCENE];
+    read_input(argv[2],scene,SCENE);
+    if (!strcmp(argv[1],"pairs")) {
+        CHECK(argc==3);
+        addresses(1003854);
+        check_refinement();
+        exercise(EXPANDED,scene);
+        exercise(COMBINED,scene);
+        controls(EXPANDED,scene);
+        controls(COMBINED,scene);
+        return 0;
+    }
+    CHECK(!strcmp(argv[1],"batch") && argc>=4);
+    const unsigned n=argc==5 ? 1115394:SCENE, split=argc==5 ? 1003854:SPLIT;
+    Byte *data=space(n,1);
+    if (argc==5) {
+        read_input(argv[4],data,n);
+        CHECK(!memcmp(data,scene,SPLIT) && !memcmp(data+split,scene+SPLIT,SCENE-SPLIT));
+    } else {
+        memcpy(data,scene,SCENE);
+    }
+    printf("input=%u split=%u per_pass=%u tail=%u\n",n,split,(split-1)/1024,(split-1)%1024);
+    FILE *out=fopen(argv[3],"wbx");
+    CHECK(out);
+    context_case(EXPANDED,data,n,split,out);
+    context_case(COMBINED,data,n,split,out);
+    CHECK(!fclose(out));
+    free(data);
     return 0;
 }

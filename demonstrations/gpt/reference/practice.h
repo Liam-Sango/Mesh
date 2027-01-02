@@ -68,6 +68,9 @@ int load_model(Image, View *, double *, Prompt *);
 void read_input(const char *, Byte *, size_t);
 
 void exercise(Family, const Byte *);
-void context_case(Family, const Byte *, size_t, unsigned);
+int advance_checked(Training *, Engine *, const Byte *, size_t, double *, double *, double *,
+                    Engine *oracle, double *other);
+void context_case(Family, const Byte *, size_t, unsigned, FILE *);
+void restart_case(Family, FILE *);
 void controls(Family, const Byte *);
 #endif

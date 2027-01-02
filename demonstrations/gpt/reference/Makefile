@@ -56,7 +56,9 @@ SHAKESPEARE ?= ../build/shakespeare.txt
 $(OUT)/practice: $(study) practice.h core.h tiles.h refine.h | $(OUT)
 	$(compile) $$($(PKG_CONFIG) --cflags libcrypto) $(study) $(libs) \
 	    $$($(PKG_CONFIG) --libs libcrypto) -o "$@"
-practice: $(OUT)/practice
-	"$<" "$(SCENE)"
-shakespeare: $(OUT)/practice
-	"$<" "$(SCENE)" "$(SHAKESPEARE)"
+practice shakespeare: $(OUT)/practice
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -f "$$tmp/weights"; rmdir "$$tmp"' EXIT; \
+	if [ "$@" = practice ]; then \
+	    "$<" pairs "$(SCENE)"; "$<" batch "$(SCENE)" "$$tmp/weights"; \
+	else "$<" batch "$(SCENE)" "$$tmp/weights" "$(SHAKESPEARE)"; fi; \
+	"$<" restore "$$tmp/weights"

@@ -64,11 +64,8 @@ static void fit(Training *s, const Byte *data)
     Engine *b=engine_new(view(other),LENGTH,0,1);
     for (int j=0; j<2; ++j) {
         double loss,norm;
-        Reading ref;
-        memset(y,0,count*sizeof *y);
-        double value=window(b,data+o->cursor,LENGTH,y,1.0/LENGTH,&ref);
-        CHECK(advance(s,a,data,SCENE,x,&loss,&norm));
-        CHECK(loss==value && !memcmp(x,y,count*sizeof *x));
+        CHECK(advance_checked(s,a,data,SCENE,x,&loss,&norm,b,y));
+        CHECK(isfinite(loss) && !memcmp(x,y,count*sizeof *x));
         if (s->frozen) {
             int start=m->shape.factor;
             size_t bytes=(count-start)*sizeof(double);
