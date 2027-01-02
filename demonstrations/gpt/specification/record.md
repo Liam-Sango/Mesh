@@ -321,6 +321,31 @@ arithmetic profile. Later states use the recorded replay and equality
 tests. The review supplies no platform diversity or verified compiler.
 Application quality and performance qualification remain open.
 
+## GR8 independent decision · 2027-01-02
+
+**Ready** for the G5 specification at
+`a05c49c3adc674290c9743fd35efbcdb9129d081`. Independent Astra at
+Extra High checked a clean export on the same Linux x86-64 host with
+static Mesh 1.0.0. All 16 digests, the normalized 64-job build and
+the 400 Lean reports matched. All nine GCC 15.2 commands passed.
+Seven matched byte for byte, including E8 on retained inputs. E5
+and E6 matched after excluding only the numeric times.
+
+The reviewer also used a separate C harness for these challenges.
+
+| Finding | Independent recheck |
+| --- | --- |
+| GR5-1 | Nonuniform logits with gaps 0, 256 and 512 under both ±2⁶⁰ shifts kept the expected negative log probability for each target. |
+| GR5-2 | Dense and compact paths with full tapes and replay refused 36 invalid cases without changes. At 4893 all four paths agreed on the transition to 4899, twelve scores, state, loss 5.58753391172419 and norm 11.5982700634779. |
+| GR5-3 | Both map directions matched full renders at 368,640 addresses across ranks 1, 2, 4, 6 and 8. An odd-significand half-way case rounded up, complementing the retained tie at one. |
+
+These findings are closed. The reviewer independently verified C01–07,
+including the operator coefficient ratio and the separate working
+storage boundary. The integrator also matched E2 with Clang 21.1.8
+and a GCC ASan/UBSan client with leak detection off and uninstrumented
+static Mesh. No new historical overlap runs or application measurements
+were made. The failed R=2 quality screen remains part of the record.
+
 ## Assignment
 
 The owner authorized the G5 package only. Source, proofs and evidence

@@ -65,6 +65,24 @@ The three regression programs remain independent of any application.
   static Mesh. Leak detection off. The three bounded processes peaked
   at 8,212, 7,936 and 8,112 KiB in check, operations and migration order.
 
+### GR8 independent decision · 2027-01-02
+
+**Ready** for the G3 specification at
+`aefc13e27a730da1647e3b59beab2b8121b3a9d0`. Independent Astra at
+Extra High reproduced 190 Lean reports and E02, E07 and E09 from
+the clean `00a87c7` export. Bounded GCC 15.2 and ASan/UBSan client
+repeats matched on the shared Linux host with leak detection off
+and the static library uninstrumented. Independent rational checks
+recovered the zero-mass refusal, the cut singleton with mass 768
+and probabilities $2/3,1/3$, and the posterior $8192/26273$.
+This closes the IN-O06 readout gap.
+
+The reviewer also found that the workspace ledger missed the largest
+two-row residual bag. The author corrected it to 11 sweep cells,
+nine upward cells and 18 indices. The reviewer rechecked those
+allocations and the O09 pin cost of 2,416 units per job. The
+$2^{57}/224$ ratio concerns input slots only.
+
 ## Evidence
 
 Reproduce from the project root with the [README](../README.md) and

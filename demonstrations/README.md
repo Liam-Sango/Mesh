@@ -20,11 +20,11 @@ resource comparison before implementation. The existing [examples](../examples/R
 API and the [benchmarks](../benchmarks/README.md) measure individual
 operations. Neither establishes an application result.
 
-## Planned projects
+## Specification packages
 
-The order is the order of specification work. The names reserve a path
-for each project. No algorithm, specialist assignment or performance
-target in this list has been approved as a result.
+The order is the order of specification work. Each directory contains
+a product definition, mathematics, proofs, C references and evidence.
+The complete applications await owner approval.
 
 | Stage | Directory | User task | Question to investigate |
 | --- | --- | --- | --- |
@@ -38,12 +38,11 @@ target in this list has been approved as a result.
 ## What the specification references establish
 
 The [G0 framework](framework/operations.md) at
-`9fee3df7ca249d49d946bb1910a9eede53f4ab1f` passed independent Astra
-review at Extra High on 2026-12-31. The reviewer reproduced its seven
-Lean checks on a clean export. This revision makes mathematical coverage,
-working C compositions and comparative costs mandatory for every core
-operation. Independent rechecks are required after corrections.
-The linked records identify the reviewed project snapshots, tested inputs,
+`901a2f9951897fe2abc451be94e1ccdb9ab973e4` applies the same
+review to all six projects. Follow the values from the input through
+the Mesh and host operations to the final observation. Check the
+representation changes, ordering, decisions and refusals as well as
+the headline case. The linked records identify the tested inputs,
 derivations, observed results and limitations.
 
 | Operation inventory | Comparison at the declared boundary | Where the advantage ends |

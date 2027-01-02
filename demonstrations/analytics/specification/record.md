@@ -3,7 +3,7 @@
 G6 specifies editable analytical queries preserving every record and
 the complete ordered observation sequence. This directory contains
 the specification, Lean proofs and bounded C witnesses. The GR6
-corrections below await independent recheck. The 2027-01-01 review
+corrections passed independent recheck. The 2027-01-01 review
 applies to its named historical revision only. Owner approval,
 application assignment, integration and publication remain pending.
 
@@ -101,7 +101,7 @@ and the [updated ten-file manifest](evidence/SHA256SUMS). T0 used a
 fresh copy of the Lean sources with one worker. T1–5 used the installed
 static Mesh, CPU 2 at nice 19 and the commands and flags in
 [verification](verification.md). This is author evidence. The
-independent verdict remains pending.
+independent decision follows the findings.
 
 | Finding | Severity and contrary evidence | Correction and recheck target |
 | --- | --- | --- |
@@ -109,6 +109,23 @@ independent verdict remains pending.
 | GR6-2 | Blocking M06, O25. The T8 G=100 query required every bin to have a positive count and constructed two entries even for zero coefficients. | R2 omits each zero independently. E5 checks 151 coefficients and 256 settings against a cyclic raw scan and a fresh grouped pass, with 128,000 dense cells and 20,480 ordered SQL rows. K `annual_rows` covers both readouts. |
 | GR6-3 | M06, M13, O14. A cached sum alone made missing and known zero indistinguishable. | Cache present count and basis together. S `cached_basis` and E1 check NULL, known zero, edits, stale rejection and equal-age reload. |
 | GR6-4 | T7 W1. Serializing every final slot as AN2 could exceed the 1 GiB report cap. | Keep the complete table live through full streamed validation. Time publication, report output and cleanup. Record and exclude the read-only validation interval from gated time. AN2 export has a separate boundary. T7 stays planned. |
+
+## GR8 independent decision · 2027-01-02
+
+**Ready** for the G6 specification at
+`aefc13e27a730da1647e3b59beab2b8121b3a9d0`. Independent Astra at
+Extra High reproduced the ten hashes, activity generation, all 174
+Lean reports and all five GCC 15.2 captures on a clean export with
+shared static Mesh. The reviewer independently recomputed the retail,
+price, sparse and billion-pair join totals. Separate review probes
+checked 47,432 average comparisons against 128-bit arithmetic,
+cancellation to a known zero followed by deletion, and every ID
+after the 10,000 corrections. These probes supplement E1–5.
+The reviewer did not repeat Clang or sanitizer runs.
+
+GR6-1–4 are closed for the specification. C01 gives 3,200× for
+equal 64-byte payloads and 2,800× against packed 56-byte flat tuples.
+W1 validation, application timing and capacity tests remain planned.
 
 ## Assignment
 

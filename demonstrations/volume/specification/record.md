@@ -262,8 +262,19 @@ and the arithmetic ledger for 222 observations and four energy outputs.
 The independent review also confirmed the extra work of resampling and
 reconstruction. No blocking findings remain for these checks.
 
-**Assignment pending.** Complete independent specification review of
-all six G1–G6 packages first. Owner approval of a named G1 snapshot and
+## GR8 independent decision · 2027-01-02
+
+**Ready** for the G1 specification at
+`aefc13e27a730da1647e3b59beab2b8121b3a9d0`. Independent Astra at
+Extra High reviewed the clean export at `00a87c7` and rechecked the
+subsequent work-limit, singleton and buffer descriptions. The Linux
+rerun matched all 98 Lean reports and E16 with GCC 15.2, including
+the bounded run and ASan/UBSan client with leak detection off and
+the shared static library uninstrumented. The reviewer independently
+recovered the sixteen signed energy results, the two-pass arithmetic
+and the input ratio $4,194,304/9$. This closes G1-Q.
+
+**Assignment pending.** Owner approval of a named G1 snapshot and
 explicit authorization to implement are separate decisions. Only then
 may one dedicated Astra Extra High implementation agent work within
 `demonstrations/volume/`. Follow the [architecture](architecture.md),

@@ -136,7 +136,7 @@ The two blocking findings apply to the package at
 `6a651cfbe7f21d2ecd98d6236577bf18cd40ece5`. The G4 specification
 author revised the proofs, C witnesses and operation mappings. Clean
 T01 and the four reference runs passed with the shared installed
-static library. The required independent recheck is pending.
+static library. The GR8 decision below covers the independent recheck.
 
 | Finding | Expected versus observed | Correction and evidence |
 | --- | --- | --- |
@@ -166,7 +166,29 @@ The earlier E01 and E06 captures remain in that revision with SHA-256
 `f048afb8868da4b5264591c1b84cfda4baa2fa729728f5cd8d4ec9b087cf0755`.
 The clean T01 build and audit passed. T22 matched across GCC, Clang and
 GCC ASan/UBSan. Unchanged T02–09 and T21 retain the GR4 captures.
-Independent recheck of this correction is pending.
+
+## GR8 independent decision · 2027-01-02
+
+**Ready** for the G4 specification at
+`6b58626ba11585993f9360c9cf8fa2c785aa7b8b`. Independent Astra at
+Extra High rebuilt the proofs and T22 from a clean export. The
+189 Lean reports, named decisions and bounded T22 run matched E01
+and E06. The same reviewer checked T02–09 and T21 on the unchanged
+paths at `41802fe`, including all 4,096 certificate fractions.
+The review used GCC 15.2 and the shared static Mesh installation.
+
+The first T02 bridge repeat timed out after 150.03 s on a contended
+core with 29.31 CPU seconds used. A diagnostic with a CPU limit alone
+matched E02 in 210.17 s elapsed and 47.10 CPU seconds. The independent
+rerun under the original 150 s wall and 192 MiB limits passed on
+another core in 68.62 s, using 8,016 KiB peak RSS. The diagnostic
+does not count towards acceptance.
+
+The reviewer counted 39 ID comparisons and 60 solves in T22. A
+separate review driver tried 26 IDs on nine rankings, confirming
+63 successful selections, 171 missing or ineligible choices, 702
+stale refusals and two empty-order refusals. This closes ST-GR4-01–03.
+C01 remains a comparison of repeated probe arithmetic after setup.
 
 ## Historical independent review of the operation inventory
 

@@ -20,9 +20,8 @@ the same revision. Historical E09–13 used Mesh and G0 at
 the narrower scope in `0b58555`. The [architecture](architecture.md)
 sets dependencies and supported platforms. The [verification plan](verification.md)
 sets the budgets. Only the contents of `demonstrations/acoustics/`
-are needed with an installation. Freeze the project commit externally
-before assignment. GR2 author checks E14–16 are complete. Independent
-recheck is pending. No full application candidate exists.
+are needed with an installation. GR2 author checks E14–16 and the GR8
+independent recheck passed. No full application candidate exists.
 
 ## Requirements
 
@@ -174,13 +173,13 @@ above. The E13 timed verification commands reported 0.42 s and 8,056 KiB,
 
 The findings apply to the G2 source at `6a651cfbe7f21d2ecd98d6236577bf18cd40ece5`.
 The G0 update at `901a2f9` changed only the shared operation instructions.
-The two blocking findings below require independent recheck on the new
-snapshot. Prior recommendations apply to their named snapshots only.
+The table records the author's results before independent recheck.
+Prior recommendations apply to their named snapshots only.
 
 | Finding and scope | Required and observed behavior | Author correction and recheck |
 | --- | --- | --- |
-| AC-SR11 · O07, O09–10, O16 · F02, F04, F06 | The old ACP strip exported only signed 64-bit arrays. T20 needs 24 wider screened numerators by step 16. T06 exported one AC2 value without continuing ACP propagation. | The G2 specification author added T28. R12 canonical export, checked signed limbs, history scaling and reimport now run through step 32 on both full T20 pressure problems. The independent 512² oracle matched both layers and the five ordered probes after every step. E14–16 passed. Independent review pending. |
-| AC-SR12 · O08–09, O12–13 · F01–02, F10 | Clearing only mask divided by local mass plus loss yielded five with the pulse off and the repeat amplitude set to five. The correct scale is one. The previous integer-only table could not supply amplitude one third, requiring scale fifteen. | The G2 specification author changed T27 to reduce every weighted rational sample. Both cases propagate through S21 and agree with independent first-order pressures, velocities, energy and spectral quadratures. The two transfers both equal $3i/2560$. E14–15 passed. Independent review pending. |
+| AC-SR11 · O07, O09–10, O16 · F02, F04, F06 | The old ACP strip exported only signed 64-bit arrays. T20 needs 24 wider screened numerators by step 16. T06 exported one AC2 value without continuing ACP propagation. | The G2 specification author added T28. R12 canonical export, checked signed limbs, history scaling and reimport now run through step 32 on both full T20 pressure problems. The independent 512² oracle matched both layers and the five ordered probes after every step. E14–16 passed. See GR8 below. |
+| AC-SR12 · O08–09, O12–13 · F01–02, F10 | Clearing only mask divided by local mass plus loss yielded five with the pulse off and the repeat amplitude set to five. The correct scale is one. The previous integer-only table could not supply amplitude one third, requiring scale fifteen. | The G2 specification author changed T27 to reduce every weighted rational sample. Both cases propagate through S21 and agree with independent first-order pressures, velocities, energy and spectral quadratures. The two transfers both equal $3i/2560$. E14–15 passed. See GR8 below. |
 
 | Evidence | Result and scope | SHA-256 |
 | --- | --- | --- |
@@ -228,6 +227,18 @@ diff -u specification/evidence/flagship.txt build/flagship.txt
 E14–16 ran on Linux x86-64, each on one low-priority CPU. GCC was
 15.2.0. These combined verification programs
 include their oracles. Their elapsed times have no comparative standing.
+
+### GR8 independent decision · 2027-01-02
+
+**Ready** for the G2 specification at
+`41802fef72b57dd0d1134575e12a4ab3a2497fc2`. Independent Astra at
+Extra High matched all 165 Lean reports and E15–16 on a clean Linux
+export with GCC 15.2 and shared static Mesh. The 128 MiB repeats
+passed, including both 32-step wide cases and T19. The reviewer
+independently recovered both source scales and transfer values and
+the eight T19 microphone readings from a first-order recurrence.
+This closes AC-SR11–12. The T19 comparison counts spatial pressure
+updates. Only the compact side runs at that scale.
 
 ## Decisions and assignment
 

@@ -30,15 +30,15 @@ reassociation error by itself.
 
 | Source | Contents |
 | --- | --- |
-| [Tensor](../formal/GPT/Tensor.lean) | Finite sums, products, Cartesian tuples, ordinary and structured operators |
-| [TensorFFN](../formal/GPT/TensorFFN.lean) | Rectangular products and their transpose rules |
-| [TensorGrad](../formal/GPT/TensorGrad.lean) | Polynomial variation, score gradients and shared keys |
-| [TensorFFNGrad](../formal/GPT/TensorFFNGrad.lean) | Feed-forward and thin-factor pullbacks |
-| [TensorReverse](../formal/GPT/TensorReverse.lean) | Reverse over retained mode stages |
+| [Tensor](../formal/GPT/Tensor.lean) | Finite sums, products, Cartesian tuples and operators. Expansion uses `sum_congr`, `sum_add`, `sum_zero`, `sum_scale`, `sum_right`, `sum_swap` and `cube_congr`. |
+| [TensorFFN](../formal/GPT/TensorFFN.lean) | Rectangular products and their transpose rules. `inner_tr` preserves the pairing when both matrices are transposed. |
+| [TensorGrad](../formal/GPT/TensorGrad.lean) | Polynomial variation, score gradients and shared keys. `dot_scale` and `inner_scale` move scalar factors through the pairings. |
+| [TensorFFNGrad](../formal/GPT/TensorFFNGrad.lean) | Feed-forward and thin-factor pullbacks. `inner_add` and `inner_symm` distribute and exchange the paired arguments. |
+| [TensorReverse](../formal/GPT/TensorReverse.lean) | Reverse over retained mode stages. `cube_add`, `pair_step` and `pair_add` split and accumulate the tensor pairing. |
 | [TensorRank](../formal/GPT/TensorRank.lean) | Basis rows, CP, diagonal train conversion and composition |
 | [TensorHead](../formal/GPT/TensorHead.lean) | Scaled scores, scans, shared transformed keys and expansion order |
 | [TensorWitness](../formal/GPT/TensorWitness.lean) | Two-key instance and a forbidden update |
-| [TensorExact](../formal/GPT/TensorExact.lean) | Uniqueness of the derivative, independent dense reverse and probe |
+| [TensorExact](../formal/GPT/TensorExact.lean) | Uniqueness of the derivative, independent dense reverse and probe. `cube_zero` discharges the all-zero sum. |
 | [TensorCosts](../formal/GPT/TensorCosts.lean) | Symbolic counts, ratios and crossovers |
 
 ## T01–T04. Cartesian expansion and evaluators

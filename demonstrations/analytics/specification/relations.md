@@ -69,7 +69,7 @@ Every declaration below has the prefix `Analytics.Rel.` in [Relations.lean](../f
 
 | ID | Declarations | Supporting declarations and specialization |
 | --- | --- | --- |
-| G6-REL-01 | `units_ok`, `pack_ok`, `pack_keys`, `Represents.coalesce`, `Represents.weight`, `Represents.union` | `expand_units`, `expand_addWeight`, `coalesce_ok`, `addWeight_keys`, `coalesce_keys`, `exact_count`, `expand_append`. Merging needs decidable equality. |
+| G6-REL-01 | `units_ok`, `pack_ok`, `pack_keys`, `Represents.coalesce`, `Represents.weight`, `Represents.union` | `expand_nil` and `expand_cons` decode empty and nonempty bags. Use `expand_units`, `expand_addWeight`, `coalesce_ok`, `addWeight_keys`, `coalesce_keys`, `exact_count` and `expand_append`. Merging needs decidable equality. |
 | G6-REL-02 | `Represents.select`, `Represents.project`, `Represents.distinct`, `Represents.countDistinct` | `expand_select`, `expand_project`, `mem_support`, `unique_nodup`, `mem_unique`, `Represents.unique`, `Represents.nonnull`, `Represents.mass`. Use optional keys for nullable DISTINCT. |
 | G6-REL-03 | `Represents.aggregate`, `no_values`, `avg_denominator` | `Represents.mass`, `Represents.nonnull`, `Represents.total`, `Represents.extrema`. Apply `Stats.sum` and `Stats.avg` to the equal summaries. |
 | G6-REL-04 | `Represents.groups`, `Represents.having` | `bucket_iff`, projection, support uniqueness, selection, aggregate and unit expansion. |
