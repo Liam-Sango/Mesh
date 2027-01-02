@@ -10,34 +10,36 @@ comparative capacity and performance are still pending.
 
 ## Snapshot
 
-Use `Liam-Sango/Mesh` at `9fee3df7ca249d49d946bb1910a9eede53f4ab1f`
+Use `Liam-Sango/Mesh` at `901a2f9951897fe2abc451be94e1ccdb9ab973e4`
 for the installed Mesh 1.0.0 library with all built-ins, static Release
 and default v1 accounting. G0 is `demonstrations/framework/` at
-the same revision. Historical E01–08 used Mesh
+the same revision. Historical E09–13 used Mesh and G0 at
+`9fee3df7ca249d49d946bb1910a9eede53f4ab1f`. E01–08 used Mesh
 `da4dbfa414ba8c299745fdc4e2a17cf24ca9567b` and G0
 `45edc52466cd9f0dda48f5cdee3761c3a3bee8f4`. This package replaces
 the narrower scope in `0b58555`. The [architecture](architecture.md)
 sets dependencies and supported platforms. The [verification plan](verification.md)
 sets the budgets. Only the contents of `demonstrations/acoustics/`
 are needed with an installation. Freeze the project commit externally
-before assignment. No full application candidate exists.
+before assignment. GR2 author checks E14–16 are complete. Independent
+recheck is pending. No full application candidate exists.
 
 ## Requirements
 
 IDs use the AC prefix. [Product](product.md) defines F01–12.
 [Engineering](architecture.md) defines A01–06. [Specialists](specialists.md)
 defines R01–14. [Operations](operations.md) defines O01–16 and
-their comparative costs. T01–07, T17–19 and T27 are specification checks. All
+their comparative costs. T01–07, T17–19 and T27–28 are specification checks. All
 remaining tests are **planned**. An executable witness checks selected
 operations. It does not implement the interfaces, formats or workflow.
 
 | Requirement | Observable result and correspondence | Reference evidence | Application tests |
 | --- | --- | --- | --- |
-| F01–02 | Physical inputs, forces, interfaces and propagation. M01–03, M07–09, R01–04, R07–12, R14 | T01–06, T17–19, T27 | T08–11, T20–22, T26 |
+| F01–02 | Physical inputs, forces, interfaces and propagation. M01–03, M07–09, R01–04, R07–12, R14 | T01–06, T17–19, T27–28 | T08–11, T20–22, T26 |
 | F03 | Full state, boundaries and future sources checked before reuse. M02, M08, R01, R08 | T01, T07, T27 | T11, T13–14, T24–26 |
-| F04–05 | Ordered samples, clock and restart. M03–04, M08–11, R03–06, R10–13 | T01–06, T17–19, T27, no file reader yet | T08–10, T12–13, T20–26 |
-| F06 | Full-grid comparator, separate pressure, peak, timing and capacity results. M06, M12, R07, R11–14 | T05, T19 counts only | T09–12, T16, T20–22, T24–25 |
-| F07–08 | A01–06 lifecycle, refusal, packaging and recovery. Interface behavior requires integration tests | T07 and context cleanup | T09, T13–15, T26 |
+| F04–05 | Ordered samples, clock and restart. M03–04, M08–11, R03–06, R10–13 | T01–06, T17–19, T27–28, no file reader yet | T08–10, T12–13, T20–26 |
+| F06 | Full-grid comparator, separate pressure, peak, timing and capacity results. M06, M12, R07, R11–14 | T05, T19 counts, T28 wide conversion | T09–12, T16, T20–22, T24–25 |
+| F07–08 | A01–06 lifecycle, refusal, packaging and recovery. Interface behavior requires integration tests | T07, T28 carry rejection and context cleanup | T09, T13–15, T26 |
 | F09 | A06 edits, nodes and diffraction. M07–08, R08–14 | T17–18 fixed controls, T27 edited inputs | T20–24, T26 |
 | F10 | Complex frequency and transmission response. M11, R13 | T18 quarter-bin sums, T27 signed polynomial analysis | T20–21, T23, T25–26 |
 | F11 | Global energy ledger. M10, R13–14. M05 separately checks AC2 | T01–06, T17 diagnostic, T27 exact ledger | T08, T20–21, T26 |
@@ -58,12 +60,12 @@ units, conventions and the boundaries of the proof.
 | M04 | Operator `recover` uses M02 and M03. Wave `observations` and `restart` use arbitrary ordered queries and augmented state. | R05–06, T02–06. File and cursor compatibility still need T13. |
 | M05 | [Energy](../formal/Acoustics/Energy.lean) local identities and [Ledger](../formal/Acoustics/Ledger.lean) `calibration_work`, `calibration_stability`. | R07, T02–06 through step four. No continuum convergence theorem. |
 | M06 | Example `state_count`, `storage` and `sparse_bound` count both layers and bound nonzeros given per-block counts. The run totals follow from the number of pressure rows per step in M01 and M03. | R01–04 and R07, T05. Width, peak and timing are distinct. |
-| M07 | [Construction](../formal/Acoustics/Construction.lean) `face_impulse`, `flux_change` and [Balance](../formal/Acoustics/Balance.lean) `staggered_run` connect to [Analysis](../formal/Acoustics/Analysis.lean) `eliminate`, `pressure_balance`. | R08, R14. Check positive material data, face impulses and rest initialization. T17–18, T27. |
-| M08 | [Physical](../formal/Acoustics/Physical.lean) `grid_entry`, `grid_seam`, `grid_links` under positive dividing periods. `physical_commute`, `physical_run`, `physical_observe` and `physical_resume` preserve fields, clock and velocities. `room_grid`, `flagship_grid`, Analysis `room_seam` instantiate premises. | R08–14. T17–19, with whole-job checking and restart files planned. |
-| M09 | Analysis `gather_links` and `strip_row` require the M07 balance and denominator relation. | R09–12. T17–19 check exact numerators at each step. [Banks](../formal/Acoustics/Banks.lean) `scaled_lanes`, `bank_step`, `bank_run` and `bank_read` prove rotation and decoded full-field equality under positive scales and nonzero denominators. |
+| M07 | [Construction](../formal/Acoustics/Construction.lean) `face_impulse`, `flux_change` and [Balance](../formal/Acoustics/Balance.lean) `staggered_run` connect to [Analysis](../formal/Acoustics/Analysis.lean) `eliminate`, `pressure_balance`. | R08, R14. Check positive material data, face impulses and rest initialization. T17–18, T27–28. |
+| M08 | [Physical](../formal/Acoustics/Physical.lean) `grid_entry`, `grid_seam`, `grid_links` under positive dividing periods. `physical_commute`, `physical_run`, `physical_observe` and `physical_resume` preserve fields, clock and velocities. `room_grid`, `flagship_grid`, Analysis `room_seam` instantiate premises. | R08–14. T17–19 and T28, with whole-job checking and restart files planned. |
+| M09 | Analysis `gather_links` and `strip_row` require the M07 balance and denominator relation. [Exact](../formal/Acoustics/Exact.lean) `drive_integer`, `cleared_read` cover the scale from all reduced samples. [Limbs](../formal/Acoustics/Limbs.lean) `signed_reimport` proves the signed wide rescaling. | R08–12. T17–19 and T27–28 check exact numerators at each step. [Banks](../formal/Acoustics/Banks.lean) `scaled_lanes`, `bank_step`, `bank_run` and `bank_read` prove rotation and decoded full-field equality under positive scales and nonzero denominators. |
 | M10 | Analysis `repeat_sum` and Ledger `incidence`, `global_work`, `pressure_stability`. | R13. T17 binary64 diagnostic, T27 full-grid exact comparison. |
-| M11 | [Spectrum](../formal/Acoustics/Spectrum.lean) `bin_correct`, `norm_correct`, `clipped`, [Certificate](../formal/Acoustics/Certificate.lean) `root_dft`, `certified_response`, [Preview](../formal/Acoustics/Preview.lean) `preview_holds`, `unresolved_iff`. | R13. T18, T27 cover recorded source and pressure windows, transmission, inverse checks, silence, display intervals, retries and limits. |
-| M12 | Physical `flagship_cost` and [Bounds](../formal/Acoustics/Bounds.lean) `dot_bound`, `growth`, `layout`, `strip_peak`, `flagship_width`. | R09–12, T19, T27. Actual widths and live allocations are separately checked. |
+| M11 | Exact `cleared_window`, [Spectrum](../formal/Acoustics/Spectrum.lean) `bin_correct`, `norm_correct`, `clipped`, [Certificate](../formal/Acoustics/Certificate.lean) `root_dft`, `certified_response`, [Preview](../formal/Acoustics/Preview.lean) `preview_holds`, `unresolved_iff`. | R13. T18, T27 cover recorded source and pressure windows, transmission, inverse checks, silence, display intervals, retries and limits. |
+| M12 | Physical `flagship_cost` and [Bounds](../formal/Acoustics/Bounds.lean) `dot_bound`, `growth`, `layout`, `strip_peak`, `flagship_width`. | R09–12, T19, T27–28. Limbs `wide_cost` covers the T28 width, update and conversion counts. Actual widths and live allocations are separately checked. |
 
 ## T05 · Propagation over the whole array
 
@@ -90,7 +92,7 @@ peaks and timing separately.
 
 ## Reproduction
 
-Use the [README commands](../README.md) and [T01–07, T17–19, T27](verification.md)
+Use the [README commands](../README.md) and [T01–07, T17–19, T27–28](verification.md)
 from the project root. Captures use Linux x86-64, Intel Core i7-1165G7,
 one low-priority CPU, GCC 15.2.0 and the public static installation.
 E01–04 below refer to the original AC2-only snapshot
@@ -124,7 +126,7 @@ E01–04 below refer to the original AC2-only snapshot
   E06 with `ASAN_OPTIONS=detect_leaks=0`. The static library was not
   instrumented. All contexts returned to initial live bytes.
 
-### Revised mathematical checks
+### Historical mathematical checks
 
 The wider reference retains the earlier AC2 and physical cases.
 The prior review verdicts below apply only to their historical
@@ -136,14 +138,14 @@ snapshots. The revised package passed independent review at
 | E09 · T01 historical | Clean exported [build](evidence/proof-build-v2.txt), Lean 4.36.0 commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`, Lake 5.0.0-src+611c117, 109 [audited theorems](evidence/axioms-v2.txt) | `b132a008f10300f4bc72b91427772a8e3125866a6ecd4ad48f03f7cc25c1167e` for the audit. Build log `11d9f842ebb73ed45ec71e1c2f0ac8ce939e2689e9b3edba543aecd35f06069a` includes host-dependent durations. |
 | E10 · T02–07, T17–18, T27 historical | [Small cases](evidence/check-v2.txt) in an exported copy. GCC, Clang 21.1.8 and GCC ASan/UBSan outputs identical. Full-grid oracle, exact ledger, 0.5 Hz ratio and edit refusals passed. | `39c1619abbd23edd343270d3edeee08c07b2399ef92fdf93b72019a5f309d47f` |
 | E11 · T19 passed | [Flagship](evidence/flagship.txt) GCC rerun matched E07 exactly. 37.28 s and 32,408 KiB RSS under 128 MiB address limit. | `9ad27fc38afee5f4c2a69fa8b5e2c4a73489133b127bd67fd510db509e9b1fde` |
-| E12 · T01 passed | Clean exported [build](evidence/proof-build.txt) of the revised modules on the E09 toolchain. All 148 [theorems audited](evidence/axioms.txt). | Audit `b241d35693e3bf82f7473db3d5cf82ce19e97df0516c344e35e2259d0a768a5b`. Build log `7a3102a09b08670ea0e40281761c3578869ef6ee62bd9fd4a60300f746b8d1f5` includes host-dependent durations. |
-| E13 · T02–07, T17–18, T27 passed | Exported [small cases](evidence/check.txt). GCC, bounded GCC, Clang and GCC ASan/UBSan agree. Ten parameter-driven jobs, inverse certificates, interval retries and new admission checks passed. | `3e78cd2cf7979cfc0fefcf6ab3147d5affc785c62eb3e4445354056066bde5d0` |
+| E12 · T01 historical | Clean exported [build](evidence/proof-build-v3.txt) of the revised modules on the E09 toolchain. All 148 [theorems audited](evidence/axioms-v3.txt). | Audit `b241d35693e3bf82f7473db3d5cf82ce19e97df0516c344e35e2259d0a768a5b`. Build log `7a3102a09b08670ea0e40281761c3578869ef6ee62bd9fd4a60300f746b8d1f5` includes host-dependent durations. |
+| E13 · T02–07, T17–18, T27 historical | Exported [small cases](evidence/check-v3.txt). GCC, bounded GCC, Clang and GCC ASan/UBSan agree. Ten parameter-driven jobs, inverse certificates, interval retries and new admission checks passed. | `3e78cd2cf7979cfc0fefcf6ab3147d5affc785c62eb3e4445354056066bde5d0` |
 
 The independent review of `c8c7a31` identified four blocking omissions.
 The specification authors resolved all four. An independent Astra reviewer
 at Extra High verified each correction and found the revision **ready
 for an owner decision** on 2026-12-31.
-The flagship source, build flags and outcome E11 are unchanged.
+The flagship source, build flags and outcome E11 were unchanged in that review.
 
 | Finding | Counterexample or missing step | Correction and evidence |
 | --- | --- | --- |
@@ -163,9 +165,35 @@ only. The independently replayed E11 sources were unchanged. The
 reviewer also reproduced the eight microphone samples from a separate
 first-order calculation over their physical dependency region.
 
-For E12 use the README proof commands in an export without generated
-build files. For E13 run from the project root with the installed
-static Release package and the compilers on the search path.
+To reproduce E12–13 with the original filenames, use the historical
+`bbec25e` export. The current package retains these as the v3 files
+above. The E13 timed verification commands reported 0.42 s and 8,056 KiB,
+0.21 s and 8,172 KiB, 0.10 s and 8,044 KiB respectively.
+
+### GR2 author recheck · 2027-01-02
+
+The findings apply to the G2 source at `6a651cfbe7f21d2ecd98d6236577bf18cd40ece5`.
+The G0 update at `901a2f9` changed only the shared operation instructions.
+The two blocking findings below require independent recheck on the new
+snapshot. Prior recommendations apply to their named snapshots only.
+
+| Finding and scope | Required and observed behavior | Author correction and recheck |
+| --- | --- | --- |
+| AC-SR11 · O07, O09–10, O16 · F02, F04, F06 | The old ACP strip exported only signed 64-bit arrays. T20 needs 24 wider screened numerators by step 16. T06 exported one AC2 value without continuing ACP propagation. | The G2 specification author added T28. R12 canonical export, checked signed limbs, history scaling and reimport now run through step 32 on both full T20 pressure problems. The independent 512² oracle matched both layers and the five ordered probes after every step. E14–16 passed. Independent review pending. |
+| AC-SR12 · O08–09, O12–13 · F01–02, F10 | Clearing only mask divided by local mass plus loss yielded five with the pulse off and the repeat amplitude set to five. The correct scale is one. The previous integer-only table could not supply amplitude one third, requiring scale fifteen. | The G2 specification author changed T27 to reduce every weighted rational sample. Both cases propagate through S21 and agree with independent first-order pressures, velocities, energy and spectral quadratures. The two transfers both equal $3i/2560$. E14–15 passed. Independent review pending. |
+
+| Evidence | Result and scope | SHA-256 |
+| --- | --- | --- |
+| E14 · T01 passed | Clean [build](evidence/proof-build.txt) on the E09 toolchain. All 165 [audited declarations](evidence/axioms.txt) use only permitted foundations. The first 148 results match E12. | Audit `82f40d352264e8af9b066cde8bd1baadda9b19b236f0b20838c35796cdb629e2`. Build log `71e6e6f858cff3591e591ee21f9d97335dfd596b4648664a239d47b932f64924` includes host-dependent durations. |
+| E15 · T02–07, T17–18, T27–28 passed | [Captures](evidence/check.txt) match across GCC, Clang 21.1.8, GCC ASan/UBSan and bounded GCC. E13 is the unchanged prefix. The two new T27 cases and both T28 runs passed. | `e4b6f1cccc397d4203c1c69b68339508eb6a9acef19148a8a0161d20410a0470` |
+| E16 · T19 passed | [Flagship](evidence/flagship.txt) with the revised shared strip code matches E11. GCC, 27.11 s and 32,232 KiB under the 128 MiB address limit. | `9ad27fc38afee5f4c2a69fa8b5e2c4a73489133b127bd67fd510db509e9b1fde` |
+
+E14 used `LEAN_NUM_THREADS=1` on a clean copy with no generated Lake
+files. Run the README proof commands there. E15 used a clean copy
+of `reference/` against installed static Release Mesh 1.0.0. The
+local library SHA-256 was
+`58e563dc816c79f755d31061ee7539ff2fef57da07c11892790247ebf2182ca1`.
+For E15 run from the project root with the compilers on the search path.
 
 ```sh
 mkdir -p build
@@ -176,15 +204,16 @@ ASAN_OPTIONS=detect_leaks=0 make -s -C reference check CC=gcc OUT=../build/sanit
 (ulimit -v 131072
  for f in check physical experiment; do
    /usr/bin/time -f '%e s %M KiB' timeout 10 "build/reference/$f" || exit 1
- done) > build/timed.txt
+ done
+ /usr/bin/time -f '%e s %M KiB' timeout 60 build/reference/wide) > build/timed.txt
 for f in gcc clang sanitized timed; do
   diff -u specification/evidence/check.txt "build/$f.txt" || exit 1
 done
 ```
 
-The E13 timed verification commands reported 0.42 s and 8,056 KiB,
-0.21 s and 8,172 KiB, 0.10 s and 8,044 KiB respectively. The
-static library was uninstrumented. For E11 the README flagship
+The E15 bounded commands reported 0.13 s and 8,028 KiB, 0.06 s and
+8,072 KiB, 0.03 s and 8,060 KiB, 2.74 s and 24,864 KiB respectively.
+The static library was uninstrumented. For E16 the README flagship
 target uses the following compile and bounded run, shown separately
 to keep compilation outside the measurement.
 
@@ -196,8 +225,8 @@ mkdir -p build/reference
 diff -u specification/evidence/flagship.txt build/flagship.txt
 ```
 
-The same single low-priority CPU, GCC 15.2.0 and Linux x86-64
-environment applied throughout. These combined verification programs
+E14–16 ran on Linux x86-64, each on one low-priority CPU. GCC was
+15.2.0. These combined verification programs
 include their oracles. Their elapsed times have no comparative standing.
 
 ## Decisions and assignment

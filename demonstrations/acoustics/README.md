@@ -42,13 +42,22 @@ column is calculated. An optimized solver may reuse history storage.
   updates versus 163,840 conventional updates.
 - The [parameter-driven reference](reference/experiment.c) constructs
   physical rows from density, speed, boundary types and two source
-  schedules. Ten runs matched an independent first-order solver at
+  schedules. Twelve runs matched an independent first-order solver at
   every site and oriented face. Energy residuals were exactly zero.
   The screened/open pressure-squared ratio at 0.5 Hz was 225/21481.
   Local edits forced full-width recovery with no spatial savings.
   Two square-wave edits use their recorded source samples for the
-  transfer calculation. The spectral tests also reject a corrupted
+  transfer calculation. Drives of amplitude 5 and 1/3 require different
+  initial scales, 1 and 15. Both give the same exact transfer $3i/2560$
+  with the pulse off. The spectral tests also reject a corrupted
   polynomial inverse and check retry and refusal of numerical previews.
+- The [wide pressure check](reference/wide.c) continues both 512²
+  scenes through 32 steps. At step 16, 24 screened pressures already
+  need numerators outside signed 64-bit range. Mesh returns exact
+  integers that feed the next gather and history update. Both layers
+  match an independent staggered full-grid solver at every step.
+  This checks the propagation and ordered probes of T20. Its complete
+  energy, spectral, movie and file workflow remains planned.
 
 The [application specification](specification/product.md) requires
 interactive experiments, field and animation export, frequency sweeps,

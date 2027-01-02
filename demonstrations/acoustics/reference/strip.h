@@ -17,6 +17,10 @@ typedef struct {
 } Scratch;
 
 bool strip_matrix(MeshContext *ctx, Scratch *s, size_t width, MeshValue **out);
+/* R10-R11. The caller fills values[0..9*width), then owns the result. */
+bool strip_numbers(MeshContext *ctx, Scratch *s, size_t width, const MeshValue *matrix,
+                   MeshValue **result);
+bool strip_entry(MeshContext *ctx, const MeshValue *result, size_t x, MeshBlob *out);
 bool strip_apply(MeshContext *ctx, Scratch *s, size_t width, const MeshValue *matrix,
                  int64_t *next);
 

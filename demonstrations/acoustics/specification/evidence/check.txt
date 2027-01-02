@@ -27,3 +27,9 @@ changed-Z ok full=128 compact=128 D=360 K=5 E=5389014023/12800000000 W=8967/8000
 isolated ok full=128 compact=128 D=40 K=10 E=88596649071/204800000000 W=3009/2560 bulk=152121010929/204800000000 wall=117/10240000 residual=0 peak=36810 export=1024
 one-slit ok full=128 compact=128 D=40 K=5 E=5384937223/12800000000 W=8967/8000 bulk=8962094027/12800000000 wall=27/2048000 residual=0 peak=37034 export=1024
 rejected period: impedance, mask, slit, density; rejected unpaired link and unstable dt
+cancel ok full=128 compact=64 D=40 K=1 E=79368611/64000000 W=1069/320 bulk=537719931/256000000 wall=9/409600 residual=0 peak=21482 export=512
+weighted bin=1/2Hz X=10/1 Y=i*3/256 H=i*3/2560
+third ok full=128 compact=64 D=40 K=15 E=79368611/14400000000 W=1069/72000 bulk=59746659/6400000000 wall=1/10240000 residual=0 peak=21482 export=512
+weighted bin=1/2Hz X=2/3 Y=i*1/1280 H=i*3/2560
+wide-open ok full=8388608 compact=32768 steps=32 wide16=0 positive=10976 negative=2432 peak=143278 work=1179170816 export=518272 digits=506944 last=-70393087523070317511038084522833584512/2^128
+wide-screen ok full=8388608 compact=32768 steps=32 wide16=24 positive=10270 negative=1584 peak=137006 work=1173593906 export=460362 digits=447576 last=769471158123576272247839629150904400/2^128

@@ -243,6 +243,43 @@ physical site. Take pressure readings at $(4,2)$ on steps 1–4.
    checking the signs by exact squaring. The norm interval must
    contain both endpoints shifted by two and its imaginary interval
    must contain zero.
+8. In the slit job set the pulse sample to zero and use the repeat
+   table $[0,A,0,-A]$ at phase one. Run $A=5$ and $A=1/3$ separately.
+   Require the reduced common scale $K=1$ then $15$, always $D=40$.
+   Feed $[A,0,-A,0]$ independently to R14. Compare all of check 5,
+   the recorded input and the recovered half-Hz response against
+   first-order quadratures. From the source at local $(1,0)$ only
+   the path through $(1,1),(1,2)$ reaches $(0,2)$ by step four.
+   Its gain is $(1/5)(3/8)(1/8)(1/4)=3/1280$.
+   Thus $X=2A$, $Y=3iA/1280$ and $H=3i/2560$ in both jobs.
+
+## AC-T28 · Exact pressure beyond signed 64-bit range
+
+Run `make -s -C reference wide CFLAGS="-O2 -Werror"` or the complete
+`make check` in `reference/`. Use the T17 context limits, compiler
+checks and 128 MiB process ceiling, allowing 60 seconds for
+`build/reference/wide`. Match the [capture](evidence/check.txt).
+
+- Repeat both T18 scenes for 32 steps with the five ordered T20 probes.
+  Use the canonical R12 path on every row, then reimport both layers
+  for R11. Reject empty, malformed, noncanonical or oversized input
+  and check both sides of the signed range at magnitude $2^{63}$.
+- For each scene check every new and rescaled old pressure at all
+  262,144 logical sites after each step. Independently update the full
+  set of oriented east and north fluxes and pressures by M12. Check
+  the five logical probes separately, including the last copy and
+  duplicate. Require 24 screened numerators outside signed 64-bit
+  range at step 16 and both signs outside range over each run.
+- Require exactly $2^{128}$ as final scale. The screened shadow
+  numerator at $(18,2)$ must be `769471158123576272247839629150904400`.
+  Require full agreement with the open control's own independent
+  oracle. Check emitted bytes against the sum of actual blob lengths,
+  initial live bytes after releases and successful context close.
+  `digits` counts decimal multiply-add passes, excluding signs and the
+  zero fast path. `positive` and `negative` count wide numerators.
+
+This is the pressure and probe portion of T20. Its energy, spectra,
+movie, files, restart and application comparisons remain separate.
 
 ## Physical application matrix, all planned
 

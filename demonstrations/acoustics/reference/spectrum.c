@@ -148,6 +148,23 @@ bool square_bin(const Window *w, int k)
     return true;
 }
 
+/* Compare the actual retained input and pressure windows with independent
+ * first-order quadratures. Only the fourth pressure is nonzero here. */
+bool weighted_bin(const Window *w, const Window *oracle)
+{
+    const Poly x = spectrum(w->input, STEPS, 1), y = spectrum(w->pressure, STEPS, 1);
+    Q re, im;
+    if (!quadrature(x, oracle->input, 1) || !quadrature(y, oracle->pressure, 1) ||
+        !divide(ratio(y, x, STEPS), &re, &im) || re.num || !eq(im, frac(3, 2560)) ||
+        !eq(im, over(sub(oracle->pressure[3], oracle->pressure[1]),
+                     sub(oracle->input[0], oracle->input[2]))) ||
+        !preview_check(y, x, STEPS, re, im))
+        return false;
+    printf("weighted bin=1/2Hz X=" QFMT " Y=i*" QFMT " H=i*" QFMT "\n",
+           QARG(x.c[0]), QARG(neg(y.c[1])), QARG(im));
+    return true;
+}
+
 bool spectra(const Window *screen, const Window *open, const Window *quiet)
 {
     for (int k = 0; k <= STEPS / 2; ++k) {

@@ -367,6 +367,18 @@ LCMs of reduced denominators, including mask-weighted table entries
 divided by $M_i$ before summing. No joint-period expansion is needed.
 With $k=K D^n$, represent the two layers by $ku,kv$.
 
+For each site $i$, source $a$ and valid table index $j$, reduce
+$w_{iaj}=\mathrm{mask}_{ia}X_{aj}/M_i$. Fold their denominators
+into $K$ starting at one, including zero as $0/1$. This is the
+least common scale for the individual entries. A selected sample
+is an entry or zero, so both the sum and its time difference are
+integral after multiplication by $K$ and by every later $k$.
+T27 has $M_i=5/4$ at a driven site with mask $1/4$. With pulse off,
+$X=\pm5$ gives $w=\pm1$ and $K=1$, while $X=\pm1/3$ gives
+$w=\pm1/15$ and $K=15$. The mask alone gives the incorrect
+scale five in both cases. [Exact.lean](../formal/Acoustics/Exact.lean)
+connects this construction to the bank drive, pressure and spectral window.
+
 For a strip of $W$ cells gather nine operands per output, in order
 `current, previous, -x, +x, -y, +y, -z, +z, drive`. The pressure operands
 are scaled by $k$, absent taps read zero, and the last operand is
@@ -395,6 +407,18 @@ nonzero mass plus loss and positive scales.
 [Bounds.lean](../formal/Acoustics/Bounds.lean) proves LCM divisibility,
 integer scaling, integer dot products and the row-growth estimate.
 Packing, import, integer ranges and the C loop are checked separately.
+
+Select the fixed-width R12 export only with a signed range proof.
+Otherwise read the exact scalar sign and decimal digits, and accumulate
+the magnitude in little-endian radix $b=2^{32}$. For each digit start
+carry $c$ at the digit, set $a=10x_j+c$ and write $a\bmod b$ into
+limb $j$, carrying $\lfloor a/b\rfloor$ to the next limb. The same
+rule with multiplier $D$ and initial carry zero rescales old current
+for history. Use full multi-limb multiplication for a multi-limb $D$.
+Check final carry before promotion. Remove high zero limbs on import
+and encode zero with sign zero. [Limbs.lean](../formal/Acoustics/Limbs.lean)
+proves that the signed operands survive this round trip. In T28 the
+host holds exact pressure numerators and $16^n$ throughout.
 
 ## AC-M10 · Acoustic energy
 
@@ -573,11 +597,32 @@ $640^6<2^{57}$. Even the uncollected flux evaluation is bounded by
 $16D(4D)^{n}$ at input step $n<T$, including the top-layer division
 after exact cancellation. Each aligned spectral sum is bounded by
 $8\cdot64^8$. T27 checks each normalized absolute sum against four
-and normalized increment against one. With $K\le10$, $D\le360$,
-$T=4$, $10·1440^4<2^{46}$ bounds the representative magnitudes.
+and normalized increment against one. With $K\le15$, $D\le360$,
+$T=4$, $15·1440^4<2^{46}$ bounds the representative magnitudes.
 The first-order oracle and ledger guard each separate rational
 addition, product and division. General jobs may require much wider
 integers.
+
+T28 has $K=1,D=16$ and $T=32$. The numerator bound $64^{32}=2^{192}$
+fits seven 32-bit magnitude limbs, with room for another factor of 16.
+At most 58 digits and one sign byte are needed per scalar. The oracle
+uses independent balanced digits in $[-2^{31},2^{31}-1]$. Store
+$q=\lambda V/m=100V$ per owned face and use $P=kp$, $Q=kq$.
+The normalized first-order update at the new scale is
+
+$$
+Q'_{ij}=16Q_{ij}+P_i-P_j,\qquad
+P'_i=16P_i+16k\,s_i/m-\sum_{\rm out}Q'_{ij}.
+$$
+
+Cut faces stay zero. The source contributes 16 only at interval zero
+on the sheet. If pressures and fluxes are bounded by $U=88^n$, a
+new flux is bounded by $18U$ and new pressure by $88U$ for $n>0$.
+At $n=0$ rest gives zero flux and first pressure at most 16.
+Thus $88^{32}<2^{208}$ fits seven
+balanced limbs. Each uncollected digit expression before splitting
+is below $2^{37}$ in magnitude. Reject any residual carry. See the
+[comparative costs](operations.md) for conversion and live storage.
 
 The flagship uses scaled signed 64-bit integers to obtain exact S21
 arithmetic and an eight-byte pressure slot. For T19 alone, a binary64

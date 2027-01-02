@@ -11,3 +11,5 @@ import Acoustics.Interval
 import Acoustics.Balance
 import Acoustics.Certificate
 import Acoustics.Preview
+import Acoustics.Exact
+import Acoustics.Limbs

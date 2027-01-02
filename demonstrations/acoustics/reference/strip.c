@@ -48,6 +48,49 @@ bool strip_matrix(MeshContext *ctx, Scratch *s, size_t width, MeshValue **out)
     return valid(status, *out, "linear.csr@1");
 }
 
+static MeshPolicy exact_policy(void)
+{
+    MeshPolicy policy = mesh_policy_default();
+    policy.allow_dense = true;
+    policy.compact_only = false;
+    policy.precision = MESH_PRECISION_EXACT;
+    return policy;
+}
+
+bool strip_numbers(MeshContext *ctx, Scratch *s, size_t width, const MeshValue *matrix,
+                   MeshValue **result)
+{
+    const MeshNumericVectorInput input = {MESH_DOMAIN_Z, width * LANES, NULL, s->values};
+    MeshValue *rhs = NULL;
+    const MeshPolicy policy = exact_policy();
+    MeshApiStatus status =
+        mesh_value_import(ctx, "vector.number@1", &input, sizeof input, &rhs);
+    bool ok = valid(status, rhs, "vector.number@1");
+    if (ok) {
+        const MeshValue *args[] = {matrix, rhs};
+        const MeshRequest req = {"linear.apply", NULL, 0};
+        status = mesh_call_specialist(ctx, "S21.csr.apply.v1", &req, args, 2, &policy, result);
+        ok = valid(status, *result, "vector.number@1");
+    }
+    mesh_value_release(rhs);
+    return ok;
+}
+
+/* R12 beyond fixed width. Retain only the canonical bytes until decoded. */
+bool strip_entry(MeshContext *ctx, const MeshValue *result, size_t x, MeshBlob *out)
+{
+    const MeshAttr index = {"index", MESH_ATTR_U64, {.u64 = x}};
+    const MeshRequest req = {"vector.entry", &index, 1};
+    const MeshPolicy policy = exact_policy();
+    MeshValue *scalar = NULL;
+    const MeshApiStatus status = mesh_call_specialist(
+        ctx, "mesh.vector.entry.v1", &req, &result, 1, &policy, &scalar);
+    const bool ok = valid(status, scalar, "scalar.bigint@1") &&
+                    mesh_value_export(ctx, scalar, "text/canonical", NULL, 0, out) == MESH_OK;
+    mesh_value_release(scalar);
+    return ok;
+}
+
 bool strip_apply(MeshContext *ctx, Scratch *s, size_t width, const MeshValue *matrix,
                  int64_t *next)
 {
@@ -56,24 +99,12 @@ bool strip_apply(MeshContext *ctx, Scratch *s, size_t width, const MeshValue *ma
             const size_t i = x * LANES + j;
             s->values[i] = integer(s->row[x][j], s->limbs[i]);
         }
-    const MeshNumericVectorInput input = {MESH_DOMAIN_Z, width * LANES, NULL, s->values};
-    MeshValue *rhs = NULL, *result = NULL;
+    MeshValue *result = NULL;
     MeshBlob block = {0};
-    MeshPolicy policy = mesh_policy_default();
-    policy.allow_dense = true;
-    policy.compact_only = false;
-    policy.precision = MESH_PRECISION_EXACT;
-    MeshApiStatus status =
-        mesh_value_import(ctx, "vector.number@1", &input, sizeof input, &rhs);
-    bool ok = valid(status, rhs, "vector.number@1");
+    bool ok = strip_numbers(ctx, s, width, matrix, &result);
     if (ok) {
-        const MeshValue *args[] = {matrix, rhs};
-        const MeshRequest req = {"linear.apply", NULL, 0};
-        status = mesh_call_specialist(ctx, "S21.csr.apply.v1", &req, args, 2, &policy, &result);
-        ok = valid(status, result, "vector.number@1");
-    }
-    if (ok) {
-        status = mesh_value_export(ctx, result, "array/row-major-i64", NULL, 0, &block);
+        const MeshApiStatus status =
+            mesh_value_export(ctx, result, "array/row-major-i64", NULL, 0, &block);
         ok = status == MESH_OK && block.size == width * sizeof *next;
         if (ok)
             memcpy(next, block.data, block.size);
@@ -82,6 +113,5 @@ bool strip_apply(MeshContext *ctx, Scratch *s, size_t width, const MeshValue *ma
     }
     mesh_blob_release(ctx, &block);
     mesh_value_release(result);
-    mesh_value_release(rhs);
     return ok;
 }

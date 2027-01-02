@@ -21,6 +21,59 @@ of a pressure reading from Mesh.
 | O09–10 | Analysis `gather_links` and `strip_row` turn the preceding law into a scaled dot product. [Banks](../formal/Acoustics/Banks.lean) `scaled_lanes`, `bank_step`, `bank_run`, `bank_read` prove rescale, rotation and logical readout using positive common scales. Construction `constructed_read` composes the **primitive** full scene, formation, simulation and all-time observation. Analysis `room_seam` instantiates six coupled faces and a nonzero reading in 3D. |
 | O06, O15 | Construction `slit_repeats` applies on each active aperture axis for dividing pitches. Intersect the two Boolean decisions in 3D. `edited_slit` checks T27 parameters including four boundary types. `edit_conflict` applies to **any** changed primitive record across equal representatives. Each accepted change re-enters via `grid_entry` and `law_projection` with fresh state. A refused change leaves the previous state and traces unchanged. The full period satisfies divisibility by reflexivity. |
 
+### O08–10, O12–13 · Source tables through response
+
+[Exact](../formal/Acoustics/Exact.lean) joins Construction, Balance,
+Bounds and Certificate for rational tables.
+
+1. `weightedTable` lists the mask times each sample divided by the
+   local mass plus total loss. Concatenate these lists over the
+   representatives, extending the scene periodically when applying
+   the full-point quantifier. This discharges the membership premise
+   `cover` even for points outside the fundamental rectangle.
+   Bounds `clears` and Exact `clearing_least` establish both divisibility
+   directions for the LCM. T27 computes the same fold incrementally.
+2. `sample_member`, `weighted_integer` and `drive_integer` handle
+   arbitrary selection, the silent tail and first differences of
+   several signed sources after scaling by $KD^t$. `weighted_examples`
+   checks the pulse-off reduced denominators and both signs of the
+   fractional drive at the active slit source.
+3. `cleared_read` starts at rest and uses `bank_run` and
+   `constructed_read` under positive $D$, nonzero local denominators
+   and the division and coverage premises above. It proves integrality
+   of the actual drive lane at the simulated clock and equality of
+   decoded pressure. `cleared_window` then applies `root_dft` to these
+   bank pressures and the unweighted input shifted by one interval.
+   Instantiate the same root and checked operands in
+   `certified_response`, and `division_check` at the quarter bin.
+   The T27 C case compares both inputs and outputs with first-order
+   quadratures, including the scale change from one to fifteen.
+
+### O07, O09–10, O16 · Wide arithmetic
+
+[Limbs](../formal/Acoustics/Limbs.lean) models R12 decimal readback
+and R10 signed import. For multiplier $f$ and incoming carry $c$,
+`carry_exact` splits $fX+c$ into normalized low limbs and final
+carry at unchanged width. `carry_fits` proves no carry escapes an
+adequate bank. `decimal_prefix` and `decimal_exact` lift this fact
+through decimal Horner evaluation. `trim_high` permits dropping high
+zero limbs. `signed_reimport` gives the signed current and its
+history multiple $D$ under the stronger bound for that product.
+Substitute the first value into the center and shifted taps of
+`rowUpdate` and the second into history on the next rotation.
+`bank_step` and `bank_run` then apply at every R11 call.
+The zero fast path denotes the empty magnitude. T28 checks the
+canonical grammar, signs, carry rejection and library representation.
+
+`plane_impulse` and `plane_balance` specialize the independent
+first-order equations to the actual T28 SI constants and scale.
+`balanced_split` verifies the signed low digit and exact carry used
+by this separate oracle. `wide_cost` checks the scale, pressure bound,
+input lanes, update counts and maximum export bytes. Apply Bounds
+`dot_bound` and `growth` with $U_0=1,R=64$ for S21. M12 separately
+bounds all staggered temporaries. The C checks cover indexing and
+finite arithmetic, including the absence of any nonzero final carry.
+
 ## Global energy and stability
 
 [Energy](../formal/Acoustics/Energy.lean) gives the AC2 local identities

@@ -81,11 +81,11 @@ pressure in the fixed-width case.
 
 | Route | Owner and ordered inputs | Output and checks |
 | --- | --- | --- |
-| AC-R08 | Host, job records, geometry edits, prior state if any. M07–08. | Validate materials, sources, boundary pairs, stability and period. Derive exact M09 multipliers and masks. T27 builds them from physical inputs. T17–19 use fixed evaluated rows. |
+| AC-R08 | Host, job records, geometry edits, prior state if any. M07–09. | Validate materials, sources, boundary pairs, stability and period. Derive exact multipliers. T27 builds the rows and takes the LCM over each reduced mask times rational table sample divided by mass plus loss. T17–19 and T28 use fixed evaluated rows. |
 | AC-R09 | Host → Mesh, one immutable strip pattern. [strip_matrix](../reference/strip.c) uses the R02 descriptor with $W$ rows, $9W$ columns, $W+1$ offsets and at most $9W$ nonzeros. | `linear.csr@1` in Z. Column $9x+j$ denotes lane $j$ in the [declared order](../reference/strip.h). Separate equal physical neighbors occupy distinct columns. Skip zero weights. |
-| AC-R10 | Host → Mesh, M09 scale, previous levels and current injection difference. [gather](../reference/array.c) reads periodic neighbors and both layers. Import as R03 of length $9W$. | Exact `vector.number@1` in Z. Zero-weight lanes may contain ignored values. The two-limb fixture descriptors encode signed 64-bit inputs without decimal or floating conversion. |
+| AC-R10 | Host → Mesh, M09 scale, previous levels and current injection difference. [gather](../reference/array.c) reads periodic neighbors and both layers. Import as R03 of length $9W$. | Exact `vector.number@1` in Z. Zero-weight lanes may contain ignored values. T17–19 and T27 use up to two limbs. T28 [gather](../reference/wide.c) borrows up to seven magnitude limbs from the live banks and drive. |
 | AC-R11 | Mesh specialist, R09 then R10. `S21.csr.apply.v1` with `linear.apply`, no attributes. | Exact `vector.number@1` in Z of length $W$. This is the only producer of candidate new pressures. |
-| AC-R12 | Host, R11 result. `mesh_value_export` with `array/row-major-i64` and no attributes for proven in-range results. | Verify $8W$ bytes, copy native integers with `memcpy`, release blob, result and RHS. For wider rows require R05 and canonical integer export as in R06 with M09's new scale. No truncation. After the last strip rescale history and rotate. |
+| AC-R12 | Host, R11 result. `mesh_value_export` with `array/row-major-i64` and no attributes for proven in-range results. | Verify $8W$ bytes, copy native integers with `memcpy`, release blob. For wider rows use R05 and canonical integer export as in R06 with M09's new scale. T28 executes this path throughout. Release the row after readout. After the last strip rescale history and rotate. |
 | AC-R13 | Host, resulting pressures, materials, phase, velocities, observation list. | Return ordered samples by logical coordinate, apply M10 and M11 and write the A05 outputs. T27 checks exact pressure-derived energy and analysis. The supplemental T17 energy measurement is diagnostic. |
 | AC-R14 | Independent conventional path, original inputs and both time levels. | M07 at each full-grid site without reading any CSR. The small witness checks the equivalent flux differences on every representative after each S21 row before promotion. Test the complete full grid independently at feasible application sizes. |
 
@@ -112,6 +112,27 @@ certificate plus sparse rows implements it directly. No convolution,
 Fourier specialist, execution graph or separate periodic registration
 is assumed or credited. The frequency measurement acts on recovered
 microphone traces.
+
+### Exact wide rows through the next gather
+
+In T28 [strip_numbers](../reference/strip.c) imports a 288-entry
+R10 vector, calls R11 and releases the RHS. Retain the 32-entry
+result for 32 pinned `mesh.vector.entry.v1` calls, each with one
+zero-based U64 `index`. Check the Z, exact `scalar.bigint@1` result.
+`strip_entry` exports `text/canonical` without attributes, releases
+the scalar and hands the counted blob to [decode](../reference/wide.c).
+Accept only `0` or an optional minus sign followed by a nonzero digit
+and further digits. Parse the entire blob and release it immediately.
+Discard the partial bank on any failure. A range proof selects this
+route before step one. No attempted narrow export is required.
+
+After all rows succeed, multiply old current and scale by 16 using
+checked carry. New current is the decoded bank. Both levels feed
+the following R10, including wide negative values and periodic
+neighbors. The host maintains no alternate compact pressure solver.
+R14 [direct](../reference/wide.c) evolves its own 512² staggered
+field using signed balanced digits and no Mesh calls. It reads
+the candidate only to verify both layers and five probes per step.
 
 ### Physical construction and edited runs
 

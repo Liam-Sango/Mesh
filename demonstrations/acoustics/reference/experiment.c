@@ -23,7 +23,8 @@ static int neighbor(int i, int w, int a)
 
 static Scene scene(int width, int pitch, int barrier)
 {
-    Scene s = {.dt = {1, 2}, .h = {1, 1}, .period = 4, .phase = 1, .table = {0, 1, 0, -1}};
+    Scene s = {.dt = {1, 2}, .h = {1, 1}, .pulse = {1, 1}, .period = 4, .phase = 1,
+               .table = {{0}, {1, 1}, {0}, {-1, 1}}};
     for (int i = 0; i < SITES; ++i) {
         Site *c = s.site + i;
         const int x = i % WIDTH, y = i / WIDTH;
@@ -50,7 +51,8 @@ static Scene scene(int width, int pitch, int barrier)
 
 static bool certify(const Scene *s, int w)
 {
-    if (w <= 0 || WIDTH % w || s->dt.num <= 0 || s->h.num <= 0)
+    if (w <= 0 || WIDTH % w || s->dt.num <= 0 || s->h.num <= 0 ||
+        s->period <= 0 || s->period > STEPS || s->phase < 0 || s->phase >= s->period)
         return false;
     for (int i = 0; i < SITES; ++i) {
         const Site a = s->site[i], b = s->site[i - i % WIDTH + i % w];
@@ -101,8 +103,11 @@ static bool derive(const Scene *s, int w, Law *laws, int64_t *d, int64_t *k)
             l.row[j] = over(l.row[j], m);
             *d = lcm64(*d, den(l.row[j]));
         }
-        for (int a = 0; a < 2; ++a)
-            *k = lcm64(*k, den(over(c.mask[a], m)));
+        /* M09 clears each reduced weighted sample, including the finite
+         * pulse. A table can both cancel and introduce denominator factors. */
+        *k = lcm64(*k, den(over(mul(c.mask[0], s->pulse), m)));
+        for (int j = 0; j < s->period; ++j)
+            *k = lcm64(*k, den(over(mul(c.mask[1], s->table[j]), m)));
         l.row[DRIVE] = num(c.mask[0].num || c.mask[1].num);
         Q absum = num(0);
         for (int j = 0; j < LANES; ++j)
@@ -120,9 +125,8 @@ static bool square_drive(Scene *s, int h, int *k)
         return false;
     s->phase = 0;
     s->period = h;
-    s->square = true;
     for (int i = 0; i < h; ++i)
-        s->table[i] = i < h / 2 ? 1 : -1;
+        s->table[i] = num(i < h / 2 ? 1 : -1);
     *k = STEPS / h;
     return true;
 }
@@ -131,14 +135,14 @@ static bool square_drive(Scene *s, int h, int *k)
  * frequency reference. Interval zero always follows silence. */
 static Q channel(const Scene *s, int t)
 {
-    return num(t < 0 ? 0 : s->table[(t + s->phase) % s->period]);
+    return t < 0 ? num(0) : s->table[(t + s->phase) % s->period];
 }
 
 static Q source(const Scene *s, Site c, int t)
 {
     if (t < 0)
         return num(0);
-    return add(mul(c.mask[0], num(!t)), mul(c.mask[1], channel(s, t)));
+    return add(mul(c.mask[0], t ? num(0) : s->pulse), mul(c.mask[1], channel(s, t)));
 }
 
 /* Both outward velocities are advanced. Half each open-face energy
@@ -196,11 +200,12 @@ static bool pixel(Q p)
            (level == 255 || sub(raw, num(level + 1)).num < 0);
 }
 
-static bool solve(const char *label, const Scene *s, int w, Window *out)
+static bool solve_case(const char *label, const Scene *s, int w, Window *out,
+                       const Q tone[STEPS], int expected_k, Window *oracle)
 {
     Law law[SITES];
     int64_t d, k;
-    if (!certify(s, w) || !derive(s, w, law, &d, &k))
+    if (!certify(s, w) || !derive(s, w, law, &d, &k) || (expected_k && k != expected_k))
         return false;
     MeshConfig cfg = mesh_config_default();
     cfg.budget.live_bytes = 64u * 1024 * 1024;
@@ -230,7 +235,7 @@ static bool solve(const char *label, const Scene *s, int w, Window *out)
         const int64_t scale = product(b.scale, d);
         bound = product(bound, product(4, d));
         const Frame prior = full;
-        const Ledger expected = direct(s, &full, t);
+        const Ledger expected = direct(s, &full, t, tone[t]);
         for (int y = 0; ok && y < HEIGHT; ++y) {
             for (int x = 0; x < w; ++x) {
                 const int i = y * w + x;
@@ -271,6 +276,12 @@ static bool solve(const char *label, const Scene *s, int w, Window *out)
         }
         b.prefix.pressure[t] = frac(b.now[2 * w + TILE % w], scale);
         b.prefix.input[t] = channel(s, b.time - 1);
+        ok = ok && eq(b.prefix.input[t], tone[t]);
+        if (oracle) {
+            oracle->dt = s->dt;
+            oracle->pressure[t] = full.p[2 * WIDTH + TILE];
+            oracle->input[t] = tone[t];
+        }
         if (t == 1) {
             const Checkpoint saved = b;
             memset(&b, 0, sizeof b);
@@ -294,6 +305,27 @@ static bool solve(const char *label, const Scene *s, int w, Window *out)
            QARG(b.stored), QARG(b.work), QARG(b.bulk), QARG(b.wall),
            used.peak_bytes, used.emitted_bytes);
     return ok;
+}
+
+static bool solve(const char *label, const Scene *s, int w, Window *out)
+{
+    const Q original[] = {{1,1}, {0}, {-1,1}, {0}};
+    const Q two[] = {{1,1}, {-1,1}, {1,1}, {-1,1}};
+    const Q four[] = {{1,1}, {1,1}, {-1,1}, {-1,1}};
+    const Q *tone = s->phase ? original : s->period == 2 ? two : four;
+    return solve_case(label, s, w, out, tone, 0, NULL);
+}
+
+static bool weighted(const Scene *screen, const char *label, Q amplitude, int k)
+{
+    Scene edit = *screen;
+    edit.pulse = num(0);
+    edit.table[1] = amplitude;
+    edit.table[3] = neg(amplitude);
+    const Q tone[] = {amplitude, {0}, neg(amplitude), {0}};
+    Window actual, oracle;
+    return solve_case(label, &edit, TILE, &actual, tone, k, &oracle) &&
+           weighted_bin(&actual, &oracle);
 }
 
 int main(void)
@@ -352,5 +384,8 @@ int main(void)
         !pixel(frac(-1, 3)))
         return EXIT_FAILURE;
     puts("rejected period: impedance, mask, slit, density; rejected unpaired link and unstable dt");
+    if (!weighted(&screen, "cancel", num(5), 1) ||
+        !weighted(&screen, "third", frac(1, 3), 15))
+        return EXIT_FAILURE;
     return EXIT_SUCCESS;
 }
