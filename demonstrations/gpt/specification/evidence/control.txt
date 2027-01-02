@@ -1,0 +1,12 @@
+aligned seed=17 family=0 nll8=4.864579429 nll128=4.797098832
+aligned seed=17 family=1 nll8=4.864908040 nll128=4.798143750
+aligned seed=17 family=2 nll8=4.877757641 nll128=4.818046787
+aligned seed=29 family=0 nll8=4.966110640 nll128=4.793724176
+aligned seed=29 family=1 nll8=4.965751364 nll128=4.793177643
+aligned seed=29 family=2 nll8=4.988964168 nll128=4.805553906
+aligned seed=43 family=0 nll8=4.917888771 nll128=4.818747485
+aligned seed=43 family=1 nll8=4.918299315 nll128=4.819153534
+aligned seed=43 family=2 nll8=5.011360281 nll128=4.820953205
+aligned excess128=0.000301478,0.011661135
+context=256 pairs=32896 nll=5.564579048 replay_abs_max=2.60385602e-11
+S17.apply=1984 S15.contract=35488 S15.evaluate=276480 certified=311968 max_width=7.04858394e-12 peak=1900708 charged=55825843225 emitted=4991488 restored=yes

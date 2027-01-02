@@ -1,0 +1,17 @@
+context_registry_bytes=3064 cell_bytes=24
+row=-1,+1 zero_axes=0,1,2 cached_zero_pull=pass up[1,4]=30 incompatible_rank=refused ambiguous_zero=refused
+family=1 R=0 step=1 tokens=16 stores=136 builtin_calls=152 tile_calls=16 gradient_slots=501952 replay=equal state=equal
+family=1 R=0 step=2 tokens=16 stores=136 builtin_calls=152 tile_calls=16 gradient_slots=501952 replay=equal state=equal
+family=2 R=1 step=1 tokens=3 stores=1440 builtin_calls=1446 tile_calls=6 gradient_slots=420352 replay=equal state=equal
+family=2 R=2 step=1 tokens=8 stores=3840 builtin_calls=3856 tile_calls=16 gradient_slots=421184 replay=equal state=equal
+family=2 R=2 step=2 tokens=8 stores=3840 builtin_calls=3856 tile_calls=16 gradient_slots=421184 replay=equal state=equal
+family=2 R=4 step=1 tokens=3 stores=1440 builtin_calls=1446 tile_calls=6 gradient_slots=422848 replay=equal state=equal
+family=2 R=6 step=1 tokens=3 stores=1440 builtin_calls=1446 tile_calls=6 gradient_slots=424512 replay=equal state=equal
+family=2 R=8 step=1 tokens=3 stores=1440 builtin_calls=1446 tile_calls=6 gradient_slots=426176 replay=equal state=equal
+edge[98,36] binary64=0x1.ac7224p-27 enclosed=[0xd.6391280536a2944p-30,0xd.6391280537426fap-30] stored=0x1.ac7226p-27
+family=1 R=0 step=1 tokens=256 stores=32896 builtin_calls=33152 tile_calls=256 gradient_slots=501952 replay=equal state=equal
+family=2 R=2 step=1 tokens=256 stores=122880 builtin_calls=123392 tile_calls=512 gradient_slots=421184 replay=equal state=equal
+tile_calls=2699 resolved_stores=534474 max_width=4.1744385725905892e-14 max_rounding_bound=5.9510780525684488e-08
+extended_replays=1,3 terms=192,576 (builtin,tile)
+all_tapes=equal greedy_and_sampled=equal reload=equal stale=detected
+S17.apply=982 S15.contract=33258 S15.evaluate=162240 certified=730358 max_width=8.64019967e-12 peak=2348674 charged=38505057341 emitted=45432864 restored=yes

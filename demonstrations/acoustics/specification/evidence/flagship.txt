@@ -1,0 +1,2 @@
+S21.csr.apply.v1 logical=16384x16384 repeats=16x16 steps=8
+screen ok tile=1024x1024x1 updates=8388608 pressure-bytes=25165824 peak=4045706 work=58405981768 export=67108864 last=130249344/4294967296

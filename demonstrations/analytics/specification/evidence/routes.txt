@@ -1,0 +1,4 @@
+restricted=0 S15=S33=S60=enumerated=75
+restricted=1 S15=S33=S60=enumerated=45
+output_cap=1 refused=yes no_publication=yes
+S21_pins=0 readouts=0 mesh_peak=10658 emitted=48 work=1324321 restored=yes

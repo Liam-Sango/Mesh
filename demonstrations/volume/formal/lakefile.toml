@@ -1,0 +1,6 @@
+name = "volume"
+version = "0.1.0"
+defaultTargets = ["Volume"]
+
+[[lean_lib]]
+name = "Volume"

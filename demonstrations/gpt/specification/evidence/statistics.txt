@@ -1,0 +1,11 @@
+synthetic panel=8 early=0 first=32 censored=yes endpoints=6,15 ratios=both decisions=all missing=withheld tail=43400/1048576
+n=8 conventional/Mesh train_s=15.225262,16.448951,17.779483
+n=8 conventional/Mesh decode_s=34.411466,42.760494,44.110387
+n=8 conventional/Mesh sum_s=21.581568,24.005740,25.072007
+original variant=1 mean_excess=0.002056380 inside_margin=yes
+original variant=2 mean_excess=0.061564583 inside_margin=no
+n=16 conventional/Mesh train_s=1.466079,1.513111,1.736720
+n=16 conventional/Mesh decode_s=1.636157,1.733635,1.814250
+n=16 conventional/Mesh sum_s=1.556964,1.608309,1.696405
+diagnostic variant=1 mean_excess=0.000301478 inside_margin=yes
+diagnostic variant=2 mean_excess=0.011661135 inside_margin=yes

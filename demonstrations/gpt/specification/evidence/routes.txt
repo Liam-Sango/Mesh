@@ -1,0 +1,126 @@
+G5 projected head routes, Mesh 1.0.0
+R1/R2 tensors max_rank=8
+  S17.kronecker.transpose.v1 -> linear.kronecker_sum@1 Q exact rank<=1 terms<=1 stored=896
+  S17.kronecker.apply.v1 -> function.cp@1 Q exact rank<=1 terms<=1 stored=448
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S17.kronecker.compose.v1 -> linear.kronecker_sum@1 Q exact rank<=1 terms<=1 stored=896
+  B05.cp_to_tt.v1 -> function.tt@1 Q exact rank<=1 terms<=2 stored=472
+  B06.kronecker_to_mpo.v1 -> linear.mpo@1 Q exact rank<=1 terms<=2 stored=920
+  S49.field.tt.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S17.kronecker.apply.v1 -> function.cp@1 Q exact rank<=1 terms<=1 stored=448
+  S49.field.cp.sample_points.v1 -> vector.number@1 Q exact rank<=0 terms<=2 stored=224
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S15.cp.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S17.kronecker.contract_applied.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S15.cp.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S17.kronecker.apply.v1 -> function.cp@1 Q exact rank<=1 terms<=1 stored=448
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S15.cp.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  B05.cp_to_tt.v1 -> function.tt@1 Q exact rank<=1 terms<=2 stored=472
+  S49.field.tt.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S19.mpo.apply.v1 -> function.tt@1 Q exact rank<=1 terms<=2 stored=472
+  S49.field.tt.sample.v1 -> vector.number@1 Q exact rank<=0 terms<=2 stored=224
+  S49.field.tt.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S18.tt.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S19.mpo.contract_applied.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  key=0 score=4.5 tied_score=117.0
+  S17.kronecker.apply.v1 -> function.cp@1 Q exact rank<=1 terms<=1 stored=448
+  S49.field.cp.sample_points.v1 -> vector.number@1 Q exact rank<=0 terms<=2 stored=224
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S15.cp.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S17.kronecker.contract_applied.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S15.cp.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S17.kronecker.apply.v1 -> function.cp@1 Q exact rank<=1 terms<=1 stored=448
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S15.cp.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  B05.cp_to_tt.v1 -> function.tt@1 Q exact rank<=1 terms<=2 stored=472
+  S49.field.tt.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S19.mpo.apply.v1 -> function.tt@1 Q exact rank<=1 terms<=2 stored=472
+  S49.field.tt.sample.v1 -> vector.number@1 Q exact rank<=0 terms<=2 stored=224
+  S49.field.tt.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S18.tt.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S19.mpo.contract_applied.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  key=1 score=-3.0 tied_score=-78.0
+  mesh.work.v1 work=6990963 peak=22664 emitted=8871 live=736 baseline=736
+R3/R4 vectors max_rank=8
+  bad inverse rejected, corrected block certificate admitted
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S20.low_rank.apply.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  mesh.vector.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S64.blocks.apply.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  mesh.vector.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  S20.low_rank.apply.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  mesh.vector.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S64.blocks.apply.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  mesh.vector.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  mesh.work.v1 work=216018857 peak=17910 emitted=2122 live=736 baseline=736
+R5 derivatives max_rank=8
+  S45.expression.evaluate.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S45.expression.forward.v1 -> tuple@1 Q exact rank<=0 terms<=0 stored=32
+  S46.expression.gradient.v1 -> vector.number@1 Q exact rank<=0 terms<=8 stored=896
+  mesh.vector.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S86.expression.hvp.v1 -> vector.number@1 Q exact rank<=0 terms<=8 stored=896
+  A00=1 gap=-7.5 tangent=-10.5 grad_A00=-7.5 hvp_A00=4.5
+  S45.expression.evaluate.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=104
+  S45.expression.forward.v1 -> tuple@1 Q exact rank<=0 terms<=0 stored=32
+  S46.expression.gradient.v1 -> vector.number@1 Q exact rank<=0 terms<=8 stored=896
+  mesh.vector.contract.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  S86.expression.hvp.v1 -> vector.number@1 Q exact rank<=0 terms<=8 stored=896
+  A00=0 gap=0.0 tangent=-15.0 grad_A00=-7.5 hvp_A00=4.5
+  mesh.work.v1 work=37389951172 peak=38738 emitted=102 live=736 baseline=736
+R6 graph max_rank=8
+  compile=96924 explain=6227
+work_model=mesh.work.v1 work_upper=983624 peak_extra=4568 candidates=3 search_limit=256 conversions=none fusion=selected fallback=none
+node=0 input_slot=0 format=function.cp@1 domain=4
+node=1 input_slot=1 format=linear.kronecker_sum@1 domain=4
+node=2 input_slot=2 format=function.cp@1 domain=4
+node=4 operation=linear.contract_applied specialist=S17 implementation=S17.kronecker.contract_applied.v1 output=scalar.rational@1 domain=4 guarantee=0 guard=probe bound=upper work=980656 peak_extra=4480 fusion=F02
+result[0]=node 4
+  run=983624 score=4.5 observed=0
+  run=983624 score=-3.0 observed=0
+  MESH_STALE_PLAN work=2968, no output
+  compile=96924 explain=6229
+work_model=mesh.work.v1 work_upper=2390984 peak_extra=4568 candidates=3 search_limit=256 conversions=none fusion=selected fallback=none
+node=0 input_slot=0 format=function.cp@1 domain=4
+node=1 input_slot=1 format=linear.kronecker_sum@1 domain=4
+node=2 input_slot=2 format=function.cp@1 domain=4
+node=4 operation=linear.contract_applied specialist=S17 implementation=S17.kronecker.contract_applied.v1 output=scalar.rational@1 domain=4 guarantee=0 guard=probe bound=upper work=2388016 peak_extra=4480 fusion=F02
+result[0]=node 4
+  run=2390984 score=1.5 observed=0
+  compile=57206 explain=7866
+work_model=mesh.work.v1 work_upper=7768096 peak_extra=6207 candidates=2 search_limit=256 conversions=none fusion=none fallback=none
+node=0 input_slot=0 format=function.cp@1 domain=4
+node=1 input_slot=1 format=linear.kronecker_sum@1 domain=4
+node=2 input_slot=2 format=function.cp@1 domain=4
+node=3 operation=linear.apply specialist=S17 implementation=S17.kronecker.apply.v1 output=function.cp@1 domain=4 guarantee=0 guard=probe bound=upper work=34816 peak_extra=5456 fusion=none
+node=4 operation=function.contract specialist=S15 implementation=S15.cp.contract.v1 output=scalar.rational@1 domain=4 guarantee=0 guard=probe bound=upper work=7730176 peak_extra=5007 fusion=none
+node=4 fusion_candidate=F02 producer=3 reason=intermediate_observed
+result[0]=node 4
+result[1]=node 3
+  S49.field.cp.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  run=926752 score=1.5 observed=1
+  mesh.work.v1 work=5985863 peak=90606 emitted=2527 live=736 baseline=736
+R7 residual max_rank=8
+  B05.cp_to_tt.v1 -> function.tt@1 Q exact rank<=2 terms<=2 stored=1304
+  B06.kronecker_to_mpo.v1 -> linear.mpo@1 Q exact rank<=2 terms<=2 stored=3000
+  S19.mpo.transpose.v1 -> linear.mpo@1 Q exact rank<=2 terms<=2 stored=1752
+  S19.mpo.compose.v1 -> linear.mpo@1 Q exact rank<=4 terms<=2 stored=3416
+  S19.mpo.apply.v1 -> function.tt@1 Q exact rank<=8 terms<=2 stored=3384
+  S49.field.tt.tile.v1 -> vector.number@1 Q exact rank<=0 terms<=4 stored=448
+  B05.cp_to_tt.v1 -> function.tt@1 Q exact rank<=1 terms<=2 stored=472
+  S19.mpo.contract_applied.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  residual tied score=68.0
+  mesh.work.v1 work=320990651 peak=27344 emitted=924 live=736 baseline=736
+R7 refusal max_rank=4
+  B05.cp_to_tt.v1 -> function.tt@1 Q exact rank<=2 terms<=2 stored=1304
+  B06.kronecker_to_mpo.v1 -> linear.mpo@1 Q exact rank<=2 terms<=2 stored=3000
+  S19.mpo.transpose.v1 -> linear.mpo@1 Q exact rank<=2 terms<=2 stored=1752
+  S19.mpo.compose.v1 -> linear.mpo@1 Q exact rank<=4 terms<=2 stored=3416
+  rank cap 4 refused rank 8 image, retrying with direct score
+  B05.cp_to_tt.v1 -> function.tt@1 Q exact rank<=1 terms<=2 stored=472
+  S19.mpo.contract_applied.v1 -> scalar.rational@1 Q exact rank<=0 terms<=0 stored=112
+  residual tied score=68.0
+  mesh.work.v1 work=82306991 peak=23032 emitted=3 live=736 baseline=736
+Projected head checks passed.

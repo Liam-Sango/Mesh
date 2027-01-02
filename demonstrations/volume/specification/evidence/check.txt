@@ -1,0 +1,21 @@
+Mesh 1.0.0
+pulse-zero ok checks=117 peak=9196 work=602742577 output=18281
+pulse-wrap ok checks=117 peak=9196 work=218260309 output=16605
+mixed-zero ok checks=657 peak=23166 work=387843343422 output=145228
+mixed-wrap ok checks=657 peak=23166 work=387843340059 output=144822
+volume-2048 ok checks=222 peak=6394630 work=2890062880 output=32032
+diagonal rank-limit=1 ok import=resource limit exceeded checks=0 peak=736 work=276 output=0
+diagonal rank-limit=2 ok import=ok checks=4 peak=5896 work=560397 output=692
+volume-4096 ok checks=222 peak=12784390 work=5743477792 output=32032
+volume-8192 ok checks=222 peak=25563910 work=11450307616 output=32032
+thermal ok joules=6,12 steps=1,2 checks-per-volume=4
+physical-zero ok checks=667 peak=18110 work=125783846 output=107152
+physical-wrap ok checks=667 peak=18110 work=173655220 output=144320
+VOL1 pulse-zero sign=1 C=16 full=432/64 J corner=128/64 J
+VOL1 pulse-zero sign=1 C=32 full=864/64 J corner=256/64 J
+VOL1 pulse-zero sign=-1 C=16 full=-432/64 J corner=-128/64 J
+VOL1 pulse-zero sign=-1 C=32 full=-864/64 J corner=-256/64 J
+VOL1 pulse-wrap sign=1 C=16 full=1024/64 J corner=128/64 J
+VOL1 pulse-wrap sign=1 C=32 full=2048/64 J corner=256/64 J
+VOL1 pulse-wrap sign=-1 C=16 full=-1024/64 J corner=-128/64 J
+VOL1 pulse-wrap sign=-1 C=32 full=-2048/64 J corner=-256/64 J

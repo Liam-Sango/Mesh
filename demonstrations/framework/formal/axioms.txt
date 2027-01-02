@@ -1,0 +1,7 @@
+'Preservation.pipeline' does not depend on any axioms
+'Preservation.identical' depends on axioms: [propext]
+'Preservation.semantics' depends on axioms: [propext]
+'Preservation.distinguishable' depends on axioms: [propext]
+'Preservation.preserved_savings' depends on axioms: [propext, Quot.sound]
+'Preservation.example_contract' depends on axioms: [propext, Quot.sound]
+'Preservation.example_entry' depends on axioms: [propext, Quot.sound]

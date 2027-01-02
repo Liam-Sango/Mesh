@@ -1,0 +1,7 @@
+build elapsed_s=529.44 cpu_s=145.68+14.62 peak_KiB=1273188 status=0
+audit elapsed_s=3.91 cpu_s=0.74+0.32 peak_KiB=751272 status=0
+pairs elapsed_s=131.46 cpu_s=26.12+0.30 peak_KiB=76628 status=0
+batch elapsed_s=171.06 cpu_s=36.05+0.21 peak_KiB=74852 status=0
+restore elapsed_s=91.71 cpu_s=18.40+0.21 peak_KiB=89376 status=0
+batch elapsed_s=110.23 cpu_s=27.55+0.16 peak_KiB=75940 status=0
+restore elapsed_s=54.79 cpu_s=17.51+0.18 peak_KiB=89360 status=0

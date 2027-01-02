@@ -1,0 +1,9 @@
+check elapsed_s=39.94 cpu_s=6.21+0.41 peak_KiB=49696 status=0
+schedules elapsed_s=172.05 cpu_s=38.60+0.81 peak_KiB=403620 status=0
+scales elapsed_s=1.39 cpu_s=0.33+0.01 peak_KiB=9484 status=0
+routes elapsed_s=0.02 cpu_s=0.00+0.00 peak_KiB=3928 status=0
+generate elapsed_s=42.06 cpu_s=11.83+0.18 peak_KiB=94100 status=0
+pilot elapsed_s=48.82 cpu_s=19.58+1.56 peak_KiB=162952 status=0
+practical elapsed_s=14.90 cpu_s=6.22+0.41 peak_KiB=57616 status=0
+control elapsed_s=148.48 cpu_s=26.35+0.17 peak_KiB=77780 status=0
+statistics elapsed_s=0.04 cpu_s=0.00+0.00 peak_KiB=2572 status=0

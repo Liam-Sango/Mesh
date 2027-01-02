@@ -1,0 +1,12 @@
+SC2 derivative_refusals=rounded,rank,predicate,membership no_output=yes
+SC1-2 q=72 cost=96 settings=1000 sum=23999880000 derivative_sum=72000000
+SC1-2 Mesh charged_work=9508466921 emitted_bytes=40000 cumulative_peak_bytes=11544
+SC3 four tree evaluations including repeated price passed
+SC3 Mesh charged_work=12123831 emitted_bytes=32 cumulative_peak_bytes=11544
+SC4 price=5 rounded/flat/fractional refused, line truncation 0 vs batch 1
+SC5 mass=8 means=9,12 covariance=11,2,2,2 empty=NULL
+SC5b means=(3,5)/2 covariance=(1,-1,-1,1)/4
+SC5 Mesh charged_work=189540045 emitted_bytes=96 cumulative_peak_bytes=11544
+SC6 all four subset totals passed
+SC6 Mesh charged_work=6776 emitted_bytes=32 cumulative_peak_bytes=11544
+scenarios Mesh peak_bytes=11544 charged_work=9710137573 emitted_bytes=40160

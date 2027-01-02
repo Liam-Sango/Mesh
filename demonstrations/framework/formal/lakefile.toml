@@ -1,0 +1,6 @@
+name = "preservation"
+version = "0.1.0"
+defaultTargets = ["Preservation"]
+
+[[lean_lib]]
+name = "Preservation"

@@ -1,0 +1,5 @@
+certificate ok n=1986 members=2561 pivots=positive residual=0 bits=892/887
+bridge ok panels=512 members=2561 free=1986 strict=5311 cases=4096 coordinates=8134656
+probe exact=4096 sparse-solve-floor=95150080 S27=57344 gate=601x passed
+band substitutions=57482 operations=235446272
+context peak=16004 charged=11426775139577534 emitted=2221360 live-restored=yes
