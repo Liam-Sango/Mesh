@@ -31,29 +31,33 @@ void linear_back(const double *a, const double *x, const double *dy,
         }
 }
 
-static int reserve(Model *m, int n, double radius, uint32_t *seed)
+/* Loading an inference image needs only the layout. A null destination
+ * computes the same offsets without drawing weights or creating moments. */
+typedef struct { Layout shape; double *w; } Builder;
+
+static int reserve(Builder *m, int n, double radius, uint32_t *seed)
 {
     int base = m->shape.count;
     CHECK(n > 0 && n <= MAXP-base);
-    for (int i = 0; i < n; ++i)
+    for (int i = 0; m->w && i < n; ++i)
         m->w[base+i] = (float)(radius*(draw(seed)*0x1p-31 - 1));
     m->shape.count += n;
     return base;
 }
 
-static int affine(Model *m, uint32_t *seed)
+static int affine(Builder *m, uint32_t *seed)
 {
     int base = reserve(m, 2*D, 0, seed);
-    for (int i = 0; i < D; ++i)
+    for (int i = 0; m->w && i < D; ++i)
         m->w[base+i] = 1;
     return base;
 }
 
-void initialize(Model *m, Family f, int n, int rank, unsigned seed)
+Layout layout_for(double *weights, Family f, int n, int rank, unsigned seed)
 {
     CHECK((n==2 || n==4 || n==8 || n==16) && rank>0 && rank<=MAXR);
-    memset(m, 0, sizeof *m);
-    m->stream = seed;
+    CHECK(f!=COMBINED || (n==16 && rank==2));
+    Builder builder={.w=weights}, *m=&builder;
     uint32_t s = seed;
     Layout *p = &m->shape;
     p->family = f;
@@ -63,8 +67,9 @@ void initialize(Model *m, Family f, int n, int rank, unsigned seed)
     p->position = reserve(m, T*D, .04, &s);
     for (int b = 0; b < L; ++b) {
         Block *u = &p->block[b];
-        int wide = b==0 && f==EXPANDED, structured = b==0 && f==STRUCTURED;
-        int q = wide ? 4*n+3*H : D;
+        int wide = f==COMBINED ? (b ? 2:3) : (b==0 && f==EXPANDED);
+        int structured = b==0 && (f==STRUCTURED || f==COMBINED);
+        int q = wide*4*n+(4-wide)*H;
         u->norm1 = affine(m, &s);
         u->query = reserve(m, D*q, wide ? .175 : .04, &s);
         u->key = reserve(m, D*q, wide ? .175 : .04, &s);
@@ -76,13 +81,22 @@ void initialize(Model *m, Family f, int n, int rank, unsigned seed)
         u->down = reserve(m, slots, structured ? .18 : .02, &s);
     }
     p->final = affine(m, &s);
-    if (f==EXPANDED) {
-        p->factor = reserve(m, 4*n*n, .125, &s);
-        for (int j = 0; j < 4*n; ++j) {
+    if (f==EXPANDED || f==COMBINED) {
+        int rows = (f==COMBINED ? 9:1)*4*n;
+        p->factor = reserve(m, rows*n, .125, &s);
+        for (int j = 0; m->w && j < rows; ++j) {
             double *v = m->w+p->factor+j*n+j%n;
             *v = (float)(1+*v);
         }
     }
+    return *p;
+}
+
+void initialize(Model *m, Family f, int n, int rank, unsigned seed)
+{
+    memset(m, 0, sizeof *m);
+    m->stream = seed;
+    m->shape = layout_for(m->w,f,n,rank,seed);
 }
 
 static double normalize(const double *x, double *z)
@@ -98,14 +112,14 @@ static double normalize(const double *x, double *z)
     return inv;
 }
 
-static void norm(const double *w, const double *x, double *y)
+void norm(const double *w, const double *x, double *y)
 {
     normalize(x,y);
     for (int i = 0; i < D; ++i)
         y[i] = y[i]*w[i]+w[D+i];
 }
 
-static void norm_back(const double *w, const double *x, const double *g, double *dx, double *dw)
+void norm_back(const double *w, const double *x, const double *g, double *dx, double *dw)
 {
     double z[D], dz[D], sum = 0;
     double inv = normalize(x,z);
@@ -156,6 +170,7 @@ double dgelu(double x)
 
 void begin(Run *r, Model *m, Backend backend, int capacity)
 {
+    CHECK(m->shape.family != COMBINED);
     CHECK(capacity > 0 && capacity <= T);
     *r = (Run){.model=m, .backend=backend, .limit=capacity,
                .tokens=space(capacity, sizeof(Token))};
@@ -297,6 +312,7 @@ static void replay_layer(Run *r, int b, int verify)
 double checkpointed(Model *m, Backend mode, const unsigned char *bytes,
                     int len, double *g, double scale)
 {
+    CHECK(m->shape.family != COMBINED);
     CHECK(len>0 && len<=T);
     Run r={.model=m,.backend=mode,.limit=len,.count=len,
            .saved=space(len,sizeof(Boundary)),.pool=space(len,sizeof(Layer))};
@@ -425,9 +441,11 @@ void reverse(Run *r, const unsigned char *labels, double *g, double scale)
     free(d);
 }
 
-double step(Model *m, double *g)
+/* For the freeze control all attention factors form a suffix. Exclude
+ * them from the norm, moments, decay and parameter updates together. */
+double step_prefix(Model *m, double *g, int n)
 {
-    int n = m->shape.count;
+    CHECK(n>0 && n<=m->shape.count);
     double len = sqrt(dot(g,g,n)), scale = len > 1 ? 1/len : 1;
     CHECK(isfinite(len));
     ++m->step;
@@ -441,4 +459,9 @@ double step(Model *m, double *g)
         CHECK(isfinite(m->w[i]));
     }
     return len;
+}
+
+double step(Model *m, double *g)
+{
+    return step_prefix(m,g,m->shape.count);
 }

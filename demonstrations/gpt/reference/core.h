@@ -16,7 +16,7 @@
 
 enum { D = 96, V = 256, F = 384, H = 24, L = 4, T = 256, MAXQ = 136,
        MAXP = 501952, MAXR = 8 };
-typedef enum { STANDARD, EXPANDED, STRUCTURED } Family;
+typedef enum { STANDARD, EXPANDED, STRUCTURED, COMBINED } Family;
 typedef enum { DENSE, COMPACT, SMOOTH, FEATURES, HOST, SCHEDULED, WIDE } Backend;
 typedef struct {
     int norm1, query, key, value, output, norm2, up, down;
@@ -77,6 +77,7 @@ double certified(MeshInterval);
 void *space(size_t count, size_t width);
 double dot(const double *, const double *, int);
 uint32_t draw(uint32_t *);
+Layout layout_for(double *weights, Family, int, int, unsigned);
 void initialize(Model *, Family, int n, int rank, unsigned seed);
 void begin(Run *, Model *, Backend, int capacity);
 void end(Run *);
@@ -84,6 +85,9 @@ double forward(Run *, int input, int target);
 double checkpointed(Model *, Backend, const unsigned char *, int, double *, double);
 void reverse(Run *, const unsigned char *labels, double *grad, double scale);
 double step(Model *, double *);
+double step_prefix(Model *, double *, int trainable);
+void norm(const double *, const double *, double *);
+void norm_back(const double *, const double *, const double *, double *, double *);
 int sample(const double *, int size, int k, double temp, uint32_t ticket);
 void snapshot(Model *, const Model *, const unsigned char *, unsigned, unsigned char *);
 void check_schedules(const unsigned char *);

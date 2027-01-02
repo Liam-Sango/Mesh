@@ -6,7 +6,7 @@ CORPUS ?= ../datasets/guide.txt
 compile = $(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic -Werror \
           -ffp-contract=off $$($(PKG_CONFIG) --cflags mesh)
 libs = $(LDFLAGS) $$($(PKG_CONFIG) --libs mesh) -lm $(LDLIBS)
-net = model.c head.c feed.c public.c run.c checks.c oracle.c inspect.c continuation.c tiles.c schedule.c schedule_check.c
+net = model.c head.c feed.c public.c sampling.c run.c checks.c oracle.c inspect.c continuation.c tiles.c schedule.c schedule_check.c
 
 .PHONY: all check pilot routes scales compile
 all: check scales routes pilot control practical statistics generate schedules
@@ -46,3 +46,17 @@ generate: $(OUT)/network
 .PHONY: schedules
 schedules: $(OUT)/network
 	"$<" schedules "$(CORPUS)"
+
+# The practice reference adds a digest provider for its two image types.
+study = model.c sampling.c head.c feed.c public.c tiles.c schedule.c refine.c \
+        ensemble.c snapshots.c trajectory.c interventions.c practice.c
+SCENE ?= ../datasets/scene.txt
+SHAKESPEARE ?= ../build/shakespeare.txt
+.PHONY: practice shakespeare
+$(OUT)/practice: $(study) practice.h core.h tiles.h refine.h | $(OUT)
+	$(compile) $$($(PKG_CONFIG) --cflags libcrypto) $(study) $(libs) \
+	    $$($(PKG_CONFIG) --libs libcrypto) -o "$@"
+practice: $(OUT)/practice
+	"$<" "$(SCENE)"
+shakespeare: $(OUT)/practice
+	"$<" "$(SCENE)" "$(SHAKESPEARE)"

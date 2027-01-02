@@ -11,6 +11,7 @@ enum { MID = 192, K = 64, AXES = 4 };
 void tiles_register(void);
 MeshValue *tile_weights(Operation op, int rank, const double *w);
 MeshBlob tile_execute(Operation op, int extent, const MeshValue *weights, const Cell *input);
+MeshBlob tile_planned(MeshPlan **, Operation, int, const MeshValue *, const Cell *);
 int tile_compatible(Operation op, int extent, const MeshValue *weights, const Cell *input);
 void tile_points(Cell *out, const double *in, int count);
 

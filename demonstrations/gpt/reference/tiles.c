@@ -279,13 +279,8 @@ static MeshApiStatus invoke(Operation op, int extent, const MeshValue *weights,
     return st;
 }
 
-MeshBlob tile_execute(Operation op, int extent, const MeshValue *weights, const Cell *input)
+static MeshBlob publish(Operation op, int extent, MeshValue *result)
 {
-    MeshValue *result=NULL;
-    MeshApiStatus st=invoke(op,extent,weights,input,&result);
-    if (st!=MESH_OK)
-        fprintf(stderr,"tile operation %d: %s\n",op,mesh_status_string(st));
-    CHECK(st==MESH_OK);
     MeshValueInfo info;
     CHECK(mesh_value_describe(result,&info)==MESH_OK && !strcmp(info.format_id,format));
     CHECK(info.domain==MESH_DOMAIN_INTERVAL && info.guarantee==MESH_PRECISION_ENCLOSED);
@@ -295,6 +290,52 @@ MeshBlob tile_execute(Operation op, int extent, const MeshValue *weights, const 
     mesh_value_release(result);
     ++meter.tiles;
     return blob;
+}
+
+MeshBlob tile_execute(Operation op, int extent, const MeshValue *weights, const Cell *input)
+{
+    MeshValue *result=NULL;
+    MeshApiStatus st=invoke(op,extent,weights,input,&result);
+    if (st!=MESH_OK)
+        fprintf(stderr,"tile operation %d: %s\n",op,mesh_status_string(st));
+    CHECK(st==MESH_OK);
+    return publish(op,extent,result);
+}
+
+/* A shape plan may be rebound to fresh coefficient handles. The
+ * generation and shape checks belong to Mesh, while the model owns
+ * the lifetime of the imported coefficients. */
+MeshBlob tile_planned(MeshPlan **slot, Operation op, int extent,
+                      const MeshValue *weights, const Cell *data)
+{
+    MeshValue *input=upload((Shape){op,INPUT,extent},data);
+    const MeshValue *in[]={weights,input};
+    if (!*slot) {
+        MeshGraph *graph=NULL;
+        MeshNodeId x[2], out;
+        MeshPolicy policy=mesh_policy_default();
+        policy.precision=MESH_PRECISION_ENCLOSED;
+        const MeshRequest req={operation,NULL,0};
+        CHECK(mesh_graph_create(meter.ctx,&graph)==MESH_OK);
+        for (int i=0; i<2; ++i)
+            CHECK(mesh_graph_input(graph,i,x+i)==MESH_OK);
+        CHECK(mesh_graph_add(graph,&req,x,2,&out)==MESH_OK);
+        CHECK(mesh_graph_set_outputs(graph,&out,1)==MESH_OK);
+        CHECK(mesh_plan_compile(meter.ctx,graph,in,2,&policy,slot)==MESH_OK);
+        mesh_graph_release(graph);
+        MeshBlob text={0};
+        CHECK(mesh_plan_explain(meter.ctx,*slot,&text)==MESH_OK);
+        static const char pin[]="implementation=gpt.schedule.contract.v1";
+        int found=0;
+        for (size_t i=0; i+sizeof pin-1<=text.size; ++i)
+            found |= !memcmp((const char *)text.data+i,pin,sizeof pin-1);
+        CHECK(found && mesh_plan_output_count(*slot)==1);
+        mesh_blob_release(meter.ctx,&text);
+    }
+    MeshValue *result=NULL;
+    CHECK(mesh_plan_run(meter.ctx,*slot,in,2,&result,1)==MESH_OK);
+    mesh_value_release(input);
+    return publish(op,extent,result);
 }
 
 int tile_compatible(Operation op, int extent, const MeshValue *weights, const Cell *input)
