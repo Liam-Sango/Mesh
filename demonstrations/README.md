@@ -61,6 +61,35 @@ case. Whole-application timing, throughput, peak memory and maximum
 validated size require separate measurements. No application is assigned
 or accepted by this review.
 
+## GR7–GR8 · Specification review, 2027-01-02
+
+**Ready for owner review.** The combined specification snapshot is
+`e7571e2b482677fbf7dc1efbfac180a363d566d7`. It contains
+the six packages, the G0 contract and their independent review records.
+The corrections start from `6a651cfbe7f21d2ecd98d6236577bf18cd40ece5`.
+The Mesh library and its installed interface are unchanged.
+
+Independent Astra reviewers at Extra High checked clean exports on a
+shared Linux x86-64 host with Lean 4.36.0 and static Mesh 1.0.0.
+They reproduced the seven G0 checks and the project proofs and C
+references. Each project record above gives its reviewed revision,
+specific findings, rechecks and limits. The combined source, data,
+proofs and evidence match the reviewed trees at
+`6b58626ba11585993f9360c9cf8fa2c785aa7b8b`. The subsequent project
+edits record the decisions and name additional helper lemmas in
+the G5 and G6 indexes.
+
+The integration check matched the 1,216 project audit entries to
+their retained reports and verified the digests of 46 evidence files.
+To reproduce a package, export its directory from the named snapshot
+and follow its README with a separately installed Mesh. Run the Lean
+build and audit from a clean copy. Compare the deterministic results
+under the rules in its verification plan. Timings depend on the host.
+
+The [approval and assignment steps](framework/review.md) are open.
+A change to a reviewed calculation, guarantee or comparison requires
+a new check of the affected evidence before assignment.
+
 ## Specify one application
 
 1. Start a [project record](framework/record.md). Define the user's task,
