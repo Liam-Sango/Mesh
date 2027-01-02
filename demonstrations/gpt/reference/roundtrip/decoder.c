@@ -1,6 +1,7 @@
 /* Conventional four-block decoder. Leading dimensions are explicit because
  * the four attention heads share rows, and decoding may append one row. */
 #include "roundtrip.h"
+#include <float.h>
 
 /* LP64 CBLAS ABI. The reference also builds with runtime-only BLAS installs. */
 enum { ROW=101, N=111, TR=112 };
@@ -25,8 +26,11 @@ static void ordinary(int down, const double *w, const double *x, double *y, int 
 {
     int out=down ? D:F;
     project(n,down ? F:D,out,w,x,y);
-    for (int i=0; i<n*out; ++i)
-        y[i]=(float)y[i]==0 ? 0:(float)y[i];
+    for (int i=0; i<n*out; ++i) {
+        CHECK(isfinite(y[i]) && fabs(y[i])<=FLT_MAX);
+        float stored=(float)y[i];
+        y[i]=stored==0 ? 0:stored;
+    }
 }
 
 static void ordinary_pull(int down, const double *w, const double *x, const double *dy,

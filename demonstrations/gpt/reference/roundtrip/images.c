@@ -2,15 +2,37 @@
 /* Fixed-profile, little-endian weights only. The two image tags specify
  * different coordinate orders. The digest covers both the tag and payload. */
 #include "roundtrip.h"
+#include <errno.h>
 #include <fenv.h>
 #include <float.h>
 #include <openssl/sha.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <time.h>
 
 enum { HEADER=8, BODY=HEADER+4*WEIGHTS, IMAGE=BODY+SHA256_DIGEST_LENGTH };
 static const char *const tag[]={"GPTDEN01","GPTKRO01"};
 static const char expected[]="86c4e6aa9db7c042ec79f339dcb96d42b0075e16b8fc2e86bf0ca57e2dc565ed";
+
+/* Fixed local experiments may be rerun, but neither an input nor a
+ * second output may alias a destination, including through hard links. */
+void separate_files(char **paths, int n)
+{
+    for (int i=0; i<n; ++i) {
+        struct stat a;
+        if (stat(paths[i],&a)!=0) {
+            CHECK(errno==ENOENT);
+            continue;
+        }
+        for (int j=0; j<i; ++j) {
+            struct stat b;
+            if (stat(paths[j],&b)==0)
+                CHECK(a.st_dev!=b.st_dev || a.st_ino!=b.st_ino);
+            else
+                CHECK(errno==ENOENT);
+        }
+    }
+}
 
 static Byte *read_exact(const char *path, size_t n)
 {
@@ -38,6 +60,7 @@ void write_model(const char *path, const Model *m, int packed)
     CHECK(bytes && m->shape.count==WEIGHTS);
     memcpy(bytes,tag[packed],HEADER);
     for (int i=0; i<WEIGHTS; ++i) {
+        CHECK(isfinite(m->w[i]) && fabs(m->w[i])<=FLT_MAX);
         float x=(float)m->w[i];
         uint32_t bits;
         CHECK(isfinite(x) && x==m->w[i]);

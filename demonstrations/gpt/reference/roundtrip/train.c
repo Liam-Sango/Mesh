@@ -15,6 +15,7 @@ int main(int argc, char **argv)
 {
     profile();
     CHECK(argc==3);
+    separate_files(argv+1,argc-1);
     Byte *text=corpus(argv[1]);
     Tape *r=calloc(1,sizeof *r);
     Model *m=malloc(sizeof *m);

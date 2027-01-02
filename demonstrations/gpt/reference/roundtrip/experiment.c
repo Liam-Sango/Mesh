@@ -125,10 +125,13 @@ int experiment(int argc, char **argv, const Maps *maps, int packed)
     int gen=preview || !strcmp(argv[1],"infer"), train=!strcmp(argv[1],"adapt");
     CHECK((gen && argc==4) || (train && argc==6) || (excerpt && argc==5) ||
           (!strcmp(argv[1],"validate") && argc==5));
+    separate_files(argv+2,argc-2);
     Model *m=read_model(argv[2],packed);
     FILE *f=fopen(argv[3],"wb");
+    CHECK(f);
+    separate_files(argv+2,argc-2);
     Tape *r=calloc(1,sizeof *r);
-    CHECK(f && r);
+    CHECK(r);
     if (gen) {
         generate(f,maps,m,r,preview);
     } else if (excerpt) {

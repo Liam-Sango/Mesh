@@ -33,6 +33,7 @@ int main(int argc, char **argv)
     profile();
     CHECK(argc==4 && (!strcmp(argv[1],"pack") || !strcmp(argv[1],"unpack")));
     int pack=!strcmp(argv[1],"pack");
+    separate_files(argv+2,argc-2);
     Model *m=read_model(argv[2],!pack);
     convert(m,pack);
     write_model(argv[3],m,pack);

@@ -6,6 +6,22 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 bin=$1
 source=$2
 dir=$3
+# Check all persistent paths up front, including outputs written by
+# later processes. Direct binary invocations guard their own arguments.
+for out in before.mesh restored.dense control.dense after.mesh after.dense; do
+    file=$dir/$out
+    if [ -L "$file" ] || [ "$source" -ef "$file" ] ||
+       { [ "$#" = 4 ] && [ "$4" -ef "$file" ]; }; then
+        echo "refusing aliased output $file" >&2
+        exit 1
+    fi
+    for other in before.mesh restored.dense control.dense after.mesh after.dense; do
+        if [ "$out" != "$other" ] && [ "$file" -ef "$dir/$other" ]; then
+            echo "refusing shared output $file" >&2
+            exit 1
+        fi
+    done
+done
 mkdir -p "$dir"
 tmp=$(mktemp -d)
 trap 'rm -f "$tmp/dense" "$tmp/mesh" "$tmp/bad" "$tmp/rejected" "$tmp/repacked"; rmdir "$tmp"' EXIT

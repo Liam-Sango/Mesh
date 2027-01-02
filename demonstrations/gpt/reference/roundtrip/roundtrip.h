@@ -27,6 +27,7 @@ void gradient(const Maps *, const Model *, const Tape *, const Byte *, int n, do
 Byte *corpus(const char *);
 void write_model(const char *, const Model *, int packed);
 Model *read_model(const char *, int packed);
+void separate_files(char **paths, int n);
 void profile(void);
 void report_usage(void);
 #endif
