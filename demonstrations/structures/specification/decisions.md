@@ -47,10 +47,11 @@ with $r=2$. Recompute each element on every trial.
    $|y|$ in mm and the larger absolute axial stress in kN/mm². The
    support term belongs to applied load work. Each axial stress is
    constant along its member.
-4. R15 `oracle` cuts the structure without constructing a matrix. Under
-   this loading $m=rA/40$, thrust $t=6+m$, shortening $s=2000t/(EA)$,
+4. R15 `oracle` cuts the structure without constructing a matrix. With
+   gravity weight $g=1$ (also $g=0$ in the invalidation control),
+   $m=rA/40$, thrust $t=6+gm$, shortening $s=2000t/(EA)$,
    $x=1-s$, $y=-1/2-s$, stresses $-t/A,-3/20$ and compliance
-   $3-2m+ts$. These check every solved row, including both capped rows,
+   $3-2gm+ts$. These check every solved row, including both capped rows,
    application and replay. For invalid I reject $\nu=1/2$. Removing the
    left bar (U) leaves a rigid unit translation of both free coordinates.
    Neither failure produces a numerical score.
@@ -88,8 +89,34 @@ declaration order. The expected full lists follow from the table.
 | Absolute tip translation | CDTABLNW | ABCTW | ABDTCLNW |
 | Maximum absolute stress | CNABTLDW | ABCTW | NABCTLDW |
 
-With ceilings 0 kg and 1 cost unit, only N remains for raw compliance.
-Its gain is zero, so automatic acceptance must fail without commitment.
+In T22 `Study.source` records the [A03](architecture.md) study inputs
+by value. The canonical model includes both bars, supports, loads and
+their two weights. The positive tip probe and station list $[0,1]$
+belong to the observation even though axial stress is constant. The
+study includes all twelve ordered edit IDs, records, costs and ceilings.
+`same_study` compares those fields and the model and observation revisions
+before scoring. The fixed geometry, load IDs, units, exact policy and
+generator are common constants. `same_order` also checks objective and
+basis before accepting a row. Neither key uses the action cursor.
+
+Run these challenges **without advancing model revision 7**.
+
+- Change just one ceiling, both ceilings, the probe, one station,
+  observation revision, base modulus, tip weight, one candidate cost,
+  area, ID or the declaration order. Reject scoring the stale study and
+  applying its A. Force equal observation revisions in the content
+  tests so equality of counters alone cannot pass. Changing objective
+  or basis alone permits fresh ranking but refuses the old order.
+- With ceilings 0 kg and 1 cost unit, rebuild for raw compliance.
+  Only N remains. Its zero gain must prevent automatic acceptance.
+- Keep the zero mass ceiling, set cost ceiling 2 and raise D's cost to
+  3. With $g=1$ the new raw compliance list is L,N. L removes the
+  weight at unchanged stiffness, gaining $51/2-21=9/2$. Change only
+  $g$ to 0. Refuse both the prior study and its order. Rebuild and
+  require compliance 21 for the base, L and N. Their gains now tie
+  at zero, so refuse automatic acceptance again. Every refusal leaves
+  the complete snapshot, cursor and output sentinel intact.
+
 For the main request rank compliance per added kg. Save after cursor 4,
 retaining revision 7, canonical model, the ordered edit recipe, costs,
 limits and combination. The fixed T22 recipe sets the probe, objectives
@@ -112,13 +139,20 @@ readout and attainment over nonempty station lists. `screen_spec` and
 `benefit_order` cover eligibility and signed comparisons.
 `insert_permutation`, `insert_ordered` and `ranking_spec` certify that
 every eligible row occurs with its multiplicity and in the required
-order, using ASCII ordinals for unique IDs. `accept_spec`,
-`stale_ranking` and `resume_ranking` govern selection and recomputation.
+order, using ASCII ordinals for unique IDs. `stale_study` distinguishes
+a stale input from an empty eligible list. `accept_spec` and
+`stale_ranking` compare the entire `RankKey`. Apply `changed_selection`
+to any projection such as `StudyKey.loads` or `StudyKey.massCap` to
+rule out both stale operations. `current_winner` composes the checks
+with the ordered permutation to prove a positive eligible maximum for
+the current request. `resume_ranking` covers restored observations.
 M09 `checkpoint` and `rejected` cover the suffix and preserved model.
 Runtime checks bind revisions, domains and physical inputs to those laws.
 
-The study makes 11 cold factorizations and one fresh application, then
-repeats after resume. Each solved model has two elements, two load
+The main study makes 11 cold factorizations and one fresh application,
+then repeats after resume. Three extra cold studies cover the tight
+ceilings and the two gravity weights. There are $2(11+1)+3(11)=57$
+solves. Each solved model has two elements, two load
 vectors of length three, six multiplies and three adds for combination,
 one multiply and add for the lift, four CSR coefficients, three offsets,
 four column indices, two pivots and one strict factor entry. The mathematical
@@ -126,8 +160,9 @@ right-looking two-row LDLᵀ factor costs one division, one multiply and
 one subtraction. S67 uses a left-looking factorization. It also forms
 the strict multiplier times its pivot, costing one more multiply for
 the single strict entry here. Count four scalar operations per S67
-factorization, or 96 over all 24 solves including application and replay.
-Substitution costs two multiply-subtracts and two divisions. One two-entry
+factorization, or 228 over all 57 solves. Substitution costs two
+multiply-subtracts and two divisions, or 342 operations in total
+(`Checks.lean`, `decision_work`). One two-entry
 RHS and one two-entry answer coexist with the matrix, pattern and factor.
 Release those handles before the next trial. Count R14 exports, exact
 number widths and accounting overhead separately. The direct cut solve
@@ -138,7 +173,12 @@ the cuts. A conventional sparse factorization can match the factor work.
 Each backend pays for physical construction and full requested outputs.
 For $k$ eligible scores per list there are $k$ signed differences,
 up to $k$ normalizations and at most $k(k-1)/2$ insertion comparisons.
-Keep twelve physical alternatives, one result per row and linear order
-buffers. Save and live model records coexist. Resume earns no cache hit.
+Each exact key comparison or copy visits at most the canonical input
+length, including all candidate data, plus two selectors for orders.
+A rejected stale request incurs this check and no solve. Keep twelve
+physical alternatives, one result per row and linear order buffers.
+T22 stores a snapshot copy with each study and order. The three
+control studies and orders may coexist with the main pair. Save and
+live model records coexist. Resume earns no cache hit.
 E06 records actual context counters and exact checks separately. T22
 does not support a timing or capacity claim.

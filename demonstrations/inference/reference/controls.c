@@ -46,7 +46,7 @@ static void redundant(unsigned fault)
     job.bags[1] = (MeshInferenceBag){0, 2, job.pos + 2};
     job.input.cutset_count = 1;
     job.input.cutset = job.pos + 1;
-    cutset(expected);
+    REQUIRE(cutset(32) == units(expected, 32));
     REQUIRE(!strcmp(expected, fault == 2 ? "7/16" : "11/32"));
     printf("diamond ok states=24 path-A=%u/4 outage=%s\n", fault, expected);
 }

@@ -20,7 +20,7 @@ application.
 | F09–10 | O03–05, O08–12, O14. Loads, positions, combinations and governing indices. | T10–12, T14–16 |
 | F11–13 | O04–11, O13. Every coordinate, reaction, balance and section response. | T10–14, T16 |
 | F14–16 | O01–14. Independent and coupled changes, derivatives, failure and recovery. | T10–17, T19 |
-| F17 | O09–14. Exact candidate answers, screens and rankings. | T11, T14–16 |
+| F17 | O09–14, O16. Exact candidate answers, screens and rankings. | T11, T14–16, T19 |
 | F18–20 | O01, O03, O10–14. Geometry, sampled fields, ordered values and resume. | T11–12, T15–16, T19 for rendering, serialization and interchange |
 | F21 | O01–15. Work, peak, outputs, advantage and boundaries. | T11, T13–19 for measurements, limits and paired comparisons |
 | F22 | Same calculations through the host API. Packaging has no additional mathematical operation. | T10, T19–20 for embedding and builds |
@@ -38,7 +38,7 @@ scores, replay checks and costs.
 | O03 · loads and restraints | M03. Integrate or lump loads once. Apply the prescribed lift once per combined load. `uniform_load`, `distributed`, `superpose`, `prescribed`, `lift_change`. | [T08 campaign](../reference/campaign.c) moves loads and changes gravity. T03 checks combined RHS. T21 compares the new clamp and self-weight terms with the physical beam. |
 | O04 · assembly and apply | M03. R01 → R02. Sum shared entries, retain order maps, omit only zero. `assemble`, `reorder`, `omit_zero`, `assembled_work`. | [T03 sparse](../reference/corrections.c) multiplies each solution by the original CSR. T21 checks element forces without reading back the assembled operator. |
 | O05 · structural solve | M03, M13. R03–05 and R14. Check permutation, pivots, forward, diagonal and backward equations. `pivot_pd`, `factor_answer`, `bar_pd`, `panel`, `stationary`, `rollers`. | T03 four loads reuse a single factor. [T02](../reference/bridge.c) checks all edited band pivots against [exact base elimination](../reference/bridge.py). T21 rejects a zero trailing pivot. `rank_split` and `pivot_kernel` justify the host diagnostic in `rank_check`, including pivot swaps, mode lifting and a nonphysical matrix. |
-| O06 · private interiors | M04. R06 or R05 on local columns. Feed each reduced system to its parent and recover in reverse. `local_balance`, `local_unique`, `schur`, `nested_recovery`. | T04 condensed boundary and both private fields against exact values, including singular removal. [T08 hierarchy](../reference/studies.c) compares nested series equivalents. A cross-link forces repartition in T08 edits. |
+| O06 · private interiors | M04. R06 or R05 on local columns. Feed each reduced system to its parent and recover in reverse. `local_balance`, `local_unique`, `schur`, `nested_recovery`. M11 coupled fallback uses `guide_cuts`, `link_field`, `link_witness`. | T04 condensed boundary and both private fields against exact values, including singular removal. [T08 hierarchy](../reference/studies.c) compares nested series equivalents. [T08 insert_link](../reference/mechanics.c) retires a cached split and checks fresh R03–05 against R15 cuts. |
 | O07 · one direction | M05. R05 builds the direction. R07, R10–11 evaluate with the correct load and probe. `rank_one`, `observable`, `rank_reduction`, `split_form`, `stability`, `loss_mode`. | T05 removal and reinforcement against guided equilibrium. T08 checks 36 full responses against determinants. T09 checks singular and near-zero denominators. |
 | O08 · port sweep | M11–13. R01 or R05 → R07 → R10 → R11 → R14. `reciprocal`, `bridge`, `encoded`, `coded`, `read_bridge` and `certified_read`. Use the M13 weights in `encoded` for the small example. | T21 port derives H via R05, recovers every field from the public scalar and checks physical balance. T02 checks every exact value and all 8,134,656 coordinates against direct band solves. |
 | O09 · coupled changes | M06, M13. Contract U and V using R13 or R01. Use R05 columns with the new lifted force. R08 verifies the dense descriptor. R09 solves the host-constructed small system. `modify`, `matrix_lin`, `woodbury`, `coupled_lift`. | T06 reinforcement, direct low-rank action and singular loss. T21 coupled uses actual R05 outputs for both routes. Check all four coordinates against the changed beam and analytic solution. |
@@ -46,9 +46,9 @@ scores, replay checks and costs.
 | O11 · sensitivity | M08. R12 → R11 for switches. R01 and R05 for tangent, adjoint and actual finite solve. `differentiated`, `adjoint_symmetric`, `derivative`, `compliance`, `finite_solve`, `linear_read_change`. | T05 signed derivatives. [T07 sensitivity](../reference/sensitivity.c) compares direct and adjoint answers for seven parameter changes against physical laws and independent finite changes. |
 | O12 · decisions | M08. R01 scans cases in order and filters failed or ineligible rows before division. `per_mass`, `eligible`, `tied_maxima`, `envelope`, `separation`. | T08 campaign and hierarchy check both extrema, all ties, reversed choices, costs, caps and invalid denominators. T21 withholds an overlapping decision. |
 | O13 · certification | M10, M13. R01 plus interval R07, R10–11. `root_cut`, `oblique_pair`, `corners`, `signed_quotient`, `two_pivots`, `peak_coord`, `two_sided_row`, `error_box`. | T09 uses `root_step` and `ticks` to refine an undecided comparison, then computes force enclosures. T21 pivot_interval and enclosure check both extrema against determinants, the contraction radius against R05 and reject an invalid bound. |
-| O14 · edits and replay | M09. R01 keys local inputs, propagates invalidation, recomputes recovery and commits only accepted states. `same_block`, `refresh_all`, `pipeline`, `checkpoint`, `rejected`. | T08 edits and hierarchy compare each changed field against independent equilibrium and count actual cache hits. T09 verifies refusal and subsequent success. File encoding is tested in T19. |
+| O14 · edits and replay | M09. R01 checks the new cross entries before any local reuse. `coupled_spec`, `partition_cover`, `partition_refresh`, `retire_partition`, `same_block`, `refresh_all`, `pipeline`, `checkpoint`, `rejected`. | T08 edits and hierarchy compare each changed field against independent equilibrium and count actual cache hits. Linking and unlinking at fixed keys must both miss. T09 verifies refusal and subsequent success. File encoding is tested in T19. |
 | O15 · work and storage | M12. R01, R15. `trailing`, `column_work`, `shared_loads`, `storage`, `adjoint_count`, `field_comparison`, `sweep`, `retained`, `live`. See cost schedules below. | T02 checks actual strict positions and the count per prepared probe. T21 gives a small unfavorable comparison. All C captures report Mesh accounting separately. |
-| ST-O16 · staged ranking | [M14](decisions.md). Compute mass, loads, stresses, ordered gains and apply against the saved revision. `one_lift`, `ranking_spec`, `accept_spec`, `resume_ranking`. | [T22](../reference/decision.c) checks all nine lists, including negative and tied scores, against independent cut solutions. Reject stale and neutral choices and rebuild from a snapshot. |
+| ST-O16 · staged ranking | [M14](decisions.md). Compute mass, loads, stresses and ordered gains. Bind scoring to the study and acceptance to the full order key. `one_lift`, `ranking_spec`, `stale_study`, `accept_spec`, `stale_ranking`, `changed_selection`, `current_winner`, `resume_ranking`. | [T22](../reference/decision.c) checks all nine lists against independent cut solutions, including negative and tied scores. Refuse stale and neutral choices at revision 7, reject reuse at 8 and replay from a snapshot. |
 
 ## Comparative work and intermediate storage
 
@@ -83,7 +83,7 @@ time from $F$.
 | O11 | For $p$ parameters and a single linear probe, reuse the primal factor. After assembling each derivative load, direct differentiation costs $pS$ and $p$ contractions. | One adjoint costs $S$ and the same $p$ contractions and derivative loads. T07 uses seven separate trials with different readouts. Reuse across parameters requires a common readout. Retain one $n$-vector per simultaneous adjoint. R12 uses the prepared denominator and its squared value with linear work in switch count plus returned coordinates. A finite alternative always pays for its actual solve. |
 | O12–14 | Scan all scenarios and outputs for extrema, signed differences and validity. Check residuals against the original rows. Rebuild local contributions on each fresh model. | Same scans and all tied IDs. Exact comparison costs linear work per selection round. For a diagonal preconditioner use $O(z+n)$ row work and $O(n)$ temporary slots. Dense defect assembly can take $O(n^3)$ work and $n^2$ slots. Each interval product checks four corners. Recalculate on refinement. T08 saves six of sixteen local builds and constructs eight of sixteen nested leaf contributions. Rebuild every affected ancestor and charge storage for keys, responses and resumed state. No reuse across invalid keys. |
 | O15 | T02 assembled substitution floor $95{,}150{,}080$ for 4,096 separate solutions. Budget all setup, checks, outputs and retained memory separately. | T02 prepared readings cost $57{,}344$, over 1,659× fewer arithmetic operations. Recovering all free coordinates with a shared scale per case gives $8{,}196{,}096$ including readings, about 11.61× against that floor before common reporting. This is a derived schedule. The T02 control computes the shared scale from each exported scalar. T21 has $n=3,d=2$ in leaf-first order, giving 11 substitution operations versus 14 for the prepared reading alone. |
-| O16 | Independent two-cut solution. | [T22 work and storage](decisions.md) includes every rebuilt factor, score calculation, comparison and retained study. |
+| O16 | Independent two-cut solution. Both routes check complete study and order keys. | [T22 work and storage](decisions.md) includes every rebuilt factor, score calculation, comparison and retained study. `decision_work` counts 57 solves including three extra studies. |
 
 These comparisons use the requested observation as the boundary. Do
 not sum overlapping rows. For example, use O05 once inside O08 and
@@ -119,6 +119,27 @@ and exact quotients even on scalar systems. Count these separately from
 the 144 scatter and lift operations. Each selected recovery retains two
 scalar responses. Count the singular control separately. In T08
 `leaf_work` checks the rebuild masks against the changed springs.
+
+**O06, O14.** T08 `response` scatters two fixed-end diagonal entries
+and three four-entry spring updates, including the optional link with
+zero stiffness when absent. Test up to two cross entries before checking
+the two local keys. The eight split states incur ten local builds
+instead of sixteen (`link_work`), storing two keys, two doubled Schur
+values and a validity flag. Form $4t/(t+2)$ in three operations per
+miss. Add the two values and check for zero. On success divide 8 by
+their sum and compute both private coordinates as $[2/(t+2)]y$.
+Thus six hits save 18 local arithmetic operations before checks.
+
+The link branch copies this split state and retains the prior field
+for validation. Both routes now pay for a fresh three-coordinate solve.
+The assembled matrix has nine coefficients, four CSR offsets and nine
+column indices. With later counts $[2,1,0]$ retain three pivots, three
+strict entries, a three-entry RHS and three outputs. `link_work` gives
+$F=11$, $F+d=14$ and $S=15$, so R04–05 costs 29 versus 26 for the
+right-looking schedule. R15 independently checks M11 by cuts. Count
+that work, the old-field residual and R14 exports as validation. After
+removal both local values must be built again. No reuse gain is
+claimed on this branch.
 
 **O08.** T21 uses two strict slots in a seven-entry CSR. One R04 plus
 R05 costs $8+11$. Forming $1/H$ costs one division. At dimension one,

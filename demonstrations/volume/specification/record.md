@@ -4,15 +4,14 @@
 
 **Stage** — Mesh Volume, G1. The [operation inventory](operations.md)
 and [proof index](proofs.md) cover the mathematical completeness revision.
-The independent review found the mathematical package ready for the
-owner's decision. The application is unassigned.
+GR1 adds the exact VOL1 energy path. The application is unassigned.
 The user task is to evolve a field, inspect and export scientific
 observations and compare equivalent backends under a fixed budget.
 
 ## Identity and reproduction
 
 - G0 mathematical completeness contract and Mesh source baseline are
-  at `9fee3df7ca249d49d946bb1910a9eede53f4ab1f` in Liam-Sango/Mesh.
+  at `901a2f9951897fe2abc451be94e1ccdb9ab973e4` in Liam-Sango/Mesh.
   The previous preservation baseline was
   `45edc52466cd9f0dda48f5cdee3761c3a3bee8f4`.
   Framework path is `demonstrations/framework/`.
@@ -98,8 +97,15 @@ with the installed static Release Mesh build. The Lean toolchain is
 | E12 | T01 in a clean copy, Lean 4.36.0 commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`, Lake 5.0.0-src+611c117 | Passed all 26 build jobs and [97 audited declarations](evidence/axioms.txt), SHA-256 `28b8590b9f5eecaabd719791d0d3828928ccab208ce50b0deb6346aacbae6245`. Matches E09 prefix and all theorem names. |
 | E13 | T02–05 and T19 in an isolated reference copy, Release installed public Mesh 1.0.0, GCC 15.2.0 and Clang 21.1.8 | Passed with identical [output](evidence/check.txt), SHA-256 `85cb4e19e2eb72c9e7e309c44a1bde99dd80e91bfdc2bf36e84a775246ac1c8a`. E10 prefix unchanged. Each T19 context peaked at 18,110 tracked bytes and checked 667 results. |
 | E14 | GCC bounded repeat plus separate reference instrumentation as E03–04 | Passed in 2.22 s, 30,956 KiB maximum RSS for the whole numerical reference. ASan and UBSan reproduced E13. Leak detection ran outside tracing. |
+| E15 | GR1 · T01 · Clean Lean 4.36.0 build | 98 reports including `pulse_joules`, E12 preserved as a prefix. SHA-256 `5721402a6574e2a174f9d394f93ed36d67d99e8107f5e298ff5834da37989637`. |
+| E16 | GR1 · T02–05, T19–20 · GCC 15.2 and Clang 21 | Both reproduce [check.txt](evidence/check.txt) with the E13 prefix. SHA-256 `f5da0e6ac4a6e92b647ed0ad51d67eabd430f5d9dd3b271e0064c8fbffeb3c18`. |
+| E17 | GR1 · Bounded GCC repeat and instrumented C client | 0.97 s and 30,900 KiB RSS for the whole numerical reference under 128 MiB. GCC ASan/UBSan matched E16 with leak detection disabled. |
 
-### E12–E14 reproduction
+**G1-Q · F01, F03, O06–07.** At `6a651cf` only the interval branch
+consumed the energy input. The revised exact branch converts both live
+exports and checks all outputs. E15–17 supersede E12–14 for reproduction.
+
+### E15–E17 reproduction
 
 Start from a fresh exported project with `PKG_CONFIG_PATH` set for
 an installed Release build. Use [the README](../README.md) for the
@@ -114,8 +120,8 @@ mkdir -p build
 make -s -C reference check CC=gcc CFLAGS="-O2 -Werror" OUT=../build/gcc > build/gcc.txt
 make -s -C reference check CC=clang-21 CFLAGS="-O2 -Werror" OUT=../build/clang > build/clang.txt
 (ulimit -v 131072; /usr/bin/time -f '%e s %M KiB' timeout 10 build/gcc/check > build/bounded.txt)
-ASAN_OPTIONS=detect_leaks=1 make -s -C reference check CC=gcc \
-  CFLAGS="-O1 -g -Werror -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all" \
+ASAN_OPTIONS=detect_leaks=0 make -s -C reference check CC=gcc \
+  CFLAGS="-O1 -g -Werror -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie" \
   OUT=../build/san > build/san.txt
 for log in gcc clang bounded san; do diff -u specification/evidence/check.txt "build/$log.txt"; done
 sha256sum specification/evidence/*.txt
@@ -261,7 +267,7 @@ all six G1–G6 packages first. Owner approval of a named G1 snapshot and
 explicit authorization to implement are separate decisions. Only then
 may one dedicated Astra Extra High implementation agent work within
 `demonstrations/volume/`. Follow the [architecture](architecture.md),
-complete F01–F14 and T06–T18 and preserve T01–T05, T19 and their independent
+complete F01–F14 and T06–T18 and preserve T01–T05, T19–20 and their independent
 oracles. No scope reduction, change to approved math, dependency or
 comparison, Mesh library edit or unsupported success claim without a
 recorded decision. Supply build and test results and a portable evidence

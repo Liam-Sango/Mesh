@@ -74,6 +74,8 @@
 'Structures.s67_work' depends on axioms: [propext, Quot.sound]
 'Structures.guided_work' does not depend on any axioms
 'Structures.leaf_work' does not depend on any axioms
+'Structures.link_work' does not depend on any axioms
+'Structures.decision_work' does not depend on any axioms
 'Structures.coupled_storage' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.guided_comparison' does not depend on any axioms
 'Structures.connected_count' does not depend on any axioms
@@ -105,8 +107,11 @@
 'Structures.insert_permutation' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.insert_ordered' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.ranking_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Structures.stale_study' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.accept_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.stale_ranking' depends on axioms: [propext, Quot.sound]
+'Structures.changed_selection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Structures.current_winner' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.resume_ranking' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.reciprocal' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.bridge' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -147,6 +152,13 @@
 'Structures.signed_quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.recover_all' does not depend on any axioms
 'Structures.reuse' depends on axioms: [propext, Quot.sound]
+'Structures.coupled_spec' depends on axioms: [propext, Quot.sound]
+'Structures.partition_cover' depends on axioms: [propext, Quot.sound]
+'Structures.partition_refresh' depends on axioms: [propext, Quot.sound]
+'Structures.retire_partition' depends on axioms: [propext, Quot.sound]
+'Structures.guide_cuts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Structures.link_field' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Structures.link_witness' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.same_block' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Structures.step' depends on axioms: [propext]
 'Structures.pipeline' depends on axioms: [propext]

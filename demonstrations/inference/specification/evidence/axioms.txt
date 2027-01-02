@@ -187,3 +187,4 @@
 'Inference.consumed_labels' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Inference.migration_admitted' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Inference.migration_work' does not depend on any axioms
+'Inference.conditioned_readout' depends on axioms: [propext, Classical.choice, Quot.sound]

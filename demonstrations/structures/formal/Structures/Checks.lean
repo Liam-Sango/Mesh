@@ -106,6 +106,24 @@ theorem leaf_work :
       false,true,false,false, true,true,false,false] = 8 ∧
     build_count [true,true, true,false, true,false, true,false] = 5 := by decide
 
+-- Count actual T08 local key changes from a cold start. The separate
+-- link branch retires both entries and requires a fresh three-row solve.
+def splitBuilds (states : List (Nat × Nat)) :=
+  (states.zip (none :: states.map some)).foldl (fun total (key,old) =>
+    total + (if old.map Prod.fst = some key.1 then 0 else 1) +
+      (if old.map Prod.snd = some key.2 then 0 else 1)) 0
+
+theorem link_work :
+    splitBuilds [(2,2),(6,2),(6,6),(2,6),(2,2),(0,2),(0,0),(2,2)] = 10 ∧
+    factor_work [2,1,0] = 11 ∧ factor_work [2,1,0] + [2,1,0].sum = 14 ∧
+    solveCost [2,1,0] = 15 ∧ splitBuilds [(6,2)] = 2 := by decide
+
+-- Two T22 study/application pairs and three additional cold studies.
+theorem decision_work :
+    let jobs := 2*(11+1)+3*11
+    jobs = 57 ∧ jobs*(factor_work [1,0] + [1,0].sum) = 228 ∧
+      jobs*solveCost [1,0] = 342 := by decide
+
 theorem coupled_storage (n r : Nat) :
     n*n + n*r + n*r + r*r + n + n*r + n =
       n*n + 3*n*r + r*r + 2*n := by grind

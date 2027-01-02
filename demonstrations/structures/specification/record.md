@@ -9,9 +9,11 @@ the application before implementation. No application candidate exists.
 
 ## Identity
 
-Use Liam-Sango/Mesh `development` at
-`9fee3df7ca249d49d946bb1910a9eede53f4ab1f` for the framework and
-library. This pins the G0 mathematical completeness requirements and
+GR4 uses Liam-Sango/Mesh `development` at
+`901a2f9951897fe2abc451be94e1ccdb9ab973e4` for G0. The library source
+and public headers are unchanged from the earlier framework and Mesh
+pin `9fee3df7ca249d49d946bb1910a9eede53f4ab1f`.
+The project retains the G0 mathematical completeness requirements and
 the owner-selected order Structures, GPT, Analytics. Mesh 1.0.0 static Release,
 all built-ins, v1 work accounting. The owner brief calls this project
 Mesh Structures under its earlier G2 heading. That brief's engineering
@@ -38,7 +40,7 @@ map, including the unprofitable small port.
 | F09–10 | Point, distributed, self-weight, multiple load positions and combinations. M03, M08, R01–05, R07 | T01, T03, T07–08 | T11–12, T14–16 |
 | F11–13 | Complete field and probe, reactions, balance, member and fibre observations. M02–07, R01–14 | T01–08 | T10–14, T16 |
 | F14–16 | Individual and coupled edits, derivative and actual alternatives, stability, stale data and failures. M04–10, R01–14 | T01–09 | T10–17, T19 |
-| F17 | Rank actual improvements and per-mass or cost variants. M08, R01 | T01, T08 | T11, T14–16 |
+| F17 | Rank actual improvements and per-mass or cost variants. Validate the complete selection. M08–09, M14, R01 | T01, T08, T22 | T11, T14–16, T19 |
 | F18–20 | Shape and reported values, checkpoint semantics, deterministic order. M07–09, A03–04, R01 | T01, T07–08 cover underlying calculations. Files and UI require application checks. | T11–12, T15–16, T19 |
 | F21 | Count C01, account for setup and limits. M10–12, R01–15 | T01–09 | T11, T13–19 |
 | F22 | C library, user workflow, builds and embedding. A01–05 | Installed Mesh reference and standalone proof build. No application ABI yet. | T10, T19–20 |
@@ -51,8 +53,8 @@ one low-priority core. No accelerator. No network or external benchmark
 data. Times of the verification harness are diagnostic only.
 
 - **ST-E01 · T01 passed.** Lean 4.36.0 with bundled Std and pinned Lake.
-  174 named theorems across 14 modules. [Trust report](evidence/axioms.txt)
-  SHA-256 `135c9bf2576028be954f52cdca66135146bd994bc3e455824b77bb48d7a4e86c`.
+  186 named theorems across 14 modules. [Trust report](evidence/axioms.txt)
+  SHA-256 `46426ef7e648e6f610ffb9bb062df580da28136a01a2feff16dd2adb24907781`.
   No assumptions beyond the three permitted foundations.
 - **ST-E02 · T02 passed.** [Flagship](evidence/flagship.txt) SHA-256
   `eeb31992dec333c6703b0ed0958c25434cf905a8cd28f2b34ebeed08e53c9157`.
@@ -64,18 +66,22 @@ data. Times of the verification harness are diagnostic only.
   Regenerate these two files with `make -s -C reference large`.
   The C harness runs R07, R10 and R11 on the actual reduced response,
   and R14 on every scalar. The separately prepared exact unit response
-  is host work. Process and Mesh peaks have different scopes.
+  is host work. Process and Mesh peaks have different scopes. The
+  bounded GR4 GCC bridge run took 51.03 s and peaked at 7,952 KiB,
+  excluding certificate generation and compilation.
 - **ST-E03 · T03–09 passed.** [Small harness](evidence/check.txt)
-  SHA-256 `0a2e64ffb223878bc57a26210a39952dd70a935f89f9a9e7143bc9a9e02152a7`.
+  SHA-256 `20a99b9ea642e61d6399530e1de6c995601044bf73ea3ed8c6ec4b0efdfb22c0`.
   Reused one sparse factor for four RHS values. Verified the complete
   guided, beam, frame, local and coupled responses, 36 load/edit cases,
   singular and budget branches, hierarchy and interval control. Checked
   every direct and adjoint sensitivity against its finite alternative,
   rotated spatial work and reactions, signed stress recovery and ties.
-  GCC
-  15.2.0, Clang 21.1.8 and GCC ASan/UBSan reference builds agree.
+  Inserting the T08 link invalidated both cached entries at equal
+  local keys. Full recovery matched independent cuts. Removing it
+  rebuilt both entries. GCC 15.2.0, Clang 21.1.8 and GCC ASan/UBSan
+  reference builds agree.
   Leak detection disabled under tracing. Static Mesh was uninstrumented.
-  The bounded small GCC process took 0.01 s and peaked at 8,020 KiB.
+  The bounded small GCC process took 0.01 s and peaked at 7,920 KiB.
 - **ST-E04 · Original clean replay passed at `c2acfe5`.** A separate temporary copy outside
   the repository used the installed static library. Rebuilt the Lean
   package and both references. Both C captures were identical across
@@ -89,16 +95,16 @@ data. Times of the verification harness are diagnostic only.
   Verified the T07 axes, signed pivot elimination, computed R05 to R07
   translation at 4,096 settings, coupled R05 to R08 and R09 corrections
   and the vector contraction bound. GCC, Clang and reference ASan/UBSan
-  agree under the E03 build conditions. Bounded GCC run took 0.20 s and
-  peaked at 8,248 KiB on this host.
+  agree under the E03 build conditions. Bounded GR4 GCC run took 0.06 s and
+  peaked at 8,068 KiB on this host.
 
 - **ST-E06 · T22 passed.** [Replayed ranking](evidence/decisions.txt)
-  SHA-256 `c9bdcef5c4caa9361e580ffe917f7ca1e9404120cb015745bfc8b99a0b75daa9`.
+  SHA-256 `f048afb8868da4b5264591c1b84cfda4baa2fa729728f5cd8d4ec9b087cf0755`.
   Physical properties, weighted loads, all nine objective orders,
   stale rejection and restoration passed GCC, Clang and reference
-  ASan/UBSan under E03 conditions. Bounded GCC took 0.01 s and peaked
-  at 8,248 KiB. E02 and E03 numerical captures are unchanged after
-  replacing supplied intermediate values with actual exported quantities.
+  ASan/UBSan under E03 conditions. At revision 7 the old A and L
+  proposals failed the new selection checks. L's rebuilt gain was
+  zero. Bounded GCC took 0.01 s and peaked at 7,972 KiB.
 
 | Claim | Disposition |
 | --- | --- |
@@ -106,7 +112,7 @@ data. Times of the verification harness are diagnostic only.
 | C01 | Required and supported for M11–12. Derived lower bound 95,150,080 / 57,344 on the actual assembled pattern, over 1,659×. No claim about every solver, full-field cost or elapsed time. |
 | C02 | Proposed. T18 must test the practical baseline including setup, required output, protected elapsed and throughput. |
 | C03 | Proposed. One successful size gives no matched maximum. T17 required. |
-| C04 | Supported on T08 for six of sixteen local table uses and eight leaf builds in the nested investigation. Measure full application reuse separately. |
+| C04 | Supported on T08 for six of sixteen local table uses and eight leaf builds in the nested investigation. The separate link branch has zero hits and a fresh full solve. Measure full application reuse separately. |
 
 ## Handoff condition
 
@@ -121,7 +127,27 @@ evidence. A separate fresh Astra reviewer at Extra High must verify the
 result after implementation. This handoff grants no permission to start
 the application, merge, push or publish.
 
-## Independent review of the operation inventory
+## GR4 corrections and recheck
+
+The two blocking findings apply to the package at
+`6a651cfbe7f21d2ecd98d6236577bf18cd40ece5`. The G4 specification
+author revised the proofs, C witnesses and operation mappings. Clean
+T01 and the four reference runs passed with the shared installed
+static library. The required independent recheck is pending.
+
+| Finding | Expected versus observed | Correction and evidence |
+| --- | --- | --- |
+| ST-GR4-01 · F17, F19, A03, O12, O14, O16 | Revision-only acceptance could apply A after tighter caps or L after its gain fell from $9/2$ to zero. Both must be refused before a solve. | Validate study inputs before ranking and the complete order before acceptance. [M14](decisions.md), T01/E01 and T22/E06 cover unchanged revision, replay and neutral ties. |
+| ST-GR4-02 · F07, F14, C04, O06, O14 | A supplied joined matrix bypassed invalidation. Reusing the split at $(6,2)$ leaves residual $(0,-4/5,4/5)$. | Scatter the link into the live model, detect coupling, retire the split and recompute. [M11](mathematics.md), T01/E01 and T08/E03 check coverage, all three coordinates and cold removal. |
+
+Prior captures remain in the base revision. Their SHA-256 digests are
+E01 `135c9bf2576028be954f52cdca66135146bd994bc3e455824b77bb48d7a4e86c`,
+E03 `0a2e64ffb223878bc57a26210a39952dd70a935f89f9a9e7143bc9a9e02152a7`
+and E06 `c9bdcef5c4caa9361e580ffe917f7ca1e9404120cb015745bfc8b99a0b75daa9`.
+The GR4 reruns reproduced E02, its two generated file digests and E05
+unchanged. C01 retains its repeated arithmetic boundary.
+
+## Historical independent review of the operation inventory
 
 **Ready for an owner decision, 2026-12-31.** An independent Astra
 reviewer at Extra High requested changes to

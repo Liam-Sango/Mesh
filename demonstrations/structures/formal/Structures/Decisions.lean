@@ -82,6 +82,7 @@ structure StudyRow where
 
 inductive Basis where
   | raw | mass | cost
+  deriving DecidableEq
 
 def divisor (mode : Basis) (r : StudyRow) : Rat :=
   match mode with
@@ -171,16 +172,94 @@ theorem ranking_spec (mode : Basis) (mc cc : Option Rat) (data : List StudyRow) 
   | cons r rs ih =>
     exact ⟨(insert_permutation mode r _).trans (ih.1.cons r),insert_ordered mode r _ ih.2⟩
 
-def applyFirst (saved current : Nat) : List StudyRow → Option Nat
+-- Canonical records (including IDs and versions) are exact bytes, not
+-- hashes. A save can advance the cursor without changing any of these.
+abbrev RecordBytes := List UInt8
+
+structure StudyKey where
+  revision : Nat
+  model : RecordBytes
+  observationRevision : Nat
+  loads : List (RecordBytes × Rat)
+  probe : RecordBytes
+  stations : List Rat
+  candidates : List (RecordBytes × RecordBytes × Rat)
+  massCap : Option Rat
+  costCap : Option Rat
+  deriving DecidableEq
+
+inductive Objective where
+  | compliance | translation | stress
+  deriving DecidableEq
+
+structure RankKey where
+  study : StudyKey
+  objective : Objective
+  mode : Basis
+  deriving DecidableEq
+
+-- A study contains observations for each objective. Refuse a stale
+-- study before using its rows. Some [] means a current but empty list.
+def rankStudy (saved : StudyKey) (request : RankKey)
+    (data : Objective → List StudyRow) : Option (List StudyRow) :=
+  if saved = request.study then
+    some (ranking request.mode saved.massCap saved.costCap (data request.objective))
+  else none
+
+theorem stale_study (saved : StudyKey) (request : RankKey)
+    (data : Objective → List StudyRow) :
+    rankStudy saved request data = none ↔ saved ≠ request.study := by
+  simp [rankStudy]
+
+def applyFirst (saved current : RankKey) : List StudyRow → Option Nat
   | [] => none
   | r::_ => if saved = current ∧ 0 < r.gain then some r.id else none
 
-theorem accept_spec (saved current : Nat) (r : StudyRow) (rs : List StudyRow) :
+theorem accept_spec (saved current : RankKey) (r : StudyRow) (rs : List StudyRow) :
     applyFirst saved current (r::rs) = some r.id ↔ saved = current ∧ 0 < r.gain := by
   simp [applyFirst]
 
-theorem stale_ranking (saved current : Nat) (rows : List StudyRow) (bad : saved ≠ current) :
+theorem stale_ranking (saved current : RankKey) (rows : List StudyRow) (bad : saved ≠ current) :
     applyFirst saved current rows = none := by cases rows <;> simp [applyFirst,bad]
+
+-- A difference in *any* study field (for instance loads or massCap)
+-- invalidates both operations even at an unchanged model revision.
+theorem changed_selection {α : Type} (field : StudyKey → α) (saved current : RankKey)
+    (data : Objective → List StudyRow) (rows : List StudyRow)
+    (different : field saved.study ≠ field current.study) :
+    rankStudy saved.study current data = none ∧ applyFirst saved current rows = none := by
+  have h : saved.study ≠ current.study := fun e => different (congrArg field e)
+  exact ⟨(stale_study _ _ _).mpr h,
+    stale_ranking _ _ _ (fun e => h (congrArg RankKey.study e))⟩
+
+-- Successful application selects a positive, eligible maximum of the
+-- *current* observations. The ranking theorem also fixes the ID tie order.
+theorem current_winner (source : StudyKey) (saved current : RankKey)
+    (data : Objective → List StudyRow) (r : StudyRow) (rs : List StudyRow)
+    (made : rankStudy source saved data = some (r::rs))
+    (used : applyFirst saved current (r::rs) = some r.id) :
+    source = current.study ∧ saved = current ∧ 0 < r.gain ∧
+    let eligibleRows := (data current.objective).filter
+      (screen current.mode current.study.massCap current.study.costCap)
+    r ∈ eligibleRows ∧ ∀ s ∈ eligibleRows, benefit current.mode s ≤ benefit current.mode r := by
+  obtain ⟨same,positive⟩ := (accept_spec _ _ _ _).mp used
+  subst saved
+  unfold rankStudy at made
+  split at made
+  · rename_i same
+    subst source
+    have ok := ranking_spec current.mode current.study.massCap current.study.costCap
+      (data current.objective)
+    dsimp only at ok
+    rw [Option.some.inj made] at ok
+    refine ⟨rfl,rfl,positive,ok.1.mem_iff.mp (by simp),?_⟩
+    intro s h
+    rcases List.mem_cons.mp (ok.1.mem_iff.mpr h) with e | mem
+    · rw [e]
+      grind
+    · have better := (List.pairwise_cons.mp ok.2).1 s mem
+      grind
+  · contradiction
 
 -- Resume from ordered canonical jobs and recompute, including the
 -- observations used for the ranking. No prior factor enters this law.

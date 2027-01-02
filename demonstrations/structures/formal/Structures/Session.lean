@@ -40,6 +40,69 @@ theorem reuse {K C : Type} (old next : Keys K) (build : K → C) (dirty : Nat �
   | true => simp
   | false => simp [cover i h]
 
+-- M04, M09. Scan the assembled entries between distinct interiors
+-- before consulting any local key. A coupled partition has no usable
+-- private responses. Returning from it is a cold build.
+structure PartitionKeys (K : Type) where
+  components : Keys K
+  cross : List Rat
+
+def coupled (entries : List Rat) := entries.any (fun x => decide (x ≠ 0))
+
+theorem coupled_spec (entries : List Rat) :
+    coupled entries = true ↔ ∃ x ∈ entries, x ≠ 0 := by simp [coupled]
+
+def retainedKey {K : Type} (p : PartitionKeys K) : Keys (Option K) :=
+  fun i => if coupled p.cross then none else some (p.components i)
+
+def partitionDirty {K : Type} [DecidableEq K] (old next : PartitionKeys K) (i : Nat) :=
+  coupled next.cross || coupled old.cross || decide (old.components i ≠ next.components i)
+
+theorem partition_cover {K : Type} [DecidableEq K] (old next : PartitionKeys K)
+    (i : Nat) (hit : partitionDirty old next i = false) :
+    retainedKey old i = retainedKey next i := by
+  simp [partitionDirty] at hit
+  simp [retainedKey,hit.1.1,hit.1.2,hit.2]
+
+theorem partition_refresh {K C : Type} [DecidableEq K] (old next : PartitionKeys K)
+    (build : K → C) :
+    refresh (table (retainedKey old) (Option.map build)) (retainedKey next)
+      (Option.map build) (partitionDirty old next) =
+        table (retainedKey next) (Option.map build) :=
+  reuse _ _ _ _ (partition_cover old next)
+
+theorem retire_partition {K C : Type} [DecidableEq K] (old next : PartitionKeys K)
+    (build : K → C) (link : ∃ x ∈ next.cross, x ≠ 0) (i : Nat) :
+    partitionDirty old next i = true ∧ partitionDirty next old i = true ∧
+    refresh (table (retainedKey old) (Option.map build)) (retainedKey next)
+      (Option.map build) (partitionDirty old next) i = none := by
+  rw [partition_refresh]
+  simp [partitionDirty,table,retainedKey,(coupled_spec _).mpr link]
+
+-- T08. In (end, upper, lower) order, sum spring forces less the
+-- applied load. Independent cuts eliminate the end from both paths.
+def guideResidual (p q k y x z : Rat) : Rat × Rat × Rat :=
+  (4*y-2*x-2*z-4, (p+2+k)*x-2*y-k*z, (q+2+k)*z-2*y-k*x)
+
+theorem guide_cuts (p q k y x z : Rat) :
+    guideResidual p q k y x z = (0,0,0) ↔
+      p*x + q*z = 4 ∧ (p+2+2*k)*x = (q+2+2*k)*z ∧ 2*y = 2+x+z := by
+  simp only [guideResidual,Prod.mk.injEq]
+  grind
+
+theorem link_field (y x z : Rat) :
+    guideResidual 6 2 2 y x z = (0,0,0) ↔ y = 14/9 ∧ x = 4/9 ∧ z = 2/3 := by
+  rw [guide_cuts]
+  grind
+
+theorem link_witness :
+    coupled [-2,-2] = true ∧
+    guideResidual 6 2 0 (8/5) (2/5) (4/5) = (0,0,0) ∧
+    guideResidual 6 2 2 (8/5) (2/5) (4/5) = (0,-4/5,4/5) := by
+  refine ⟨by decide,?_⟩
+  simp only [guideResidual,Prod.mk.injEq]
+  grind
+
 theorem same_block {ι κ : Type} (m n : Interior ι κ) (same : m = n)
     (y : V ι) : recover m y = recover n y := by rw [same]
 

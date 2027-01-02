@@ -52,7 +52,7 @@ that does not construct command strings.
 | `st_open`, `st_inspect` | Retain the model and create a private serial `StSession` with the caller's limits. Return active DOFs, free dimension, rank, nullity or M03 diagnostic, revision, loads, selected method and preparation counters. Support independent sessions. |
 | `st_apply`, `st_restore` | Validate one transaction of typed edits against a copy. Recompute all dependent data, then atomically publish the model, load and revision. Restore a named state without borrowing its handles. |
 | `st_solve`, `st_probe`, `st_sensitivity` | Solve full fields, scalar observations or derivatives for the selected case. Stream typed ordered records with IDs, units and precision. Always include a status. |
-| `st_study`, `st_rank`, `st_accept` | Evaluate isolated candidates or ordered load positions, return a versioned immutable result set, order eligible alternatives and apply a named row only against the matching revision. |
+| `st_study`, `st_rank`, `st_accept` | Evaluate isolated candidates or ordered load positions and return a versioned immutable result set. Check the A03 study key before ranking. Require the full current ranking key before applying a named eligible row or the positive best row. |
 | `st_snapshot`, `st_resume`, `st_render`, `st_report` | Persist the state, rebuild on the selected backend, export a view or regenerate a report from recorded results. |
 | `st_close`, `st_model_release`, `st_study_release`, `st_snapshot_release` | Release once via the creating allocator. Null is allowed. Closing a session releases all owned handles. No other session is invalidated. |
 
@@ -181,9 +181,23 @@ assumption. Default costs are one study unit. A `STC 1` file contains
 only jobs with matching observation and load definitions by ID, retaining
 the defined effect of edits on gravity. Disallow a changed external
 point load disguised as reinforcement. Return incompatible cases as
-unranked. An action changing the active model, probe, stations or load
-invalidates old rankings. `move` adds the specified force to the active
+unranked. `move` adds the specified force to the active
 load at one node at a time with no carryover and exports envelopes.
+
+Bind every study to the canonical model and revision, observation
+revision, ordered load IDs and weights, probe with sign and units,
+ordered stations, generator version or frozen input records, ordered
+candidate IDs, edits and costs, and both optional ceilings. Include
+relevant accuracy settings when results depend on them. Advance the
+observation revision on a change of load, probe, stations or study
+recipe including limits, even if a later action restores the old values.
+Invalidate incompatible rows and orders. Rebuild before ranking from
+changed study inputs. An objective or normalization change alone can
+rerank the same complete observations. Bind the order to both selectors
+and its entire study key. Compare exact content before any acceptance.
+On mismatch return incompatible revision without solving, publishing
+a row or changing session state. A save changes only the cursor for
+these purposes. See [M14](decisions.md) for fixed-revision controls.
 
 Use `STS 1` followed by `cursor <action-count> <revision>`, the original
 and current STM blocks, canonical case or combination, probe, stations,

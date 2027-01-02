@@ -46,4 +46,14 @@ theorem larger_payloads :
     4096^3 * 8 = 512 * 1024^3 ∧ 3 * (3 * 4096) * 8 = 288 * 1024 ∧
     8192^3 * 8 = 4 * 1024^4 ∧ 3 * (3 * 8192) * 8 = 576 * 1024 := by decide
 
+/-- VOL1. One positive pulse, a one-cubic-metre cell and the two
+    exterior laws. The signed cases follow the same box_energy law. -/
+theorem pulse_joules :
+    let full := allRows 2
+    let read := fun b => energy 16 1 1 1 (compact full full full (evolve [diffuse b] impulse))
+    let corner := fun b => energy 16 1 1 1
+        (compact (pick 0) (pick 0) (pick 0) (evolve [diffuse b] impulse))
+    read .periodic = 16 ∧ read .zero = 27/4 ∧
+    corner .periodic = 2 ∧ corner .zero = 2 := by decide +kernel
+
 end Volume

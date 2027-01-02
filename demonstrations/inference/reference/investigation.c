@@ -158,12 +158,29 @@ static unsigned solve(Model m, bool failure)
     return w;
 }
 
+/* Keep the original factors and masks, but remove A and B from the
+ * residual bags. Both totals and cell numerators travel through R09. */
+static unsigned conditioned(void)
+{
+    job.bags[0] = (MeshInferenceBag){0, 1, job.pos};
+    job.bags[1] = (MeshInferenceBag){0, 1, job.pos + 3};
+    job.input.cutset_count = 2;
+    job.input.cutset = job.pos + 1;
+    return cutset(64);
+}
+
 /* Temporary masks never overwrite current evidence. Check every row
  * against the direct numerator and the separate two-axis cutset route. */
 static void spanning(Model m, bool explain)
 {
     Oracle expected = direct(m);
     unsigned z = solve(m, false), sum = 0;
+    unsigned cut_mass = 0, cut_sum = 0, normalized = 0;
+    if (m.dual) {
+        build(m);
+        cut_mass = conditioned();
+        REQUIRE(cut_mass == expected.z);
+    }
     for (size_t y = 0; y < 3; ++y)
         for (size_t r = 0; r < 2; ++r) {
             build(m);
@@ -176,18 +193,24 @@ static void spanning(Model m, bool explain)
             sum += w;
             char cell[64];
             if (m.dual) {
-                job.bags[0] = (MeshInferenceBag){0, 1, job.pos};
-                job.bags[1] = (MeshInferenceBag){0, 1, job.pos + 3};
-                job.input.cutset_count = 2;
-                job.input.cutset = job.pos + 1;
-                fraction(cell, w, scale(m));
-                cutset(cell);
+                unsigned numerator = conditioned();
+                REQUIRE(numerator == expected.joint[2 * y + r]);
+                cut_sum += numerator;
+                if (cut_mass) {
+                    fraction(cell, numerator, cut_mass);
+                    REQUIRE(units(cell, expected.z) == expected.joint[2 * y + r]);
+                    ++normalized;
+                }
             }
             if (z) {
                 fraction(cell, w, z);
                 REQUIRE(units(cell, z) == expected.joint[2 * y + r]);
             }
         }
+    if (m.dual) {
+        REQUIRE(cut_sum == cut_mass && normalized == (expected.z ? 6u : 0u));
+        printf("S53 total=%u/64 masked=%u/64 normalized=%u\n", cut_mass, cut_sum, normalized);
+    }
     REQUIRE(sum == z && solve(m, false) == z);
     if (explain)
         recover(scale(m), z, expected.best, expected.winner);
@@ -582,11 +605,41 @@ static void ledger(void)
            job.used, retained, stream, full, upward);
 }
 
+/* T17 at ten axes. Both endpoints of the sole edge belong to the
+ * cutset. Its factor and the optional pin have empty residual scope. */
+static unsigned cut_axis(int state)
+{
+    start(10, false);
+    job.input.cutset_count = 2;
+    job.input.cutset = job.pos;
+    job.input.bag_count = 9;
+    job.bags[0] = (MeshInferenceBag){0, 0, NULL};
+    for (size_t i = 2; i < 10; ++i)
+        job.bags[i - 1] = (MeshInferenceBag){0, 1, job.pos + i};
+    factor(0, 2, job.pos, (uint32_t[]){1, 1, 1, 0}, 1);
+    if (state >= 0)
+        observe(0, 0, (size_t)state);
+    return cutset(1);
+}
+
+static void cut_singleton(void)
+{
+    unsigned z = cut_axis(-1), first = cut_axis(0), last = cut_axis(1);
+    /* Of 00, 01, 10 only 10 has the first bit set. Eight free bits. */
+    REQUIRE(z == 3 * 256 && first == 512 && last == 256 && first + last == z);
+    char p[64], q[64];
+    fraction(p, first, z);
+    fraction(q, last, z);
+    REQUIRE(!strcmp(p, "2/3") && !strcmp(q, "1/3"));
+    printf("S53 cut singleton total=%u posterior=%s,%s\n", z, p, q);
+}
+
 void investigations(void)
 {
     negative_cases();
     transpose();
     ledger();
+    cut_singleton();
     spanning(base, true);
     puts("joint Y,R=6 rows masks=S52 cut=A,B S53 verified");
     updates();

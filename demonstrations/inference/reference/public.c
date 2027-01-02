@@ -168,7 +168,7 @@ unsigned units(const char *text, unsigned scale)
     REQUIRE(!*end && scale && scale <= 65536 && a <= 65536 && b && scale % b == 0);
     char check[64];
     fraction(check, a, b);
-    REQUIRE(!strcmp(check, text) && a * (scale / b) <= 65536);
+    REQUIRE(!strcmp(check, text) && a <= 65536 / (scale / b));
     return (unsigned)(a * (scale / b));
 }
 
@@ -230,14 +230,16 @@ void score_vector(const MeshValue *messages, const char *const *weighted,
     mesh_value_release(v);
 }
 
-void cutset(const char *expected)
+unsigned cutset(unsigned scale)
 {
     MeshValue *tree = validate();
     MeshValue *z = call(tree, "S53.inference.condition.v1", "inference.condition",
                         NULL, 0, "scalar.rational@1");
-    read_text(z, expected, NULL);
+    char value[64];
+    read_text(z, NULL, value);
     mesh_value_release(z);
     mesh_value_release(tree);
+    return units(value, scale);
 }
 
 void graph_sum(const char *expected)

@@ -20,7 +20,7 @@ sets of one-dimensional profiles. Only the requested windows expand.
 The input columns are derived. At 2048³ the ratio of input coefficient
 counts is **466,034×** rounded. The runs used interval arithmetic and
 a 64 MiB context limit. The [capture](specification/evidence/check.txt)
-reports context usage per trial. [E11](specification/record.md) records
+reports context usage per trial. [E17](specification/record.md) records
 the peak resident memory of the entire reference process. No dense run
 was attempted at these sizes.
 
@@ -41,7 +41,7 @@ optimized dense sweeps remain planned.
   feature to construction, checks and comparative cost. The two 2048³
   heat passes use 154,618,822,656 dense versus 110,592 compact tap
   slots in the specified schedules. Both return the same number of values.
-- [Proof index](specification/proofs.md) identifies the 97 audited
+- [Proof index](specification/proofs.md) identifies the 98 audited
   declarations, their assumptions and the C correspondence.
 - [Specialist mapping](specification/specialists.md) connects the math
   to Mesh registrations and host work.
@@ -92,7 +92,7 @@ diff -u specification/evidence/check.txt build/check.txt
 ```
 
 [The oracle](reference/dense.c) and [Mesh checks](reference/check.c)
-including the [physical cases](reference/physical.c)
+including the [physical cases](reference/physical.c) and [exact VOL1 energy](reference/exact.c)
 share only [fixed case definitions](reference/cases.h) and the input
 generator. There is no parameter parser, production API or benchmark
 runner in this reference.

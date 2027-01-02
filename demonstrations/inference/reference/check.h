@@ -31,7 +31,7 @@ void start(size_t n, bool statistics);
 size_t factor(size_t owner, size_t rank, const size_t *axes, const uint32_t *num, uint32_t den);
 void observe(size_t axis, size_t owner, size_t state);
 MeshValue *prepare(size_t max_product);
-void cutset(const char *expected);
+unsigned cutset(unsigned scale);
 void graph_sum(const char *expected);
 void total(const MeshValue *messages, const char *expected);
 void statistic(const MeshValue *messages, const char *mass, const char *weighted,

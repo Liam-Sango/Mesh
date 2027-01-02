@@ -95,3 +95,4 @@
 'Volume.capacity_arithmetic' does not depend on any axioms
 'Volume.inverse_order' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Volume.reciprocal_covers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Volume.pulse_joules' depends on axioms: [propext, Classical.choice, Quot.sound]

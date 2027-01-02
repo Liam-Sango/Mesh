@@ -167,8 +167,11 @@ Substitution proves equivalence in both directions. The same argument
 applies recursively using each reduced system as a child. Compose the
 recovery maps in reverse elimination order. Store an uncondensed model
 for edits. Recompute every affected ancestor, and reevaluate all requested
-interiors using the new $y$, even on cache hits for $W_i,z_i$. A changed
-cross-link invalidates separation. Merge the affected regions or build
+interiors using the new $y$, even on cache hits for $W_i,z_i$. Check
+the assembled off-diagonal blocks between distinct interiors **before**
+local lookup. Scan all such entries in the new operator, treating
+omitted exact zeros as zero. An uncertified zero cannot justify a hit.
+A nonzero cross-link invalidates separation. Merge the affected regions or build
 a new legal partition, including the complete sparse solve as a possible
 explicit route. A failed local inversion alone does not prove global
 singularity.
@@ -301,7 +304,8 @@ cross multiplication. Reject nonpositive denominators for that metric
 only. Require both budgets when supplied. Use ascending ASCII candidate
 ID for exact ties. Display all ties. Overlapping uncertified intervals
 do not establish a winner. Require a positive improvement before
-automatic acceptance. Never rank a failed solution.
+automatic acceptance. Never rank a failed solution. Apply the [A03](architecture.md)
+study check before ranking and its full order check before acceptance.
 
 ## ST-M09 · Preservation over time
 
@@ -314,7 +318,13 @@ is a deterministic observation of the state, including repeated reads.
 A fresh valid job is an entry witness. For every accepted change:
 
 1. Determine all affected element, load, constraint and partition keys.
-   The dirty set contains every key difference. Preserve a factor only
+   For the T08 split let $c$ indicate any nonzero cross entry and $K_i$
+   be the full local input. Store no private key when $c$ holds. Mark
+   block $i$ dirty if $c_{new}$ or $c_{old}$ holds or $K_i$ changes.
+   Thus a clean slot belongs to two legal splits with equal keys.
+   Insertion retires every private response and removal starts cold.
+   In a hierarchy include child keys and layout at each ancestor.
+   Preserve a factor only
    with unchanged operator and ordering. Reuse load-dependent quantities
    only for matching right-hand sides.
 2. A kept local value is an evaluation of the same function of the same
@@ -327,9 +337,11 @@ A fresh valid job is an entry witness. For every accepted change:
    over actions preserves every prefix, including a saved prefix followed
    by a resumed suffix.
 
-The [session proofs](../formal/Structures/Session.lean) assume the
-validated job, exact dependency coverage, compatible requests and
-the same classification of errors. A02–04 and T12–20 test those links.
+The [session proofs](../formal/Structures/Session.lean) derive dirty
+coverage for this split. General replay requires coverage at every
+level, validated jobs, complete input records and equal classification
+of errors. [M14](decisions.md) treats ranking dependencies separately
+from the physical revision. A02–04 and T12–20 test those links.
 
 ## ST-M10 · Accuracy and uncertainty
 
@@ -427,9 +439,21 @@ stiffness to 6. The condensed stiffness is $5/2$ and the field is
 $(8/5,2/5,4/5)$. Remove that bar instead to obtain $(4,4,2)$. Remove
 both left bars to lose restraint. Reinforcing both gives
 $(4/3,1/3,1/3)$. A cross-link of stiffness 2 between the two midpoints
-of the upper-only reinforced case destroys private separation. New
-assembly gives $(14/9,4/9,2/3)$. The two branches still have the same
-node IDs. An ID-only cache would be wrong.
+of the upper-only reinforced case destroys private separation.
+
+Write $(y,x,z)$ for end and two midpoint displacements, $(p,q)$ for
+the two left stiffnesses and $k$ for the link stiffness. The right
+bars retain stiffness 2. Scatter each spring between two free nodes
+by adding its stiffness to both diagonals and subtracting it from
+both cross entries. A fixed left end contributes only to its free
+diagonal. For $(p,q)=(6,2)$ the edit $k=0\to2$ leaves both local keys
+unchanged but creates private entries $-2,-2$. The old field has
+residual $Ku-f=(0,-4/5,4/5)$ kN. For an independent check sum the
+fixed-end forces and subtract the two midpoint balance equations.
+Then $p x+q z=4$, $(p+2+2k)x=(q+2+2k)z$ and $2y=2+x+z$. With
+$a=p+2+2k$, $b=q+2+2k$ this gives $(x,z)=4(b,a)/(pb+qa)$ when
+the denominator is positive. The new field is $(14/9,4/9,2/3)$ mm.
+Removing the link gives the original reinforced field again.
 
 ### Bridge512
 

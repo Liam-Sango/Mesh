@@ -97,3 +97,4 @@ import Volume
 #print axioms Volume.capacity_arithmetic
 #print axioms Volume.inverse_order
 #print axioms Volume.reciprocal_covers
+#print axioms Volume.pulse_joules

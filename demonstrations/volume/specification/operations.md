@@ -3,8 +3,8 @@
 [Requirements](product.md) · [Mathematics](mathematics.md) · [Proofs](proofs.md) · [Public pins and host steps](specialists.md) · [Record](record.md)
 
 **Author checks passed for O01–O12.** The [axiom audit](evidence/axioms.txt)
-and [C output](evidence/check.txt) are E12–E14. These decisions concern
-the specified mathematics and fixed reference cases. The [independent review](record.md) covers this revision.
+and [C output](evidence/check.txt) are E15–E17. These decisions concern
+the specified mathematics and fixed reference cases. See the [record](record.md) for review scope.
 Production delivery and comparative measurements remain separate. The mandatory G1 reduction is the O01 input ratio for T04.
 O02 and O12 count evolution and outputs separately.
 
@@ -44,7 +44,7 @@ for the fixed inputs, adverse cases, check counts and evidence scope.
 | O04 · M04 | Select points, rectangular windows, sections or the full grid. Index the dense array directly or take R06 → R08 → R09, skipping R06 on the original CP. Last surviving coordinate fastest. | `point_value`, `tile`, `full_output`. T03 `window` checks each of 60 cells on each state. T19 `sections` checks all three orientations (20, 15, 12 values) by independently scanning dense indices. T04 probes include empty regions. |
 | O05 · M04 | Sum z over each requested xy coordinate or R06 → R07 → R08 → R09. Report the sum and multiply by positive h_z for the line integral. | `project_correct`, `projected_tile`, `project_terms`, `line_integral`. T03–04 projections, T19 `projection` on a nonzero-origin 2 × 3 window versus six direct five-cell sums with factor four. |
 | O06 · M04 | Sum exactly the requested cells. Use R11 → R05 for the initial whole field, R05 after a pass, or R08–09 and host addition for a proper box. R12 scales the sum by the cell volume. | `total`, `tile`, `box_integral`. T19 `totals` and `regional` check initial and evolved sums and integrals against independent numerators. The initial corner sum is −27/4 K and the integral −54 K m³. |
-| O07 · M03–04 | For a thermal, heat-only prefix with positive capacity scale O06 by C via R10. Label only cubic heat histories with positive diffusivity using R13. | `box_energy`, `periodic_energy`, `energy_domain`, `clock_domain`, `clock_change`. T04 `energy` checks both capacities. T19 `joules` checks −162 and −324 J initially, then the evolved region against dense data. `clocks` compares H and H² probes at equal physical time. Check bad capacity, units, mixed history, unequal spacing and zero diffusivity. |
+| O07 · M03–04 | For a thermal, heat-only prefix with positive capacity scale O06 by C via R10. Label only cubic heat histories with positive diffusivity using R13. | `box_energy`, `periodic_energy`, `energy_domain`, `clock_domain`, `clock_change`. T04 `energy` checks both capacities. T19 `joules` checks −162 and −324 J initially, then the evolved region against dense data. `clocks` compares H and H² probes at equal physical time. T20 [exact.c](../reference/exact.c) feeds Q totals and corner entries into `pulse` under both boundaries, checked by `pulse_joules` and `direct`. Check bad capacity, units, mixed history, unequal spacing and zero diffusivity. |
 | O08 · M05 | First and second centered differences on each axis, identities elsewhere. Use direct neighbors or six serial R04 branches on H, O04 and R12 to divide by h or h². | `physical_row`, `gradient_second`. T03 Q unit-spacing and T19 `derivatives` on (1,2,4) compare every coordinate including all faces against `direct`, 360 physical components per boundary. |
 | O09 · M05 | Sum the three O08 second differences at matching positions in one tile. Keep the original state for every branch. | `laplacian`, `branches`. T19 `derivatives` compares all 60 sums with independently scaled dense second differences. |
 | O10 · M04 | R14 maps a target center back to fractional index. Gather up to eight O04 values with the source exterior rule and blend. Repeat on an ordered uniform target lattice. | `physical_inverse`, `fractional_range`, `blend_row`, `aligned`, `trilinear`, `resample`. T03 midpoint R04. T19 `sample`, `resample` versus `quarter_sample` searching integer tent supports. Both boundaries include aligned, finer, coarser, negative and high exterior samples. `third_sample` checks a non-dyadic index −1/3 independently against integer-weighted neighbors. |
@@ -109,3 +109,17 @@ a dense allocation or timing at this size. The arithmetic model excludes
 validation, indexing, metadata, copies, conversions, bit complexity and
 verification. The application protocol measures those production costs
 and the whole process separately. No elapsed-time ratio follows.
+
+### O06–07 and O11 · Exact VOL1 readout · T20
+
+Per boundary and sign, one rank-one 2³ step visits 18 compact tap
+positions versus 72 for three dense sweeps or 216 for the direct oracle.
+R05 contracts the three two-entry factors. R06, R08 and R09 recover
+one corner. R10 parses two signed Q scalars, at most six bytes apiece,
+into two integers, with one remainder, division and scaling product
+per accepted scalar. Preserve the source and evolved factors through
+readout plus a one-entry tile. Four material products give four
+observations. The dense oracle holds two eight-cell arrays and applies
+eight products, eight additions and a corner product per material.
+Both could share an already summed box and scale at equal cost. No
+speed or storage claim follows from this small precision check.

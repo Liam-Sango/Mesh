@@ -11,3 +11,11 @@ volume-8192 ok checks=222 peak=25563910 work=11450307616 output=32032
 thermal ok joules=6,12 steps=1,2 checks-per-volume=4
 physical-zero ok checks=667 peak=18110 work=125783846 output=107152
 physical-wrap ok checks=667 peak=18110 work=173655220 output=144320
+VOL1 pulse-zero sign=1 C=16 full=432/64 J corner=128/64 J
+VOL1 pulse-zero sign=1 C=32 full=864/64 J corner=256/64 J
+VOL1 pulse-zero sign=-1 C=16 full=-432/64 J corner=-128/64 J
+VOL1 pulse-zero sign=-1 C=32 full=-864/64 J corner=-256/64 J
+VOL1 pulse-wrap sign=1 C=16 full=1024/64 J corner=128/64 J
+VOL1 pulse-wrap sign=1 C=32 full=2048/64 J corner=256/64 J
+VOL1 pulse-wrap sign=-1 C=16 full=-1024/64 J corner=-128/64 J
+VOL1 pulse-wrap sign=-1 C=32 full=-2048/64 J corner=-256/64 J

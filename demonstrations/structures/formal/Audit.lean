@@ -75,6 +75,8 @@ import Structures
 #print axioms Structures.s67_work
 #print axioms Structures.guided_work
 #print axioms Structures.leaf_work
+#print axioms Structures.link_work
+#print axioms Structures.decision_work
 #print axioms Structures.coupled_storage
 #print axioms Structures.guided_comparison
 #print axioms Structures.connected_count
@@ -106,8 +108,11 @@ import Structures
 #print axioms Structures.insert_permutation
 #print axioms Structures.insert_ordered
 #print axioms Structures.ranking_spec
+#print axioms Structures.stale_study
 #print axioms Structures.accept_spec
 #print axioms Structures.stale_ranking
+#print axioms Structures.changed_selection
+#print axioms Structures.current_winner
 #print axioms Structures.resume_ranking
 #print axioms Structures.reciprocal
 #print axioms Structures.bridge
@@ -148,6 +153,13 @@ import Structures
 #print axioms Structures.signed_quotient
 #print axioms Structures.recover_all
 #print axioms Structures.reuse
+#print axioms Structures.coupled_spec
+#print axioms Structures.partition_cover
+#print axioms Structures.partition_refresh
+#print axioms Structures.retire_partition
+#print axioms Structures.guide_cuts
+#print axioms Structures.link_field
+#print axioms Structures.link_witness
 #print axioms Structures.same_block
 #print axioms Structures.step
 #print axioms Structures.pipeline

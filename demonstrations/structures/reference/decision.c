@@ -5,6 +5,7 @@
 
 enum { COMPLIANCE, TRANSLATION, STRESS, OBJECTIVES };
 enum { RAW, MASS, COST, BASES };
+enum { JOINT, TIP };
 enum { CAPACITY = 12 };
 typedef struct {
     int modulus, area, density; /* kN/mm², mm², units of 1/80000 kg/mm³ */
@@ -27,7 +28,11 @@ typedef struct {
     Model model;
     Edit edits[CAPACITY];
     int mass_cap, cost_cap;
-    unsigned revision, cursor;
+    int probe;
+    Q stations[2];
+    unsigned revision, observation_revision;
+    int objective, basis;
+    unsigned cursor;
 } Snapshot;
 
 typedef struct {
@@ -47,7 +52,7 @@ typedef struct {
 } Row;
 
 typedef struct {
-    unsigned revision;
+    Snapshot source;
     Field base;
     Row rows[CAPACITY];
     size_t builds;
@@ -59,14 +64,55 @@ typedef struct {
 } Score;
 
 typedef struct {
-    unsigned revision;
+    Snapshot source;
+    bool valid;
     Score items[CAPACITY];
     size_t n;
 } Order;
 
+static bool same_q(Q a, Q b)
+{
+    return a.n == b.n && a.d == b.d;
+}
+
 static void equal(Q a, Q b)
 {
-    CHECK(a.n == b.n && a.d == b.d);
+    CHECK(same_q(a,b));
+}
+
+static bool same_bar(Bar a, Bar b)
+{
+    return a.modulus == b.modulus && a.area == b.area &&
+           a.density == b.density && same_q(a.nu,b.nu);
+}
+
+/* Compare canonical fields, including every nonwinning alternative.
+ * Saving advances only the cursor. Reordering scores over the same
+ * observations may reuse the fields, but invalidates the old order. */
+static bool same_study(const Snapshot *a, const Snapshot *b)
+{
+    const Model *x = &a->model, *y = &b->model;
+    if (a->revision != b->revision || a->observation_revision != b->observation_revision ||
+        a->probe != b->probe || a->mass_cap != b->mass_cap || a->cost_cap != b->cost_cap ||
+        !same_bar(x->left,y->left) || !same_bar(x->right,y->right) ||
+        x->length != y->length || x->support != y->support ||
+        x->acceleration != y->acceleration || x->end_load != y->end_load ||
+        !same_q(x->gravity_weight,y->gravity_weight) || !same_q(x->end_weight,y->end_weight))
+        return false;
+    for (size_t i = 0; i < COUNT(a->stations); ++i)
+        if (!same_q(a->stations[i],b->stations[i]))
+            return false;
+    for (size_t i = 0; i < CAPACITY; ++i) {
+        const Edit *p = &a->edits[i], *q = &b->edits[i];
+        if (p->id != q->id || p->cost != q->cost || !same_bar(p->first,q->first))
+            return false;
+    }
+    return true;
+}
+
+static bool same_order(const Snapshot *a, const Snapshot *b)
+{
+    return same_study(a,b) && a->objective == b->objective && a->basis == b->basis;
 }
 
 static const Snapshot recipe = {
@@ -79,7 +125,9 @@ static const Snapshot recipe = {
         {'H', {200,80,2,{3,10}}, 1}, {'K', {400,40,2,{3,10}}, 5},
         {'I', {200,40,2,{1,2}}, 1}, {'U', {0,0,0,{0,1}}, 1}
     },
-    .mass_cap = 2, .cost_cap = 3, .revision = 7, .cursor = 4
+    .mass_cap = 2, .cost_cap = 3, .probe = TIP, .stations = {{0,1},{1,1}},
+    .revision = 7, .observation_revision = 1, .objective = COMPLIANCE, .basis = MASS,
+    .cursor = 4
 };
 
 static int valid(Bar b)
@@ -102,14 +150,15 @@ static Element element(Bar b, int length, int acceleration)
     return e;
 }
 
-/* Independent section cuts for this fixed loading. The first force
- * is -(6+m) kN, the second -6. Recover compliance as the rigid work
+/* Independent section cuts for gravity weight g and tip load -6.
+ * The first force is -(6+gm) kN, the second -6. Recover compliance as rigid work
  * plus force times extension in each bar. No matrix or lift is used. */
-static void oracle(Model m, Element left, Element right, Field f)
+static void oracle(Model m, int probe, Element left, Element right, Field f)
 {
     Bar b = m.left;
     Q mass = fraction(b.area * b.density, 40);
-    Q thrust = add(integer(6), mass);
+    Q share = mul(m.gravity_weight,mass);
+    Q thrust = add(integer(6), share);
     Q shortening = mul(thrust, fraction(2000, b.modulus * b.area));
     equal(left.volume, integer(2000 * b.area));
     equal(right.volume, integer(80000));
@@ -125,17 +174,16 @@ static void oracle(Model m, Element left, Element right, Field f)
     equal(f.stress[0], mul(thrust, fraction(-1, b.area)));
     equal(f.stress[1], fraction(-3,20));
     equal(f.objective[COMPLIANCE],
-          add(sub(integer(3), mul(integer(2), mass)), mul(thrust, shortening)));
-    equal(f.objective[TRANSLATION], add(fraction(1,2), shortening));
-    /* All left stresses in the allowed study are at least 3/20 in
-     * magnitude except the over-budget H, where the right bar governs. */
+          add(sub(integer(3), mul(integer(2), share)), mul(thrust, shortening)));
+    equal(f.objective[TRANSLATION], probe == TIP ? add(fraction(1,2), shortening)
+                                                 : absq(sub(integer(1),shortening)));
     Q left_peak = mul(thrust, fraction(1, b.area));
     equal(f.objective[STRESS], 20 * left_peak.n < 3 * left_peak.d ? fraction(3,20) : left_peak);
 }
 
 /* R03–05. Each fresh job gets its own pattern and factor. Gravity is
  * reassembled before the combination, and the lift is included once. */
-static Field evaluate_model(Model m)
+static Field evaluate_model(Model m, int probe)
 {
     Element a = element(m.left, m.length, m.acceleration);
     Element b = element(m.right, m.length, m.acceleration);
@@ -167,15 +215,15 @@ static Field evaluate_model(Model m)
     /* Include the applied load at the moving support in compliance. */
     f.objective[COMPLIANCE] = add(mul(force[0],d),
                                   add(mul(force[1],f.joint), mul(force[2],f.tip)));
-    f.objective[TRANSLATION] = absq(f.tip);
+    f.objective[TRANSLATION] = absq(probe == TIP ? f.tip : f.joint);
     f.objective[STRESS] = maxq(absq(f.stress[0]), absq(f.stress[1]));
-    oracle(m, a, b, f);
+    oracle(m, probe, a, b, f);
     return f;
 }
 
 static Study rebuild(const Snapshot *s)
 {
-    Study study = {.revision = s->revision, .base = evaluate_model(s->model), .builds = 1};
+    Study study = {.source = *s, .base = evaluate_model(s->model,s->probe), .builds = 1};
     for (size_t i = 0; i < CAPACITY; ++i) {
         Row *r = &study.rows[i];
         r->edit = s->edits[i];
@@ -189,7 +237,7 @@ static Study rebuild(const Snapshot *s)
         } else if (!valid(next.left)) {
             r->status = INVALID;
         } else {
-            r->field = evaluate_model(next);
+            r->field = evaluate_model(next,s->probe);
             r->added = sub(r->field.mass, study.base.mass);
             r->status = SOLVED;
             ++study.builds;
@@ -203,9 +251,12 @@ static Study rebuild(const Snapshot *s)
 /* Traverse in reverse, inserting into the sorted suffix. A zero or
  * negative benefit stays visible. Only the selected divisor must be
  * positive. Costs, caps and mass changes use the same units per study. */
-static Order rank_rows(const Snapshot *s, const Study *study, int objective, int basis)
+static Order rank_rows(const Snapshot *s, const Study *study)
 {
-    Order order = {.revision = study->revision};
+    if (!same_study(s,&study->source))
+        return (Order){0};
+    Order order = {.source = *s, .valid = true};
+    int objective = s->objective, basis = s->basis;
     for (size_t i = CAPACITY; i-- > 0;) {
         const Row *r = &study->rows[i];
         if (r->status != SOLVED || r->edit.cost > s->cost_cap ||
@@ -245,8 +296,11 @@ static Order check_orders(const Snapshot *s, const Study *study, int display)
         if (display)
             printf("%s raw,mass,cost", names[obj]);
         for (int basis = 0; basis < BASES; ++basis) {
-            Order o = rank_rows(s,study,obj,basis);
-            CHECK(o.n == strlen(expected[obj][basis]));
+            Snapshot request = *s;
+            request.objective = obj;
+            request.basis = basis;
+            Order o = rank_rows(&request,study);
+            CHECK(o.valid && o.n == strlen(expected[obj][basis]));
             size_t ties = 0;
             for (size_t i = 0; i < o.n; ++i) {
                 CHECK(o.items[i].edit.id == expected[obj][basis][i]);
@@ -261,7 +315,7 @@ static Order check_orders(const Snapshot *s, const Study *study, int display)
                 for (size_t i = 0; i < o.n; ++i)
                     putchar(o.items[i].edit.id);
             }
-            if (basis == MASS && obj == COMPLIANCE)
+            if (same_order(s,&request))
                 selected = o;
         }
         if (display)
@@ -272,15 +326,115 @@ static Order check_orders(const Snapshot *s, const Study *study, int display)
 
 static int accept_best(Snapshot *s, const Order *order, Field *fresh)
 {
-    if (order->revision != s->revision || !order->n || order->items[0].gain.n <= 0)
+    if (!order->valid || !same_order(s,&order->source) ||
+        !order->n || order->items[0].gain.n <= 0)
         return 0;
     Model next = s->model;
     next.left = order->items[0].edit.first;
-    *fresh = evaluate_model(next);
+    *fresh = evaluate_model(next,s->probe);
     s->model = next;
     ++s->revision;
     ++s->cursor;
     return 1;
+}
+
+static void reject(Snapshot *s, const Order *order)
+{
+    Snapshot before = *s;
+    Field untouched = {.mass = integer(-1)};
+    CHECK(!accept_best(s,order,&untouched));
+    CHECK(s->cursor == before.cursor && same_order(s,&before));
+    equal(untouched.mass,integer(-1));
+}
+
+/* The caller mutates only one dependency at a time, keeping both
+ * revisions fixed where possible. A stale study cannot be relabelled
+ * with the new request to manufacture a current order. */
+static void stale(Snapshot *s, const Study *study, const Order *order)
+{
+    CHECK(s->revision == order->source.revision);
+    CHECK(!rank_rows(s,study).valid);
+    reject(s,order);
+}
+
+static void changed_requests(const Snapshot *live, const Study *study, const Order *order)
+{
+    CHECK(order->valid && order->n && order->items[0].edit.id == 'A');
+    Snapshot s = *live;
+    s.mass_cap = 0;
+    stale(&s,study,order);
+    s.cost_cap = 1;
+    stale(&s,study,order);
+    s = *live;
+    s.cost_cap = 0;
+    stale(&s,study,order);
+    s = *live;
+    s.probe = JOINT;
+    stale(&s,study,order);
+    s = *live;
+    s.stations[1] = fraction(1,2);
+    stale(&s,study,order);
+    s = *live;
+    ++s.observation_revision;
+    stale(&s,study,order);
+    s = *live;
+    ++s.model.left.modulus;
+    stale(&s,study,order);
+    s = *live;
+    s.model.end_weight = integer(1);
+    stale(&s,study,order);
+    s = *live;
+    s.edits[0].cost = 3;
+    stale(&s,study,order);
+    s = *live;
+    s.edits[0].first.area = 40;
+    stale(&s,study,order);
+    s = *live;
+    s.edits[0].id = 'X';
+    stale(&s,study,order);
+    s = *live;
+    s.edits[0] = live->edits[1];
+    s.edits[1] = live->edits[0];
+    stale(&s,study,order);
+    s = *live;
+    s.objective = STRESS;
+    CHECK(rank_rows(&s,study).valid);
+    reject(&s,order);
+    s = *live;
+    s.basis = RAW;
+    CHECK(rank_rows(&s,study).valid);
+    reject(&s,order);
+
+    /* N alone qualifies. A no longer fits and N cannot improve compliance. */
+    s.mass_cap = 0;
+    s.cost_cap = 1;
+    Study tight = rebuild(&s);
+    Order neutral = rank_rows(&s,&tight);
+    CHECK(neutral.valid && neutral.n == 1 && neutral.items[0].edit.id == 'N');
+    equal(neutral.items[0].gain,integer(0));
+    reject(&s,&neutral);
+
+    /* At revision 7 the massless L removes all weight. Turning off
+     * gravity erases this advantage without changing any stiffness. */
+    s.cost_cap = 2;
+    s.edits[0].cost = 3;
+    Study weighted = rebuild(&s);
+    Order winner = rank_rows(&s,&weighted);
+    CHECK(winner.valid && winner.n == 2 && winner.items[0].edit.id == 'L');
+    CHECK(winner.items[1].edit.id == 'N');
+    equal(winner.items[0].gain,fraction(9,2));
+    s.model.gravity_weight = integer(0);
+    stale(&s,&weighted,&winner);
+    Study unloaded = rebuild(&s);
+    Order tied = rank_rows(&s,&unloaded);
+    equal(unloaded.base.objective[COMPLIANCE],integer(21));
+    CHECK(tied.valid && tied.n == 2 && tied.items[0].edit.id == 'L' &&
+          tied.items[1].edit.id == 'N');
+    equal(tied.items[0].gain,integer(0));
+    equal(tied.items[1].gain,integer(0));
+    reject(&s,&tied);
+    puts("revision=7 stale-study=rejected caps,recipe,probe,stations,rank=rejected");
+    puts("gravity=1->0 L=9/2->0 stale=rejected rebuilt=LN neutral=rejected");
 }
 
 static void apply_and_check(Snapshot *s, const Order *order)
@@ -293,7 +447,10 @@ static void apply_and_check(Snapshot *s, const Order *order)
     equal(fresh.objective[COMPLIANCE], integer(15));
     equal(fresh.objective[STRESS],fraction(1,5));
     equal(order->items[0].gain,fraction(21,2));
-    CHECK(!accept_best(s,order,&fresh));
+    Snapshot revised = order->source;
+    revised.revision = s->revision;
+    reject(&revised,order);
+    reject(s,order);
     CHECK(s->revision == 8 && s->cursor == 6 && s->model.left.area == 40);
     equal(s->model.left.nu, fraction(3,10));
 }
@@ -308,15 +465,7 @@ int main(void)
         Order order = check_orders(&live,&study,1);
         equal(study.base.mass, integer(1));
         equal(study.base.objective[COMPLIANCE], fraction(51,2));
-        /* With no mass increase allowed and a unit cost ceiling,
-         * N is eligible at zero gain. A positive winner is required. */
-        Snapshot tight = live;
-        tight.mass_cap = 0;
-        tight.cost_cap = 1;
-        Order neutral = rank_rows(&tight,&study,COMPLIANCE,RAW);
-        Field unused;
-        CHECK(neutral.n == 1 && !neutral.items[0].gain.n && !accept_best(&tight,&neutral,&unused));
-        CHECK(tight.revision == live.revision && tight.cursor == live.cursor);
+        changed_requests(&live,&study,&order);
         /* The checkpoint stores canonical records and the fixed T22
          * recipe. All factors and ranking arrays stay outside it. */
         ++live.cursor;

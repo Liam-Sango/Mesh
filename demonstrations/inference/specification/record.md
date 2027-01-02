@@ -9,7 +9,7 @@ No application candidate has been assigned.
 
 ## Identity
 
-Use `Liam-Sango/Mesh` revision `9fee3df7ca249d49d946bb1910a9eede53f4ab1f`,
+Use `Liam-Sango/Mesh` revision `901a2f9951897fe2abc451be94e1ccdb9ab973e4`,
 Mesh 1.0.0 with all built-ins, static Release and v1 accounting. The
 framework is `demonstrations/framework/` at
 the same revision. E01–03 used Mesh at
@@ -44,6 +44,26 @@ are **planned**.
 | F13–14 | Correct visualization labels, checkpoint and trace. M05, R14 | T01 mathematical observations only | T10, T16, T19 |
 | F15 | Report capacity, accuracy, time, memory and limitations. M09, R01–15 | T01–08 counts and counters only | T09–11, T17–18, T21–22 |
 | F16 | A01–05 library lifecycle, builds, docs and independent embedding | Exported reference uses installed Mesh. ABI, file and platform behavior require integration tests | T16, T19–20 |
+
+## GR3 · Current evidence and review scope
+
+**IN-O06 / IN-F06–07.** At `6a651cf` the S53 scalar comparison stopped
+before division. T23 now reads and normalizes live cutset totals and
+masked cells, including impossible evidence and a pin inside the cut.
+T03 takes the winning S52 weight and actual T04 evidence numerator.
+The three regression programs remain independent of any application.
+
+- **IN-E08 · T01 passed.** Clean Lean 4.36.0, 190 checked declarations
+  including `conditioned_readout`. E06 prefix retained.
+  [Audit](evidence/axioms.txt) SHA-256
+  `1cb5296ebfaa10524c283f0c6998384bde0470c9a6fb1f18f047c795ceb64062`.
+- **IN-E09 · T02–08, T23–24 passed.** [Operations](evidence/operations.txt)
+  SHA-256 `437b319537f3e749200147d89b3af374f880d32e4dbc9611a0cb835ca82008a3`
+  supersedes E05. E02 and E07 remain byte-identical. Reproduce with
+  the README commands. GCC 15.2, Clang 21.1.8, bounded GCC repeats
+  and GCC ASan/UBSan clients all matched on Linux with installed
+  static Mesh. Leak detection off. The three bounded processes peaked
+  at 8,212, 7,936 and 8,112 KiB in check, operations and migration order.
 
 ## Evidence
 
@@ -105,7 +125,7 @@ Use the first 178 lines of the expanded audit to reproduce E04.
   Clean Lean 4.36.0, Lake 5.0.0-src+611c117 and bundled Std, 46 build
   jobs. Compared sorted named theorems to the audit entries. All 178
   declarations in 21 modules were covered and only T01 foundations occur.
-- **IN-E05 · T02–08 and T23 passed.** [New capture](evidence/operations.txt),
+- **IN-E05 · T02–08 and T23 passed.** historical capture at `6a651cf`,
   SHA-256 `1680f2d7e34550f4d7501700e161154356559f7abfacd68df43f4d2f9b9bdf91`.
   E02 reproduced byte for byte, including the Radial57 headline. In an
   exported copy under a temporary directory, GCC 15.2.0, Clang 21.1.8

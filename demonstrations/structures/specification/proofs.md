@@ -27,9 +27,9 @@ identifies where the implementation has to establish those premises.
    solution checked by `woodbury` and uniqueness supplies the same
    recovery contract. Recompute the constrained RHS separately.
 4. `pipeline` preserves the model and ordered results on committed
-   actions. Use `refresh_all` for the independent keys and dirty
-   sets at each level, including the load and any order-dependent
-   interpretation. Recompute all parents whose inputs have changed.
+   actions. Use `partition_cover` for the T08 split and `refresh_all`
+   for complete keys and dirty sets at each level, including the load
+   and any order-dependent interpretation. Recompute all parents whose inputs have changed.
    The cache stores local responses, never an unchanged global answer
    inferred solely from locality.
 5. For Bridge512, use all x and y coordinates after restraints. T02
@@ -98,6 +98,18 @@ Imports `Structures.Condensation`, `Structures.Analysis`.
 
 The physical model is retained in each job. Only solutions certified against that job may enter. The trace and restored suffix agree for arbitrary reads and complete valid action streams. Rejections preserve state. Matching component inputs justify a cache hit. T04–09 check concrete changes.
 
+For T08 take `PartitionKeys.cross` to contain both private off-diagonal
+entries. `coupled_spec` detects any nonzero entry. `partition_cover`
+derives the premise of `reuse` from the dirty test on the previous and
+next partitions, including the local keys. `partition_refresh` equates
+the new table with a fresh build. `retire_partition` marks both
+directions of a crossing dirty and removes all private values upon
+coupling. For the fixed right stiffness and load the two local keys are
+$p,q$. The C scatter must supply the complete cross list and the keys
+must include every variable dependency. `guide_cuts` equates assembled
+balance and independent cuts, `link_field` proves the unique linked
+field and `link_witness` checks the old residual before and after insertion.
+
 `recover_all`, `reuse`, `same_block`, `step`, `pipeline`, `checkpoint`, `rejected`, `unchanged`, `refresh_all`, `damage_response`.
 
 ### [Numerics](../formal/Structures/Numerics.lean) · M10 · F01–17, F21 · R01, R07–11
@@ -140,7 +152,7 @@ Recompose the positive-pivot factors, check a left inverse for the transformed r
 
 `pivot_pd`, `peak_coord`, `two_sided_row`, `error_box`, `factor_answer`, `coupled_lift`, `trailing`, `column_work`, `shared_loads`, `field_count`, `field_comparison`, `adjoint_count`, `orthogonal_part`, `normalize_axis`, `spatial_frame`, `two_pivots`.
 
-### [Checks](../formal/Structures/Checks.lean) · M03–06, M10, M12–13 · F07–08, F12, F16, F21 · R01, R03–11
+### [Checks](../formal/Structures/Checks.lean) · M03–06, M09–10, M12–14 · F07–08, F12, F16–17, F21 · R01, R03–11
 
 Imports `Structures.Certification`.
 
@@ -148,11 +160,25 @@ Lattice bisection retains a bracket with a decreasing width above one tick. In r
 
 `root_step`, `ticks`, `shear_inverse`, `shift_inverse`, `rank_split`, `pivot_kernel`, `rank_tail`, `s67_work`, `guided_work`, `leaf_work`, `coupled_storage`, `guided_comparison`, `connected_count`.
 
+`link_work` counts key changes on the eight-state T08 trace and the
+fresh full solve with three strict entries. `decision_work` uses the
+two-row T22 pattern and all five study builds plus two applications.
+
 ### [Decisions](../formal/Structures/Decisions.lean) · M01–03, M08–09, M14 · F02–03, F10, F14, F17, F19 · R01, R03–05, R14
 
 Imports `Structures.Session`.
 
 Derive shear, mass, gravity units and the single support lift. Recover actual objectives, order the full eligible list including ties and reject stale results. T22 reconstructs after a saved prefix. See the [decision study](decisions.md) for instances and controls.
+
+`StudyKey` uses exact canonical records including both revisions, load
+weights, probe, stations, candidate records and ceilings. `RankKey`
+adds the objective and basis. T22 checks explicit fields in the fixed
+recipe. The physical and candidate encodings must retain all varying
+inputs and depend on the same ordered IDs as the rows. `stale_study`
+characterizes refusal before ranking. `changed_selection` derives both
+refusals from any changed study field. `current_winner` uses the actual
+ranking permutation and pairwise order to show that automatic selection
+returns a positive eligible maximum for the current key.
 
 `shear_law`, `mass_change`, `gravity_units`, `one_lift`, `guided_equilibrium`, `guided_compliance`, `magnitude_spec`, `stress_peak`, `screen_spec`, `benefit_order`, `insert_permutation`, `insert_ordered`, `ranking_spec`, `accept_spec`, `stale_ranking`, `resume_ranking`.
 

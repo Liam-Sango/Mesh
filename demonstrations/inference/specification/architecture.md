@@ -42,7 +42,7 @@ cache validity and non-obvious bounds. Explain why a check is sufficient.
 Require warning-free GCC and Clang builds with
 `-std=c11 -Wall -Wextra -Wpedantic -Werror` and MSVC with
 `/std:c11 /W4 /WX`. Group `tests/` by module, include separate independent
-oracle and public consumer tests, and run the two specification programs
+oracle and public consumer tests, and run the three specification programs
 unchanged as regression tests. Keep temporary outputs under the build root.
 
 ## IN-A02 · Embedding and lifecycle

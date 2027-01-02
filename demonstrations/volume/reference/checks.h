@@ -24,6 +24,7 @@ bool apply_kernel(Trial *t, const Case *c, const MeshGridKernelAxis axes[3],
                   const MeshValue *input, bool initial, MeshValue **out);
 bool filter(Trial *t, const Case *c, Filter op, const MeshValue *input,
             bool initial, MeshValue **out);
+bool exact_energy(const Case *c);
 bool physical_case(bool periodic);
 
 #endif

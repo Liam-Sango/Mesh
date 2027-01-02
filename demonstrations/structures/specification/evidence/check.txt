@@ -6,6 +6,7 @@ truss ok dimensions=2 load=17,56,0 reactions=balanced
 truss ok dimensions=3 load=9,12,33 reactions=balanced
 beam ok tip=2,3 uniform=3/2,2 frame=2,16,12 torque-rotation=2
 spatial ok midpoint=7/8,-5/8 fibre=-2,6 force=0 moment=0 twice-energy=75
+link ok keys=6,2 old-residual=0,-4/5,4/5 retired=2 hits=0 field=14/9,4/9,2/3 rebuilt=2
 edits ok states=8 hits=6 coupled=repartitioned prescribed=5/2
 hierarchy ok blocks=4 child-builds=8 parent-builds=5 best=both per-mass=one per-cost=both limits=checked
 limits ok budget=refused recovered=yes singular-family=refused near=1024

@@ -3,13 +3,13 @@
 [Operations](operations.md) · [Equations](mathematics.md) · [Build and audit](../README.md) · [Trust report](evidence/axioms.txt)
 
 Use the prefix `Volume.` for every local name below. The [package root](../formal/Volume.lean)
-imports the complete development. [Audit](../formal/Audit.lean) prints all 97
-theorems including helpers. E12 reports a clean build with Lean 4.36.0,
+imports the complete development. [Audit](../formal/Audit.lean) prints all 98
+theorems including helpers. E15 reports a clean build with Lean 4.36.0,
 bundled Std (Apache-2.0) and no additional packages. The only permitted
 foundations are `propext`, `Classical.choice` and `Quot.sound`. Closed
 examples use kernel computation. C, the interval library, allocation
 schedules, scalar export and machine arithmetic still require independent
-checks. E13–14 record those reference checks.
+checks. E16–17 record those reference checks.
 
 ## Instantiation and composition
 
@@ -167,3 +167,12 @@ evolution counts for two rank-three cubic passes, by cross multiplication.
 the numerical instances and the T04 scalar ledger.
 These are mathematical schedules, separate from charged work, observed
 bytes and time.
+
+### Exact thermal readout · T20
+
+In [Thermal](../formal/Volume/Thermal.lean), `pulse_joules` evaluates
+the full and singleton contractions of the VOL1 example under both
+boundary rules. `box_energy` applies independently to each input sign,
+box and positive capacity. E16 checks the public Q exports and bounded
+conversion separately. The kernel proof makes no assumption about
+the correctness of the text decoder.

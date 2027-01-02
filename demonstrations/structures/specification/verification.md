@@ -86,6 +86,15 @@ coordinates of each solve against the physical cantilever law. Solve
 each finite alternative independently and check the M08 increment
 identity. Only density and load scaling give the tangent exactly.
 
+In T08 fork the eight-state [edit trace](../reference/mechanics.c)
+at the cached $(6,2)$ split with field $(8/5,2/5,4/5)$. Add the M11
+link of stiffness 2 by spring scatter with unchanged local keys.
+Require the old field's signed residual $(0,-4/5,4/5)$, retirement of
+both entries, zero hits and a new R03–05 solve. Check all three
+exports against independent force cuts and $(14/9,4/9,2/3)$. Remove
+the link and require a cold split rebuild and the former field.
+The fork contributes no hits to the main trace.
+
 In T08 the nested test has two parent springs of stiffness 2. Each
 connects to two series pairs with fixed-end stiffness changed from 2 to
 6 on first one and then two leaves. All other stiffnesses are 2. A load
@@ -115,6 +124,13 @@ compare its [capture](evidence/decisions.txt). Use the [M14 derivation
 and controls](decisions.md) for all nine orders, changed loads,
 material calculations and revision checks. The saved study must restore
 from physical inputs. Require rejection of stale or neutral proposals.
+At revision 7 tighten the ceilings and reject A. Exercise the M14 key
+changes and reject stale studies before scoring and stale orders before
+application. With ceilings $(0,2)$ and D cost 3, raw compliance selects
+L at gain $9/2$. Change only gravity weight from 1 to 0. Reject the
+old study and order, rebuild, and check the zero-gain tie L,N against
+the new cut solutions. Verify unchanged state on rejection and success
+after a cursor-only save. Count all 57 solves in M14.
 
 Bound fixed C executions after compilation. Reserve 192 MiB address
 space per worker, 16 MiB generated certificate files, 8 KiB stdout
@@ -157,14 +173,14 @@ enforce host and output limits for every backend.
 | --- | --- |
 | ST-T10 | Offline quick comparison. Guided case, three load positions and the 36 T08 edits as independent scenarios, with full recovery and reaction tables. Display numerical differences and measured resources. Limit to 192 MiB address space, 30 s, 16 MiB output, 64 MiB context live. |
 | ST-T11 | Product transcript on Bridge512. Use M11 geometry. Reproduce T02 on the application route and the same exact stiffness family. Verify every displacement by the exact certificate and the full-field solution at both endpoints, codes 1, 1024, 2047, 2048 and 4094. Trace the actual probe arithmetic. Enforce C01 independently of timing. |
-| ST-T12 | Repeat T03–08 from model files and typed inputs. Load the angled joints, planar and spatial frames, shear, end moment, distributed force, gravity changes and nonzero support motion. Reverse an element with correct local-axis remap. Check ordered station and fibre results. Change supports and add a cross-link outside the certified partition. Require no stale reuse. |
+| ST-T12 | Repeat T03–08 from model files and typed inputs. Load the angled joints, planar and spatial frames, shear, end moment, distributed force, gravity changes and nonzero support motion. Reverse an element with correct local-axis remap. Check ordered station and fibre results. Change supports and repeat the T08 link insertion and removal with unchanged local keys. Require no stale reuse. |
 | ST-T13 | Irrational geometry T09, invalid lengths, negative E, duplicate IDs, free rigid motions, zero and near-zero pivots, a singular local reduction, invalid rotations and cancellation. Test exact ties and overlapping interval winners, comparing with independent refined bounds. |
 | ST-T14 | Perform remove-each, reinforce-each and material-each on all 2,561 members under all three cases below. Require 7,683 alternatives and 23,049 terminal rows, including every mechanism. Check all outputs, statuses, individual winners, rankings by mass and cost, full fields for the first/last and every winning candidate, and reconstructed maxima. |
 | ST-T15 | Test independent and sequential paired changes to adjacent and distant members. Repeat T08 twice without restarting. Check overlapping edits, restore, invalid last line rollback, new DOFs, affected ancestors, repeated loads, and fresh full assembly after every small change. Require actual hits and rebuilds. |
 | ST-T16 | Moving load. Add a downward 1 kN load to each top node in order in the gravity case on 16 and 128 panels. Save all probe values and signed envelope extrema, with first and all tied cases. Verify all SVG IDs, differences, units, deformations, fixed scale, ordered manifest and numeric correspondence. |
 | ST-T17 | Scale and capacity protocol below, including width, rank and full-output challenges. |
 | ST-T18 | Paired comparison protocol below. Keep complete attempts including failures. |
-| ST-T19 | Lifecycle. Save before and after edits and after a study, resume on every backend pair, repeat a ranking, reject stale acceptance and compare with uninterrupted replay. Inject cancellation and output failure. Check exact and one-past limits, no partial commit, prefix reporting, fresh solves, cleanup and repeated independent sessions. |
+| ST-T19 | Lifecycle. Save before and after edits and after a study, resume on every backend pair, repeat a ranking and compare with uninterrupted replay. Repeat T22 at unchanged model revision. Check the A03 observation revision through a change and reversal, reject stale ranking and both named and automatic stale acceptance. Inject cancellation and output failure. Check exact and one-past limits, no partial commit, prefix reporting, fresh solves, cleanup and repeated independent sessions. |
 | ST-T20 | A05 checkout, standalone installed and separate consumer. Require strict warnings, static and shared linkage, GNU Make and CMake, supported platforms, user-supplied model, malformed input then recovery, repeated release, ASan, UBSan and available leak checking. No private symbols or parent tree dependencies. |
 
 **Load definitions.** In addition to `port` at station $p/2$, define

@@ -135,7 +135,7 @@ static void refresh(Branch *b, int first, int second)
         b->row[k] = scaled(raw[k]);
 }
 
-static void updates(void)
+static uint64_t updates(void)
 {
     /* -1 retracts an observation. The fourth coordinate observes R. */
     static const int edits[][4] = {
@@ -143,6 +143,7 @@ static void updates(void)
         {1,0,0,1}, {1,0,0,-1}, {1,-1,-1,-1}, {-1,-1,-1,-1}
     };
     Branch cache[8] = {0};
+    uint64_t evidence = 0;
     size_t refreshed = 0, reused = 0;
     for (size_t t = 0; t < sizeof edits / sizeof edits[0]; ++t) {
         const int *e = edits[t];
@@ -178,8 +179,10 @@ static void updates(void)
         fraction(h, numerator, base);
         if (mass)
             fraction(p, numerator, mass);
-        if (t == 2)
+        if (t == 2) {
             REQUIRE(!strcmp(z, "26273/524288") && !strcmp(p, "24320/26273"));
+            evidence = mass;
+        }
         if (t == 3)
             REQUIRE(!strcmp(p, "256/287"));
         REQUIRE((mass == 0) == (t == 5));
@@ -196,12 +199,14 @@ static void updates(void)
     }
     REQUIRE(refreshed == 15 && reused == 57);
     printf("updates ok branch-rebuilds=%zu branch-hits=%zu\n", refreshed, reused);
+    return evidence;
 }
 
 /* Max-product differs from summing away silent branches. Reduce each
  * feeder given supply, then pin both candidate tuples in the full law. */
-static void explanation(void)
+static void explanation(uint64_t evidence)
 {
+    unsigned best = 0;
     const uint64_t one = UINT64_C(1) << 24; /* 16^6 */
     const uint64_t up = UINT64_C(15)*15*15*15*15*15;
     const uint64_t observed = UINT64_C(15)*15*15*15;
@@ -218,13 +223,19 @@ static void explanation(void)
             observe(j, j-1, root || first);
         }
         MeshValue *m = prepare(4);
-        total(m, root ? "1/64" :
+        if (root)
+            best = mass_units(m, 64);
+        else
+            total(m,
              "43122634619210921716989868056438581334077753126621246337890625/"
              "26328072917139296674479506920917608079723773850137277813577744384");
         mesh_value_release(m);
     }
     char posterior[64];
-    fraction(posterior, 524288 / 64, 26273);
+    REQUIRE(best == 1 && evidence);
+    /* Convert the pinned weight to the same 1/(64*UNIT²) units as
+     * state 2 of the independently joined regional cache. */
+    fraction(posterior, (uint64_t)best * UNIT * UNIT, evidence);
     REQUIRE(!strcmp(posterior, "8192/26273"));
     printf("full mpe ok axes=57 down=57 weight=1/64 posterior=%s\n", posterior);
 }
@@ -247,8 +258,8 @@ void feeder_cases(void)
              "441711766194596082395824375185729628956870974218904739530401550323154944");
     mesh_value_release(m);
     tiny();
-    updates();
-    explanation();
+    uint64_t evidence = updates();
+    explanation(evidence);
     radial(128, 8, true, true);
     observe(9, 8, 1);
     observe(10, 9, 1);

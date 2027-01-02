@@ -27,11 +27,11 @@ outputs. Return no posterior, explanation or ranking at zero evidence mass.
 ## From input to observation
 
 [E02](evidence/check.txt) contains T02–08 from [feeders](../reference/feeders.c)
-and [controls](../reference/controls.c). [E05](evidence/operations.txt)
+and [controls](../reference/controls.c). [E09](evidence/operations.txt)
 contains T23 from [investigation](../reference/investigation.c) and
 [recovery](../reference/recovery.c). [E07](evidence/migration.txt)
 contains T24 from [migration](../reference/migration.c). [Public calls](../reference/public.c)
-check format, domain and exact guarantee. E06 extends the [trust report](evidence/axioms.txt).
+check format, domain and exact guarantee. E08 extends the [trust report](evidence/axioms.txt).
 Each operation uses nonnegative weights, valid scopes, positive arities
 and certified owners unless testing rejection.
 
@@ -42,7 +42,7 @@ and certified owners unless testing rejection.
 | IN-O03 · M03–04 | R03–07 validate the tree, sum private coordinates, exclude recipients without division, read both directions. Optional R10 eliminates by bucket. `crossing`, `split_regions`, `omit_receiver`, `pipeline`, `any_order`, `recover_bag`. | T02 R10 and R06 against all 16 independent products, 12 bag cells. T05 `redundant` derives 12 cells directly. T06 `width` counts admissible set bits. T08 `reject` checks disconnected paths, budget and recovery. |
 | IN-O04 · M02, M05 | R01, R05–08, R11–12, R14 replace likelihoods and retract to ones. Compute $Z_e/Z$ for positive $Z$, even when $Z_e=0$. Normalize event and posterior values only on positive $Z_e$. `evidence_ratio`, `common_units`, `overwrite`, `retract`, `batch_covers`, `incompatible`, `normalized`, `impossible`. | T02 `tie` likelihood mass 18/13. T04 `updates` compares nine states including a two-slot change and impossible evidence with complete fresh scored preparations and M08. T07 confirms a remote observation. T24 `prepare_session` and `report` compute $29/20$ from the two nonunit R06 masses, then $17/29$ for the subset. A zero likelihood returns ratio zero. |
 | IN-O05 · M02–04 | R05–07, R11, R14. Reduce unwanted bag coordinates, or solve once per tuple by temporary unary masks. Use `pin_step`, `pin_query`, `spanning_query`, `compact_conditional`, `ordered`. Empty query reads R06. | T23 `spanning` checks every Y,R cell against `direct`, including observed coordinates, zeros and restored mass. T02 pins the full joint. `transpose` checks both axis orders and backorder posterior. |
-| IN-O06 · M04 | R09 leaves the cut in factors, removes it from bags and accumulates unnormalized slices. `condition`, `series`, `any_order`. | T05 cuts A for outage. T23 `spanning` cuts A,B with an empty residual separator. Compare six complete masked masses to exhaustive enumeration. |
+| IN-O06 · M04 | R09 leaves the cut in factors, removes it from bags and accumulates unnormalized slices. `condition`, `conditioned_readout`, `series`, `any_order`. | T05 cuts A for outage. T23 `spanning` cuts A,B with an empty residual separator. Compare six complete masked masses and their R09-normalized cells to enumeration. T23 `cut_singleton` queries a cut coordinate, including factors with empty residual scope. |
 | IN-O07 · M05 | R12 caches unnormalized private tables under fixed ownership, layout, domains and mode. Rejoin clean and dirty sides for all shared tuples. `cache_hit`, `reprepare`, `boundary_join`. | T04 hits 57 of 72. T23 `regional` compares 20 outgoing bag cells and six private joint cells per state to enumeration and checks both bags against R07. Includes zero context and full invalidation. |
 | IN-O08 · M01, M05, M08 | R01–07, R14 stage a certified replacement by external IDs and reorder likelihoods by matching names. `migration_admitted`, `migrated_value`, `migrated_mass`, `migration_rollback`, `transaction`, `reconnect`, `backup_removed`, `sequence_equal`. | T23 `commit`, `topology` reject dangling B and retain Y at its new position. Check all rows and $5/8$ then $7/16$ against direct single and double paths. T24 `edit` reorders three labels and all R07 masses. `reject_change` tests five refusals against the previous state, including an incompatible set of the same size. |
 | IN-O09 · M06 | R13 host max-product with successive prefix pins. R06 checks the winner and supplies $Z_e$. `first_completion`, `recover_positive`, `no_explanation`, `full_explanation`. | T23 `best`, `recover` against first strict improvement in `direct`, then pin the winner. T02 checks 0111. T03 `explanation` compares two root-conditioned maxima with the M08 inequalities. |
@@ -149,8 +149,13 @@ peak excludes these host arrays, stack, code, files and process overhead.
   Six solves take 1,056 units. Cutting A,B leaves bags two and three,
   16 inward products and five reductions plus one add per slice.
   Six requests take 528 units with a two-cell upward array and four
-  scratch cells. Add one shared mass solve and six final divisions
-  to either schedule. Streaming total plus joint takes $120+24+6$
+  scratch cells. R09 independently computes its own total on 22 entries
+  with 11 products, five reductions and one scalar add per slice.
+  Including six divisions gives $528+4(11+5+1)+6=602$ versus
+  $1056+136+6=1198$ for R05. Each consumes seven scalar exports and
+  retains a denominator plus the current numerator. Count canonical
+  parsing and gcd reduction at their actual widths. No divisions at zero.
+  Streaming total plus joint takes $120+24+6$
   including divisions. Both repeated routes lose here. Mask solves
   run serially, each importing 27 entries. One output row suffices
   for a streaming sink. A contained query costs a bag copy and up to
@@ -204,3 +209,17 @@ peak excludes these host arrays, stack, code, files and process overhead.
   An invalid model or zero mass yields no rank. The signed secant takes
   two differences and one division at nonzero parameter change.
   Measurement, logging and performance decisions belong to T17–22.
+
+### O06 · T23 singleton inside the cut
+
+The ten-axis probe visits four assignments of the first two axes.
+The empty root has one local edge factor, eight singleton children
+and one incoming cell per child. One unmasked pass costs nine products,
+17 reductions and one outer add per assignment. Each pin adds one
+root product. Three serial solves and two divisions therefore take
+$4(27+2×28)+2=334$ units versus $1024(1+2)+2=3074$ for streaming the
+edge and accumulating total and one bin per tuple. Store the four
+edge entries and up to two mask entries, nine one-cell upward slots,
+two-cell largest bag scratch, three scalar exports and two outputs.
+This advantage is specific to comparison with enumeration. A direct
+count of the three admissible pairs is cheaper than either.

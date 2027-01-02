@@ -2,7 +2,7 @@
 
 [Record](record.md) · [Mathematics](mathematics.md) · [Route map](specialists.md)
 
-T01–T05 and T19 are [specification checks](operations.md). T06–T18 are acceptance procedures
+T01–T05 and T19–20 are [specification checks](operations.md). T06–T18 are acceptance procedures
 for the future application. Run the [reproduction commands](../README.md)
 from a fresh project copy. A failed comparison stops a claim, even when
 the execution completed quickly.
@@ -85,10 +85,21 @@ cannot represent this reference profile. Charges are conservative
 accounting units, not CPU instructions. The limit is explicit because
 the tiny exact outputs can incur large admission and work charges.
 
+### T20 — Exact VOL1 heat and energy
+
+Run [exact.c](../reference/exact.c) after T19 in the same executable.
+For each exterior rule evolve the signed corner pulse for one step.
+Use the actual Q total and corner tile to calculate joules for capacities
+16 and 32. Compare all 16 signed energies against independently weighted
+cells from the dense 27-tap loop. For a positive unit pulse at C = 16
+the whole volume must give 16 J with wrapping and 27/4 J with zero
+exterior. The origin gives 2 J in both. Reject 1/3 and a zero divisor
+in this fixed-denominator reader. Keep all E13 output as the E16 prefix.
+
 ### T19 — Signed physical observations
 
 Run [physical.c](../reference/physical.c) after T05 with the small-case
-limits, one fresh interval context per boundary. E13 retains stdout.
+limits, one fresh interval context per boundary. E16 retains stdout.
 On a 3 × 4 × 5 grid use clipped triangular plumes of radius two cells
 at the origin and opposite corner, amplitudes −2 and 1 K. Set spacings
 to (1,2,4) m. The independent [oracle](../reference/dense.c) generates

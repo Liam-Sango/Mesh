@@ -366,5 +366,7 @@ int main(void)
     puts("thermal ok joules=6,12 steps=1,2 checks-per-volume=4");
     if (!physical_case(false) || !physical_case(true))
         return EXIT_FAILURE;
+    if (!exact_energy(&cases[0]) || !exact_energy(&cases[1]))
+        return EXIT_FAILURE;
     return EXIT_SUCCESS;
 }

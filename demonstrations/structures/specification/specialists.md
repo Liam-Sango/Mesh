@@ -15,7 +15,7 @@ at zero. Scalar Q results are `scalar.rational@1`.
 
 | ID | Owner, input and operation | Output, interpretation and evidence |
 | --- | --- | --- |
-| ST-R01 | Host. M01–03, M07–10, M13–14. Geometry, local basis, material and load construction, scatter, prescribed lift, ordering, partition, recovery, rankings and reports. | Canonical records, matrix and RHS, revision and bounds. T03–09 and T21–22. No specialist decides whether a joint is supported. |
+| ST-R01 | Host. M01–04, M07–10, M13–14. Geometry, local basis, material and load construction, scatter, prescribed lift, ordering, partition, recovery, rankings and reports. | Canonical records, matrix and RHS, dependency keys and bounds. T03–09 and T21–22. No specialist decides whether a joint is supported. |
 | ST-R02 | S21. `MeshCsrInput` as `linear.csr@1` then a displacement vector, `linear.apply`, `S21.csr.apply.v1`. | Nodal forces in original order. Compare each row of the base system with the load in T03. The same CSR feeds R03 and R04. |
 | ST-R03 | S66. R02 CSR, `linear.elimination_pattern`, `S66.pattern.analyze.v1`. Attribute `order` U64_LIST of free positions, first eliminated first. | `linear.pattern@1`. Optional U64 `width` caps later neighbors. Reversed order in small checks. Compare against original-order answers. |
 | ST-R04 | S67. R02 CSR then R03 pattern, `linear.ldlt`, `S67.ldlt.factor.v1`. | `linear.ldlt@1`. Require symmetry and positive pivots, including fill. R05 reuses the factor. |
@@ -101,6 +101,14 @@ original descriptor for every compatible R06 read. If future graph
 execution is introduced, test compatible and stale signatures including
 the identical-handle rule on Schur input and charge recompilation.
 No compiled-plan performance is claimed here.
+
+In T08 the host scatters link contributions and checks both private
+cross entries before looking up the two local responses. A coupled
+system drops the split and goes to fresh R03–05 on a nine-entry R02
+CSR with order $[2,1,0]$ and RHS $[4,0,0]$. R14 exports all three
+entries for comparison with R15 cuts. Removing the link starts a cold
+host split. In T22 the host checks the full [A03](architecture.md)
+study and ranking keys before reusing scores or applying an edit.
 
 Validate and log statuses before committing output. In particular
 `MESH_GUARANTEE` needs a separate mathematical diagnosis and

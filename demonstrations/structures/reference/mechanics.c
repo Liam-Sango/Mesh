@@ -193,39 +193,107 @@ static void correction_apply(const Q base[3])
     mesh_value_release(op);
 }
 
-/* Two independent serial pairs with right-hand stiffness 2.
- * Cache equal-load local Schur contributions in units of 1/2.
- * A cross link invalidates this partition, even at unchanged dimension. */
+/* The two serial pairs have fixed right-hand stiffness 2. Store twice
+ * each local Schur contribution while the two interiors are separate. */
+typedef struct {
+    bool active;
+    int key[2], twice[2];
+} Partition;
+
+static void spring(int a[9], int i, int j, int stiffness)
+{
+    a[3*i+i] += stiffness;
+    a[3*j+j] += stiffness;
+    a[3*i+j] -= stiffness;
+    a[3*j+i] -= stiffness;
+}
+
+static bool response(Partition *cache, const int left[2], int link, int *hits, Q u[3])
+{
+    int a[9] = {0};
+    for (int j = 0; j < 2; ++j) {
+        a[4*(j+1)] += left[j];
+        spring(a,0,j+1,2);
+    }
+    spring(a,1,2,link);
+    /* Check the new private off-diagonals before testing either key.
+     * Retire the split and solve with every free DOF on the boundary. */
+    if (a[5] || a[7]) {
+        *cache = (Partition){0};
+        result(a,(int[]){4,0,0},3,NULL,u);
+        return true;
+    }
+    for (int j = 0; j < 2; ++j) {
+        int t = left[j];
+        if (cache->active && t == cache->key[j]) {
+            ++*hits;
+        } else {
+            CHECK((4*t)%(t+2) == 0);
+            cache->twice[j] = 4*t/(t+2);
+            cache->key[j] = t;
+        }
+    }
+    cache->active = true;
+    int den = cache->twice[0]+cache->twice[1];
+    if (!den)
+        return false;
+    u[0] = fraction(8,den);
+    for (int j = 0; j < 2; ++j)
+        u[j+1] = mul(fraction(2,left[j]+2),u[0]);
+    return true;
+}
+
+/* Independent cuts. Sum the two fixed-end forces, then subtract the
+ * midpoint balances to eliminate the loaded end and obtain x/z. */
+static void cut_field(const int left[2], int link, const Q u[3])
+{
+    int p = left[0], q = left[1], a = p+2+2*link, b = q+2+2*link;
+    int den = p*b + q*a;
+    Q x = fraction(4*b,den), z = fraction(4*a,den);
+    Q y = add(integer(1),mul(fraction(1,2),add(x,z)));
+    CHECK(!sub(u[0],y).n && !sub(u[1],x).n && !sub(u[2],z).n);
+}
+
+static void insert_link(Partition cache, const int left[2], const Q old[3])
+{
+    CHECK(cache.active && cache.key[0] == left[0] && cache.key[1] == left[1]);
+    int hits = 0;
+    Q joined[3], restored[3];
+    CHECK(response(&cache,left,2,&hits,joined));
+    CHECK(!cache.active && !hits);
+    /* The old field fails equilibrium under the added spring. */
+    Q top = mul(integer(2),sub(old[0],old[1]));
+    Q bottom = mul(integer(2),sub(old[0],old[2]));
+    Q cross = mul(integer(2),sub(old[1],old[2]));
+    Q r0 = sub(add(top,bottom),integer(4));
+    Q r1 = sub(add(mul(integer(left[0]),old[1]),cross),top);
+    Q r2 = sub(sub(mul(integer(left[1]),old[2]),cross),bottom);
+    CHECK(!r0.n && !sub(r1,fraction(-4,5)).n && !sub(r2,fraction(4,5)).n);
+    cut_field(left,2,joined);
+    CHECK(!sub(joined[0],fraction(14,9)).n && !sub(joined[1],fraction(4,9)).n &&
+          !sub(joined[2],fraction(2,3)).n);
+    CHECK(response(&cache,left,0,&hits,restored));
+    CHECK(cache.active && !hits);
+    cut_field(left,0,restored);
+    puts("link ok keys=6,2 old-residual=0,-4/5,4/5 retired=2 hits=0 field=14/9,4/9,2/3 rebuilt=2");
+}
+
 static void edits(void)
 {
     const int left[][2]={{2,2},{6,2},{6,6},{2,6},{2,2},{0,2},{0,0},{2,2}};
-    int cache[2]={0}, previous[2]={-1,-1}, hits=0;
+    Partition cache = {0};
+    int hits = 0;
     for (size_t k=0;k<COUNT(left);k++) {
-        const int p=left[k][0], q=left[k][1];
-        for (int j=0;j<2;j++) {
-            int t=left[k][j];
-            if (t==previous[j])
-                hits++;
-            else {
-                CHECK((4*t)%(t+2)==0);
-                cache[j]=4*t/(t+2);
-                previous[j]=t;
-            }
-        }
-        int den=cache[0]+cache[1];
-        if (!den) {
-            CHECK(p==0 && q==0);
+        Q u[3];
+        if (!response(&cache,left[k],0,&hits,u)) {
+            CHECK(left[k][0]==0 && left[k][1]==0);
             continue;
         }
-        /* Independent three-coordinate equilibrium, cleared of fractions. */
-        int scale=den*(p+2)*(q+2);
-        int y=8*(p+2)*(q+2), x=16*(q+2), z=16*(p+2);
-        CHECK(4*y-2*x-2*z==4*scale && (p+2)*x==2*y && (q+2)*z==2*y);
+        cut_field(left[k],0,u);
+        if (k == 1)
+            insert_link(cache,left[k],u); /* fork the eight-state trace */
     }
     CHECK(hits==6);
-    /* Reinforced upper member and new cross link k=2. */
-    int joined[]={4,-2,-2,-2,10,-2,-2,-2,6};
-    field(joined,(int[]){4,0,0},3,(const char *[]){"14/9","4/9","2/3"});
     /* A prescribed extension of one unit at the upper fixed end. */
     int base[]={4,-2,-2,-2,4,0,-2,0,4};
     field(base,(int[]){4,2,0},3,(const char *[]){"5/2","7/4","5/4"});

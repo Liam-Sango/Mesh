@@ -118,3 +118,11 @@ for the IDs above. The live-array model was checked against
 same directory and `src/specialists/algebra/s15_separated_functions.c`.
 These are audit references only. A standalone build needs only the
 installed library and headers.
+
+**T20 · R05–06, R08–10.** [Exact VOL1](../reference/exact.c) reads
+both Q scalars via `text/canonical` before releasing the blobs.
+The one-step unit impulse has absolute total at most one and a
+denominator dividing 64. `ticks` checks these bounds and maps a signed
+fraction n/d to n(64/d) exactly. At unit cell volume the numerator of
+each energy in sixty-fourths of a joule has magnitude at most 2,048.
+Other input ranges require a separately checked exact representation.

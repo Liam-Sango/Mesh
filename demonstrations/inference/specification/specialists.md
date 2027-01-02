@@ -131,3 +131,11 @@ products through rounded logarithms. Use R13 and identify that work in
 every mixed report. An explanation-only run is a host calculation.
 S37 time evolution and approximate belief propagation are outside this
 package. The reference needs no library extension.
+
+**R09 → R11 → R14.** In T23 `cutset` exports each S53 scalar to a
+bounded canonical buffer and converts it to units of 1/64 for the
+diamond or 1 for the width probe. Keep the unmasked mass while solving
+each fresh pinned model and divide only on positive mass. S52 is an
+independent cross-check. In T03 `explanation` converts the winning
+weight from sixty-fourths to the T04 cache scale by multiplying the
+numerator by $8192^2$. The live state-2 denominator is nonzero.

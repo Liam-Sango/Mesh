@@ -1,6 +1,8 @@
 compliance raw,mass,cost CTDABLNW ABCTW ABTDCLNW tie=A,B
 translation raw,mass,cost CDTABLNW ABCTW ABDTCLNW tie=A,B
 stress raw,mass,cost CNABTLDW ABCTW NABCTLDW tie=A,B
+revision=7 stale-study=rejected caps,recipe,probe,stations,rank=rejected
+gravity=1->0 L=9/2->0 stale=rejected rebuilt=LN neutral=rejected
 T22 G=1000/13 mass=1->2 gravity-share=-1->-2 compliance=51/2->15
 accepted=A neutral=rejected stale=rejected resume=11-rebuilds revision=8 cursor=6
-context peak=7266 charged=8258358 emitted=160 live-restored=yes
+context peak=7266 charged=19436006 emitted=380 live-restored=yes

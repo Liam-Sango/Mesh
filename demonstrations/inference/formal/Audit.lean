@@ -188,3 +188,4 @@ import Inference
 #print axioms Inference.consumed_labels
 #print axioms Inference.migration_admitted
 #print axioms Inference.migration_work
+#print axioms Inference.conditioned_readout

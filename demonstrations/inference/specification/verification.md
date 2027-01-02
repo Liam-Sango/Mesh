@@ -86,7 +86,13 @@ application tests.
   descriptor. With blank evidence expect $(12,0,24,0,12,16)/64$ for
   Y,R. Verify all six unnormalized and normalized rows, including
   zeros, by separate temporary masks and S53 with cutset A,B. Compare
-  pre/post evidence mass. In the single-path model use 12 assignments
+  pre/post evidence mass. Read both the S53 total and all six S53
+  numerators through R11. Normalize from these exports alone when
+  positive. Compare against enumeration, including 24/64 and 28/64
+  evidence and all six zero cells with no posterior at zero mass.
+  Also cut the first two axes of the T06 ten-axis width-two model and
+  request both states of axis zero. Require 768, 512 and 256 for
+  total and pinned masses, then 2/3 and 1/3 in that order. In the single-path model use 12 assignments
   and denominator 16. Removing B while observed must fail. With only
   Y=2 retained, remove B and restore it. Expect $10/16$ and $28/64$.
 - Cache separate R,A,B and A,B,Y tables. Request all 20 bag cells,

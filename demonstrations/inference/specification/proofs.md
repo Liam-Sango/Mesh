@@ -274,3 +274,13 @@ M09 requires actual common denominators and complete live sets. File parsing, se
 API and allocator behavior, machine arithmetic, error recovery, renderers,
 independent builds and measurements require the [executable tests](verification.md).
 No theorem about equal outputs establishes elapsed time or process memory.
+
+### O06 · Conditioned readout
+
+[Reports](../formal/Inference/Reports.lean) proves `conditioned_readout`
+by applying `condition` to the whole weight and again to its nonnegative
+mask. The predicate can observe an axis enumerated by the outer sum.
+`normal` returns none on zero evidence. For T23 instantiate the cut
+with A,B or the two clique endpoints. R11 uses `units` to bring both
+exports to a shared scale. The common factor cancels by `common_units`.
+E08 checks the declaration. E09 tests the conversion and ordered results.

@@ -94,3 +94,25 @@ theorem explain_possible (j : Job) (p : Plan) (cert : Valid j.s j.ids j.axes p)
   exact positive_best _ _ h
 
 end Inference
+
+namespace Inference
+
+/-- The same cut is used for the denominator and the masked numerator.
+    The predicate can read a cut coordinate. No positivity of the
+    denominator is needed, since normal rejects impossible evidence. -/
+theorem conditioned_readout (d : Domains) (cut residual : List Nat)
+    (w : Field) (hw : ∀ x, 0 ≤ w x) (q : Env → Bool) (base : Env) :
+    let solve := fun f => aggregate .total d cut (aggregate .total d residual f) base
+    let rows := worlds d (cut ++ residual) base
+    normal (solve w) (solve (mask q w)) =
+      normal (collect .total rows w) (collect .total rows (mask q w)) := by
+  have hq : ∀ x, 0 ≤ mask q w x := by
+    intro x
+    unfold mask
+    split
+    · exact hw x
+    · exact Rat.le_refl
+  dsimp only
+  rw [condition .total d cut residual w hw, condition .total d cut residual _ hq]
+
+end Inference
