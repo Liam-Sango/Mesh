@@ -80,8 +80,11 @@ The following fields may be spread over linked tables keyed by operation.
 ## Project-specific checks
 
 Use these as minimum challenges alongside each project's full inventory.
-The first four workloads below have existing evidence. Remaining project
-targets are requirements for future specifications, not reported results.
+All six workloads have specification references. Check each numerical
+claim against its own operation inventory and evidence record. Reproduce
+the headline case and exercise the transitions that can change its
+answer, even when the headline case never enters those branches.
+Application performance and capacity retain their separate gates.
 
 | Project | Essential calculation and limits |
 | --- | --- |
