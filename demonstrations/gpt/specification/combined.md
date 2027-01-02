@@ -65,7 +65,7 @@ entry is at slot 497,471. Its last Q row is 127, immediately followed
 by row 128 of the first ordinary head. Block three head one uses slot
 499,519 for its last matrix entry.
 
-Use the [M02 initializer](../reference/model.c) with radius .175 for
+Use the [M02 initializer](../reference/numeric.c) with radius .175 for
 **all** Q and K rows in each mixed block, .24 and .18 for the first
 up and down, and .125 for the final suffix. Add the identity to each
 axis after the first round, then round again. All other radii, the

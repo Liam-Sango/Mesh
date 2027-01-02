@@ -2,6 +2,13 @@
 
 [Product](product.md) · [Operations and costs](operations.md) · [Proofs](proofs.md) · [Numerical evidence](verification.md)
 
+The [Shakespeare replay profile](roundtrip.md#numerical-profile)
+uses M15's Combined coordinates from initialization. It supplies a
+range-extended implementation of positive attention mass for M10
+and retains M13 and M16 for the two scalar readers. Its conventional
+training schedule and the original practice profile are identified
+separately in the execution record.
+
 ## 1–2. Problem and notation
 
 Estimate next-byte probabilities, differentiate their mean negative log
@@ -133,12 +140,6 @@ The public Mesh calculation represents $X$ by **all** $a$ basis-row
 products and applies the sum before reading the $ce$ cells. Apply GELU
 after up and before down. Resolve residual addition after down. This
 does not assume an activation stays separable. Other blocks are ordinary.
-
-The [R-series checkpoint conversion](roundtrip.md#r2--image-and-coordinate-contract)
-is a second M06 instance. Fixed two-by-two selectors carry four free
-quadrant matrices per projection. M08 then uses zero selector tangent.
-The explicit [reindexing](roundtrip.md#r5--existing-proof-coverage-and-executable-checks)
-connects these dimensions to the same graph semantics.
 
 **M07. Differentiation.** Backpropagate from $(p-\mathrm{onehot}(y))/(Bl)$.
 A map $y=Wx$ contributes $W^T\bar y$ and $\bar y x^T$. Scatter input

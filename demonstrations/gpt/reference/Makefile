@@ -53,7 +53,7 @@ study = numeric.c model.c sampling.c head.c feed.c public.c tiles.c schedule.c r
 SCENE ?= ../datasets/scene.txt
 SHAKESPEARE ?= ../build/shakespeare.txt
 .PHONY: practice shakespeare
-$(OUT)/practice: $(study) practice.h numeric.h core.h tiles.h refine.h | $(OUT)
+$(OUT)/practice: $(study) session.h practice.h numeric.h core.h tiles.h refine.h | $(OUT)
 	$(compile) $$($(PKG_CONFIG) --cflags libcrypto) $(study) $(libs) \
 	    $$($(PKG_CONFIG) --libs libcrypto) -o "$@"
 practice shakespeare: $(OUT)/practice
@@ -63,38 +63,60 @@ practice shakespeare: $(OUT)/practice
 	else "$<" batch "$(SCENE)" "$$tmp/weights" "$(SHAKESPEARE)"; fi; \
 	"$<" restore "$$tmp/weights"
 
-# G5-R fixed decoder, LP64 CBLAS and SHA-256. No Mesh dependency on the
-# conventional side. Set BLAS=-lopenblas when linking a development install.
+# Combined round trip. Only the long trainer and its parity test use LP64 CBLAS.
+# Set BLAS=-lopenblas when linking a development install.
 BLAS ?= -l:libblas.so.3
-rbase = numeric.c sampling.c roundtrip/decoder.c roundtrip/images.c
 rflags = $(CC) $(CPPFLAGS) $(CFLAGS) -std=c11 -Wall -Wextra -Wpedantic -Werror \
          -ffp-contract=off $$($(PKG_CONFIG) --cflags libcrypto)
-rlibs = $(LDFLAGS) $(BLAS) $$($(PKG_CONFIG) --libs libcrypto) -lm $(LDLIBS)
-$(OUT)/train: $(rbase) roundtrip/train.c roundtrip/roundtrip.h numeric.h
+rlibs = $(LDFLAGS) $$($(PKG_CONFIG) --libs libcrypto) -lm $(LDLIBS)
+rbase = numeric.c roundtrip/images.c
+rheaders = numeric.h session.h $(wildcard roundtrip/*.h)
+reader = $(rbase) sampling.c ensemble.c roundtrip/experiment.c roundtrip/mass.c
+scheduled = public.c tiles.c refine.c feed.c
+rmesh = $$($(PKG_CONFIG) --cflags mesh) -ffunction-sections -fdata-sections
+meshlibs = -Wl,--gc-sections $$($(PKG_CONFIG) --libs mesh)
+rtrace = -DGPT_ROUNDTRIP -DGPT_EXTENDED_MASS
+$(OUT)/train: numeric.c snapshots.c roundtrip/images.c roundtrip/mass.c roundtrip/decoder.c roundtrip/train.c $(rheaders)
 	mkdir -p "$(OUT)"
-	$(rflags) $(rbase) roundtrip/train.c $(rlibs) -o "$@"
-rtest = $(rbase) roundtrip/panels.c roundtrip/experiment.c
-rheaders = numeric.h roundtrip/roundtrip.h roundtrip/panels.h
-$(OUT)/convert: numeric.c roundtrip/images.c roundtrip/convert.c $(rheaders)
-	mkdir -p "$(OUT)"
-	$(rflags) $(filter %.c,$^) $(rlibs) -o "$@"
-$(OUT)/ordinary: $(rtest) roundtrip/ordinary.c $(rheaders)
-	mkdir -p "$(OUT)"
-	$(rflags) $(filter %.c,$^) $(rlibs) -o "$@"
-$(OUT)/structured: $(rtest) roundtrip/structured.c public.c core.h $(rheaders) | $(OUT)
-	$(rflags) $$($(PKG_CONFIG) --cflags mesh) $(filter %.c,$^) \
-	    $$($(PKG_CONFIG) --libs mesh) $(rlibs) -o "$@"
-$(OUT)/changes: $(rbase) roundtrip/changes.c $(rheaders)
+	$(rflags) $(filter %.c,$^) $(BLAS) $(rlibs) -o "$@"
+$(OUT)/convert: $(rbase) roundtrip/convert.c $(rheaders)
 	mkdir -p "$(OUT)"
 	$(rflags) $(filter %.c,$^) $(rlibs) -o "$@"
+$(OUT)/ordinary: $(reader) roundtrip/expanded.c $(rheaders)
+	mkdir -p "$(OUT)"
+	$(rflags) $(rtrace) -DGPT_CONVENTIONAL $(filter %.c,$^) $(rlibs) -o "$@"
+$(OUT)/mesh: $(reader) $(scheduled) $(rheaders) practice.h core.h tiles.h refine.h | $(OUT)
+	$(rflags) $(rtrace) $(rmesh) $(filter %.c,$^) $(meshlibs) $(rlibs) -o "$@"
+$(OUT)/image-check: $(rbase) snapshots.c public.c ../tests/combined_images.c $(rheaders) core.h practice.h | $(OUT)
+	$(rflags) $(rmesh) $(filter %.c,$^) $(meshlibs) $(rlibs) -o "$@"
+$(OUT)/train-check: $(rbase) roundtrip/decoder.c roundtrip/mass.c ensemble.c $(scheduled) \
+                    ../tests/combined_train.c $(rheaders) practice.h core.h tiles.h refine.h | $(OUT)
+	$(rflags) -DGPT_EXTENDED_MASS $(rmesh) $(filter %.c,$^) $(meshlibs) $(BLAS) $(rlibs) -o "$@"
+
+CHECKPOINT ?= ../datasets/shakespeare.cpu
 .PHONY: roundtrip-build
-roundtrip-build: $(OUT)/train $(OUT)/ordinary $(OUT)/convert $(OUT)/structured $(OUT)/changes
-CHECKPOINT ?= ../datasets/shakespeare.dense
-.PHONY: roundtrip roundtrip-quick roundtrip-replay
+roundtrip-build: $(OUT)/train $(OUT)/ordinary $(OUT)/convert $(OUT)/mesh $(OUT)/image-check $(OUT)/train-check $(OUT)/mass-check $(OUT)/repeat-check
+$(OUT)/mass-check: numeric.c roundtrip/mass.c ../tests/combined_mass.c numeric.h roundtrip/mass.h | $(OUT)
+	$(rflags) $(filter %.c,$^) -lm -o "$@"
+$(OUT)/repeat-check: $(reader) $(scheduled) ../tests/combined_repeat.c $(rheaders) practice.h core.h tiles.h refine.h | $(OUT)
+	$(rflags) $(rtrace) $(rmesh) $(filter %.c,$^) -Wl,--wrap=tile_planned $(meshlibs) $(rlibs) -o "$@"
+
+.PHONY: roundtrip-tests roundtrip-quick roundtrip-replay roundtrip
+roundtrip-tests: roundtrip-build
+	"$(OUT)/mass-check"
+	python3 -B ../tests/combined_expanded.py
+	python3 -B ../tests/combined_images.py "$(OUT)" "$(CHECKPOINT)"
 roundtrip-quick: roundtrip-build
-	sh roundtrip/compare.sh "$(OUT)" "$(CHECKPOINT)" "$(OUT)/quick"
+	python3 -Bu ../tests/combined_replay.py "$(OUT)" "$(CHECKPOINT)" --compare-checkout
 roundtrip-replay: roundtrip-build
-	sh roundtrip/compare.sh "$(OUT)" "$(CHECKPOINT)" "$(OUT)/replay" "$(SHAKESPEARE)"
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$(OUT)/train-check" "$(CHECKPOINT)" "$(SHAKESPEARE)"
+	python3 -Bu ../tests/combined_replay.py "$(OUT)" "$(CHECKPOINT)" --corpus "$(SHAKESPEARE)" --compare-checkout
 roundtrip: roundtrip-build
-	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$(OUT)/train" "$(SHAKESPEARE)" "$(OUT)/trained.dense"
-	sh roundtrip/compare.sh "$(OUT)" "$(OUT)/trained.dense" "$(OUT)/full" "$(SHAKESPEARE)"
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 "$(OUT)/train" "$(SHAKESPEARE)" "$(OUT)/trained.cpu" "$(OUT)/state"
+	python3 -Bu ../tests/combined_replay.py "$(OUT)" "$(OUT)/trained.cpu" --corpus "$(SHAKESPEARE)"
+
+.PHONY: roundtrip-state
+roundtrip-state: $(OUT)/train
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B ../tests/combined_training.py \
+	    "$(OUT)" "$(SHAKESPEARE)" ../datasets/roundtrip/trained.state "$(CHECKPOINT)" \
+	    ../specification/evidence/roundtrip/training.txt

@@ -1,0 +1,10 @@
+attention high=original scaled=positive weighted-value-and-adjoint=pass reset=pass
+Combined oracle passed 12 seam probes, 24 rational scores, and 480 rational map entries
+Combined image interoperability, inverses and refusals passed
+passes=4 updates=15652 targets=4006912 full_validation=5.564934970410->1.842130185633
+terminal cursor, original loader, model recovery and invalid restarts passed
+seed17 window=4 coordinates=499520 loss=8.88e-16 logits=7.77e-16 probabilities=5.2e-18 attention=0 gradient=1e-15 gradient_norm=5.33e-15 weights=0 first_moment=7.18e-18 second_moment=4.66e-21
+seed17 window=256 coordinates=499520 loss=8.88e-16 logits=9.99e-16 probabilities=8.67e-18 attention=0 gradient=8.33e-17 gradient_norm=4.44e-16 weights=0 first_moment=3.9e-18 second_moment=3.81e-21
+checkpoint window=4 coordinates=499520 loss=4.44e-16 logits=1.6e-14 probabilities=6.66e-16 attention=0 gradient=4.44e-15 gradient_norm=1.07e-14 weights=0 first_moment=1.99e-17 second_moment=2.37e-20
+checkpoint window=256 coordinates=499520 loss=4.44e-16 logits=5.46e-14 probabilities=9.83e-15 attention=9.64e-15 gradient=3.61e-15 gradient_norm=2.66e-15 weights=0 first_moment=1.06e-16 second_moment=2.64e-19
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=1613842 charged=2547422292 emitted=187912332 restored=yes

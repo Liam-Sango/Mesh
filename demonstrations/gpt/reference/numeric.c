@@ -1,5 +1,8 @@
 /* Common M02–04 host operations and M09 update, also used by the standalone decoder. */
 #include "numeric.h"
+#ifdef GPT_ROUNDTRIP
+#include "roundtrip/trace.h"
+#endif
 
 uint32_t draw(uint32_t *s)
 {
@@ -175,8 +178,7 @@ double step_prefix(Model *m, double *g, int n)
     return adam_update(m,g,n,sqrt(dot(g,g,n)));
 }
 
-/* Allow a physically permuted parameter vector to supply its norm in
- * the original logical order. The coordinate updates are independent. */
+/* The caller supplies the norm over the active, ordered parameter vector. */
 double adam_update(Model *m, const double *g, int n, double len)
 {
     CHECK(n>0 && n<=m->shape.count && isfinite(len) && len>=0);
@@ -197,4 +199,52 @@ double adam_update(Model *m, const double *g, int n, double len)
 double step(Model *m, double *g)
 {
     return step_prefix(m,g,m->shape.count);
+}
+
+/* Differentiate the smaller intermediate. The two loops correspond to
+ * A (X B^T) on expansion and (A X) B^T on contraction. */
+void ff_back(Family f, int rank, int down, const double *w, const double *x,
+             const double *dy, double *dx, double *dw, const double *saved)
+{
+    int a=down ? 16:8, b=down ? 24:12, c=down ? 8:16, e=down ? 12:24;
+    if (f != STRUCTURED) {
+        linear_back(w, x, dy, dx, dw, a*b, c*e);
+        return;
+    }
+    for (int r = 0; r < rank; ++r) {
+        const double *A = w+r*416, *B = A+c*a;
+        double *dA = dw+r*416, *dB = dA+c*a;
+        double tmp[192] = {0}, dz[192] = {0};
+        const double *z=saved ? saved+192*r : tmp;
+#ifdef GPT_ROUNDTRIP
+        trace_middle(saved!=NULL);
+#endif
+        if (!down) {
+            if (!saved)
+                for (int i = 0; i < a; ++i)
+                    linear(B, x+i*b, tmp+i*e, b, e);
+            for (int u = 0; u < c; ++u)
+                for (int i = 0; i < a; ++i) {
+                    dA[u*a+i] += dot(dy+u*e, z+i*e, e);
+                    for (int v = 0; v < e; ++v)
+                        dz[i*e+v] += A[u*a+i]*dy[u*e+v];
+                }
+            for (int i = 0; i < a; ++i)
+                linear_back(B, x+i*b, dz+i*e, dx+i*b, dB, b, e);
+        } else {
+            if (!saved)
+                for (int u = 0; u < c; ++u)
+                    for (int i = 0; i < a; ++i)
+                        for (int j = 0; j < b; ++j)
+                            tmp[u*b+j] += A[u*a+i]*x[i*b+j];
+            for (int u = 0; u < c; ++u)
+                linear_back(B, z+u*b, dy+u*e, dz+u*b, dB, b, e);
+            for (int u = 0; u < c; ++u)
+                for (int i = 0; i < a; ++i) {
+                    dA[u*a+i] += dot(dz+u*b, x+i*b, b);
+                    for (int j = 0; j < b; ++j)
+                        dx[i*b+j] += A[u*a+i]*dz[u*b+j];
+                }
+        }
+    }
 }

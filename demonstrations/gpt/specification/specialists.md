@@ -8,12 +8,13 @@ The following mappings cover the built-in paths. The [R1–R7 route file](routes
 specifies the supplemental built-in registrations, graph ports, costs, budgets
 and bindings for the alternative representations and derivatives.
 
-The [round-trip reference](roundtrip.md#r3--paired-inference) uses
-MESH-1–3 and MESH-5 on the two block-zero projections, with two axes
-of lengths 2 and 48 or 192, four selector terms and two input rows.
-The returned eight CP terms feed every scalar read. Dense preparation,
-position and attention work, backpropagation, optimization and file
-conversion run on the host. No extension registration is needed here.
+For [E13](roundtrip.md) use the same prepared MESH-6 operation
+for nine causal rows and two projection maps per token. Stream the
+11 learned handles in at binding and keep them until a parameter
+revision changes. Keep the prefix-length plans across bindings.
+Account for the extra host probability storage, comparison traces,
+refinements and observed calls separately. The two weight formats
+and CPU-only processes have no public Mesh operation of their own.
 
 ## Public path
 

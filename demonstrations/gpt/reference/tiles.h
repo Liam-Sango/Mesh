@@ -6,7 +6,6 @@
 
 typedef struct { double x, lo, hi; } Cell;
 typedef enum { UP_MAP, DOWN_MAP, CAUSAL_ROW } Operation;
-enum { MID = 192, K = 64, AXES = 4 };
 
 void tiles_register(void);
 MeshValue *tile_weights(Operation op, int rank, const double *w);

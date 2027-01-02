@@ -1,7 +1,15 @@
 /* P4/P8. A fixed-size multi-head witness. Both lanes share the ordinary
  * transformer and optimizer. Only the oracle has explicit feature space. */
+#ifdef GPT_CONVENTIONAL
+#include "session.h"
+#include "roundtrip/expanded.h"
+#else
 #include "practice.h"
+#endif
 #include <float.h>
+#ifdef GPT_EXTENDED_MASS
+#include "roundtrip/mass.h"
+#endif
 
 typedef struct {
     double a[D], q[MIX_WIDTH], k[MIX_WIDTH], z[MAX_MIXED*K], v[D];
@@ -19,11 +27,18 @@ struct Engine {
     int length, replay, oracle, count;
     size_t edges;
     Work work;
+#ifdef GPT_EXTENDED_MASS
+    Tails tails[L][4];
+#endif
+#ifdef GPT_CONVENTIONAL
+    ExpandedQuery *features;
+#else
     MeshPlan *plans[T+2];
     MeshValue *packed[SLOTS];
     Cell *input[SPECIAL];
-    double *products, *stores;
     long double *features;
+#endif
+    double *products, *stores;
     Boundary *boundary;
     Row *layers;
     Adjoint *back;
@@ -61,6 +76,7 @@ void reset_prefix(Engine *e)
     e->count=0;
 }
 
+#ifndef GPT_CONVENTIONAL
 static void retire(Engine *e)
 {
     for (int i=0; i<SLOTS; ++i) {
@@ -69,13 +85,20 @@ static void retire(Engine *e)
     }
 }
 
+#endif
+
 void engine_bind(Engine *e, View v)
 {
     CHECK(v.layout.family==e->model.layout.family && v.layout.n==16 && v.layout.rank==2);
     CHECK(!v.owner || *v.owner==v.revision);
+#ifndef GPT_CONVENTIONAL
     retire(e);
+#endif
     reset_prefix(e);
     e->model=v;
+#ifdef GPT_CONVENTIONAL
+    CHECK(e->oracle && v.layout.family==COMBINED);
+#else
     if (e->oracle)
         return;
     const Layout l=v.layout;
@@ -88,6 +111,7 @@ void engine_bind(Engine *e, View v)
         e->packed[SPECIAL+1]=tile_weights(DOWN_MAP,2,v.w+l.block[0].down);
         e->work.imports+=2;
     }
+#endif
 }
 
 int current(const Engine *e, View v)
@@ -100,6 +124,9 @@ int current(const Engine *e, View v)
 Engine *engine_new(View v, int length, int replay, int oracle)
 {
     CHECK(length>=1 && length<=T && (!oracle || LDBL_MANT_DIG>=64));
+#ifdef GPT_ROUNDTRIP
+    CHECK(!replay && v.layout.family==COMBINED);
+#endif
     Engine *e=space(1,sizeof *e);
     e->model=v;
     e->work.reserved=sizeof *e;
@@ -111,6 +138,9 @@ Engine *engine_new(View v, int length, int replay, int oracle)
     e->layers=reserve(e,(size_t)length*(replay ? 1:L),sizeof(Row));
     e->back=reserve(e,length,sizeof(Adjoint));
     const int h=heads(v.layout.family);
+#ifdef GPT_CONVENTIONAL
+    e->features=reserve(e,1,sizeof *e->features);
+#else
     if (oracle)
         e->features=reserve(e,2*N,sizeof(long double));
     else {
@@ -119,6 +149,7 @@ Engine *engine_new(View v, int length, int replay, int oracle)
         if (h)
             e->products=reserve(e,h*AXES*e->edges,sizeof(double));
     }
+#endif
     if (h)
         e->stores=reserve(e,h*e->edges+(h==SPECIAL ? PAIR*length:0),sizeof(double));
     engine_bind(e,v);
@@ -127,11 +158,18 @@ Engine *engine_new(View v, int length, int replay, int oracle)
 
 void engine_free(Engine *e)
 {
+#ifndef GPT_CONVENTIONAL
     retire(e);
     for (int i=0; i<T+2; ++i)
         mesh_plan_release(e->plans[i]);
     for (int i=0; i<SPECIAL; ++i)
         free(e->input[i]);
+#endif
+#ifdef GPT_EXTENDED_MASS
+    for (int b=0; b<L; ++b)
+        for (int h=0; h<4; ++h)
+            free(e->tails[b][h].data);
+#endif
     free(e->boundary);
     free(e->layers);
     free(e->back);
@@ -187,6 +225,23 @@ void same_output(const Reading *a, const Reading *b)
     CHECK(!memcmp(a->attention,b->attention,sizeof a->attention));
 }
 
+#ifdef GPT_CONVENTIONAL
+/* The independent CPU reader expands the two feature vectors. Retain
+ * nominal transformed keys separately for the shared training rule. */
+static void explicit_row(Engine *e, int b, int h, int t, const double *a, double *scores)
+{
+    Row *r=row(e,b,t);
+    for (int i=0; i<K; ++i)
+        r->z[h*K+i]=dot(a+16*i,r->k+h*K+(i/16)*16,16);
+    expanded_prepare(e->features,r->q+h*K);
+    ++e->work.lifts;
+    for (int s=0; s<=t; ++s) {
+        scores[s]=expanded_prepared_score(e->features,row(e,b,s)->k+h*K,a);
+        ++e->work.lifts;
+        ++e->work.oracle_edges;
+    }
+}
+#else
 static MeshBlob planned(Engine *e, Operation op, int id, int n, const Cell *data)
 {
     int index=op==CAUSAL_ROW ? n-1 : T+(op==DOWN_MAP);
@@ -252,6 +307,8 @@ static void compact_row(Engine *e, int b, int h, int t, const double *a, double 
     mesh_blob_release(meter.ctx,&blob);
 }
 
+#endif
+
 static void project(Engine *e, int b, int t, int down, const double *x, double *y, int repeat)
 {
     const Layout l=e->model.layout;
@@ -261,6 +318,9 @@ static void project(Engine *e, int b, int t, int down, const double *x, double *
         linear(w,x,y,down ? F:D,n);
         return;
     }
+#ifdef GPT_CONVENTIONAL
+    expanded_map(down,w,x,y);
+#else
     if (e->oracle) {
         ff(STRUCTURED,DENSE,2,down,w,x,y);
     } else {
@@ -276,6 +336,7 @@ static void project(Engine *e, int b, int t, int down, const double *x, double *
         }
         mesh_blob_release(meter.ctx,&blob);
     }
+#endif
     double *slot=e->stores+SPECIAL*e->edges+PAIR*t+(down ? F:0);
     for (int i=0; i<n; ++i)
         record(slot+i,y[i],repeat);
@@ -304,10 +365,12 @@ static void layer(Engine *e, int b, int t, int repeat, int mute, Reading *out)
         int id=ordinal(b,h);
         if (h<ns) {
             const double *a=w+l.factor+1024*id;
-            if (e->oracle)
-                explicit_row(e,b,h,t,a,scores);
-            else
+#ifndef GPT_CONVENTIONAL
+            if (!e->oracle)
                 compact_row(e,b,h,t,a,scores);
+            else
+#endif
+                explicit_row(e,b,h,t,a,scores);
             for (int s=0; s<=t; ++s)
                 record(e->stores+edge(e,id,t)+s,scores[s],repeat);
             e->work.scores+=t+1;
@@ -316,7 +379,14 @@ static void layer(Engine *e, int b, int t, int repeat, int mute, Reading *out)
             for (int s=0; s<=t; ++s)
                 scores[s]=dot(r->q+j,row(e,b,s)->k+j,H)/sqrt(H);
         }
+#ifdef GPT_EXTENDED_MASS
+        Tails *low=&e->tails[b][h];
+        size_t capacity=low->capacity;
+        attention_mass(scores,t+1,r->probabilities[h],low);
+        e->work.reserved+=(low->capacity-capacity)*sizeof(Tail);
+#else
         CHECK(isfinite(softmax(scores,t+1,r->probabilities[h],-1)));
+#endif
         if (h<ns && out)
             memcpy(out->attention[id],r->probabilities[h],(t+1)*sizeof(double));
         if (h<ns && id==mute)
@@ -324,6 +394,13 @@ static void layer(Engine *e, int b, int t, int repeat, int mute, Reading *out)
         for (int s=0; s<=t; ++s)
             for (int i=h*H; i<(h+1)*H; ++i)
                 r->attended[i]+=r->probabilities[h][s]*row(e,b,s)->v[i];
+#ifdef GPT_EXTENDED_MASS
+        for (size_t k=low->end[t]; k<low->end[t+1]; ++k) {
+            const Tail *v=low->data+k;
+            for (int i=h*H; i<(h+1)*H; ++i)
+                r->attended[i]+=weighted(v,row(e,b,v->column)->v[i]);
+        }
+#endif
     }
     linear(w+u.output,r->attended,r->mid,D,D);
     for (int i=0; i<D; ++i)
@@ -346,6 +423,35 @@ static void embed(Engine *e, int t, Byte x)
         e->boundary[t].x[0][i]=w[l.token+x*D+i]+w[l.position+t*D+i];
 }
 
+#ifdef GPT_ROUNDTRIP
+/* Observe ordered stores before they can be recycled. This hook never
+ * changes the forward, reverse or optimizer inputs. */
+#include "roundtrip/trace.h"
+static void observe(const Engine *e, int t, const double *logits, double loss)
+{
+    const Boundary *p=e->boundary+t;
+    for (int h=0; h<SPECIAL; ++h)
+        trace_values(e->stores+edge(e,h,t),t+1);
+    trace_values(e->stores+SPECIAL*e->edges+PAIR*t,PAIR);
+    for (int b=0; b<=L; ++b)
+        trace_values(p->x[b],D);
+    trace_values(p->y,D);
+    trace_values(logits,V);
+    trace_values(p->p,V);
+    trace_values(&loss,1);
+    for (int b=0; b<L; ++b)
+        for (int h=0; h<4; ++h) {
+            const Tails *p=&e->tails[b][h];
+            trace_values(e->layers[b*e->length+t].probabilities[h],t+1);
+            for (size_t i=p->end[t]; i<p->end[t+1]; ++i) {
+                const Tail *v=p->data+i;
+                double fields[]={v->column,v->mantissa,v->exponent};
+                trace_tail(fields);
+            }
+        }
+}
+#endif
+
 static double readout(Engine *e, int t, Byte target, Reading *out)
 {
     Boundary *p=e->boundary+t;
@@ -354,6 +460,9 @@ static double readout(Engine *e, int t, Byte target, Reading *out)
     linear(e->model.w+e->model.layout.token,p->y,logits,D,V);
     double loss=softmax(logits,V,p->p,target);
     CHECK(isfinite(loss));
+#ifdef GPT_ROUNDTRIP
+    observe(e,t,logits,loss);
+#endif
     if (out) {
         out->loss=loss;
         memcpy(out->logits,logits,sizeof logits);
@@ -384,8 +493,17 @@ static void pull_edge(Engine *e, int b, int h, int t, int s, double bar)
     int id=ordinal(b,h);
     for (int a=0; a<AXES; ++a) {
         int j=h*K+16*a;
-        dots[a]=e->oracle ? dot(q->q+j,k->z+j,16)
-                          : e->products[AXES*(edge(e,id,t)+s)+a];
+        if (e->oracle) {
+            dots[a]=dot(q->q+j,k->z+j,16);
+#ifdef GPT_ROUNDTRIP
+            ++e->work.fresh_dots;
+#endif
+        } else {
+            dots[a]=e->products[AXES*(edge(e,id,t)+s)+a];
+#ifdef GPT_ROUNDTRIP
+            ++e->work.saved_dots;
+#endif
+        }
         prefix[a+1]=prefix[a]*dots[a];
     }
     for (int a=AXES-1; a>=0; --a) {
@@ -430,8 +548,25 @@ static void backward_layer(Engine *e, int b, double *grad)
             for (int s=0; s<=t; ++s)
                 dp[s]=dot(d[t].da+h*H,row(e,b,s)->v+h*H,H);
             double mean=dot(p,dp,t+1);
+#ifdef GPT_EXTENDED_MASS
+            const Tails *low=&e->tails[b][h];
+            size_t at=low->end[t];
+            for (size_t k=at; k<low->end[t+1]; ++k) {
+                const Tail *v=low->data+k;
+                mean+=weighted(v,dp[v->column]);
+            }
+#endif
             for (int s=0; s<=t; ++s) {
                 double bar=p[s]*(dp[s]-mean);
+#ifdef GPT_EXTENDED_MASS
+                if (!p[s]) {
+                    CHECK(at<low->end[t+1] && low->data[at].column==s);
+                    const Tail *v=low->data+at++;
+                    bar=weighted(v,dp[s]-mean);
+                    for (int i=h*H; i<(h+1)*H; ++i)
+                        d[s].dv[i]+=weighted(v,d[t].da[i]);
+                } else
+#endif
                 for (int i=h*H; i<(h+1)*H; ++i)
                     d[s].dv[i]+=p[s]*d[t].da[i];
                 if (h<ns) {

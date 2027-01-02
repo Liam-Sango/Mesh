@@ -15,7 +15,6 @@ typedef struct {
     Layer layer[L];
     double x[L+1][D], y[D], logits[V], p[V];
 } Token;
-typedef struct { double x[L+1][D], y[D], p[V]; } Boundary;
 typedef struct {
     Model *model;
     struct Schedule *schedule;
@@ -36,6 +35,7 @@ typedef struct {
 } Meter;
 extern Meter meter;
 void start_meter(void);
+void start_meter_budget(size_t output);
 void stop_meter(void);
 MeshValue *matrix(const double *, int axes, int terms, const uint64_t *, const uint64_t *);
 MeshValue *cp(const double *, int axes, int terms, const uint64_t *);
@@ -69,8 +69,6 @@ void pull_key(const Model *, Layer *, double *dz, double *dk, double *dw);
 double ff_refine(int rank, int down, const double *, const double *, int index,
                  MeshInterval bound, int tiled);
 void ff(Family, Backend, int r, int down, const double *, const double *, double *);
-void ff_back(Family, int r, int down, const double *, const double *,
-             const double *, double *, double *, const double *saved);
 void inspect_ffn(const Model *, const Model *);
 void ordinary_oracle(void);
 void inspect_trained(const Model *, const double *);

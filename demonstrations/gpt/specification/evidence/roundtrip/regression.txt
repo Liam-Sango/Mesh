@@ -1,0 +1,25 @@
+Unchanged formal/ relative to d636a41
+Build completed successfully (74 jobs).
+Audit.lean 527 lines identical to specification/evidence/axioms.txt
+check byte-identical
+scales byte-identical
+routes byte-identical
+pilot matches outside *_s time fields
+practical matches outside *_s time fields
+control byte-identical
+statistics byte-identical
+generate byte-identical
+schedules byte-identical
+practice byte-identical
+shakespeare byte-identical
+One LP64 BLAS worker, one OpenMP worker, one Lean worker, no GPU
+gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+OpenSSL libcrypto 3.5.5, Mesh 1.0.0
+OpenBLAS 0.3.32 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY SkylakeX MAX_THREADS=128
+model name	: 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz
+Pretraining and full paired replay flags: -O3 -march=native -std=c11 -ffp-contract=off
+Compatibility targets, smoke replay and standalone trainer parity flags: -O2 -std=c11 -ffp-contract=off
+train free of Mesh runtime symbols
+ordinary free of Mesh runtime symbols
+convert free of Mesh runtime symbols
+86c4e6aa9db7c042ec79f339dcb96d42b0075e16b8fc2e86bf0ca57e2dc565ed  build/shakespeare.txt

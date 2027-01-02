@@ -12,6 +12,8 @@
 
 enum { D = 96, V = 256, F = 384, H = 24, L = 4, T = 256, MAXQ = 136,
        MAXP = 501952, MAXR = 8 };
+enum { MID = 192, K = 64, AXES = 4 };
+typedef struct { double x[L+1][D], y[D], p[V]; } Boundary;
 typedef enum { STANDARD, EXPANDED, STRUCTURED, COMBINED } Family;
 typedef enum { DENSE, COMPACT, SMOOTH, FEATURES, HOST, SCHEDULED, WIDE } Backend;
 typedef struct {
@@ -50,4 +52,6 @@ double softmax(const double *, int, double *, int target);
 int choose(const double *, int, int, double, uint32_t *);
 void linear_back(const double *, const double *, const double *,
                  double *, double *, int in, int out);
+void ff_back(Family, int r, int down, const double *, const double *,
+             const double *, double *, double *, const double *saved);
 #endif

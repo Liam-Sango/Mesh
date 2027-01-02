@@ -8,6 +8,13 @@ demonstrate that workflow through training, validation, checkpoint
 recovery and generation. The application will extend the duration,
 scale and measurement of those workflows.
 
+The [Shakespeare round trip](roundtrip.md) makes this workflow
+available from the checkout. The caller starts with the conventional
+Combined checkpoint, verifies inference, performs eight updates using
+Mesh and reloads the exported weights in the independent CPU reader.
+The training restart remains a separate file. The reference has a
+fixed workload and exposes no new library API.
+
 ## What the user can conclude
 
 | Question | Comparison and decision |
@@ -15,24 +22,6 @@ scale and measurement of those workflows.
 | Does compact execution preserve the learned behavior? | Start from one checkpoint. Compare conventional evaluation of its expansion with Mesh under the same numerical contract. Require matching stores, gradients, optimizer state, validation results and decoding decisions. The [paired references](record.md#same-model-preservation) passed. |
 | What stays compact as the model learns? | Compare the logical operator with the factors representing it at every accepted update and restart. Expanded and Combined retain **4,194,304×** fewer coefficient slots per expanded attention operator. Report arithmetic, whole-model storage, peak memory and elapsed time separately. |
 | How does the architecture compare with Standard GPT? | Train Standard independently. Use the [architecture studies](verification.md#controlled-architecture-validation) to report held-out loss and generated text for each architecture. The result qualifies only the comparison with Standard. |
-
-### R0–R6 · Moving one learned checkpoint
-
-The [round-trip reference](roundtrip.md) adds an interoperability
-experiment to G5. Run an ordinary decoder trained on Shakespeare, move
-its weights to public Mesh operations, continue learning, then use the
-ordinary reader on the updated result. The first-block stores are
-fixed from initialization. This uses the Standard tensor dimensions
-and ordinary attention. It has a separate numerical profile from
-the scalar architecture control. The jobs are available in the
-[reference Makefile](../reference/Makefile) before application work.
-
-| Reference | What the developer must see |
-| --- | --- |
-| R0–R2 | The full training curve, ordinary weights file, independent conversion using that file alone and byte-exact recovery |
-| R3 | The same logits, probabilities and decisions from fresh processes on matched prompts and streams |
-| R4 | New learning that preserves all compared update state, with independently usable conventional weights after export |
-| R5–R6 | Actual costs, adverse cases, raw observations and an independent review of the same revision |
 
 ## Models and controls
 

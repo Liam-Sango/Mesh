@@ -15,10 +15,11 @@ used by the normalization adjoint. Only `propext`, `Quot.sound` and
 arithmetic are rechecked by Lean. No native proof shortcut, unfinished
 proof or new project axiom is admitted.
 
-The [checkpoint round trip](roundtrip.md#r5--existing-proof-coverage-and-executable-checks)
-applies these results at four selector terms. Its proof map gives the
-separate index substitution needed for the fixed-axis network graph.
-No extra Lean declarations or trust assumptions were introduced.
+The [E13 correspondence table](roundtrip.md#restoring-the-original-computation)
+applies the same Combined and refinement declarations to the two readers.
+Pretraining supplies the common initial weights. The paired numerical
+claim begins there. Checkpoint portability, the batched implementation
+and finite exponential range are tested separately.
 
 ## Reading the proof graph
 
