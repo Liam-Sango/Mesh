@@ -180,7 +180,7 @@ static bool ledger(Calibration *old, const Case *c, const Grid *g, const int64_t
                 return false;
             const Q jump = sub(u, old->history[i]);
             const int z = t <= TAPE ? c->drive[t-1] : 0;
-            work = add(work, sub(mul(num(8*a.gain*z), jump), mul(num(a.loss), sq(jump))));
+            work = add(work, sub(mul(num(INT64_C(8)*a.gain*z), jump), mul(num(a.loss), sq(jump))));
         }
         old->current[i] = u;
         old->history[i] = v;

@@ -372,7 +372,7 @@ static Status assess(Model original, unsigned u, unsigned z, Change c, Result *o
         return UNDEFINED;
     unsigned failure = solve(m, true);
     long delta = (long)u * mass - (long)failure * z;
-    *out = (Result){c.id, delta, z * mass, c.cost};
+    *out = (Result){c.id, delta, (long)z * mass, c.cost};
     return VALID;
 }
 

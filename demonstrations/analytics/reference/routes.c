@@ -11,11 +11,12 @@ static void cohort(int restrict_shop)
     const size_t arity[]={2,2,2}, order[]={0,2,1};
     int64_t u=restrict_shop ? 0:2;
     int64_t x[]={u,3,1,2,1,4}, y[]={u,u*2,3,6,1,4,1,4};
+    const int64_t shop_class[]={2,4,3,6}, class_channel[]={1,4,1,4};
     int64_t direct=0;
     for (int i=0; i<4; ++i)
         for (int j=0; j<4; ++j)
             if (i%2==j/2 && (!restrict_shop || i/2==1))
-                direct+=((int[]){2,4,3,6})[i]*((int[]){1,4,1,4})[j];
+                direct+=shop_class[i]*class_channel[j];
     CHECK(direct==(restrict_shop ? 45:75));
 
     Numbers a=numbers(6,x), b=numbers(8,y);

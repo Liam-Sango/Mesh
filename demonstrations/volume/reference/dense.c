@@ -109,7 +109,7 @@ double quarter_sample(const Case *c, const Dense *src, const int q[3])
             for (int k = -1; k <= 6; ++k) {
                 const int x = 4 - abs(q[0] - 4*i), y = 4 - abs(q[1] - 4*j), z = 4 - abs(q[2] - 4*k);
                 if (x > 0 && y > 0 && z > 0)
-                    num += x * y * z * at(c, src, i, j, k);
+                    num += (int64_t)x * y * z * at(c, src, i, j, k);
             }
     return (double)num / (64 * src->scale);
 }

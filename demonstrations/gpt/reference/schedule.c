@@ -36,7 +36,7 @@ void schedule_open(Run *r)
         s->w[0]=tile_weights(UP_MAP,l.rank,m->w+l.block[0].up);
         s->w[1]=tile_weights(DOWN_MAP,l.rank,m->w+l.block[0].down);
         s->input=space(F,sizeof(Cell));
-        s->saved=space(2*MID*l.rank*r->limit,sizeof(double));
+        s->saved=space((size_t)2*MID*l.rank*r->limit,sizeof(double));
     } else {
         CHECK(l.family==EXPANDED && l.n==16);
         s->w[0]=tile_weights(CAUSAL_ROW,1,m->w+l.factor);

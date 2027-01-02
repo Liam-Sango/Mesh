@@ -108,7 +108,7 @@ Engine *engine_new(View v, int length, int replay, int oracle)
     e->oracle=oracle;
     e->edges=(size_t)length*(length+1)/2;
     e->boundary=reserve(e,length,sizeof(Boundary));
-    e->layers=reserve(e,length*(replay ? 1:L),sizeof(Row));
+    e->layers=reserve(e,(size_t)length*(replay ? 1:L),sizeof(Row));
     e->back=reserve(e,length,sizeof(Adjoint));
     const int h=heads(v.layout.family);
     if (oracle)

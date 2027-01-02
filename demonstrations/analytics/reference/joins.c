@@ -27,7 +27,7 @@ static void billion(void)
             ++n;
             sx+=l[i].value;
             sy+=r[j].value;
-            xy+=l[i].value*r[j].value;
+            xy+=(int64_t)l[i].value*r[j].value;
         }
         oracle[0]+=n;
         oracle[1]+=sy;

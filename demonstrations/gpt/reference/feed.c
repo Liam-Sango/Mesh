@@ -50,7 +50,7 @@ static double wider(Shape d, int rank, const double *w, const double *x,
     hi=fminl(hi,bound.upper);
     CHECK(lo>=-FLT_MAX && hi<=FLT_MAX && lo<=hi && (float)lo==(float)hi);
     ++meter.wider[tiled];
-    meter.terms[tiled]+=rank*d.a*d.b;
+    meter.terms[tiled]+=(size_t)rank*d.a*d.b;
     return (float)lo==0 ? 0:(float)lo;
 }
 
