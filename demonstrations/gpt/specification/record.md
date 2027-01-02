@@ -4,13 +4,14 @@
 trajectory through representation changes. Compare ordinary GPT quality
 separately. Specification and fixed references only. The original independent specification review returned **ready** on
 2026-12-31. The 2027-01-01 schedule extension has its own review
-record. Owner decision and implementation assignment pending.
+record. The GR5 corrections below supersede the affected checks. Owner
+decision and implementation assignment remain pending.
 
 ## Revision and requirement index
 
 Use Liam-Sango/Mesh development base
 `37b870197e37f82d3a81585c7834bb6e4ed55122` and G0 framework
-`9fee3df7ca249d49d946bb1910a9eede53f4ab1f` at demonstrations/framework.
+`901a2f9951897fe2abc451be94e1ccdb9ab973e4` at demonstrations/framework.
 The library sources and public headers agree at these revisions. Mesh
 1.0.0 static Release, all built-ins, v1 work. Use the GPT order agreed
 by the owner. The earlier application brief labels GPT G3. Its functional
@@ -27,6 +28,38 @@ identifying a file by a revision that includes its own hash.
 | C01–07 | [Formulas](operations.md), E1–10 | Scoped counts supported. Measured claims separate |
 | A01–05 engineering | [Handoff](architecture.md) | Specified. Production checks planned |
 | GPT-A01–07 | [Application protocol](verification.md) | Planned. No qualification yet |
+
+## GR5 · Corrections to the reference · 2027-01-02
+
+The G5 specification author addressed three blocking findings from
+`6a651cfbe7f21d2ecd98d6236577bf18cd40ece5`. See [proofs](proofs.md)
+for the new correspondence lemmas, [verification](verification.md) for
+the cases and [operations](operations.md) for both schedules' costs.
+The independent decision belongs to the subsequent review record.
+
+| Finding | Former behavior | Required result and author evidence |
+| --- | --- | --- |
+| GR5-1 · M04, O08 | Adding log partition to a large shift before subtracting the target could make a uniform predictor appear to have zero loss. | Subtract the target first. T12 checks ±2⁶⁰ and zero on both backends including recomputation. All gave 8 bits per byte, perplexity 256 and no crossing of the four-nat threshold. |
+| GR5-2 · M01, O01 | Per-window admission could start a batch without enough targets for every window. | T15 verifies refusal before any write at cursor 4894 for two windows of length three. Starting one byte earlier commits once to 4899 with the same loss, norm, stored scores and optimizer state on full tapes and replay. |
+| GR5-3 · F20, O07 | Applying the Structured maps did not test their specified binary64 inspection image. | T09 compares both trained maps to dense renders, including 968 ordered requests and differences, duplicates and a separate rounding tie. Mesh selector intervals enclose the trained cells. The inspection image cannot replace a checkpoint. |
+
+E1 and E2 below are the updated captures. Read earlier reviews and
+timing tables against their own revisions. In particular, the historical
+E5 and E6 time pairs and [process observations](evidence/resources.txt)
+remain as captured before GR5. This correction does not repeat a learning
+quality study or qualify application performance.
+
+The [GR5 process capture](evidence/resources-gr5.txt) covers the nine
+GCC reference commands below on one shared low-priority logical CPU.
+Use `elapsed_s=%e cpu_s=%U+%S peak_KiB=%M status=%x` for each command.
+The largest process used 403,620 KiB and 39.41 CPU seconds. Every
+command exited successfully. The final E2 rerun includes the extra
+cross-tape comparison at cursor 4893. The other commands do not invoke
+that check. Compare E2–4 and E7–10 byte for byte, running E8 on the
+retained inputs. For E5 and E6 remove only the numeric time values
+following `_s=` on both sides before comparing. All these comparisons
+passed. The [16 digests](evidence/SHA256SUMS) include the corpus and
+both generations of process measurements.
 
 ## Reproduction
 
@@ -51,8 +84,8 @@ The host governor can pause computation. Elapsed time includes pauses.
 
 | ID | Capture | Reproduction result |
 | --- | --- | --- |
-| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 62 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 389 public theorem checks, permitted foundations only |
-| E2 | [check](evidence/check.txt) | Standard, 4×4 and 4×16 Expanded and R=2 Structured. Independent ordinary scalar oracle passed. Full short tapes, stores, gradients, moments, three updates and two kinds of resume equal. Post-update inspection of 131,072 cells and 34 selector probes passed. Largest smooth directional discrepancy about 5.01e−8. All rank derivatives checked, 32 exact dyadic refinements |
+| E1 | [Clean build](evidence/build.txt) with duration suffixes removed and [trust report](evidence/axioms.txt) | Fresh Lake build with 64 jobs in the build graph. Lean 4.36.0, Lake 5.0.0-src+611c117. All 400 public theorem checks, permitted foundations only |
+| E2 | [check](evidence/check.txt) | Standard, 4×4 and 4×16 Expanded and R=2 Structured. Independent ordinary scalar oracle passed. Full short tapes, stores, gradients, moments, three updates and two kinds of resume equal. Post-update inspection of 131,072 cells and 34 selector probes passed. GR5 added uniform loss, batch admission and 968 structured inspection requests with differences. Largest smooth directional discrepancy about 5.01e−8. All rank derivatives checked, 32 exact dyadic refinements |
 | E3 | [scales](evidence/scales.txt) | n=2,4,8,16 and five-axis stress. Full flagship dot −96,875,520, host arbitrary-input bilinear result 146,975. W reports 106,624 bytes. Five-axis dot −968,755,200. No large W allocated |
 | E4 | [routes](evidence/routes.txt) | Seven optional comparisons, exact results, binding recovery, growth and budget failures. See [costs and observed work](routes.md) |
 | E5 | [pilot](evidence/pilot.txt), [overlap](evidence/pilot-overlap.txt) | Explicit 4,096-square time pair with 81 matched stores and three architectures × three seeds. Loss, decisions and complete paired states agree. Independent quality screen mixed |
@@ -62,7 +95,7 @@ The host governor can pause computation. Elapsed time includes pauses.
 | E9 | [generate](evidence/generate.txt) | For every architecture, eight matched updates then two 64-byte continuations. All 73 rows, stores, bytes and final streams match within each same-model pair. Greedy repeats `e`. The sampled text is not coherent |
 | E10 | [schedules](evidence/schedules.txt) | Three-way equality on both 256-position training cases and all short cases. 534,474 scheduled model stores including recomputation and feedback. Extra scalar replays certified. One binary64-only counterexample preserved |
 
-Clang 21.1.8 built a copied reference against a separately copied
+Before GR5, Clang 21.1.8 built a copied reference against a separately copied
 installed prefix. Check, scales, routes, statistics and generate matched
 GCC stdout exactly. The same five GCC client targets passed -O1 -g -fsanitize=address,undefined
 -fno-omit-frame-pointer with ASAN_OPTIONS=detect_leaks=0:halt_on_error=1

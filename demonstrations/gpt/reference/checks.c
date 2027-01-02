@@ -233,12 +233,19 @@ static void decisions(void)
     CHECK(choose((double[]){0,-1},2,2,1e-6,&state)==-1 && state==123);
     CHECK(choose(ties,3,2,0,&state)==0 && state==123);
     double discarded[2];
-    CHECK(isnan(softmax((double[]){0,-1e6},2,discarded)));
+    CHECK(isnan(softmax((double[]){0,-1e6},2,discarded,0)));
     double lo=1, hi=1+0x1p-23;
     CHECK(!fits_cell((MeshInterval){lo,hi}) && !fits_cell((MeshInterval){lo,DBL_MAX}));
-    double p[3], z=softmax((double[]){1001,1001,1001},3,p);
-    close_to(z-1001,log(3),1e-12);
+    double p[3], z=softmax((double[]){1001,1001,1001},3,p,1);
+    close_to(z,log(3),1e-12);
     close_to(p[0],1.0/3,1e-15);
+    /* The offset disappears from all differences, including a target
+     * below the maximum. The oracle reads the normalized probability. */
+    const double offset = 0x1p50;
+    double plain = softmax((double[]){2,0,-1},3,p,2);
+    double translated = softmax((double[]){offset+2,offset,offset-1},3,p,2);
+    CHECK(plain == translated);
+    close_to(translated,-log(p[2]),1e-14);
     for (int i=-10; i<=10; ++i) {
         double x=i/3.0, h=1e-5;
         close_to(dgelu(x),(gelu(x+h)-gelu(x-h))/(2*h),1e-9);

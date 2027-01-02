@@ -3,7 +3,7 @@
 [Operation inventory](operations.md) · [Executable checks](verification.md) · [Trust report](evidence/axioms.txt)
 
 [GPT.lean](../formal/GPT.lean) imports all obligations through NNPrefix,
-Accounting, Numerics, Routes, Inspection, Statistics, ScheduledGraph and ScheduleCost. Lean 4.36.0 and bundled Std, Apache-2.0,
+Accounting, Numerics, Routes, Inspection, Statistics, ScheduledGraph, ScheduleCost and Correspondence. Lean 4.36.0 and bundled Std, Apache-2.0,
 no additional packages. The [lock file](../formal/lake-manifest.json)
 has no external entries. [Audit.lean](../formal/Audit.lean) lists the
 fully qualified declaration of each public theorem, grouped by source.
@@ -53,6 +53,9 @@ and layouts in [M01–13](mathematics.md).
 | [GPT.Accounting](../formal/GPT/Accounting.lean) | `parameter_count`, `models`, `sizes` | Symbolic ordinary, expanded and structured parameter formulas, instantiated slots and byte counts via Tensor.shapes and ffn_sizes |
 | [GPT.Accounting](../formal/GPT/Accounting.lean) | `triangle`, `paired`, `score_boundary`, `standard_mac` | Count visible pairs, key and scalar-product visits, direct model GEMM schedule and full T specializations |
 | [GPT.Accounting](../formal/GPT/Accounting.lean) | `tape_words`, `working`, `peak`, `qualify` | Tape, gradient and state allocation formulas, maximum over unique live allocations, positive-denominator bound consistency. No OS or clock theorem |
+| [GPT.NN](../formal/GPT/Correspondence.lean) | `centered_loss`, `offset_loss`, `uniform_loss` | The shifted target gap plus the shifted log partition equals M04. Translating all logits and the shift equally leaves this unchanged. For uniform logits and exp(0)=1 recover log of the vocabulary length. T12 tests actual floating arithmetic. |
+| [GPT.Session](../formal/GPT/Correspondence.lean) | `batch_room`, `short_batch`, `full_batch` | Before multiplying, use the last available target to test capacity. Instantiate `stepWith` with either route. A missing target preserves the entire state. A complete batch increments once and leaves the stream unchanged. T15 tests the adjacent starts. |
+| [GPT.Tensor](../formal/GPT/Correspondence.lean) | `term_order`, `term_exact`, `inspect_exact`, `inspect_transpose`, `inspect_deltas` | The streaming term scan equals the ordered dense fold for any common rounding function. Identity rounding recovers `TensorFFN`'s exact entry. Transposing both factors exchanges row and column even with rounding. Subtract after both reads at each request, retaining order and duplicates. T09 checks the specified binary64 instance. |
 | [GPT.Tensor](../formal/GPT/Inspection.lean) | `column`, `row`, `difference`, `expansion_bits` | Product selectors recover any exact coefficient and its transpose via dense_cp, basis_read and kron_transpose. Subtract checkpoints. Exhibit a 93-bit numerator even from binary32 factors |
 | [GPT.Statistics](../formal/GPT/Statistics.lean) | `signed`, `mean_screen`, `panel`, `first`, `censor` | Signed excess, positive-count pilot decision, equivalence of the maximum test to every paired inequality, first inclusive hit and right censoring on chronological data |
 | [GPT.Statistics](../formal/GPT/Statistics.lean) | `ratios`, `sort`, `endpoints`, `gates`, `guard`, `calibration`, `tails` | Equal-work time and rate directions, sorted permutation and ranks 6 and 15, threshold decisions, valid 20-pair domain, median-of-three rule and exact binomial counts. Sampling assumptions are external |

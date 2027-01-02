@@ -1,5 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "core.h"
+#include <limits.h>
+#include <stdbool.h>
 #include <time.h>
 
 static unsigned char corpus[6134];
@@ -62,14 +64,19 @@ static double sequence(Run *r, const unsigned char *bytes, int len)
     return loss/len;
 }
 
-static double train(Model *m, Backend mode, int len, int batch, int replay, double *norm)
+/* The first 4,900 bytes are the training split. Test the entire
+ * target range by division before multiplying or opening a tape. */
+static bool try_train(Model *m, Backend mode, int len, int batch, int replay,
+                      double *norm, double *loss)
 {
+    if (len <= 0 || len > T || batch <= 0 || m->cursor >= 4900 ||
+        (unsigned)batch > (4899u - m->cursor) / (unsigned)len)
+        return false;
     unsigned pos=m->cursor, age=m->step;
     uint32_t rng=m->stream;
     double *g = space(m->shape.count,sizeof *g), total = 0;
     for (int i = 0; i < batch; ++i) {
-        CHECK(m->cursor+len < 4900);
-        const unsigned char *data = corpus+m->cursor;
+        const unsigned char *data = corpus+pos+i*len;
         if (replay) {
             total+=checkpointed(m,mode,data,len,g,1.0/(len*batch));
         } else {
@@ -79,12 +86,20 @@ static double train(Model *m, Backend mode, int len, int batch, int replay, doub
             reverse(&r,data,g,1.0/(len*batch));
             end(&r);
         }
-        m->cursor += len;
     }
     *norm = step(m,g);
+    m->cursor = pos + len*batch;
     CHECK(m->step==age+1 && m->cursor==pos+len*batch && m->stream==rng);
     free(g);
-    return total/batch;
+    *loss = total/batch;
+    return true;
+}
+
+static double train(Model *m, Backend mode, int len, int batch, int replay, double *norm)
+{
+    double loss;
+    CHECK(try_train(m,mode,len,batch,replay,norm,&loss));
+    return loss;
 }
 
 static double validate(Model *m, Backend mode)
@@ -210,6 +225,10 @@ static void compare(Family f, int n)
         }
         CHECK(a->w[a->shape.factor]!=0);
     }
+    if (f==STRUCTURED) {
+        *c=*a;
+        c->trace=NULL;
+    }
     double initial[1024];
     if (f==EXPANDED && n==16) {
         memcpy(initial,a->w+a->shape.factor,sizeof initial);
@@ -240,6 +259,8 @@ static void compare(Family f, int n)
                    256u*65536u,256u*64u,sizeof(Token),9*sizeof(uint32_t)+24*(size_t)a->shape.count);
         }
     }
+    if (f==STRUCTURED)
+        inspect_ffn(b,c);
     unsigned bits = decode(a,DENSE,.8);
     CHECK(bits==decode(b,COMPACT,.8));
     CHECK(trace_equal(trace,trace+1));
@@ -535,6 +556,86 @@ static void practical(void)
     }
 }
 
+/* A common translation can dwarf log(V) while all probabilities
+ * remain well inside the representable range. Exercise both paths
+ * from a valid tied, binary32-valued Expanded checkpoint. */
+static void offset_check(void)
+{
+    Model *m = space(1,sizeof *m);
+    initialize(m,EXPANDED,4,2,17);
+    memset(m->w,0,sizeof m->w);
+    for (int j = 0; j < V; ++j)
+        m->w[m->shape.token+j*D] = 1;
+    for (int i = 0; i < 16; ++i)
+        m->w[m->shape.factor+4*i+i%4] = 1;
+    const unsigned char data[] = {0,255};
+    double *g = space(m->shape.count,sizeof *g);
+    for (int sign = -1; sign <= 1; ++sign) {
+        const double bias = sign*0x1p60;
+        m->w[m->shape.final+D] = bias;
+        for (int k = 0; k < 2; ++k) {
+            Backend mode = k ? COMPACT : DENSE;
+            Run r;
+            begin(&r,m,mode,1);
+            double loss = forward(&r,data[0],data[1]);
+            for (int j = 0; j < V; ++j) {
+                CHECK(r.tokens[0].logits[j] == bias);
+                CHECK(r.tokens[0].p[j] == 1.0/V);
+            }
+            CHECK(loss == -log(r.tokens[0].p[data[1]]) && loss > 4);
+            CHECK(fabs(loss/log(2)-8) < 1e-12 && fabs(exp(loss)-V) < 1e-10);
+            end(&r);
+            memset(g,0,m->shape.count*sizeof *g);
+            CHECK(checkpointed(m,mode,data,1,g,1)==loss);
+        }
+    }
+    free(g);
+    free(m);
+    puts("uniform offsets=-2^60,0,2^60 bpb=8 ppl=256 below_four=no replay=equal");
+}
+
+static void boundary_checks(void)
+{
+    offset_check();
+    Model *m = space(1,sizeof *m), *before = space(1,sizeof *before);
+    Model *full = space(1,sizeof *full);
+    Trace *traces = space(2,sizeof *traces);
+    double full_norm = 0, full_loss = 0;
+    for (int replay = 0; replay < 2; ++replay) {
+        Trace *log = traces+replay;
+        initialize(m,EXPANDED,4,2,17);
+        m->cursor = 4894;
+        m->trace = log;
+        log->used = 0;
+        memcpy(before,m,sizeof *before);
+        double norm = -1, loss = -1;
+        CHECK(!try_train(m,COMPACT,3,2,replay,&norm,&loss));
+        CHECK(!try_train(m,COMPACT,0,1,replay,&norm,&loss));
+        CHECK(!try_train(m,COMPACT,1,0,replay,&norm,&loss));
+        CHECK(!try_train(m,COMPACT,T+1,1,replay,&norm,&loss));
+        CHECK(!try_train(m,COMPACT,T,INT_MAX,replay,&norm,&loss));
+        CHECK(!memcmp(before,m,sizeof *m) && !log->used && norm == -1 && loss == -1);
+        m->cursor = 4893;
+        CHECK(try_train(m,COMPACT,3,2,replay,&norm,&loss));
+        CHECK(m->cursor == 4899 && m->step == 1 && m->stream == before->stream);
+        CHECK(log->used == 12 && isfinite(loss) && norm > 0);
+        if (!replay) {
+            *full = *m;
+            full_loss = loss;
+            full_norm = norm;
+        } else {
+            CHECK(loss == full_loss && norm == full_norm);
+            CHECK(trace_equal(full->trace,log));
+            equal_state(full,m);
+        }
+    }
+    free(traces);
+    free(full);
+    free(before);
+    free(m);
+    puts("batch short=unchanged exact_end=4899 updates=1 replay=equal");
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc==3);
@@ -546,6 +647,7 @@ int main(int argc, char **argv)
         check_schedules(corpus);
     } else if (!strcmp(argv[1],"check")) {
         studies();
+        boundary_checks();
         printf("checkpoint_bytes/token=%zu full_bytes/token=%zu\n",
                sizeof(Boundary)+sizeof(Layer),sizeof(Token));
         compare(STANDARD,16);

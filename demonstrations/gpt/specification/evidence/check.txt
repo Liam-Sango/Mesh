@@ -1,7 +1,7 @@
 ordinary_oracle seed=17 slots=493248 layers=4 targets=255,0 constant_grad=all routes=2 pass
 family=0 full_and_local_directions=4 max_abs=3.61382044e-08
 family=1 full_and_local_directions=4 max_abs=5.00416206e-08
-family=2 full_and_local_directions=4 max_abs=1.60253258e-08
+family=2 full_and_local_directions=4 max_abs=1.55596646e-08
 FFN up+down r=1 dense_mult/map=36864 host_mult/map=5376 weights/map=416 CP_terms=8,16 gradients=equal
 FFN up+down r=2 dense_mult/map=36864 host_mult/map=10752 weights/map=832 CP_terms=16,32 gradients=equal
 FFN up+down r=4 dense_mult/map=36864 host_mult/map=21504 weights/map=1664 CP_terms=32,64 gradients=equal
@@ -9,6 +9,8 @@ FFN up+down r=6 dense_mult/map=36864 host_mult/map=32256 weights/map=2496 CP_ter
 FFN up+down r=8 dense_mult/map=36864 host_mult/map=43008 weights/map=3328 CP_terms=64,128 gradients=equal
 dyadic_refinements=32
 polynomial_zeros=0,1,2 prefix=8 eviction=rebuild clip=both decisions=pass
+uniform offsets=-2^60,0,2^60 bpb=8 ppl=256 below_four=no replay=equal
+batch short=unchanged exact_end=4899 updates=1 replay=equal
 checkpoint_bytes/token=27520 full_bytes/token=92160
 family=0 n=16 params=493248 first=5.624929661573 steps=3 samples=6810,6f65 tape=equal gradients=equal moments=equal resume=equal stores=equal
 family=1 n=4 params=491776 first=5.697217042779 steps=3 samples=4374,2043 tape=equal gradients=equal moments=equal resume=equal stores=equal
@@ -17,5 +19,6 @@ trained_column=4660 cells=65536 probes=17 max_change=0.00230157747
 trained_row=65244 cells=65536 probes=17 max_change=0.00126244542
 operator equal_width_FP32=17179869184/4096 model evaluation=4295468224/501952 key_cache=16777216/16384 host_token=92160 active_snapshot_bytes=12046884
 family=1 n=16 params=501952 first=5.687601415174 steps=3 samples=6fdb,6565 tape=equal gradients=equal moments=equal resume=equal stores=equal
+FFN inspection up+down R=2 rows+columns=4 requests=968 deltas=968 binary64_tie=0
 family=2 n=16 params=421184 first=5.568899630689 steps=3 samples=4347,6f6f tape=equal gradients=equal moments=equal resume=equal stores=equal
-S17.apply=348 S15.contract=608 S15.evaluate=40834 certified=41410 max_width=2.38031816e-12 peak=684586 charged=8203672794 emitted=663072 restored=yes
+S17.apply=379 S15.contract=653 S15.evaluate=41802 certified=41455 max_width=2.38031816e-12 peak=684586 charged=8242550642 emitted=679280 restored=yes

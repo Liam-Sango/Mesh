@@ -111,7 +111,8 @@ void linear_back(const double *, const double *, const double *,
                  double *, double *, int in, int out);
 double gelu(double);
 double dgelu(double);
-double softmax(const double *, int, double *);
+double softmax(const double *, int, double *, int target);
+void inspect_ffn(const Model *, const Model *);
 void ordinary_oracle(void);
 void inspect_trained(const Model *, const double *);
 int choose(const double *, int, int, double, uint32_t *);

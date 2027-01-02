@@ -35,6 +35,11 @@ Read $Bl+1$ bytes, offset $bl$ for batch row $b$, and move the cursor by
 $Bl$ exactly once after success. Windows share a boundary byte but no
 target index. Validation resets position and never consumes training
 data. Check all size products before allocation. Reject missing targets.
+For nonempty length $l≤256$ and batch $B>0$, first check $i<N$
+for cursor $i$ and training split length $N$. Require
+$B≤⌊(N-1-i)/l⌋$ before forming the product. Failure returns the
+unchanged state without starting a tape. Read from the original cursor
+throughout the batch. Publish the new cursor with the optimizer state.
 
 **M02.** Initialize, in physical parameter order, successive
 $\sigma'=(1664525\sigma+1013904223)\bmod 2^{32}$,
@@ -67,8 +72,14 @@ $G(x)=x(1+\tanh(c(x+.044715x^3)))/2$, $c=.7978845608028654$.
 This tanh version of GELU is the specified function on both paths.
 
 **M04.** Apply four blocks then the final norm and tied output matrix
-$U$. For target $y$ the loss is $m+\log\sum_i\exp(a_i-m)-a_y$
-on the vocabulary logits. Report mean $J$, $J/\log2$ and $\exp J$.
+$U$. For target $y$ evaluate the loss as $(m-a_y)+\log\sum_i\exp(a_i-m)$
+on the vocabulary logits, including recomputation. Subtract the target
+**before** adding the logarithm. The unshifted sum followed by target
+subtraction can round to zero loss at a common offset of $2^{60}$.
+Translation cancels exactly in the mathematical argument. For finite
+inputs the same result follows when the shifted differences and the
+target gap remain identical. A translation that erases differences
+during input rounding does not satisfy that premise. Report mean $J$, $J/\log2$ and $\exp J$.
 Equal logits imply probability $1/V$, loss $\log V$, 8 bits and
 perplexity 256. Readout always includes all logits before sampling.
 The ordinary model uses 493,248 learned coordinates. Its matrix and

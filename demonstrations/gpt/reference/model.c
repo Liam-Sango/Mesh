@@ -120,8 +120,12 @@ static void norm_back(const double *w, const double *x, const double *g, double 
         dx[i] += inv*(dz[i] - sum/D - z[i]*cov);
 }
 
-double softmax(const double *a, int n, double *p)
+/* Return the shifted log partition for attention (target = -1).
+ * For a supervised row form the target gap before adding log(z).
+ * Restoring a large common shift first can erase the entire loss. */
+double softmax(const double *a, int n, double *p, int target)
 {
+    CHECK(n > 0 && target >= -1 && target < n);
     double hi = a[0], z = 0;
     for (int j = 1; j < n; ++j)
         hi = fmax(hi, a[j]);
@@ -136,7 +140,7 @@ double softmax(const double *a, int n, double *p)
         if (!(p[j]>0))
             return NAN;
     }
-    return hi + log(z);
+    return target < 0 ? log(z) : (hi - a[target]) + log(z);
 }
 
 double gelu(double x)
@@ -218,7 +222,7 @@ static void one_layer(Run *r, int t, int b, const double *input, double *out)
             }
         if (wide && !h)
             observe(r,scores,t+1);
-        CHECK(isfinite(softmax(scores,t+1,l->prob[h])));
+        CHECK(isfinite(softmax(scores,t+1,l->prob[h],-1)));
         for (int s = 0; s <= t; ++s)
             for (int i = h*H; i < (h+1)*H; ++i)
                 l->att[i] += l->prob[h][s]*at_layer(r,s,b)->v[i];
@@ -262,7 +266,7 @@ double forward(Run *r, int input, int target)
     norm(w+layout.final,p->x[L],p->y);
     linear(w+layout.token,p->y,p->logits,D,V);
     ++r->count;
-    double nll=softmax(p->logits,V,p->p) - p->logits[target];
+    double nll=softmax(p->logits,V,p->p,target);
     CHECK(isfinite(nll));
     return nll;
 }
@@ -313,7 +317,7 @@ double checkpointed(Model *m, Backend mode, const unsigned char *bytes,
         double scores[V];
         norm(w+l.final,p->x[L],p->y);
         linear(w+l.token,p->y,scores,D,V);
-        loss+=softmax(scores,V,p->p)-scores[bytes[t+1]];
+        loss+=softmax(scores,V,p->p,bytes[t+1]);
         CHECK(isfinite(loss));
     }
     reverse(&r,bytes,g,scale);

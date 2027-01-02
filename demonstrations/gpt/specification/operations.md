@@ -22,14 +22,14 @@ equally to both routes. Include validation and output even at parity.
 
 | ID | Product and equation | Construction, formal anchor and executable oracle | Work and retained state |
 | --- | --- | --- | --- |
-| O01 | F01–02 M01 | H1, Session.byte_roundtrip, split, next_byte. T13–16,22 corpus, byte extremes, repeated lookups and cursor checks, E2 | Scan and copy B·l+1 bytes, score B·l targets, one cursor. Common |
+| O01 | F01–02 M01 | H1, Session.byte_roundtrip, split, next_byte, batch_room, short_batch, full_batch. T13–16,22 corpus, byte extremes, repeated lookups and cursor checks, E2 | Scan and copy B·l+1 bytes, score B·l targets, one cursor. Common |
 | O02 | F03–04,24 M02 | H1, Session.init_bound, Accounting.models, Tensor.outside. T03,12,14,18 verify offsets, counts, same seed, changed layout and free edit, E2–3 | One draw per slot plus 4n diagonal adds, store P values and 2P zero moments. Dense expansion separate. Shared initialization |
 | O03 | F05,09 M03 | H1, NN.gather_adj, tied_adj, norm_back_loop, variance_domain, Graph.block_value. T12–13, E2, sparse ordinary and full directional oracles | D embedding additions and two D gathers per token. For each of 2L+1 norms, two reductions, center, square, inverse root, scale, gain and bias. Two D-vector residual additions per block. Linear in D, common |
 | O04 | F06,11 M03 | H1, NN.dense_adj, attend_adj, causal_mix, Graph.stack_value. T09,10,13 E2 | One D-by-output projection per Q,K,V and O. Two h-wide MAC loops per ordinary head and edge. Per layer retain keys and values; full softmax tape adds H·l² slots or HE packed. Common ordinary heads |
 | O05 | F07,20 M05 | H2, MESH-1–4. Tensor.exact_target, Rewrite.score, tensor_eq and logits. T02–05,09,19 E2–3,6, full direct small and feature oracle | C01–04 below. Q,K require 2D·4n visits plus 8n tanh per token instead of 2Dh in Standard. Charge that difference only in architecture comparisons |
 | O06 | F07,20,27 M05 | H6, Tensor.modes_eq, modes_transpose, dense_grad, direction_probe, column, row and difference. T04–07,09 E2–3 trained inspection, opposite-order probes | All N inputs and outputs retained on both sides, even when W is compact. C02. A complete W dump writes N² slots and needs row scratch N when streamed |
-| O07 | F08 M06 | H3, MESH-1–3,5. Tensor.ffn_eq and ffn_layout, Rewrite.map_eq, structured_eq. T11 E2 conventional entry sums and optimal host reassociation | C05. GELU needs the entire up result for this schedule. Keep F preactivations and F activated values per token in the full tape |
-| O08 | F09–11,15 M03–04 | H1,H5. NN.gelu_jet, stable_arguments, loss_stable, loss_jet, validation. T12–13,15 E2,5,7 | Per logit list of length q, q−1 comparisons, q shifts, exponentials, additions and divisions, plus log and add if computing log partition. Reference computes it even in attention. One DV readout, one target subtraction per token, final means, log 2 and exponential. Common |
+| O07 | F08,20 M06,13 | H3,H6, MESH-1–3,5. Tensor.ffn_eq, ffn_layout, term_order, term_exact, inspect_exact, inspect_transpose, inspect_deltas. T09 E2 ordered binary64 inspection and deltas. Rewrite.map_eq, structured_eq. T11 E2 conventional entry sums and optimal host reassociation | C05. GELU needs the entire up result for this schedule. Keep F preactivations and F activated values per token in the full tape |
+| O08 | F09–11,15 M03–04 | H1,H5. NN.gelu_jet, stable_arguments, loss_stable, centered_loss, offset_loss, uniform_loss, loss_jet, validation. T12–13,15 E2,5,7 | Per logit list of length q, q−1 comparisons, q shifts, exponentials, additions and divisions, plus one shifted log partition, including attention. One DV readout, one target subtraction and one final add per token, final means, log 2 and exponential. Common |
 | O09 | F12 M07 | H4. NN.reverse_transformer, gradient_components, causal_back, mat_adj, tied_adj. T07,12–13 E2 | Two reverse MAC sweeps per ordinary linear map, plus input scatter. Two h-wide loops for value mixture gradients and two for ordinary scores. Softmax reduces and applies over visible entries. Norm adjoint linear in D. Common |
 | O10 | F07,12 M08 | H4. Tensor.score_pull, users_grad, shared_factors, two_scans. T06–09,19 E2,3,4,6, explicit derivative and zero checks | C03. Sum all query adjoints before key pullback. Carry 4n storage per projected vector, 4n² for accumulated factor adjoints. Both trainers use this coordinate system |
 | O11 | F08,12 M08 | H4. Tensor.ffn_grad, expansion_grad. T11 E2 independent entrywise derivative for every slot | C05 reverse. Two temporaries of 192 entries reused across terms. Shared between the two training paths |
@@ -165,3 +165,31 @@ The statistics fixture needs at most 20 ratios per sorted series and
 constant-size decision state. Comparison sorting costs depend on the
 sort routine. For a bounded production implementation use merge sort
 with linear scratch.
+
+### GR5 · O01, O07–08 · Boundary costs
+
+Both routes check split bounds once with one integer division, a
+constant number of comparisons and no additional persistent state.
+Invalid requests consume no tokens. Moving the target subtraction in
+M04 changes neither the scalar count nor the probability buffer.
+
+For F20 let $P=96·384$, $R$ be the map rank and $q$ the number of
+entries including repeats. Per map the dense oracle renders current
+and saved checkpoints with $2RP$ products and $2RP$ additions into
+$2P$ binary64 slots, then reads both for each difference. The selected
+host scan uses $2Rq$ products, $2Rq$ additions and two running scalars.
+Both subtract $q$ times and return $2q$ numbers. At $R=2,q=484$ per
+map these are 147,456 versus 1,936 products and as many additions.
+A prepared dense image can instead serve repeated reads without
+rebuilding. Per-entry work then favors direct addressing.
+
+Charge the independent Mesh selector checks in addition to that scan.
+For a source shape $(a,b)$ and result $(c,e)$ the two selectors for one
+map apply $2R(ca+eb)$ coefficient products. Each of $q$ probes reads
+two factors per rank term and sums R products. For rows swap the axis
+pairs, paying $416R$ transpose copies. Keep $416R$ active operator
+entries, up to 40 basis entries and at most $40R$ applied CP entries,
+plus descriptors, import copies, intervals and one scalar export.
+The fixed checker also reserves 416·8 transpose doubles and two
+386-entry line buffers. It keeps both oracle images for comparison,
+so the selected-entry estimate is not a measured process saving.

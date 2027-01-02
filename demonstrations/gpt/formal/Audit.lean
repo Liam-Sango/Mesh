@@ -446,3 +446,16 @@ import GPT
 #print axioms GPT.Tensor.admissible
 #print axioms GPT.Tensor.outside
 #print axioms GPT.Tensor.witness
+
+-- Correspondence.lean
+#print axioms GPT.NN.centered_loss
+#print axioms GPT.NN.offset_loss
+#print axioms GPT.NN.uniform_loss
+#print axioms GPT.Session.batch_room
+#print axioms GPT.Session.short_batch
+#print axioms GPT.Session.full_batch
+#print axioms GPT.Tensor.term_order
+#print axioms GPT.Tensor.term_exact
+#print axioms GPT.Tensor.inspect_exact
+#print axioms GPT.Tensor.inspect_transpose
+#print axioms GPT.Tensor.inspect_deltas

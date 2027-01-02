@@ -96,3 +96,18 @@ Record status, actual ID, result metadata, declared and observed work
 and peak, before and after each workload. Preserve every refusal,
 including R7's rank limit. There is no implied route from arbitrary
 dense data to rank-one CP.
+
+**H6 · Structured map inspection.** In [inspect.c](../reference/inspect.c)
+`image` uses ordered binary64 products and sums on both snapshots.
+Each 416-value term stores A then B at offset 128. `render_map` instead
+scatters full outer products into dense rows, one term at a time.
+`line` sends a rank-one selector through MESH-1–3 with the current
+factors or their two transposes. Read the resulting CP at each position
+through MESH-5. This interval checks the trained coefficient on these
+inputs. The rounded display law is checked against the separate dense
+image. An activation store has a different precision contract.
+
+**H1 · Loss and windows.** Both tape paths in [model.c](../reference/model.c)
+use the same target-aware softmax. Attention requests probabilities
+and a shifted log partition only. [run.c](../reference/run.c) checks
+the split before any allocation or graph evaluation in `try_train`.
