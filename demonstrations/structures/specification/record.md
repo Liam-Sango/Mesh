@@ -53,8 +53,8 @@ one low-priority core. No accelerator. No network or external benchmark
 data. Times of the verification harness are diagnostic only.
 
 - **ST-E01 · T01 passed.** Lean 4.36.0 with bundled Std and pinned Lake.
-  186 named theorems across 14 modules. [Trust report](evidence/axioms.txt)
-  SHA-256 `46426ef7e648e6f610ffb9bb062df580da28136a01a2feff16dd2adb24907781`.
+  189 named theorems across 14 modules. [Trust report](evidence/axioms.txt)
+  SHA-256 `654940db5474abba9a998fe2c649c1801a48b9603265f2f78322e9571a03120e`.
   No assumptions beyond the three permitted foundations.
 - **ST-E02 · T02 passed.** [Flagship](evidence/flagship.txt) SHA-256
   `eeb31992dec333c6703b0ed0958c25434cf905a8cd28f2b34ebeed08e53c9157`.
@@ -99,12 +99,15 @@ data. Times of the verification harness are diagnostic only.
   peaked at 8,068 KiB on this host.
 
 - **ST-E06 · T22 passed.** [Replayed ranking](evidence/decisions.txt)
-  SHA-256 `f048afb8868da4b5264591c1b84cfda4baa2fa729728f5cd8d4ec9b087cf0755`.
+  SHA-256 `7be0af83d415643eb7c5facd56b727636ad20dab642e723112a8e8cea3a85f4e`.
   Physical properties, weighted loads, all nine objective orders,
   stale rejection and restoration passed GCC, Clang and reference
   ASan/UBSan under E03 conditions. At revision 7 the old A and L
   proposals failed the new selection checks. L's rebuilt gain was
-  zero. Bounded GCC took 0.01 s and peaked at 7,972 KiB.
+  zero. The named path applied B, W and N, preserving B's distinct
+  material and allowing negative and zero gain. Missing, ineligible
+  and stale IDs incurred no solve. Bounded GCC took 0.07 s and peaked
+  at 8,024 KiB.
 
 | Claim | Disposition |
 | --- | --- |
@@ -146,6 +149,24 @@ E03 `0a2e64ffb223878bc57a26210a39952dd70a935f89f9a9e7143bc9a9e02152a7`
 and E06 `c9bdcef5c4caa9361e580ffe917f7ca1e9404120cb015745bfc8b99a0b75daa9`.
 The GR4 reruns reproduced E02, its two generated file digests and E05
 unchanged. C01 retains its repeated arithmetic boundary.
+
+## GR8 follow-up on named decisions
+
+**ST-GR4-03 · F17, A02–03, O12, O16.** The independent review of
+`00a87c7cc036d8bfbaab3ba6bbb26713f942af35` identified a blocking
+coverage gap. The interface allowed a named eligible choice but T22
+and the Lean selection law covered only automatic acceptance. The G4
+specification author added the [M14](decisions.md) named search,
+freshness and eligibility proofs, cost comparison and connected C
+checks. A03 distinguishes `accept best` from `accept id best` when
+the literal ID is `best`. T19 retains the command and typed API tests.
+
+The earlier E01 and E06 captures remain in that revision with SHA-256
+`46426ef7e648e6f610ffb9bb062df580da28136a01a2feff16dd2adb24907781` and
+`f048afb8868da4b5264591c1b84cfda4baa2fa729728f5cd8d4ec9b087cf0755`.
+The clean T01 build and audit passed. T22 matched across GCC, Clang and
+GCC ASan/UBSan. Unchanged T02–09 and T21 retain the GR4 captures.
+Independent recheck of this correction is pending.
 
 ## Historical independent review of the operation inventory
 

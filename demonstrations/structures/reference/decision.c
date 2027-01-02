@@ -324,13 +324,26 @@ static Order check_orders(const Snapshot *s, const Study *study, int display)
     return selected;
 }
 
-static int accept_best(Snapshot *s, const Order *order, Field *fresh)
+/* IDs in this fixture are nonzero ASCII letters. Search the screened
+ * order, not the input recipes. Only the automatic choice needs a gain. */
+enum { BEST = 0 };
+
+static int accept_choice(Snapshot *s, const Order *order, char id, Field *fresh)
 {
-    if (!order->valid || !same_order(s,&order->source) ||
-        !order->n || order->items[0].gain.n <= 0)
+    if (!order->valid || !same_order(s,&order->source) || !order->n)
         return 0;
+    size_t index = 0;
+    if (id == BEST) {
+        if (order->items[0].gain.n <= 0)
+            return 0;
+    } else {
+        while (index < order->n && order->items[index].edit.id != id)
+            ++index;
+        if (index == order->n)
+            return 0;
+    }
     Model next = s->model;
-    next.left = order->items[0].edit.first;
+    next.left = order->items[index].edit.first;
     *fresh = evaluate_model(next,s->probe);
     s->model = next;
     ++s->revision;
@@ -338,11 +351,13 @@ static int accept_best(Snapshot *s, const Order *order, Field *fresh)
     return 1;
 }
 
-static void reject(Snapshot *s, const Order *order)
+static void reject(Snapshot *s, const Order *order, char id)
 {
     Snapshot before = *s;
     Field untouched = {.mass = integer(-1)};
-    CHECK(!accept_best(s,order,&untouched));
+    const MeshAccounting initial = mesh_context_usage(ctx);
+    CHECK(!accept_choice(s,order,id,&untouched));
+    CHECK(mesh_context_usage(ctx).charged_work == initial.charged_work);
     CHECK(s->cursor == before.cursor && same_order(s,&before));
     equal(untouched.mass,integer(-1));
 }
@@ -354,15 +369,39 @@ static void stale(Snapshot *s, const Study *study, const Order *order)
 {
     CHECK(s->revision == order->source.revision);
     CHECK(!rank_rows(s,study).valid);
-    reject(s,order);
+    reject(s,order,BEST);
+    reject(s,order,order->items[0].edit.id);
+}
+
+/* Branch before saving. B ties A but has a different material.
+ * W worsens compliance and remains eligible for a deliberate choice. */
+static void named_requests(Snapshot s, const Order *order)
+{
+    const char excluded[] = {'X','I','U','H','K','N'};
+    for (size_t i = 0; i < COUNT(excluded); ++i)
+        reject(&s,order,excluded[i]);
+    Field fresh;
+    Snapshot b = s;
+    CHECK(accept_choice(&b,order,'B',&fresh));
+    CHECK(b.revision == 8 && b.cursor == 5 && same_bar(b.model.left,s.edits[1].first));
+    equal(b.model.left.nu,fraction(1,4));
+    equal(fresh.objective[COMPLIANCE],integer(15));
+    equal(fresh.tip,fraction(-5,2));
+    reject(&b,order,'B');
+    CHECK(accept_choice(&s,order,'W',&fresh));
+    CHECK(s.revision == 8 && s.cursor == 5 && same_bar(s.model.left,s.edits[3].first));
+    equal(fresh.objective[COMPLIANCE],integer(63));
+    equal(fresh.tip,fraction(-17,2));
 }
 
 static void changed_requests(const Snapshot *live, const Study *study, const Order *order)
 {
     CHECK(order->valid && order->n && order->items[0].edit.id == 'A');
+    named_requests(*live,order);
     Snapshot s = *live;
     s.mass_cap = 0;
     stale(&s,study,order);
+    reject(&s,order,'B');
     s.cost_cap = 1;
     stale(&s,study,order);
     s = *live;
@@ -399,11 +438,13 @@ static void changed_requests(const Snapshot *live, const Study *study, const Ord
     s = *live;
     s.objective = STRESS;
     CHECK(rank_rows(&s,study).valid);
-    reject(&s,order);
+    reject(&s,order,BEST);
+    reject(&s,order,'B');
     s = *live;
     s.basis = RAW;
     CHECK(rank_rows(&s,study).valid);
-    reject(&s,order);
+    reject(&s,order,BEST);
+    reject(&s,order,'B');
 
     /* N alone qualifies. A no longer fits and N cannot improve compliance. */
     s.mass_cap = 0;
@@ -412,7 +453,15 @@ static void changed_requests(const Snapshot *live, const Study *study, const Ord
     Order neutral = rank_rows(&s,&tight);
     CHECK(neutral.valid && neutral.n == 1 && neutral.items[0].edit.id == 'N');
     equal(neutral.items[0].gain,integer(0));
-    reject(&s,&neutral);
+    reject(&s,&neutral,BEST);
+    reject(&s,&neutral,'A');
+    Snapshot n = s;
+    Field fresh;
+    CHECK(accept_choice(&n,&neutral,'N',&fresh));
+    CHECK(n.revision == 8 && n.cursor == 5 && same_bar(n.model.left,s.edits[2].first));
+    equal(fresh.objective[COMPLIANCE],fraction(51,2));
+    equal(fresh.objective[STRESS],fraction(7,40));
+    puts("named=B nu=1/4 W=negative N=zero missing,ineligible,stale=rejected");
 
     /* At revision 7 the massless L removes all weight. Turning off
      * gravity erases this advantage without changing any stiffness. */
@@ -432,7 +481,7 @@ static void changed_requests(const Snapshot *live, const Study *study, const Ord
           tied.items[1].edit.id == 'N');
     equal(tied.items[0].gain,integer(0));
     equal(tied.items[1].gain,integer(0));
-    reject(&s,&tied);
+    reject(&s,&tied,BEST);
     puts("revision=7 stale-study=rejected caps,recipe,probe,stations,rank=rejected");
     puts("gravity=1->0 L=9/2->0 stale=rejected rebuilt=LN neutral=rejected");
 }
@@ -440,7 +489,7 @@ static void changed_requests(const Snapshot *live, const Study *study, const Ord
 static void apply_and_check(Snapshot *s, const Order *order)
 {
     Field fresh;
-    CHECK(accept_best(s, order, &fresh));
+    CHECK(accept_choice(s,order,BEST,&fresh));
     equal(fresh.mass,integer(2));
     equal(fresh.joint,integer(-1));
     equal(fresh.tip,fraction(-5,2));
@@ -449,8 +498,8 @@ static void apply_and_check(Snapshot *s, const Order *order)
     equal(order->items[0].gain,fraction(21,2));
     Snapshot revised = order->source;
     revised.revision = s->revision;
-    reject(&revised,order);
-    reject(s,order);
+    reject(&revised,order,BEST);
+    reject(s,order,BEST);
     CHECK(s->revision == 8 && s->cursor == 6 && s->model.left.area == 40);
     equal(s->model.left.nu, fraction(3,10));
 }

@@ -109,6 +109,9 @@ CSR with order $[2,1,0]$ and RHS $[4,0,0]$. R14 exports all three
 entries for comparison with R15 cuts. Removing the link starts a cold
 host split. In T22 the host checks the full [A03](architecture.md)
 study and ranking keys before reusing scores or applying an edit.
+R01 checks the winner for positive gain or searches the screened order
+for the named ID. Both successes pass the selected edit through fresh
+R03–05 and R14. The independent R15 cuts check B, W and N as well as A.
 
 Validate and log statuses before committing output. In particular
 `MESH_GUARANTEE` needs a separate mathematical diagnosis and

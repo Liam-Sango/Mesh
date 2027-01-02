@@ -129,8 +129,13 @@ changes and reject stale studies before scoring and stale orders before
 application. With ceilings $(0,2)$ and D cost 3, raw compliance selects
 L at gain $9/2$. Change only gravity weight from 1 to 0. Reject the
 old study and order, rebuild, and check the zero-gain tie L,N against
-the new cut solutions. Verify unchanged state on rejection and success
-after a cursor-only save. Count all 57 solves in M14.
+the new cut solutions. Verify unchanged state, output sentinel and
+charged work on rejection and success after a cursor-only save.
+Check separate named commits of B (tied with A, $\nu=1/4$), W
+(negative gain) and N (zero gain in raw mode) against the M14 cut
+solutions. Reject X, I, U, H, K and N in the original mass order.
+Reject stale named B after a selection change and L after the load
+change, both still at revision 7. Count all 60 solves in M14.
 
 Bound fixed C executions after compilation. Reserve 192 MiB address
 space per worker, 16 MiB generated certificate files, 8 KiB stdout
@@ -180,7 +185,7 @@ enforce host and output limits for every backend.
 | ST-T16 | Moving load. Add a downward 1 kN load to each top node in order in the gravity case on 16 and 128 panels. Save all probe values and signed envelope extrema, with first and all tied cases. Verify all SVG IDs, differences, units, deformations, fixed scale, ordered manifest and numeric correspondence. |
 | ST-T17 | Scale and capacity protocol below, including width, rank and full-output challenges. |
 | ST-T18 | Paired comparison protocol below. Keep complete attempts including failures. |
-| ST-T19 | Lifecycle. Save before and after edits and after a study, resume on every backend pair, repeat a ranking and compare with uninterrupted replay. Repeat T22 at unchanged model revision. Check the A03 observation revision through a change and reversal, reject stale ranking and both named and automatic stale acceptance. Inject cancellation and output failure. Check exact and one-past limits, no partial commit, prefix reporting, fresh solves, cleanup and repeated independent sessions. |
+| ST-T19 | Lifecycle. Save before and after edits and after a study, resume on every backend pair, repeat a ranking and compare with uninterrupted replay. Repeat T22 at unchanged model revision. Include an eligible nonwinning ID `best` and verify `accept id best` versus `accept best` and their typed API equivalents. Check the A03 observation revision through a change and reversal, reject stale ranking and both named and automatic stale acceptance. Inject cancellation and output failure. Check exact and one-past limits, no partial commit, prefix reporting, fresh solves, cleanup and repeated independent sessions. |
 | ST-T20 | A05 checkout, standalone installed and separate consumer. Require strict warnings, static and shared linkage, GNU Make and CMake, supported platforms, user-supplied model, malformed input then recovery, repeated release, ASan, UBSan and available leak checking. No private symbols or parent tree dependencies. |
 
 **Load definitions.** In addition to `port` at station $p/2$, define

@@ -304,8 +304,10 @@ cross multiplication. Reject nonpositive denominators for that metric
 only. Require both budgets when supplied. Use ascending ASCII candidate
 ID for exact ties. Display all ties. Overlapping uncertified intervals
 do not establish a winner. Require a positive improvement before
-automatic acceptance. Never rank a failed solution. Apply the [A03](architecture.md)
-study check before ranking and its full order check before acceptance.
+automatic acceptance. A named choice may have any gain. Select the
+unique matching ID in the screened list, even within a tie. Reject an
+absent match. Never rank a failed solution. Apply the [A03](architecture.md)
+study check before ranking and its full order check before either choice.
 
 ## ST-M09 · Preservation over time
 

@@ -111,6 +111,9 @@ import Structures
 #print axioms Structures.stale_study
 #print axioms Structures.accept_spec
 #print axioms Structures.stale_ranking
+#print axioms Structures.named_scan
+#print axioms Structures.named_match
+#print axioms Structures.named_eligible
 #print axioms Structures.changed_selection
 #print axioms Structures.current_winner
 #print axioms Structures.resume_ranking

@@ -143,7 +143,8 @@ study <remove-each|reinforce-each|material-each>
 study candidates <path>
 move <count> <node> ... <Fx> <Fy> <Fz>
 rank <compliance|displacement|stress> <absolute|mass|cost>
-accept <id|best>
+accept best
+accept id <id>
 render <path> <scale>
 save <path>
 quit
@@ -198,6 +199,15 @@ and its entire study key. Compare exact content before any acceptance.
 On mismatch return incompatible revision without solving, publishing
 a row or changing session state. A save changes only the cursor for
 these purposes. See [M14](decisions.md) for fixed-revision controls.
+
+`accept best` takes the first ranked row only if its gain is positive.
+`accept id <id>` selects the exact ID from the current eligible order,
+including a tied, zero-gain or negative-gain row. Thus `accept id best`
+refers to the candidate named `best`. The typed API distinguishes these
+choices with a separate selector. Return no eligible candidate for
+an absent or excluded ID, an empty order or a nonpositive automatic
+winner. On success solve the chosen edit afresh and commit once.
+Never replace the requested ID with the first tied row.
 
 Use `STS 1` followed by `cursor <action-count> <revision>`, the original
 and current STM blocks, canonical case or combination, probe, stations,

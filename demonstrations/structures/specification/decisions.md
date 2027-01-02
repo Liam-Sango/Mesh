@@ -99,23 +99,40 @@ before scoring. The fixed geometry, load IDs, units, exact policy and
 generator are common constants. `same_order` also checks objective and
 basis before accepting a row. Neither key uses the action cursor.
 
-Run these challenges **without advancing model revision 7**.
+Start each challenge at model revision 7 and cursor 4. Use independent
+branches for successful named applications. Each success goes to
+revision 8 and cursor 5 after a fresh solve.
 
+- On the original per-mass compliance order ABCTW, `accept id B`
+  selects the second of two tied rows. Check the committed $\nu=1/4$,
+  tip $-5/2$ and compliance 15. The automatic winner A would retain
+  $\nu=3/10$. Refuse the previous B order after this commit.
+  On another branch `accept id W` commits the last eligible row.
+  Its tip is $-17/2$ and compliance 63, so the gain is $-75/2$.
+- On that same initial order reject missing X, invalid I, unstable U,
+  over-mass H, over-cost K and zero-added-mass N. Search only eligible
+  rows, even when the requested ID exists in the physical recipe.
 - Change just one ceiling, both ceilings, the probe, one station,
   observation revision, base modulus, tip weight, one candidate cost,
   area, ID or the declaration order. Reject scoring the stale study and
   applying its A. Force equal observation revisions in the content
   tests so equality of counters alone cannot pass. Changing objective
   or basis alone permits fresh ranking but refuses the old order.
+  Reject the stale named choice as well as automatic selection,
+  including B after tightening the mass ceiling or changing the basis.
 - With ceilings 0 kg and 1 cost unit, rebuild for raw compliance.
-  Only N remains. Its zero gain must prevent automatic acceptance.
+  Only N remains. Reject A and refuse `accept best` at zero gain.
+  On a separate branch `accept id N` must commit the physical edit
+  with $E=100$, area 40 and density code 1. Verify compliance $51/2$
+  and peak stress $7/40$ from the new field.
 - Keep the zero mass ceiling, set cost ceiling 2 and raise D's cost to
   3. With $g=1$ the new raw compliance list is L,N. L removes the
   weight at unchanged stiffness, gaining $51/2-21=9/2$. Change only
   $g$ to 0. Refuse both the prior study and its order. Rebuild and
   require compliance 21 for the base, L and N. Their gains now tie
   at zero, so refuse automatic acceptance again. Every refusal leaves
-  the complete snapshot, cursor and output sentinel intact.
+  the complete snapshot, cursor, output sentinel and Mesh charged
+  work unchanged. The old L must also fail by ID.
 
 For the main request rank compliance per added kg. Save after cursor 4,
 retaining revision 7, canonical model, the ordered edit recipe, costs,
@@ -143,7 +160,11 @@ order, using ASCII ordinals for unique IDs. `stale_study` distinguishes
 a stale input from an empty eligible list. `accept_spec` and
 `stale_ranking` compare the entire `RankKey`. Apply `changed_selection`
 to any projection such as `StudyKey.loads` or `StudyKey.massCap` to
-rule out both stale operations. `current_winner` composes the checks
+rule out scoring and either form of acceptance on stale inputs.
+`named_scan` proves that the counted search returns the first exact
+match. `named_match` identifies the actual returned row and key.
+`named_eligible` composes the search with screening and sorting to
+characterize success exactly. `current_winner` composes the checks
 with the ordered permutation to prove a positive eligible maximum for
 the current request. `resume_ranking` covers restored observations.
 M09 `checkpoint` and `rejected` cover the suffix and preserved model.
@@ -151,8 +172,9 @@ Runtime checks bind revisions, domains and physical inputs to those laws.
 
 The main study makes 11 cold factorizations and one fresh application,
 then repeats after resume. Three extra cold studies cover the tight
-ceilings and the two gravity weights. There are $2(11+1)+3(11)=57$
-solves. Each solved model has two elements, two load
+ceilings and the two gravity weights. B, W and N add three named
+applications. There are $2(11+1)+3(11)+3=60$ solves. Each solved
+model has two elements, two load
 vectors of length three, six multiplies and three adds for combination,
 one multiply and add for the lift, four CSR coefficients, three offsets,
 four column indices, two pivots and one strict factor entry. The mathematical
@@ -160,8 +182,8 @@ right-looking two-row LDLᵀ factor costs one division, one multiply and
 one subtraction. S67 uses a left-looking factorization. It also forms
 the strict multiplier times its pivot, costing one more multiply for
 the single strict entry here. Count four scalar operations per S67
-factorization, or 228 over all 57 solves. Substitution costs two
-multiply-subtracts and two divisions, or 342 operations in total
+factorization, or 240 over all 60 solves. Substitution costs two
+multiply-subtracts and two divisions, or 360 operations in total
 (`Checks.lean`, `decision_work`). One two-entry
 RHS and one two-entry answer coexist with the matrix, pattern and factor.
 Release those handles before the next trial. Count R14 exports, exact
@@ -175,8 +197,13 @@ For $k$ eligible scores per list there are $k$ signed differences,
 up to $k$ normalizations and at most $k(k-1)/2$ insertion comparisons.
 Each exact key comparison or copy visits at most the canonical input
 length, including all candidate data, plus two selectors for orders.
-A rejected stale request incurs this check and no solve. Keep twelve
-physical alternatives, one result per row and linear order buffers.
+A rejected stale request incurs this check and no solve. For a current
+order the automatic test inspects only its head. A named search uses
+one index and at most $k$ ID comparisons on either backend. The six
+misses in ABCTW use 30 comparisons, B and W take two and five, and
+the single-row A miss and N hit take one each, totaling 39. The named
+branches copy the starting snapshot and keep one fresh field each.
+Keep twelve physical alternatives, one result per row and linear order buffers.
 T22 stores a snapshot copy with each study and order. The three
 control studies and orders may coexist with the main pair. Save and
 live model records coexist. Resume earns no cache hit.

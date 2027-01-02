@@ -81,7 +81,7 @@ transaction and ordering rules. No user needs to edit source code.
 | ST-F14 | Add, replace, resize, remove or restore members, change supports, materials and connectivity. Validate changes atomically, expose invalidated regions, and preserve the prior session on rejection. |
 | ST-F15 | Evaluate direct and adjoint scalar sensitivities for fixed geometry under parameter changes to E, A, I, J, density and load scale. Return both a derivative and a finite alternative with units. |
 | ST-F16 | Examine every single removal, selected simultaneous losses and cumulative edits. Report stable, mechanism, uncertain and invalid cases, including the identity of failed alternatives. |
-| ST-F17 | Rank reinforcement and replacement by compliance, displacement or stress improvement, optionally per added mass or cost. Apply cost and mass ceilings. Report ties, ineligible and infeasible proposals. |
+| ST-F17 | Rank reinforcement and replacement by compliance, displacement or stress improvement, optionally per added mass or cost. Apply cost and mass ceilings. Report ties, ineligible and infeasible proposals. Apply a positive winner with `accept best` or choose any current eligible proposal with `accept id <id>`. |
 | ST-F18 | Display the original and deformed model, support and load symbols, member forces and stresses, signed differences and critical locations. Export SVG and ordered moving-load frames with a manifest. |
 | ST-F19 | Save and restore models, named configurations, investigations and ordered results. Resume on either backend. Recompute caches after restore. |
 | ST-F20 | Export machine-readable reports, node, section and reaction tables, failed cases, rankings and a reproducible study bundle. Keep absolute measurements available without a renderer. |

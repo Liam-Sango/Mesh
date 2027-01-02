@@ -162,7 +162,8 @@ Lattice bisection retains a bracket with a decreasing width above one tick. In r
 
 `link_work` counts key changes on the eight-state T08 trace and the
 fresh full solve with three strict entries. `decision_work` uses the
-two-row T22 pattern and all five study builds plus two applications.
+two-row T22 pattern and all five study builds plus two automatic and
+three named applications.
 
 ### [Decisions](../formal/Structures/Decisions.lean) · M01–03, M08–09, M14 · F02–03, F10, F14, F17, F19 · R01, R03–05, R14
 
@@ -175,10 +176,17 @@ weights, probe, stations, candidate records and ceilings. `RankKey`
 adds the objective and basis. T22 checks explicit fields in the fixed
 recipe. The physical and candidate encodings must retain all varying
 inputs and depend on the same ordered IDs as the rows. `stale_study`
-characterizes refusal before ranking. `changed_selection` derives both
-refusals from any changed study field. `current_winner` uses the actual
+characterizes refusal before ranking. `changed_selection` rules out
+stale ranking and either choice on any changed study field. `current_winner` uses the actual
 ranking permutation and pairwise order to show that automatic selection
 returns a positive eligible maximum for the current key.
+
+`named_scan` proves the first exact ID match with at most one comparison
+per row. `named_match` gives row membership, ID equality and full key
+agreement on success. `named_eligible` uses the ranking permutation to
+prove success iff both keys match and the current input contains a
+screened row with that ID. Gain may have either sign or be zero. The
+unique IDs required by A03 bind that row to the chosen physical edit.
 
 `shear_law`, `mass_change`, `gravity_units`, `one_lift`, `guided_equilibrium`, `guided_compliance`, `magnitude_spec`, `stress_peak`, `screen_spec`, `benefit_order`, `insert_permutation`, `insert_ordered`, `ranking_spec`, `accept_spec`, `stale_ranking`, `resume_ranking`.
 

@@ -222,15 +222,71 @@ theorem accept_spec (saved current : RankKey) (r : StudyRow) (rs : List StudyRow
 theorem stale_ranking (saved current : RankKey) (rows : List StudyRow) (bad : saved ≠ current) :
     applyFirst saved current rows = none := by cases rows <;> simp [applyFirst,bad]
 
+-- Count one ID comparison per visited row. Explicit selection looks
+-- only in the screened order and imposes no sign test on the gain.
+def namedScan (id : Nat) : List StudyRow → Option StudyRow × Nat
+  | [] => (none,0)
+  | r::rs => if r.id = id then (some r,1) else
+      let rest := namedScan id rs
+      (rest.1,rest.2+1)
+
+theorem named_scan (id : Nat) (rows : List StudyRow) :
+    (namedScan id rows).1 = rows.find? (fun r => decide (r.id = id)) ∧
+    (namedScan id rows).2 ≤ rows.length := by
+  induction rows with
+  | nil => simp [namedScan]
+  | cons r rs ih =>
+    by_cases h : r.id = id
+    · simp [namedScan,h]
+    · simp [namedScan,h,ih.1,ih.2]
+
+def applyNamed (saved current : RankKey) (rows : List StudyRow) (id : Nat) :=
+  if saved = current then (namedScan id rows).1 else none
+
+theorem named_match (saved current : RankKey) (rows : List StudyRow) (id : Nat)
+    (r : StudyRow) (used : applyNamed saved current rows id = some r) :
+    saved = current ∧ r ∈ rows ∧ r.id = id := by
+  unfold applyNamed at used
+  split at used
+  · rename_i same
+    rw [(named_scan _ _).1] at used
+    have matchesId := List.find?_some used
+    exact ⟨same,List.mem_of_find?_eq_some used,of_decide_eq_true matchesId⟩
+  · contradiction
+
+-- The named branch succeeds exactly for eligible IDs in the current
+-- study. Unique IDs in the physical recipe identify the edit to apply.
+theorem named_eligible (source : StudyKey) (saved current : RankKey)
+    (data : Objective → List StudyRow) (rows : List StudyRow) (id : Nat)
+    (made : rankStudy source saved data = some rows) :
+    (applyNamed saved current rows id).isSome ↔
+      source = current.study ∧ saved = current ∧
+      ∃ r ∈ data current.objective, r.id = id ∧
+        screen current.mode current.study.massCap current.study.costCap r := by
+  by_cases same : saved = current
+  · subst saved
+    unfold rankStudy at made
+    split at made
+    · rename_i valid
+      subst source
+      have perm := (ranking_spec current.mode current.study.massCap current.study.costCap
+        (data current.objective)).1
+      rw [Option.some.inj made] at perm
+      simp [applyNamed,(named_scan id rows).1,perm.mem_iff]
+      grind
+    · contradiction
+  · simp [applyNamed,same]
+
 -- A difference in *any* study field (for instance loads or massCap)
--- invalidates both operations even at an unchanged model revision.
+-- invalidates both acceptance modes even at an unchanged model revision.
 theorem changed_selection {α : Type} (field : StudyKey → α) (saved current : RankKey)
     (data : Objective → List StudyRow) (rows : List StudyRow)
     (different : field saved.study ≠ field current.study) :
-    rankStudy saved.study current data = none ∧ applyFirst saved current rows = none := by
+    rankStudy saved.study current data = none ∧ applyFirst saved current rows = none ∧
+      ∀ id, applyNamed saved current rows id = none := by
   have h : saved.study ≠ current.study := fun e => different (congrArg field e)
-  exact ⟨(stale_study _ _ _).mpr h,
-    stale_ranking _ _ _ (fun e => h (congrArg RankKey.study e))⟩
+  have bad : saved ≠ current := fun e => h (congrArg RankKey.study e)
+  exact ⟨(stale_study _ _ _).mpr h,stale_ranking _ _ _ bad,by simp [applyNamed,bad]⟩
 
 -- Successful application selects a positive, eligible maximum of the
 -- *current* observations. The ranking theorem also fixes the ID tie order.
