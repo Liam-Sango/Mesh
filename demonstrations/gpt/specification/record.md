@@ -455,6 +455,49 @@ and a GCC ASan/UBSan client with leak detection off and uninstrumented
 static Mesh. No new historical overlap runs or application measurements
 were made. The failed R=2 quality screen remains part of the record.
 
+## G5-P10 · Independent review · 2027-01-02
+
+**Ready for owner review as a specification and executable reference.**
+The reviewed candidate is
+`c31e111b38e9d99876835e1db8e1a687db7bc18f`.
+Reviewers were independent Astra agents at Extra High on the same
+Linux x86-64 host, using the installed static Mesh 1.0.0 and common
+arithmetic libraries. They did not author the work they reviewed.
+A review on this shared system is not a cross-platform replication.
+
+| Scope and finding | Correction and independent recheck |
+| --- | --- |
+| G5-P10-1 · T30, T35 | Gradient and final-state comparisons in the original control fit could conceal a wrong intermediate. The revised check observes stores and boundaries before commit. Changing an isolated first score in the oracle was detected even with singleton softmax |
+| G5-P10-2 · T29, T32–33 | Separate the inference process from training. State which header checks belong to an importing caller and require new immutable storage. An independent clean export reproduced both E11 and E12, the identical image pair, both digests and exact held-out prefixes |
+| G5-P10-3 · M16, M20, GPT-A10, A12 | Clarify outward scaling, the extra corpus hash pass, the window mean order, inclusive time target and calibration tie order. The authors updated the operation links and the reviewers rechecked the text |
+
+The numerical reviewer independently checked the Combined and Refinement
+proofs, 64 trust entries, E11 paired output and C08 counts. A separate
+C++17 reverse-mode calculation on bytes 0,255,0,97 at seed `0xadf23751`
+used the C initializer and checked all 499,520 coordinates. Maximum
+absolute gradient difference on that window was $1.89\times10^{-15}$
+(rounded). An exact rational probe of 282 broad-interval inputs gave
+188 exact resolutions, 26 wider results and 68 expected refusals.
+These supplementary checks do not attest every possible enclosure.
+
+The lifecycle reviewer independently matched the 74-job build, 527
+audit entries, 20 manifest entries and both current C captures from
+clean sources. Additional probes checked both models' initialization
+maps, frozen nonzero moments, ten invalid-image cases per family with
+atomic recovery and a seed-29 continuation across restore. Both
+specialist reviewers returned **ready**. These challenge probes were
+temporary independent checks. The maintained acceptance fixtures are
+[the mapped cases](verification.md). The integrator separately
+verified the nine original guide regressions.
+
+A third independent reviewer assessed the complete candidate against
+G0 and returned **ready** with no blocking findings. This review
+inspected the implementation and operation mapping and independently
+recounted storage, emissions, hashes and audit entries. It relied on
+the clean runs above for execution. The combined conclusion covers
+P0–P10 at specification scope. The short quality failure stands.
+Neither the long campaign nor application implementation was authorized.
+
 ## Assignment
 
 The owner authorized the G5 package only. Source, proofs and evidence

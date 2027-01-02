@@ -51,7 +51,7 @@ derivations, observed results and limitations.
 | [G2 Acoustics](acoustics/specification/operations.md) | [Eight steps at 16,384²](acoustics/specification/record.md) require 8,388,608 representative pressure updates for 2,147,483,648 full-grid updates, **256×** fewer. | An edit that breaks the symmetry can require every site. Frequency analysis and frame output have separate costs. |
 | [G3 Inference](inference/specification/operations.md) | [Radial57](inference/specification/record.md) has 224 local coefficients for a joint table with $2^{57}$ entries, about **6.43 × 10¹⁴** times as many joint slots. | Intermediate tables depend on the graph and query. The small evidence-migration example takes more arithmetic than direct enumeration. |
 | [G4 Structures](structures/specification/operations.md) | [Bridge512](structures/specification/record.md) uses 57,344 prepared scalar probe operations against a sparse substitution floor of 95,150,080, over **1,659×** fewer. | The same comparison including a full field at every setting gives about 11.61×. The small guided case loses after setup. |
-| [G5 GPT](gpt/specification/operations.md) | [Expanded attention](gpt/specification/record.md) uses 1,024 factor coefficients for a 65,536-square operator with 4,294,967,296 entries, **4,194,304×** fewer coefficient slots. | The model still learns 501,952 parameters. Actual storage includes descriptors and activations. Matching the same trained model leaves quality against an independently trained ordinary GPT to be tested separately. |
+| [G5 GPT](gpt/specification/operations.md) | [Expanded attention](gpt/specification/record.md) uses 1,024 factor coefficients for a 65,536-square operator with 4,294,967,296 entries, **4,194,304×** fewer coefficient slots. | Expanded learns 501,952 parameters. [Combined](gpt/specification/combined.md) learns 499,520 and retains the same ratio on nine operators. Actual storage includes descriptors and activations. Combined missed the short quality screen against Standard. |
 | [G6 Analytics](analytics/specification/operations.md) | [Retail320](analytics/specification/record.md) has 320,000,000 transactions and 100,000 distinct payloads. At 64 bytes per tuple this gives **3,200×** fewer payload bytes. | Membership, query state and output are separate. A stream can avoid materializing the flat table. Unique rows erase the grouping advantage. |
 
 These are six different mathematical comparisons. Each uses the same
@@ -89,6 +89,19 @@ under the rules in its verification plan. Timings depend on the host.
 The [approval and assignment steps](framework/review.md) are open.
 A change to a reviewed calculation, guarantee or comparison requires
 a new check of the affected evidence before assignment.
+
+## G5-P0–P10 · Practical training extension
+
+For G5 use the [updated specification and independent decisions](gpt/specification/record.md)
+following GR8. The [Shakespeare study](gpt/specification/practice.md)
+adds a mixed model, numerical refinement, epoch and restart checks,
+and a separate application protocol. The references train one full
+batch each for Expanded and Combined and compare shorter complete
+trajectories. The
+8,192-update campaign awaits implementation. The GR8 counts above
+describe the original snapshot. The current six proof indexes match
+1,343 retained theorem reports. G0 and the other five packages are
+unchanged.
 
 ## Specify one application
 
