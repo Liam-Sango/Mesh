@@ -1,0 +1,118 @@
+pack weights=499520 cpu_s=0.0247 wall_s=0.0220 peak_kib=21556
+unpack weights=499520 cpu_s=0.0230 wall_s=0.0207 peak_kib=21556
+matched=original bytes=1998120 sha256=d97814ae0068856ffe9b484f4b9214b3f32c2005f38ab187233fc1937bfd3b4f
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=[\nThe will the shall the will the with her the will the will the will the shall and\nAnd the will the with her the shall and and the word\nAnd the word the will an]
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=[\nI say, and hear me and all and it.\n\nGREMIO:\nTo ther me is in thy word in shookio,\nAnd the have windly this was was that was have to he be word\nI'll me horse sh]
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=[\nThe sir, and the shall the with her shall the with her the will the\nAnd the the shall the shall be and and the sto her she\nAnd the shall the she shall be and a]
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nGo me the will him a be so to my will a for to the fries\nAnd thy may so might ster see and hearst:\nWhere's migneed and soure word a shone his alow his firlow h]
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=[\nThen the shall the she shall her the she she will the she\nAnd her the shall and and and and and and and and\nAnd the the word the will and the will and the will]
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=[\nI say, and heard is and in to stater a me and\nThe feither a then man and on sorn.\n\nHORTENSIO:\nTrast her a some all that such be and a crouse.\n\nSATENSIO:\nTo sir]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1028 scores=797796 maps=493440 decisions=960 scaled=0 engine_bytes=25447080 lifts=807048 calls=0 plans=0 imports=0
+explicit score_wider=112088 score_exact=0 map_exact=2
+route=ordinary job=infer trace_bytes=30641152 cpu_s=26.6543 wall_s=26.7129 peak_kib=34868
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=[\nThe will the shall the will the with her the will the will the will the shall and\nAnd the will the with her the shall and and the word\nAnd the word the will an]
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=[\nI say, and hear me and all and it.\n\nGREMIO:\nTo ther me is in thy word in shookio,\nAnd the have windly this was was that was have to he be word\nI'll me horse sh]
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=[\nThe sir, and the shall the with her shall the with her the will the\nAnd the the shall the shall be and and the sto her she\nAnd the shall the she shall be and a]
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nGo me the will him a be so to my will a for to the fries\nAnd thy may so might ster see and hearst:\nWhere's migneed and soure word a shone his alow his firlow h]
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=[\nThen the shall the she shall her the she she will the she\nAnd her the shall and and and and and and and and\nAnd the the word the will and the will and the will]
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=[\nI say, and heard is and in to stater a me and\nThe feither a then man and on sorn.\n\nHORTENSIO:\nTrast her a some all that such be and a crouse.\n\nSATENSIO:\nTo sir]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1028 scores=797796 maps=493440 decisions=960 scaled=0 engine_bytes=31857240 lifts=0 calls=11308 plans=178 imports=11
+store=score direct=797789 wider=7 exact=0 refused=0
+store=up direct=394751 wider=1 exact=0 refused=0
+store=down direct=98687 wider=1 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=1196482 charged=1774191016 emitted=140815196 restored=yes
+route=mesh job=infer trace_bytes=30641152 cpu_s=13.5449 wall_s=13.5459 peak_kib=43684
+matched=before-infer bytes=30641152 sha256=15fdfdddb47eb0d5156aafae6476989bcaaa14c91d2a99bcf6845508ff0ca571
+heldout_targets=1024 validation=1.678947772906
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1024 scores=1184256 maps=491520 decisions=0 scaled=0 engine_bytes=37497320 lifts=1193472 calls=0 plans=0 imports=0
+explicit score_wider=167124 score_exact=2 map_exact=2
+route=ordinary job=validate trace_bytes=39170080 cpu_s=40.0119 wall_s=40.0841 peak_kib=47088
+heldout_targets=1024 validation=1.678947772906
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1024 scores=1184256 maps=491520 decisions=0 scaled=0 engine_bytes=50001560 lifts=0 calls=11264 plans=258 imports=11
+store=score direct=1184243 wider=13 exact=0 refused=0
+store=up direct=393214 wider=2 exact=0 refused=0
+store=down direct=98304 wider=0 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=1613842 charged=2540200128 emitted=187050412 restored=yes
+route=mesh job=validate trace_bytes=39170080 cpu_s=17.2935 wall_s=17.4078 peak_kib=62540
+matched=before-validate bytes=39170080 sha256=a25a63a5b655fe52761d26e6c531b5d60d398fc7e7471bb910c72c07a2471db4
+adapt=1 offset=1001728 loss=1.814069188493 norm=1.706442170079 clipped=1 factors=36+8
+adapt=2 offset=1001984 loss=1.694415427929 norm=2.173751640827 clipped=1 factors=36+8
+adapt=3 offset=1002240 loss=1.878002071708 norm=2.804780374657 clipped=1 factors=36+8
+adapt=4 offset=1002496 loss=1.818486427085 norm=2.284840290054 clipped=1 factors=36+8
+adapt=5 offset=1002752 loss=1.641521143008 norm=1.509628448970 clipped=1 factors=36+8
+adapt=6 offset=1003008 loss=1.938585990189 norm=2.204314142144 clipped=1 factors=36+8
+adapt=7 offset=1003264 loss=1.733385703050 norm=2.148941770178 clipped=1 factors=36+8
+adapt=8 offset=1003520 loss=1.742887013177 norm=2.303680862411 clipped=1 factors=36+8
+saved_dots=0 fresh_dots=9474048 saved_middles=0 fresh_middles=8192
+rows=2048 scores=2368512 maps=983040 decisions=0 scaled=0 engine_bytes=37497320 lifts=2386944 calls=0 plans=0 imports=0
+explicit score_wider=328537 score_exact=2 map_exact=2
+route=ordinary job=adapt trace_bytes=206217408 cpu_s=82.6648 wall_s=82.7146 peak_kib=60520
+adapt=1 offset=1001728 loss=1.814069188493 norm=1.706442170079 clipped=1 factors=36+8
+adapt=2 offset=1001984 loss=1.694415427929 norm=2.173751640827 clipped=1 factors=36+8
+adapt=3 offset=1002240 loss=1.878002071708 norm=2.804780374657 clipped=1 factors=36+8
+adapt=4 offset=1002496 loss=1.818486427085 norm=2.284840290054 clipped=1 factors=36+8
+adapt=5 offset=1002752 loss=1.641521143008 norm=1.509628448970 clipped=1 factors=36+8
+adapt=6 offset=1003008 loss=1.938585990189 norm=2.204314142144 clipped=1 factors=36+8
+adapt=7 offset=1003264 loss=1.733385703050 norm=2.148941770178 clipped=1 factors=36+8
+adapt=8 offset=1003520 loss=1.742887013177 norm=2.303680862411 clipped=1 factors=36+8
+saved_dots=9474048 fresh_dots=0 saved_middles=8192 fresh_middles=0
+rows=2048 scores=2368512 maps=983040 decisions=0 scaled=0 engine_bytes=50001560 lifts=0 calls=22528 plans=258 imports=88
+store=score direct=2368498 wider=14 exact=0 refused=0
+store=up direct=786431 wider=1 exact=0 refused=0
+store=down direct=196607 wider=1 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=1613842 charged=5079534920 emitted=373987756 restored=yes
+route=mesh job=adapt trace_bytes=206217408 cpu_s=37.0195 wall_s=37.1032 peak_kib=75792
+matched=update-adapt bytes=206217408 sha256=8a9c9797a42c3586a49128e7e190885d898dae6ec62e4d0f597cd9c8e95403db
+unpack weights=499520 cpu_s=0.0260 wall_s=0.0235 peak_kib=26076
+matched=updated-ordinary bytes=1998120 sha256=849d7d722cb4775f8351cc51a6ac105b1ea3d427aa790dd71b1f7189293b7df9
+pack weights=499520 cpu_s=0.0258 wall_s=0.0234 peak_kib=26076
+matched=updated-mesh bytes=1998136 sha256=72639c920bd211b0e53037472796e5967780acf958a9b6f4d93b8296348720f1
+changed=499518 attention=9216/9216 maps=1664/1664
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=[\nThis shall the she will the sto the sto the sto sto the sto sto sto streman the\nThe will the shall be the shall be the strement and\nThe shall me the shall be a]
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=[\nI seecress this me sthe hearth would and the her wooor will and,\nIf and swent self you the fair,\nOne where more you all holds, signed ister of swan with.\nTRANI]
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=[\nThen the she shall the she will the sto sto sto the sto sto stremand.\n\nPETRUCHIO:\nThe shall be the shall be the shall be and and and\nThe will me the shall me t]
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nI will the with this fair heart such and the and maight\nThe me in stantlely beff and and all betther,\nAnd this more word she for the sports,\nThine sire you sha]
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=[\nThen the she shall the shall be the streme the sto the streess,\nAnd the shall be the shall be the strent and and\nThe will me the shall me the stres the strent ]
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=[\nBut my sto me, sitt the for heart and the well my what will stry ben\nTo holy scruch will the with'st were to succe,\nTheress have and to staters. See they ister]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1028 scores=797796 maps=493440 decisions=960 scaled=0 engine_bytes=25447080 lifts=807048 calls=0 plans=0 imports=0
+explicit score_wider=106817 score_exact=0 map_exact=1
+route=ordinary job=infer trace_bytes=30641152 cpu_s=27.5230 wall_s=27.5502 peak_kib=34872
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=[\nThis shall the she will the sto the sto the sto sto the sto sto sto streman the\nThe will the shall be the shall be the strement and\nThe shall me the shall be a]
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=[\nI seecress this me sthe hearth would and the her wooor will and,\nIf and swent self you the fair,\nOne where more you all holds, signed ister of swan with.\nTRANI]
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=[\nThen the she shall the she will the sto sto sto the sto sto stremand.\n\nPETRUCHIO:\nThe shall be the shall be the shall be and and and\nThe will me the shall me t]
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nI will the with this fair heart such and the and maight\nThe me in stantlely beff and and all betther,\nAnd this more word she for the sports,\nThine sire you sha]
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=[\nThen the she shall the shall be the streme the sto the streess,\nAnd the shall be the shall be the strent and and\nThe will me the shall me the stres the strent ]
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=[\nBut my sto me, sitt the for heart and the well my what will stry ben\nTo holy scruch will the with'st were to succe,\nTheress have and to staters. See they ister]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1028 scores=797796 maps=493440 decisions=960 scaled=0 engine_bytes=31857240 lifts=0 calls=11308 plans=178 imports=11
+store=score direct=797794 wider=2 exact=0 refused=0
+store=up direct=394752 wider=0 exact=0 refused=0
+store=down direct=98687 wider=1 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=1196482 charged=1774191016 emitted=140815196 restored=yes
+route=mesh job=infer trace_bytes=30641152 cpu_s=11.7296 wall_s=11.7438 peak_kib=43808
+matched=after-infer bytes=30641152 sha256=dcd560e24fa10168e803f5a606b568d5872d415807d0100328b826150d3a7f1b
+heldout_targets=1024 validation=1.679584774159
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1024 scores=1184256 maps=491520 decisions=0 scaled=0 engine_bytes=37497320 lifts=1193472 calls=0 plans=0 imports=0
+explicit score_wider=165975 score_exact=0 map_exact=1
+route=ordinary job=validate trace_bytes=39170080 cpu_s=36.2193 wall_s=36.2814 peak_kib=46788
+heldout_targets=1024 validation=1.679584774159
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=1024 scores=1184256 maps=491520 decisions=0 scaled=0 engine_bytes=50001560 lifts=0 calls=11264 plans=258 imports=11
+store=score direct=1184251 wider=5 exact=0 refused=0
+store=up direct=393215 wider=1 exact=0 refused=0
+store=down direct=98304 wider=0 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=1613842 charged=2540200128 emitted=187050412 restored=yes
+route=mesh job=validate trace_bytes=39170080 cpu_s=14.9178 wall_s=14.9506 peak_kib=62508
+matched=after-validate bytes=39170080 sha256=c9578bcccbc9bb4ef84e09e37787d8054650522f4f2efeb7a3db97b83bc2d325
+prompt=[ROMEO:] updated_logits=256/256 max_change=1.00492298165
+prompt=[ROMEO:] updated_probabilities=256/256 max_change=0.000512891973308
+total=ordinary rows=6152 scores=6332616 maps=2952960 decisions=1920 lifts=6387984 calls=0 plans=0 imports=0 fresh_dots=9474048 saved_dots=0 fresh_middles=8192 saved_middles=0 edges=703624 scaled=0 trace_bytes=345839872 products=845470408704 cpu=213.0733 wall=213.3432 peak_kib=60520
+total=mesh rows=6152 scores=6332616 maps=2952960 decisions=1920 lifts=0 calls=67672 plans=1130 imports=132 saved_dots=9474048 fresh_dots=0 saved_middles=8192 fresh_middles=0 edges=703624 scaled=0 trace_bytes=345839872 products=1086502176 cpu=94.5053 wall=94.7513 peak_kib=75792
+operator_slots=4294967296 factors=1024 reduction=4194304 heads=9 logical_bytes_at_4=154618822656 factor_bytes_at_4=36864
+changed_product_ratio=778.158

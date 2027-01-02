@@ -1,6 +1,6 @@
 /* P5. Two in-memory records with no native struct or pointer fields.
  * Validate the whole candidate before publishing any caller-visible slot. */
-#include "practice.h"
+#include "session.h"
 #include <openssl/sha.h>
 
 enum { DIGEST=32, SHORT_HEADER=24, TRAIN_HEADER=96 };

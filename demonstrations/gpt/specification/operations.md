@@ -15,6 +15,12 @@ Standard and the effect of changing learned components.
 The [record](record.md) distinguishes these outcomes from measured
 performance. Application acceptance remains a later decision.
 
+[E13](roundtrip.md#recount-and-measurement-boundary) applies O21–27 to
+a full-corpus CPU checkpoint, both directions of exchange, the five
+paired jobs and the eight updates. It recounts the reduced explicit
+lift schedule and the batched training schedule separately. The
+original C08–15 formulas retain their stated schedules.
+
 ## Operation inventory
 
 One MAC visit means a multiplication and an accumulation from zero.

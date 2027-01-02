@@ -2,6 +2,13 @@
 
 [Product](product.md) · [Operations and costs](operations.md) · [Proofs](proofs.md) · [Numerical evidence](verification.md)
 
+The [Shakespeare replay profile](roundtrip.md#numerical-profile)
+uses M15's Combined coordinates from initialization. It supplies a
+range-extended implementation of positive attention mass for M10
+and retains M13 and M16 for the two scalar readers. Its conventional
+training schedule and the original practice profile are identified
+separately in the execution record.
+
 ## 1–2. Problem and notation
 
 Estimate next-byte probabilities, differentiate their mean negative log

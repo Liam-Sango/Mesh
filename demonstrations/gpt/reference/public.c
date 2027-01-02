@@ -24,12 +24,17 @@ static void ok(MeshApiStatus s)
 
 void start_meter(void)
 {
+    start_meter_budget(256u << 20);
+}
+
+void start_meter_budget(size_t output)
+{
     CHECK(FLT_RADIX == 2 && FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53);
     CHECK(fegetround() == FE_TONEAREST && sizeof(size_t) >= 8);
     MeshConfig cfg = mesh_config_default();
     cfg.budget.work_units = UINT64_C(10000000000000000);
     cfg.budget.live_bytes = 128u << 20;
-    cfg.budget.output_bytes = 256u << 20;
+    cfg.budget.output_bytes = output;
     meter = (Meter){0};
     ok(mesh_context_create(&cfg, &meter.ctx));
     meter.baseline = mesh_context_usage(meter.ctx).live_bytes;

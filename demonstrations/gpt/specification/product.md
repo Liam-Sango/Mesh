@@ -8,6 +8,13 @@ demonstrate that workflow through training, validation, checkpoint
 recovery and generation. The application will extend the duration,
 scale and measurement of those workflows.
 
+The [Shakespeare round trip](roundtrip.md) makes this workflow
+available from the checkout. The caller starts with the conventional
+Combined checkpoint, verifies inference, performs eight updates using
+Mesh and reloads the exported weights in the independent CPU reader.
+The training restart remains a separate file. The reference has a
+fixed workload and exposes no new library API.
+
 ## What the user can conclude
 
 | Question | Comparison and decision |

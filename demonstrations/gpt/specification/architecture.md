@@ -6,6 +6,14 @@ These are requirements for the separately authorized implementation.
 Only the fixed [C references](../reference/Makefile) and Lean package
 are delivered at G5. Directory markers reserve the application layout.
 
+The fixed [Combined exchange](roundtrip.md#files-and-acceptance)
+uses the original MGPTIN02 and MGPTTR02 records. GPTCMB01 is a small
+external weights carrier for this one layout. Keep file conversion,
+the independent explicit reader and the BLAS trainer free of Mesh
+runtime dependencies. Only a binding to the scheduled reader creates
+a Mesh context and imports the eleven learned tiles. No executable
+accepts another reader's trace as a model.
+
 ## A01. Library boundary
 
 Use C11. Public header `include/gpt/gpt.h`, project-private declarations

@@ -1,0 +1,58 @@
+pack weights=499520 cpu_s=0.0282 wall_s=0.0258 peak_kib=21632
+unpack weights=499520 cpu_s=0.0266 wall_s=0.0242 peak_kib=21632
+matched=original bytes=1998120 sha256=d97814ae0068856ffe9b484f4b9214b3f32c2005f38ab187233fc1937bfd3b4f
+matched=checkout-before bytes=1998136 sha256=8ec0587d6b2c825d508625660df93ccf30de812a8956e28eb868e0357d2b512f
+redundant contraction refused at tile count
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nGo me the will him a be so to my will a for to ]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=53 scores=12879 maps=25440 decisions=48 scaled=0 engine_bytes=7818720 lifts=13356 calls=0 plans=0 imports=0
+explicit score_wider=1845 score_exact=0 map_exact=0
+route=ordinary job=preview trace_bytes=955792 cpu_s=0.9214 wall_s=0.9192 peak_kib=25704
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nGo me the will him a be so to my will a for to ]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=53 scores=12879 maps=25440 decisions=48 scaled=0 engine_bytes=8454768 lifts=0 calls=583 plans=55 imports=11
+store=score direct=12879 wider=0 exact=0 refused=0
+store=up direct=20352 wider=0 exact=0 refused=0
+store=down direct=5088 wider=0 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=554791 charged=36282925 emitted=3889589 restored=yes
+route=mesh job=preview trace_bytes=955792 cpu_s=0.4028 wall_s=0.4025 peak_kib=25704
+matched=before-preview bytes=955792 sha256=5c105e46b028e645398e818f6608a49fc747b696c37e5c4e8b793ca8a829cf1c
+adapt=1 offset=0 loss=2.416222499402 norm=14.396343742243 clipped=1 factors=36+8
+saved_dots=0 fresh_dots=1296 saved_middles=0 fresh_middles=32
+rows=8 scores=324 maps=3840 decisions=0 scaled=0 engine_bytes=1641480 lifts=396 calls=0 plans=0 imports=0
+explicit score_wider=53 score_exact=0 map_exact=0
+route=ordinary job=excerpt trace_bytes=16092280 cpu_s=0.1086 wall_s=0.1072 peak_kib=25704
+adapt=1 offset=0 loss=2.416222499402 norm=14.396343742243 clipped=1 factors=36+8
+saved_dots=1296 fresh_dots=0 saved_middles=32 fresh_middles=0
+rows=8 scores=324 maps=3840 decisions=0 scaled=0 engine_bytes=1253688 lifts=0 calls=88 plans=10 imports=11
+store=score direct=324 wider=0 exact=0 refused=0
+store=up direct=3072 wider=0 exact=0 refused=0
+store=down direct=768 wider=0 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=340290 charged=2602402 emitted=393446 restored=yes
+route=mesh job=excerpt trace_bytes=16092280 cpu_s=0.1203 wall_s=0.1181 peak_kib=25820
+matched=update-excerpt bytes=16092280 sha256=a7e92aa818c59514cd5c79e9119fd4a3f83d316bba005382ea334ba779d27575
+unpack weights=499520 cpu_s=0.0255 wall_s=0.0232 peak_kib=26096
+matched=updated-ordinary bytes=1998120 sha256=a136af5484098ec8d60659f603e82766574d9d6e5a5158bab9031d652a673f3d
+pack weights=499520 cpu_s=0.0268 wall_s=0.0243 peak_kib=26096
+matched=updated-mesh bytes=1998136 sha256=7e8e7a7bbd86c3736f8f69ceb2796bf9a1936bddf94247816e87d6a1dd225261
+changed=499517 attention=9216/9216 maps=1664/1664
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nGo me sir, I there this she the friend with hav]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=53 scores=12879 maps=25440 decisions=48 scaled=0 engine_bytes=7818720 lifts=13356 calls=0 plans=0 imports=0
+explicit score_wider=1742 score_exact=0 map_exact=0
+route=ordinary job=preview trace_bytes=955792 cpu_s=0.8960 wall_s=0.8991 peak_kib=27644
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=[\nGo me sir, I there this she the friend with hav]
+saved_dots=0 fresh_dots=0 saved_middles=0 fresh_middles=0
+rows=53 scores=12879 maps=25440 decisions=48 scaled=0 engine_bytes=8454768 lifts=0 calls=583 plans=55 imports=11
+store=score direct=12878 wider=1 exact=0 refused=0
+store=up direct=20352 wider=0 exact=0 refused=0
+store=down direct=5088 wider=0 exact=0 refused=0
+S17.apply=0 S15.contract=0 S15.evaluate=0 certified=0 max_width=0 peak=554791 charged=36282925 emitted=3889589 restored=yes
+route=mesh job=preview trace_bytes=955792 cpu_s=0.4168 wall_s=0.4143 peak_kib=27644
+matched=after-preview bytes=955792 sha256=8a651270e8e2029c76d090ebb8fae304b8f9511c06f1140f5145d20fbdb87d44
+prompt=[ROMEO:] updated_logits=256/256 max_change=1.71074703237
+prompt=[ROMEO:] updated_probabilities=256/256 max_change=0.00129983907345
+total=ordinary rows=114 scores=26082 maps=54720 decisions=96 lifts=27108 calls=0 plans=0 imports=0 fresh_dots=1296 saved_dots=0 fresh_middles=32 saved_middles=0 edges=2898 scaled=0 trace_bytes=18003864 products=3553357632 cpu=1.926 wall=1.9255 peak_kib=27644
+total=mesh rows=114 scores=26082 maps=54720 decisions=96 lifts=0 calls=1254 plans=120 imports=33 saved_dots=1296 fresh_dots=0 saved_middles=32 fresh_middles=0 edges=2898 scaled=0 trace_bytes=18003864 products=5813832 cpu=0.9399 wall=0.9349 peak_kib=27644
+operator_slots=4294967296 factors=1024 reduction=4194304 heads=9 logical_bytes_at_4=154618822656 factor_bytes_at_4=36864
+changed_product_ratio=611.190

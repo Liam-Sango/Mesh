@@ -1,6 +1,6 @@
 # Transformer calculus and training proofs
 
-[Lean entry point](../formal/GPT/NN.lean) · [Forward, reverse and step loops](../reference/model.c) · [Batching and validation](../reference/run.c) · [Independent directional checks](../reference/checks.c)
+[Lean entry point](../formal/GPT/NN.lean) · [Forward and reverse loops](../reference/model.c) · [Primitives and optimizer](../reference/numeric.c) · [Batching and validation](../reference/run.c) · [Independent directional checks](../reference/checks.c)
 
 ## Scope and interpretation
 

@@ -9,10 +9,130 @@ and the separate [Standard GPT comparison](#standard-gpt-comparison).
 
 The original independent review returned **ready** on 2026-12-31.
 The schedule extension, GR5 corrections and G5-P review below identify
-the later checks and reviewed revisions. This documentation clarification
-follows the G5-P10 decision at `19535c2`. It retains the same proofs,
-fixtures, captured results and numerical thresholds. Application work
-awaits owner approval.
+the later checks and reviewed revisions. E13 adds the full Shakespeare
+exchange, preserving the proofs, original practice fixtures and earlier
+decisions. Application work awaits owner approval.
+
+## Combined Shakespeare round trip
+
+E13 applies the [original Combined graph](combined.md) to the
+[fixed checkpoint exchange](roundtrip.md). Training and both readers
+use the original 499,520-coordinate parameter axis. The conventional
+trainer and explicit reader run independently of Mesh. The two readers
+share the scalar transformer, pullback rules, AdamW and sampler.
+
+### Learned checkpoint
+
+The [training log](evidence/roundtrip/training.txt) records 15,652
+updates and 4,006,912 target bytes. Full validation scored 111,360
+targets each time. The job took 3,409.6554 CPU seconds and 3,465.4665
+elapsed seconds at 85,980 KiB peak RSS. The scaled attention buffer
+handled 10,423 probabilities over training and validation. Its smallest
+binary exponent was −1,507. The terminal restart reproduced the
+conventional inference file exactly.
+
+| Point | Held-out mean loss, nats per byte |
+| --- | ---: |
+| Initial | 5.564934970410 |
+| Pass 1 | 2.418892332513 |
+| Pass 2 | 2.085553583613 |
+| Pass 3 | 1.923204231831 |
+| Pass 4 | 1.842130185633 |
+
+### Paired decisions
+
+The [full replay](evidence/roundtrip/replay.txt) matched **345,839,872
+bytes per lane** over five direct comparisons. The 1,920 generated
+bytes, all 6,332,616 specialized scores and 2,952,960 projection outputs
+matched. So did every compared gradient, parameter and both moments on
+each of the eight updates. The updated conventional export matched the
+independent CPU control byte for byte. The updated distributions
+changed on the same ROMEO prompt. In all, 499,518 parameter
+words changed, including all 9,216 attention factor coefficients
+and all 1,664 structured projection coefficients.
+
+The 1,024-target paired validation loss was 1.678947772906 before
+adaptation and 1.679584774159 afterwards on **both** readers.
+This short slice has a different denominator from the training log.
+All samples, including repetition on greedy decoding, appear in the replay.
+The comparison preserves this model's behavior across execution paths.
+The separate architecture comparison below retains its own decision.
+
+The three Mesh store checks reported 9,285,527 direct, 49 wider and
+0 exact decisions with zero refusals. The independent CPU lane
+made 880,541 wider score attempts, 4 exact score attempts
+and 8 exact map attempts. The CPU reader made 6,387,984 explicit
+feature lifts. Mesh made zero. The scheduled route made
+67,672 plan calls, compiled 1,130 plans across five processes and
+imported 132 weight tiles. Reverse consumed 9,474,048 saved dot values
+and 8,192 retained map middles.
+
+### Measured cost
+
+| Job | Explicit CPU s | Mesh CPU s | Explicit peak KiB | Mesh peak KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Generate before | 26.6543 | 13.5449 | 34868 | 43684 |
+| Validate before | 40.0119 | 17.2935 | 47088 | 62540 |
+| Eight updates | 82.6648 | 37.0195 | 60520 | 75792 |
+| Generate after | 27.5230 | 11.7296 | 34872 | 43808 |
+| Validate after | 36.2193 | 14.9178 | 46788 | 62508 |
+| Sum of CPU times and maximum peak | 213.0733 | 94.5053 | 60520 | 75792 |
+
+Reader elapsed times summed to 213.3432 s and 94.7513 s
+respectively. The measured ratios were **2.25× by CPU time** and
+**2.25× by elapsed time** on this run. Mesh used more peak process
+memory (74.0 versus 59.1 MiB), including the retained
+dot tape. Both files store the same 1,998,080 bytes of learned weights.
+The **4,194,304×** coefficient ratio applies to each logical attention
+operator. The **778.16×** nominal product ratio applies to the changed
+operations before the [listed exclusions](roundtrip.md#recount-and-measurement-boundary).
+Timing is a single observation of this checked comparison. It does
+not measure performance against an independently trained Standard GPT.
+
+### Evidence and scope
+
+* [Environment and regression results](evidence/roundtrip/regression.txt)
+  record the compiler, BLAS, original targets, unchanged Lean sources and
+  audit comparison. Follow the [commands](../README.md#run-the-shakespeare-round-trip)
+  with a fresh build directory. For the recorded fast replay pass
+  `CFLAGS="-O3 -march=native"` to Make. Keep the default and native
+  build directories separate.
+* [State, oracle and trainer checks](evidence/roundtrip/checks.txt)
+  cover the snapshots, malformed inputs, independent rational probes,
+  scaled softmax and batched versus scalar trainer steps. The earlier
+  single-double profile stopped on proposed update 1,390. The recorded
+  extended-range run began again at seed 17. Across the four parity
+  probes the largest logit difference was 5.46 × 10⁻¹⁴ and the largest
+  gradient difference was 4.44 × 10⁻¹⁵. Every updated weight matched.
+* [Offline replay](evidence/roundtrip/quick.txt) includes rejection
+  of a duplicate public contraction. [Saved images](roundtrip.md#files-and-acceptance)
+  and the logs are in the [manifest](evidence/SHA256SUMS).
+* [Lean correspondence](roundtrip.md#restoring-the-original-computation)
+  covers the original mathematical model under its stated hypotheses.
+  C traces establish finite execution agreement from the trained
+  checkpoint. The long application campaign in GPT-A08–12 is separate.
+
+### Independent E13 review
+
+Astra at Extra High returned **ready for the stated E13 scope**.
+The review checked the implementation against the original Combined
+engine at `d636a41` and the unchanged Lean declarations. The review
+identified four improvements now covered by the reference. The trace
+hook rejects unsupported replay modes. The optimizer trace includes
+the advancing cursor. The paired runs check prediction changes at a
+fixed prompt. The probability range test covers scaled entries on
+either side of two equal maxima.
+
+An independent calculation using the Lean slot order and direct
+rank-two maps recovered the change in the distribution after
+`ROMEO:` from the two saved CPU files. All 256 logits and all
+256 probabilities changed. The largest absolute changes were
+1.00492298165 and 0.000512891973308. The reviewer also checked
+both snapshot pairs, the terminal moments and corpus identity,
+the exported CPU control, the numerical range fixture and all
+30 manifest entries. The resource and comparison totals were
+recounted from the five jobs. The review used the retained logs
+for full training, replay and Lean execution.
 
 ## Revision and requirement index
 
@@ -56,8 +176,8 @@ manifest and E1 supersede the earlier files of those names.
 ### Reproduction and resource boundary
 
 Follow the [README](../README.md) and use the full [P0 source and
-digests](practice.md). The [manifest](evidence/SHA256SUMS) has 20
-entries. Use the original Linux CPU and compiler profile below and
+digests](practice.md). The first practice manifest had 20 entries. The current
+[manifest](evidence/SHA256SUMS) also covers the full round trip. Use the original Linux CPU and compiler profile below and
 OpenSSL libcrypto 3.5.5. The [resource capture](evidence/resources-practice.txt)
 gives clean build and audit, offline pairs, batch and restore, then
 external batch and restore in order. Use one low-priority pinned worker.
@@ -538,11 +658,9 @@ Neither the long campaign nor application implementation was authorized.
 
 ## Assignment
 
-The owner authorized the G5 package only. Source, proofs and evidence
-stay within `demonstrations/gpt`. This is local development work.
-No application assignment, merge, publication or implementation
-approval is recorded. After G1–G6
-review and owner approval, one dedicated Astra implementation owner
+The G5 reference package includes the Combined Shakespeare training
+and exchange under `demonstrations/gpt`. The full application remains
+a separate assignment. After G1–G6 review and owner approval, one dedicated Astra implementation owner
 at Extra High receives this exact package. A different independent
 reviewer checks the candidate, all three build modes, parity,
 performance, quality and contrary evidence. Return changes to model,

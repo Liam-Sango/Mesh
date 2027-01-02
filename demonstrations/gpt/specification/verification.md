@@ -138,6 +138,24 @@ score and requires absolute logit error below 1e−6 on the four declared
 rows. Finite differences and smooth replay are empirical cross-checks.
 A sampled large check cannot establish all entries by itself.
 
+## Combined exchange acceptance
+
+[E13](roundtrip.md) adds a full-corpus training and exchange reference
+to the original 35 cases. Use the [documented targets](../README.md#run-the-shakespeare-round-trip)
+and one BLAS worker. The terminal training job is a long run with
+15,652 updates. Use 512 MiB cumulative Mesh output for the eight-update
+process and retain the 128 MiB live context cap. The training and
+whole replay have their own measurements. The original short-run
+limits above continue to govern E1–12.
+
+| Check | Pass condition |
+| --- | --- |
+| State and images | Recompute the final model from MGPTTR02, check both format inverses, compare with the original exporter and loader. Reject inconsistent metadata, nonfinite payloads, aliases and damaged files. |
+| CPU arithmetic | Compare the independent lifted score and every map output with rational arithmetic on the fixed probes. Exercise rounding seams and positive probability tails, including a nonunit partition. |
+| Batched trainer | At initialization and the terminal weights, compare 4- and 256-target windows with the original scalar schedule. Require absolute errors at most 10⁻⁶ in logits, 10⁻⁷ in loss, probability high components, gradient and norm, 2 × 10⁻⁶ in updated weights, 10⁻⁸ and 10⁻⁹ in the moments. |
+| Full paired run | Require exact trace bytes and expected lengths in five jobs, changed predictions and learned factors, eight identical update states, byte-identical restored weights and no refused stores. |
+| Resource integrity | Check row, edge, plan, import, lift, saved-dot and middle counts. An intentionally duplicated tile must fail. Keep measured time, RSS, logical coefficients and nominal products separate. |
+
 ## Application acceptance after authorization
 
 The [practice campaign](practice.md) adds GPT-A08–12 to GPT-A01–07.
