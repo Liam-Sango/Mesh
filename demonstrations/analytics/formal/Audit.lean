@@ -8,6 +8,9 @@ import Analytics
 #print axioms Analytics.Costs.sweeps
 #print axioms Analytics.Costs.dot
 #print axioms Analytics.Costs.row_bound
+#print axioms Analytics.Costs.coefficient_count
+#print axioms Analytics.Costs.cyclic_key
+#print axioms Analytics.Costs.cyclic_cost
 #print axioms Analytics.Costs.cross
 #print axioms Analytics.Costs.join_bound
 #print axioms Analytics.Costs.billion
@@ -17,6 +20,19 @@ import Analytics
 #print axioms Analytics.Costs.scenario
 #print axioms Analytics.Costs.compile_year
 #print axioms Analytics.Costs.compiled
+
+-- Fractions.lean
+#print axioms Analytics.Fractions.average
+#print axioms Analytics.Fractions.cross_eq
+#print axioms Analytics.Fractions.cross_le
+#print axioms Analytics.Fractions.fits_iff
+#print axioms Analytics.Fractions.checked_value
+#print axioms Analytics.Fractions.checked_avg
+#print axioms Analytics.Fractions.tie_rule
+#print axioms Analytics.Fractions.sql
+#print axioms Analytics.Fractions.compare_avg
+#print axioms Analytics.Fractions.consumers
+#print axioms Analytics.Fractions.witness
 
 -- Kernels.lean
 #print axioms Analytics.Kernels.make_row
@@ -32,6 +48,8 @@ import Analytics
 #print axioms Analytics.Kernels.factor
 #print axioms Analytics.Kernels.composition
 #print axioms Analytics.Kernels.occurrences
+#print axioms Analytics.Kernels.sparse_prepared
+#print axioms Analytics.Kernels.annual_rows
 #print axioms Analytics.Kernels.tariff_join
 #print axioms Analytics.Kernels.eliminate
 #print axioms Analytics.Kernels.rank_one
@@ -166,6 +184,7 @@ import Analytics
 #print axioms Analytics.State.stale
 #print axioms Analytics.State.valid_cache
 #print axioms Analytics.State.on_restore
+#print axioms Analytics.State.cached_basis
 #print axioms Analytics.State.initial
 #print axioms Analytics.State.recover
 #print axioms Analytics.State.advance

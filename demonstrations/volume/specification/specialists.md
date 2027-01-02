@@ -32,7 +32,8 @@ using `mesh_value_get_interval`. The input descriptors use degenerate
 intervals containing exactly represented values. A wider or different
 guarantee is not interchangeable. Shape and domain checks precede use.
 The reference checks all operation outputs for format, domain and
-guarantee and verifies tile lengths. Axis order is tested numerically
+guarantee. T02–05 and T19 also verify tile lengths. T20 requests a
+singleton and verifies its first entry. Axis order is tested numerically
 on unequal lengths. It does not inspect private factor storage.
 
 T05 also tests the original CP at time zero. At a one-term budget

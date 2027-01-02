@@ -111,6 +111,11 @@ Reject unrecognized versions. Allocate fresh non-recycled internal
 identities on each restore and mutation. Retain the next slot index.
 Version exhaustion requires an explicit range error.
 
+Keep unreduced exact output pairs separate from query keys. Follow
+[M14–15](mathematics.md) for checked same-unit comparisons. Preserve
+both the selected present count and sum in each cached taxable basis.
+Invalidate the complete pair together with the token.
+
 CSV results use ordered named columns, empty for NULL, integer cents
 where labeled and separate numerator/denominator columns for ratios.
 JSON uses decimal strings for exact integers, pairs of such strings for

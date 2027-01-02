@@ -127,6 +127,51 @@ theorem occurrences (xs : List α) :
     (xs.map (fun _ => (1 : Int))).sum = (xs.length : Int) := by
   induction xs <;> simp_all <;> omega
 
+/-- A two-column CSR row. Column 0 multiplies one, column 1 the
+    remaining payable points. Omit each zero independently. -/
+def coefficients (a b : Int) : List (Nat × Int) :=
+  (if a = 0 then [] else [(0,a)]) ++ (if b = 0 then [] else [(1,b)])
+
+def discount (line : Bag Row) (p : Int) :=
+  let h := applyRow gross line
+  let entries := coefficients (applyRow (price 0) line - 10000*h) h
+  (entries.map fun t => t.2 * (if t.1 = 0 then 1 else 10000-p)).sum
+
+theorem sparse_prepared (line : Bag Row) (p : Int) :
+    discount line p = response line p := by
+  simp only [discount,response]
+  generalize applyRow (price 0) line - 10000 * applyRow gross line = a
+  generalize applyRow gross line = b
+  by_cases ha : a = 0 <;> by_cases hb : b = 0 <;> simp [coefficients,ha,hb]
+
+/-- All four measures share presence in M04. The two exact moment
+    ratios use the returned count, never an internal zero denominator. -/
+def emit (dense : Bool) (k : Nat) (n h b v : Int) :
+    Option (Nat × Int × Option (Int × Int × Int)) :=
+  if n = 0 then (if dense then some (k,0,none) else none)
+  else some (k,n,some (h,b,v))
+
+def annual (dense : Bool) (p : Int) (bs : Bag Row) (k : Nat) :=
+  let line := sparse (live k) bs
+  emit dense k (applyRow (fun _ => 1) line) (applyRow gross line)
+    (applyRow (fun x => gross x * gross x) line) (discount line p)
+
+def directAnnual (dense : Bool) (p : Int) (xs : List Row) (k : Nat) :=
+  let ys := xs.filter (live k)
+  if ys.isEmpty then (if dense then some (k,(0 : Int),none) else none)
+  else some (k,(ys.length : Int),some ((ys.map gross).sum,
+    (ys.map (fun x => gross x * gross x)).sum,(ys.map (price p)).sum))
+
+theorem annual_rows {bs : Bag Row} {xs : List Row} (h : Represents bs xs)
+    (ks : List Nat) (dense : Bool) (p : Int) :
+    ks.filterMap (annual dense p bs) = ks.filterMap (directAnnual dense p xs) := by
+  have eq : annual dense p bs = directAnnual dense p xs := by
+    funext k
+    simp only [annual,directAnnual,sparse_prepared,(report h k p).1,projection h,
+      scan,occurrences,emit]
+    cases xs.filter (live k) <;> simp <;> omega
+  rw [eq]
+
 theorem tariff_join {bs : Bag Row} {xs : List Row} (h : Represents bs xs)
     (ks : List Nat) (fee : Nat → Int) :
     endpoint ks (fun k => response (sparse (live k) bs) 0) fee =

@@ -46,11 +46,19 @@ time is used to assess performance.
 | Test | Required case and independent comparison | Result |
 | --- | --- | --- |
 | T0 | Clean build and all theorem dependencies under the allowed foundations | Passed E0 |
-| T1 | Typed report, all aggregates, absent versus zero taxable amount, invalid category and missing fields, tie orders, same-age cache refusal and original ID reconstruction. Independently enumerate raw occurrences. Check all seven activity sums. | Passed E1 |
+| T1 | Typed report, all aggregates, absent versus zero taxable amount through edits and equal-age restore, invalid category and missing fields, tie orders, same-age cache refusal and original ID reconstruction. Independently enumerate raw occurrences. Check all seven activity sums. Verify O24 including both overflow directions. | Passed E1 |
 | T2 | Compare complete tiny pair frequencies and all four large endpoints with the indexed join. Left record i uses key i mod 1000 and value 1+i mod 23. Right j uses floor(j/1000) and 1+3j mod 31. One million rows per side. | Passed E2 |
 | T3 | Compare all price values and symmetric differences, duplicate grid, exact inverse, rounded, discrete and changing-membership refusals, both moments and all masks to direct expansion. | Passed E3 |
 | T4 | Compare all three route values against direct joining for both filters. Reject a scalar read under a one-byte output cap without publishing. | Passed E4 |
-| T5 | M04 generator, annual scan, M06 joined outputs, 256 discounts, 160 classes, stale recovery, 1,000 price points, 10,000 ordered moves. Recount every net bin at each step. Replay all IDs and recalculate every maintained component at the end. | Passed E5 |
+| T5 | M04 generator, annual scan, M06 joined outputs, 256 discounts, 160 classes, stale recovery, 1,000 price points, 10,000 ordered moves. Recount every net bin at each step. Replay all IDs and recalculate every maintained component at the end. Separately run O25 at T8's G=100 point. | Passed E5 |
+
+T1 constructs the [eight AVG keys](relations.md#fraction-keys) from raw
+rows and weighted S21 sums. Test the full self-join predicate matrix
+against direct amounts in twelfths, both complete orders, DISTINCT and
+COUNT(DISTINCT). A known zero has a positive denominator. Test
+nonpositive denominators, both limits of signed 64-bit magnitude and
+refusal without changing the destination. Check cached present counts
+and amounts together after insertion, replacement, deletion and restore.
 
 T5 verifies each discount against both a fresh grouped pass and the
 direct stream's sufficient totals. Its 1,000-point oracle scans all
@@ -59,6 +67,14 @@ claims to have run 320 billion row visits. For every case compare exact
 integer components, non-null presence, fractions by value, ID order and
 multiplicities. Compare full streams, never only hashes or displayed
 digits. No approximation threshold.
+
+The extra O25 reference point uses the ordinary 3,200,000-slot directory.
+Check every ID and both incidence maps. Run S21 on the sparse 500×2
+response at all 256 settings, which includes every requested prefix.
+Compare the internal values, ordered dense rows (including 420 NULL
+summaries per setting) and ordered 80-row SQL stream to a separate
+cyclic occurrence scan. This checks the sparse calculation only. The
+scaling trials and capacity comparison remain planned.
 
 ## Provenance and data policy
 
@@ -87,16 +103,24 @@ ordered records, actions, information and output destinations.
 | Test | Workflow and dimensions | Budget and decision |
 | --- | --- | --- |
 | T6 | Offline `demo` loads sales and activity, executes their reports, writes and reloads a snapshot, corrects ID zero and emits ordered values, route and resource summary. Run each backend alone, then replay. | 30 s, 512 MiB, 8 MiB output per backend. Must work without DuckDB. Quick timings are indicative. |
-| T7 | Required paired workloads W1 Retail320 (T5 in that order), W2 billion-pair four-result join (T2), W3 actual activity from CSV, W4 SC1–6 and SC5b, W5 sales edit and reload session. | One CPU, 8 GiB process memory, 32 GiB scratch, 1 GiB output and 1,800 s per trial per backend. Require preservation and gates below. |
+| T7 | Required paired workloads W1 Retail320 (Retail320 actions of T5 in that order), W2 billion-pair four-result join (T2), W3 actual activity from CSV, W4 SC1–6 and SC5b, W5 sales edit and reload session. | One CPU, 8 GiB process memory, 32 GiB scratch, 1 GiB output and 1,800 s per trial per backend. Require preservation and gates below. |
 | T8 | Scaling and capacity grid below. Include full record export on the small scale, unique rows, failed edit, high fanout and a distinction by ID. | T7 caps. Report all attempts and first observed reuse crossover. No extrapolation. |
 | T9 | Three build modes, static and shared, both compilers. Execute external consumer twice, change input and recover from invalid data. Check invalid schema, truncated snapshot, age and allocation limits, cancelled sink, plan rebind, cleanup and independent sessions. | T6 caps per ordinary test. Require all builds, documentation, expected errors, clean diagnostics and subsequent valid output. |
 
 W1 exposes all 500 annual summaries, four tariffs, all 128,000 net
 observations, 256 aggregate band tariffs, 2,000 price scalars, each
-correction's 500 refreshed net values and the final state. W2 emits
-four scalars, plus the separate tiny cases as regression tests. Keep
-validation-only full rescans outside timed windows. Check every W1 final
-record using a separate stream against the independent edit schedule.
+correction's 500 refreshed net values and the final state. The 1 GiB
+output cap covers the serialized reports and run record. The final state
+is the queryable table after the last committed edit. Keep it
+live and charge its storage through validation. Before teardown,
+stream all 320,000,000 IDs from that same table and compare every payload
+and slot status with the independently replayed schedule. Check the
+maintained summaries and counts too. Consume this validation stream
+without materializing or serializing it. A missing ID or mismatch fails
+W1. A full AN2 export is a separate operation outside W1, with its own
+budget and timing if requested. T6 and W5 still include save and reload.
+W2 emits four scalars, plus the separate tiny cases as regression tests.
+
 Preserve the common generator for the supplied-structure comparison.
 Also run the common flat-source W1 ingestion trial with all records
 supplied in ID order. Charge detection and validation of the structure
@@ -108,7 +132,9 @@ T8 varies N at fixed G=100,000 using 1, 4, 16, 64, 256, 1,600 and
 N=3,200,000 with G=100, 10,000, 100,000, 800,000 and N. Use M04 payloads
 at these indices and an ordinary slot directory. Use the M06 annual
 report, omitting empty cells from SQL output while comparing all 500
-internal bins, with 1, 2, 4, 16, 64 and 256 settings. Request full export
+internal bins, with 1, 2, 4, 16, 64 and 256 settings starting at zero.
+At G=100 require the exact O25 counts for the 256-setting run. Check
+the dense NULL readout separately at every setting. Request full export
 separately on the first point. For capacity use the first grid at 256
 settings, then 6,400 and 12,800 repetitions per group. Stop after that
 point or an external safety stop. Attempt every point even after
@@ -157,6 +183,17 @@ alternating AB and BA. Keep raw timestamps. No selective reruns. A limit,
 mismatch, missing route or refused job cannot count as success. Mark a
 pair invalid only for documented external interruption or clock failure,
 retain it and mark the experiment inconclusive if incomplete.
+
+For W1 time every commit, required report, result write and final table
+publication. Record a single start-to-close wall interval and bracket
+the read-only validation pass above with two additional timestamps.
+Exclude only that validation interval from the gated elapsed time and
+throughput denominator. Resume timing before teardown and include final
+close. Keep the gross wall interval, validation duration, all timestamps
+and whole-process peaks. Apply the trial time cap to gross wall time.
+Run other independent diagnostics outside timed work. Use the same
+boundary on both backends, including the flat-source case. Any work
+required to make the final state queryable belongs before validation.
 
 For each T7 cold and prepared job take the median of the 20 matched
 Mesh/column elapsed ratios and of the corresponding throughput ratios,

@@ -1,4 +1,4 @@
-/* Retail320. No array indexed by 320 million row IDs. All charges for
+/* Retail320 uses no array indexed by 320 million IDs. All charges for
  * payloads, memberships, edits and execution scratch are separate. */
 #include "support.h"
 
@@ -89,13 +89,13 @@ static int bin(Group a)
 
 /* Build the sparse relation in two stable passes. No dense incidence
  * matrix is needed and the stored columns of each row increase. */
-static MeshValue *incidence(const Group *a, int by_band)
+static MeshValue *incidence(const Group *a, int groups, int by_band)
 {
     size_t off[BINS+1]={0}, next[BINS];
-    size_t *col=alloc_n(GROUPS,sizeof *col);
-    I *data=alloc_n(GROUPS,sizeof *data);
+    size_t *col=alloc_n(groups,sizeof *col);
+    I *data=alloc_n(groups,sizeof *data);
     int n=by_band ? CLASSES:BINS;
-    for (int i=0; i<GROUPS; ++i) {
+    for (int i=0; i<groups; ++i) {
         int k=by_band ? (int)a[i].code:bin(a[i]);
         if (k>=0 && a[i].count)
             off[k+1]++;
@@ -104,7 +104,7 @@ static MeshValue *incidence(const Group *a, int by_band)
         next[k]=off[k];
         off[k+1]+=off[k];
     }
-    for (int i=0; i<GROUPS; ++i) {
+    for (int i=0; i<groups; ++i) {
         int k=by_band ? (int)a[i].code:bin(a[i]);
         if (k>=0 && a[i].count) {
             size_t j=next[k]++;
@@ -112,30 +112,30 @@ static MeshValue *incidence(const Group *a, int by_band)
             data[j]=a[i].count;
         }
     }
-    MeshValue *v=csr(n,GROUPS,off,col,data);
+    MeshValue *v=csr(n,groups,off,col,data);
     free(data);
     free(col);
-    printf("incidence=%dx%d nnz=%zu\n",n,GROUPS,off[n]);
+    printf("incidence=%dx%d nnz=%zu\n",n,groups,off[n]);
     return v;
 }
 
-static void calculate(const Group *a, Answer *z)
+static void calculate(const Group *a, int groups, Answer *z)
 {
-    I *x=alloc_n(GROUPS,sizeof *x);
-    MeshValue *map=incidence(a,0), *bands=incidence(a,1);
-    for (int i=0; i<GROUPS; ++i)
+    I *x=alloc_n(groups,sizeof *x);
+    MeshValue *map=incidence(a,groups,0), *bands=incidence(a,groups,1);
+    for (int i=0; i<groups; ++i)
         x[i]=1;
-    project(map,BINS,GROUPS,x,z->n);
-    project(bands,CLASSES,GROUPS,x,z->bands);
-    for (int i=0; i<GROUPS; ++i)
+    project(map,BINS,groups,x,z->n);
+    project(bands,CLASSES,groups,x,z->bands);
+    for (int i=0; i<groups; ++i)
         x[i]=gross(a[i]);
-    project(map,BINS,GROUPS,x,z->gross);
-    for (int i=0; i<GROUPS; ++i)
+    project(map,BINS,groups,x,z->gross);
+    for (int i=0; i<groups; ++i)
         x[i]=gross(a[i])*gross(a[i]);
-    project(map,BINS,GROUPS,x,z->squares);
-    for (int i=0; i<GROUPS; ++i)
+    project(map,BINS,groups,x,z->squares);
+    for (int i=0; i<groups; ++i)
         x[i]=net(a[i]);
-    project(map,BINS,GROUPS,x,z->net);
+    project(map,BINS,groups,x,z->net);
     free(x);
     mesh_value_release(map);
     mesh_value_release(bands);
@@ -164,21 +164,71 @@ static MeshPlan *compile(MeshValue *m, MeshValue *x)
     return plan;
 }
 
-static void queries(const Group *a, const Answer *z, const Answer *direct)
+/* The host carries the validity tag through dense readout. Gross, AVG,
+ * second raw moment and net share one tag because M04 is non-null. */
+typedef struct {
+    int key, present;
+    I n, gross, squares, net;
+} Summary;
+
+static int emit(const Answer *z, const I *out, int dense, Summary *rows)
 {
-    size_t off[BINS+1], col[2*BINS];
-    I entries[2*BINS], out[BINS], expected[BINS];
+    int n=0;
+    for (int k=0; k<BINS; ++k)
+        if (dense || z->n[k])
+            rows[n++]=(Summary){k,z->n[k]>0,z->n[k],z->gross[k],z->squares[k],out[k]};
+    return n;
+}
+
+/* Compare each ordered row to the independent occurrence stream. The
+ * two ratios retain their exact numerators and common positive count. */
+static void check_rows(const Answer *z, const I *out, const Answer *direct, int p, int dense)
+{
+    Summary rows[BINS];
+    int n=emit(z,out,dense,rows), i=0;
     for (int k=0; k<BINS; ++k) {
-        CHECK(z->n[k]>0);
-        off[k]=2*k;
-        col[2*k]=0;
-        col[2*k+1]=1;
-        /* Use payable basis points as the parameter. The first column
-         * is the negative discount numerator, shared across runs. */
-        entries[2*k]=z->net[k]-10000*z->gross[k];
-        entries[2*k+1]=z->gross[k];
+        if (!dense && !direct->n[k])
+            continue;
+        CHECK(i<n);
+        Summary r=rows[i++];
+        CHECK(r.key==k && r.n==direct->n[k] && r.present==(direct->n[k]>0));
+        if (r.present) {
+            CHECK(r.gross==direct->gross[k] && r.squares==direct->squares[k]);
+            CHECK(r.net==direct->net[k]-p*direct->gross[k]);
+        } else
+            CHECK(dense && !r.gross && !r.squares && !r.net);
     }
-    off[BINS]=2*BINS;
+    CHECK(i==n);
+}
+
+/* Store each nonzero independently. Even a live bin can have zero
+ * discount. Empty bins have equal consecutive row offsets. */
+static void queries(const Group *a, int groups, const Answer *z, const Answer *direct)
+{
+    size_t off[BINS+1]={0}, col[2*BINS], nnz=0;
+    I entries[2*BINS], out[BINS], expected[BINS];
+    int empty=0, zero=0;
+    for (int k=0; k<BINS; ++k) {
+        I intercept=z->net[k]-10000*z->gross[k];
+        if (intercept) {
+            col[nnz]=0;
+            entries[nnz++]=intercept;
+        }
+        if (z->gross[k]) {
+            col[nnz]=1;
+            entries[nnz++]=z->gross[k];
+        }
+        off[k+1]=nnz;
+        if (!z->n[k]) {
+            CHECK(off[k]==off[k+1]);
+            ++empty;
+        } else if (!intercept)
+            ++zero;
+    }
+    if (groups==GROUPS)
+        CHECK(nnz==2*BINS && !empty && !zero);
+    if (groups==100)
+        CHECK(nnz==151 && empty==420 && zero==9);
     MeshValue *m=csr(BINS,2,off,col,entries);
     MeshValue *sample=vector(2,(I[]){1,10000});
     MeshPlan *plan=compile(m,sample);
@@ -192,7 +242,7 @@ static void queries(const Group *a, const Answer *z, const Answer *direct)
         mesh_value_release(x);
         memset(expected,0,sizeof expected);
         I band=0, rolled=0;
-        for (int g=0; g<GROUPS; ++g) {
+        for (int g=0; g<groups; ++g) {
             I b=a[g].code;
             band+=a[g].count*(b/8+1)*(p+b%8);
             int k=bin(a[g]);
@@ -206,7 +256,9 @@ static void queries(const Group *a, const Answer *z, const Answer *direct)
             CHECK(out[k]==expected[k]);
             CHECK(out[k]==direct->net[k]-p*direct->gross[k]);
         }
-        if (p==255) {
+        check_rows(z,out,direct,p,0);
+        check_rows(z,out,direct,p,1);
+        if (p==QUERIES-1) {
             project(m,BINS,2,input,expected);
             CHECK(!memcmp(expected,out,sizeof out));
             for (int k=0; k<BINS; ++k)
@@ -228,8 +280,9 @@ static void queries(const Group *a, const Answer *z, const Answer *direct)
     mesh_value_release(new_x);
     mesh_value_release(new_m);
     mesh_value_release(m);
-    printf("S21_plan_runs=256 stale=recompiled exact_outputs=%d last_net=%" PRId64
-           " band_classes=160 adaptive_verified=256\n",BINS*QUERIES,total);
+    printf("S21_plan_runs=256 stale=recompiled nnz=%zu empty=%d zero_intercepts=%d"
+           " dense=%d sql=%d last_net=%" PRId64 " band_classes=%d adaptive_verified=256\n",
+           nnz,empty,zero,BINS*QUERIES,(BINS-empty)*QUERIES,total,CLASSES);
 }
 
 /* A separate tariff family on the same year and snapshot. Each unit
@@ -334,7 +387,7 @@ static void correct(Group *a, Answer *z)
         CHECK(lookup(i*31997,log,EDITS)==(owner(i*31997)+1)%GROUPS);
     CHECK(lookup(1,log,EDITS)==owner(1));
     Answer rebuilt={0};
-    calculate(a,&rebuilt);
+    calculate(a,GROUPS,&rebuilt);
     CHECK(!memcmp(z,&rebuilt,sizeof *z));
     printf("updates=%d revenue_rechecks=%d membership_scan=%d all_final_bins=equal edit_bytes=%zu\n",
            EDITS,EDITS*BINS,ROWS,EDITS*sizeof *log);
@@ -344,6 +397,48 @@ static void correct(Group *a, Answer *z)
     free(log);
 }
 
+/* T8 at fixed N and G=100. Materialize the ordinary ID directory.
+ * The direct oracle visits each raw occurrence in cyclic order and
+ * derives eligibility, keys and amounts independently of the CSR. */
+static void sparse_year(void)
+{
+    enum { G=100, N=3200000 };
+    Group a[G]={0};
+    Answer direct={0}, z={0};
+    uint32_t *slot=alloc_n(N,sizeof *slot);
+    for (int g=0; g<G; ++g) {
+        Row x=payload(g);
+        a[g]=(Group){x.day,8*x.region+x.band,x.category,x.item,x.qty,x.cents,x.bps,0};
+    }
+    for (int i=0; i<N; ++i) {
+        int g=i%G;
+        slot[i]=g;
+        int region=g%20, category=g/20;
+        ++direct.bands[8*region+category];
+        if (g<20)
+            continue;
+        int k=region*25+category;
+        I amount=(100+g)*(1+g%7);
+        ++direct.n[k];
+        direct.gross[k]+=amount;
+        direct.squares[k]+=amount*amount;
+        direct.net[k]+=amount*100*(100-g%9);
+    }
+    for (int i=0; i<N; ++i) {
+        CHECK(slot[i]<G);
+        Row found=decode(a[slot[i]]), expected=payload(i%G);
+        CHECK(!memcmp(&found,&expected,sizeof found));
+        ++a[slot[i]].count;
+    }
+    for (int g=0; g<G; ++g)
+        CHECK(a[g].count==N/G);
+    printf("T8 rows=%d groups=%d directory_bytes=%zu\n",N,G,N*sizeof *slot);
+    calculate(a,G,&z);
+    CHECK(!memcmp(&direct,&z,sizeof z));
+    queries(a,G,&z,&direct);
+    free(slot);
+}
+
 int main(void)
 {
     start();
@@ -351,7 +446,7 @@ int main(void)
     build(a);
     Answer direct={0}, z={0};
     scan(&direct);
-    calculate(a,&z);
+    calculate(a,GROUPS,&z);
     CHECK(!memcmp(&direct,&z,sizeof z));
     I mass=0;
     for (int k=0; k<CLASSES; ++k) {
@@ -380,10 +475,11 @@ int main(void)
     }
     CHECK(fees[0]==n && fees[1]==rate && fees[2]==net_sum && fees[3]==check);
     printf("S21_to_S14 records=%" PRId64 " tariff_numerator=%" PRId64 "\n",fees[0],fees[3]);
-    queries(a,&z,&direct);
+    queries(a,GROUPS,&z,&direct);
     scenarios(a,&z);
     correct(a,&z);
     free(a);
+    sparse_year();
     finish();
     return 0;
 }

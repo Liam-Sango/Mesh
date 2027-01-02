@@ -1,6 +1,6 @@
 # Exact queries over repeated rows
 
-Given a typed finite input, which rows, keys, counts and values must a query return? Each input occurrence contributes independently. A bag result may arrive in any permutation. A requested order fixes the entire result sequence, including repetitions. All statements below belong to [Analytics.Rel](../formal/Analytics/Relations.lean), which imports only Std.
+Given a typed finite input, which rows, keys, counts and values must a query return? Each input occurrence contributes independently. A bag result may arrive in any permutation. A requested order fixes the entire result sequence, including repetitions. The generic laws in [Analytics.Rel](../formal/Analytics/Relations.lean) use typed semantic keys. [Analytics.Fractions](../formal/Analytics/Fractions.lean) supplies the exact quotient specialization.
 
 ## Boundary and notation
 
@@ -42,6 +42,26 @@ For one left run of weight $m$, operate on the right runs with their original co
 **G6-REL-06. ORDER BY and LIMIT.** Sort the direct occurrences by $o$. Sort weighted pairs by their values, ignoring counts. Expansion is pairwise sorted because every repeated pair of equal values is ordered, and earlier runs precede later runs. Both schedules are permutations of the same input. Antisymmetry gives equality of the sequences. Resolve equal primary signed keys by a full secondary order, recursively if necessary. Optional values can be ranked nulls first or last. An incomplete comparison that ties visibly different rows does not meet the theorem. To return the first $L$ rows, emit $\min(L,m)$ copies of the next value and reduce the budget by $m$ with natural subtraction, stopping at zero or exhaustion. This is a fixed limit even if it splits a run.
 
 **G6-REL-07. Composition.** Entry yields the premise of every unary bag law. Two related inputs suffice for each join. Each bag conclusion has the same form at the output type. Hence each such conclusion can feed any next compatible stage. After ordering and limiting, equality of the decoded lists also implies bag equivalence. The `report` theorem instantiates WHERE, LEFT, GROUP BY, HAVING, projection, sort and LIMIT in sequence. Every function argument is shared across the two schedules.
+
+## Fraction keys
+
+`Stats.avgPair` returns NULL for zero present count and the original
+sum and count otherwise. `Stats.avg` maps that pair to `Option Rat`.
+Apply structural equality to these **values** for DISTINCT and grouping.
+When exporting, keep the original pair for each row. If several rows
+become one, retain a contributing pair and compare the result by value.
+Representation is never a numeric tie breaker. The same rule applies
+to other positive-denominator outputs such as covariance. M14–15 give
+the two checked products implementing the comparison without reduction.
+
+In `records.c`, the eight groups in key order have averages
+$2/2,1/1,\mathrm{NULL},\mathrm{NULL},-1/2,1/3,2/4,0/1$.
+Ordering NULLs last and breaking ties by ascending key yields
+4,7,5,6,0,1,2,3. Moving the two NULLs first preserves their order.
+The self-join has eight pairs. DISTINCT has six results including NULL.
+COUNT(DISTINCT) is five. A separate raw calculation in twelfths tests
+every match. The direct and weighted laws compose at the semantic key
+type, including an ordered prefix after deduplication.
 
 ## Proof map
 

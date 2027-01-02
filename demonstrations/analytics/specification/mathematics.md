@@ -104,9 +104,23 @@ workload leaves a cell empty, store zeros internally and omit it from
 the SQL group stream. A requested dense summary emits its zero count
 and NULL measures. Calculate all net values at $p=0,\ldots,255$ by applying
 the matrix with rows $(V-10000H,H)$ to $(1,10000-p)$.
-This keeps the same parameter width throughout the sweep. The joined
+This keeps the same parameter width throughout the sweep. Append each
+nonzero coefficient in column order. An empty bin repeats its previous
+row offset. A zero intercept alone leaves the gross column and does
+not remove the group. Presence always comes from $n$, even at zero net.
+The joined
 tariff uses one right value $2+(k\bmod3)$ per bin. Multiply both count
 and net by both one and this rate and sum across keys.
+
+The T8 check cycles IDs through items 0–99 exactly 32,000 times.
+Items 20–99 pass the year predicate and have distinct keys, inverted by
+$g=20(k\bmod25)+\lfloor k/25\rfloor$. Gross is positive. Multiples of
+nine in that range have zero original discount. The response therefore
+has $80+71=151$ nonzeros, with 420 empty rows and nine singletons.
+Use the S21 result in both readouts. At each setting return 80 rows in
+ascending key order for SQL and 500 rows in dense mode. Check count,
+gross, both exact ratios and net for every present key. A missing dense
+cell has count zero and all measures NULL, including gross and net.
 
 For the sales tax report select active rows before the requested day
 inside the year. For present amounts use $h(10000+t)$ at rate $t$ in
@@ -179,13 +193,30 @@ variance. Two rows (1,3) and (2,2) give means (3,5)/2 and covariance
 deletion, restore, coalesce and no change. Each state satisfies M01–M02,
 so any subsequent query can apply M03–M12. Preserve the current store
 on refusal. An immutable snapshot identity plus a complete query
-signature identifies cached results. Use the live store identity, local incarnation, persisted edit age and query identity. Allocate a fresh incarnation at reload
-even if the persisted version matches. Prepared parameters may vary only
+signature identifies cached results. Use the live store identity, local
+incarnation, persisted edit age and query identity. Cache the pair
+$(c,z)$ of present count and unscaled sum for a nullable tax basis.
+A hit with $c=0$ gives NULL. A hit with $c>0,z=0$ gives numeric zero.
+A miss supplies neither field. Rebuild both after an edit or reload.
+Allocate a fresh incarnation even if the persisted version matches.
+Prepared parameters may vary only
 where a parametric identity holds. Discard stale outputs before retrying.
 
-**M14.** Return exact typed ordered rows, tagged NULLs and unreduced
-fractions with positive denominators. Compare rational values by exact
-cross multiplication with width checks. Formatting sign, quotient and
+**M14.** Return exact typed ordered rows, tagged NULLs and fractions
+with positive denominators. Preserve the original unreduced pair
+$(a,m)$ for export. The query key is its rational value. For same-unit
+present values $(a,m),(b,n)$, compare $an$ with $bm$ for equality
+and order, without subtracting the products. Positive $mn$ preserves
+the order. Use that equality for grouping, DISTINCT, COUNT(DISTINCT),
+predicates and equijoins. No hash may separate equal values. A sorted
+set with this comparator suffices. On a primary tie use the complete
+secondary order, including on two NULLs. Grouping and DISTINCT retain
+one NULL key. COUNT(DISTINCT) skips it. SQL equality with either NULL
+is UNKNOWN. For example the averages of [1] and [1,1] form one distinct
+value, join to one another and rank by secondary key. See
+[the composition](relations.md#fraction-keys) for executable witnesses.
+
+Formatting sign, quotient and
 two decimal digits reversibly encodes cents. All algorithms terminate
 after the listed finite ranges or earlier explicit failure. There is
 no tolerated numerical drift at any prefix.
@@ -202,6 +233,16 @@ $10^9\cdot23\cdot31$. The small sales tax check uses at most
 $512\cdot10^{12}\cdot12000$. The left report uses at most three
 matches per row without tax. Real data and application thresholds need
 their own admission checks.
+
+For a signed 64-bit numerator $a$ and positive signed 64-bit denominator
+$n$, test $|a|\le\lfloor(2^{63}-[a\ge0])/n\rfloor$ before forming
+$an$. Compute the magnitude in unsigned storage even at $-2^{63}$.
+Check the other product independently. A nonpositive denominator on a
+present value is invalid. An unrepresentable product requires wider
+checked arithmetic or RANGE with no publication. Apply the same admission
+rule to both paths before relying on any comparison order. The C fixture
+guards each comparison on its fixed data. Crossing large retail moments
+can need more width than returning the two original components.
 
 **M16.** [Counts and liveness](operations.md) give both schedules.
 Increasing distinctness, one-shot requests, expensive conversions or

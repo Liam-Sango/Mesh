@@ -51,7 +51,11 @@ Return net in 1/10,000 cents and average gross as gross_cents/n. Also
 expose the second raw gross moment, tariff report, full grouped answer,
 ordered settings and updated reports in [mathematics](mathematics.md).
 The discount parameter defaults to zero. The tax report is a separate
-gross calculation. No display rounding feeds a later calculation.
+gross calculation. No display rounding feeds a later calculation. When a typed result
+feeds a predicate, DISTINCT, grouping, join or ORDER BY, use the exact
+rational value under [M14](mathematics.md).
+For example, 1/1 and 2/2 tie. Resolve equal primary keys by the
+requested complete secondary order.
 
 ## Observable requirements
 

@@ -112,14 +112,14 @@ and the whole process separately. No elapsed-time ratio follows.
 
 ### O06–07 and O11 · Exact VOL1 readout · T20
 
-Per boundary and sign, one rank-one 2³ step visits 18 compact tap
-positions versus 72 for three dense sweeps or 216 for the direct oracle.
+Per boundary and sign, one rank-one 2³ step counts 18 padded compact tap
+positions (12 in bounds with zero exterior) versus 72 for three dense sweeps or 216 for the direct oracle.
 R05 contracts the three two-entry factors. R06, R08 and R09 recover
 one corner. R10 parses two signed Q scalars, at most six bytes apiece,
 into two integers, with one remainder, division and scaling product
 per accepted scalar. Preserve the source and evolved factors through
 readout plus a one-entry tile. Four material products give four
-observations. The dense oracle holds two eight-cell arrays and applies
+observations. The dense oracle uses eight entries of each of two 60-cell buffers and applies
 eight products, eight additions and a corner product per material.
 Both could share an already summed box and scale at equal cost. No
 speed or storage claim follows from this small precision check.

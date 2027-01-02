@@ -182,19 +182,33 @@ structure Token where
   query : Nat
   deriving DecidableEq
 
-def cached (a b : Token) (value : Int) := if a = b then some value else none
+def cached {β : Type} (a b : Token) (value : β) := if a = b then some value else none
 
-theorem valid_cache (q : Token → Int) (old now : Token) :
+theorem valid_cache {β : Type} (q : Token → β) (old now : Token) :
     cached old now (q old) = if old = now then some (q now) else none := by
   by_cases h : old = now <;> simp [cached,h]
 
-theorem on_restore (old : Token) (age : Nat) (x : Int) :
+theorem on_restore {β : Type} (old : Token) (age : Nat) (x : β) :
     cached old {old with incarnation := old.incarnation + 1, version := age} x = none := by
   have ne : old ≠ {old with incarnation := old.incarnation + 1, version := age} := by
     intro h
     have hi := congrArg Token.incarnation h
     simp at hi
   exact ite_eq_right ne
+
+/-- A cache hit supplies both the sum and its support. A miss has no
+    value, distinct from a hit on a cohort with no known amounts. -/
+theorem cached_basis {s : Slots α} {bs : Bag α} (run : Reach s bs)
+    (p : α → Truth) (f : α → Option Int) (old now : Token) :
+    let r := aggregate f (select p bs)
+    let d := direct f ((rows s).filter (keeps p))
+    cached old now (r.present,r.total) =
+      (if old = now then some (d.present,d.total) else none) ∧
+    (cached old now (r.present,r.total)).map
+        (fun v => if v.1 = 0 then none else some v.2) =
+      (if old = now then some d.sum else none) := by
+  simp only [cached,(observe run p f).2,Stats.sum]
+  split <;> simp
 
 /-- Unlike a bag alone, a stored directory witnesses the actual slot order. -/
 structure Stored (α : Type) where

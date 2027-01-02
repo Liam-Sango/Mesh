@@ -394,6 +394,137 @@ static void tied_limit(void)
     CHECK(n==3 && got[0]==-3 && got[1]==-3 && got[2]==3);
 }
 
+/* M14. Keep the original numerator and count. The comparison yields
+ * both the ordering (including NULL placement) and SQL truth. */
+typedef struct { int present; int64_t num,den; } Fraction;
+
+static int fits(int64_t a, int64_t den)
+{
+    uint64_t limit=(uint64_t)INT64_MAX+(a<0);
+    uint64_t mag=a<0 ? 0-(uint64_t)a:(uint64_t)a;
+    return den>0 && mag<=limit/(uint64_t)den;
+}
+
+static int compare(Fraction x, Fraction y, int first, int *order, int *equal)
+{
+    if ((x.present && x.den<=0) || (y.present && y.den<=0))
+        return 0;
+    if (!x.present || !y.present) {
+        *order=first ? x.present-y.present:y.present-x.present;
+        *equal=UNKNOWN;
+    } else {
+        if (!fits(x.num,y.den) || !fits(y.num,x.den))
+            return 0;
+        int64_t l=x.num*y.den, r=y.num*x.den;
+        *order=(l>r)-(l<r);
+        *equal=l==r;
+    }
+    return 1;
+}
+
+static void fractions(void)
+{
+    /* Group 0 and group 1 have the same average with different counts.
+     * Two all-missing groups tie for ordering but never join. */
+    const Row raw[]={
+        {0,1,1,1,0},{0,1,1,1,0},{1,1,1,1,0},{2,1,NIL,1,0},{3,1,NIL,1,0},
+        {4,1,-1,1,0},{4,1,0,1,0},{5,1,1,1,0},{5,1,0,1,0},{5,1,0,1,0},
+        {6,1,2,1,0},{6,1,0,1,0},{6,1,0,1,0},{6,1,0,1,0},{7,1,0,1,0}
+    };
+    enum { K=8, N=sizeof raw/sizeof *raw };
+    Store s={0};
+    int count[K]={0}, sum[K]={0}, twelfths[K]={0};
+    for (int i=0; i<N; ++i) {
+        Row x=raw[i];
+        CHECK(edit(&s,i,&x));
+        if (x.cents!=NIL) {
+            sum[x.key]+=x.qty*x.cents;
+            ++count[x.key];
+        }
+    }
+    /* Independent direct oracle. Each nonzero count divides twelve. */
+    for (int k=0; k<K; ++k)
+        if (count[k]) {
+            CHECK(12%count[k]==0);
+            twelfths[k]=sum[k]*(12/count[k]);
+        }
+    size_t off[K+1]={0}, col[N];
+    int64_t weights[N], amounts[N]={0}, totals[K];
+    int known[K]={0};
+    for (int k=0; k<K; ++k) {
+        size_t end=off[k];
+        for (int g=0; g<s.groups; ++g) {
+            Row x=s.dict[g];
+            if (x.key==k && x.cents!=NIL) {
+                col[end]=g;
+                weights[end++]=s.mult[g];
+                known[k]+=s.mult[g];
+                amounts[g]=(int64_t)x.qty*x.cents;
+            }
+        }
+        off[k+1]=end;
+    }
+    MeshValue *m=csr(K,s.groups,off,col,weights);
+    project(m,K,s.groups,amounts,totals);
+    mesh_value_release(m);
+    Fraction means[K];
+    for (int k=0; k<K; ++k) {
+        CHECK(known[k]==count[k] && totals[k]==sum[k]);
+        means[k]=(Fraction){known[k]>0,totals[k],known[k]};
+    }
+    CHECK(means[0].num==2 && means[0].den==2 && means[1].num==1 && means[1].den==1);
+
+    for (int first=0; first<=1; ++first) {
+        int ordered[K]={0}, joined=0;
+        /* Self-join on the produced averages. Enumerate every match,
+         * and sort in reverse input order by average then group key. */
+        for (int i=K-1; i>=0; --i) {
+            for (int j=0; j<K; ++j) {
+                int order, equal;
+                CHECK(compare(means[i],means[j],first,&order,&equal));
+                int match=count[i] && count[j] ? twelfths[i]==twelfths[j]:UNKNOWN;
+                CHECK(equal==match);
+                joined+=equal==1;
+            }
+            int pos=K-1-i;
+            while (pos>0) {
+                int j=ordered[pos-1], order, equal;
+                CHECK(compare(means[i],means[j],first,&order,&equal));
+                if (order>0 || (order==0 && i>j))
+                    break;
+                ordered[pos--]=j;
+            }
+            ordered[pos]=i;
+        }
+        CHECK(joined==8);
+        const int expected[2][K]={{4,7,5,6,0,1,2,3},{2,3,4,7,5,6,0,1}};
+        int distinct=0, present=0;
+        for (int r=0; r<K; ++r) {
+            int i=ordered[r];
+            CHECK(i==expected[first][r]);
+            if (r) {
+                int order, equal;
+                CHECK(compare(means[ordered[r-1]],means[i],first,&order,&equal));
+                if (!order)
+                    continue;
+            }
+            ++distinct;
+            present+=means[i].present;
+        }
+        CHECK(distinct==6 && present==5);
+    }
+    /* Never subtract the products. In particular MIN minus MAX cannot
+     * be represented. Failed comparisons leave both outputs untouched. */
+    Fraction hi={1,INT64_MAX,1}, lo={1,INT64_MIN,1}, half={1,1,2};
+    int order=8, equal=9;
+    CHECK(!compare(hi,half,0,&order,&equal) && !compare(half,lo,0,&order,&equal));
+    CHECK(!compare(hi,(Fraction){1,0,0},0,&order,&equal));
+    CHECK(!compare((Fraction){1,1,-1},means[2],1,&order,&equal));
+    CHECK(order==8 && equal==9);
+    CHECK(compare(lo,hi,0,&order,&equal) && order<0 && equal==0);
+    puts("avg_keys=2/2,1/1 equal=yes distinct=6 nonnull=5 joined=8 null_orders=both overflow=refused");
+}
+
 static int plus(int64_t a, int64_t b, int64_t *out)
 {
     if ((b>0 && a>INT64_MAX-b) || (b<0 && a<INT64_MIN-b))
@@ -404,29 +535,32 @@ static int plus(int64_t a, int64_t b, int64_t *out)
 
 /* This fixture has one cacheable query. The token is borrowed only
  * during its store's lifetime. An imported age may repeat after reload. */
+typedef struct { int present; int64_t amount; } Basis;
 typedef struct {
     const Store *owner;
     uint64_t incarnation;
     int version;
-    int64_t amount;
+    Basis basis;
 } Cached;
 
 static Cached prepare(const Store *s)
 {
-    Cached c={s,s->incarnation,s->age,0};
+    Cached c={s,s->incarnation,s->age,{0,0}};
     for (int g=0; g<s->groups; ++g) {
         Row x=s->dict[g];
-        if (selected(x) && x.cents!=NIL)
-            c.amount+=(int64_t)x.cents*x.qty*s->mult[g];
+        if (selected(x) && x.cents!=NIL) {
+            c.basis.present+=s->mult[g];
+            c.basis.amount+=(int64_t)x.cents*x.qty*s->mult[g];
+        }
     }
     return c;
 }
 
-static int fetch(const Store *s, Cached c, int64_t *out)
+static int fetch(const Store *s, Cached c, Basis *out)
 {
     if (c.owner!=s || c.incarnation!=s->incarnation || c.version!=s->age)
         return 0;
-    *out=c.amount;
+    *out=c.basis;
     return 1;
 }
 
@@ -435,24 +569,53 @@ static void same_age_restore(void)
     Store a={0}, b={0};
     CHECK(edit(&a,0,&(Row){1,1,3,1,0}) && edit(&b,0,&(Row){1,1,5,1,0}));
     Cached old=prepare(&a);
-    int64_t v=99;
-    CHECK(!fetch(&b,old,&v) && v==99);
+    Basis v={9,99};
+    CHECK(!fetch(&b,old,&v) && v.present==9 && v.amount==99);
     FILE *f=tmpfile();
     CHECK(f);
     save(f,&b);
     rewind(f);
-    CHECK(restore(f,&a) && a.age==old.version && !fetch(&a,old,&v) && v==99);
-    CHECK(fetch(&a,prepare(&a),&v) && v==5 && at(&a,0).cents==5);
+    CHECK(restore(f,&a) && a.age==old.version && !fetch(&a,old,&v) && v.present==9 && v.amount==99);
+    CHECK(fetch(&a,prepare(&a),&v) && v.present==1 && v.amount==5 && at(&a,0).cents==5);
     CHECK(!fclose(f));
     puts("same_age_reload=invalidated rebuilt=5");
+}
+
+/* A valid cache hit on NULL differs from both a stale token and a
+ * known zero. Exercise all three through edits and equal-age restore. */
+static void cached_tax(void)
+{
+    Store s={0};
+    Row missing={1,1,NIL,1,0}, zero={1,1,0,1,0};
+    Basis b;
+    CHECK(fetch(&s,prepare(&s),&b) && !b.present && !taxed(b.amount,b.present,875).present);
+    CHECK(edit(&s,0,&missing));
+    Cached old=prepare(&s);
+    CHECK(fetch(&s,old,&b) && !b.present && !taxed(b.amount,b.present,875).present);
+    CHECK(edit(&s,0,&zero) && !fetch(&s,old,&b));
+    CHECK(edit(&s,1,&zero) && fetch(&s,prepare(&s),&b) && b.present==2);
+    Money m=taxed(b.amount,b.present,875);
+    CHECK(m.present && !m.numerator);
+    CHECK(edit(&s,0,NULL) && fetch(&s,prepare(&s),&b) && b.present==1 && !b.amount);
+    old=prepare(&s);
+    Store other={0};
+    CHECK(edit(&other,0,&missing) && edit(&other,1,&missing) &&
+          edit(&other,0,NULL) && edit(&other,1,&missing) && other.age==s.age);
+    FILE *f=tmpfile();
+    CHECK(f);
+    save(f,&other);
+    rewind(f);
+    CHECK(restore(f,&s) && !fclose(f) && !fetch(&s,old,&b) && b.present==1);
+    CHECK(fetch(&s,prepare(&s),&b) && !b.present && !taxed(b.amount,b.present,875).present);
+    puts("cached_tax=empty_NULL missing_NULL known_zero=0 counts=2,1 reload=NULL");
 }
 
 static void mutations(Store *s)
 {
     Store before=*s;
     Cached cached=prepare(s);
-    int64_t out;
-    CHECK(fetch(s,cached,&out) && out==10);
+    Basis out;
+    CHECK(fetch(s,cached,&out) && out.present==5 && out.amount==10);
     int singleton=s->ref[0];
     CHECK(singleton==s->ref[4] && s->mult[singleton]==2);
     Row x=at(s,0);
@@ -463,9 +626,9 @@ static void mutations(Store *s)
             ++selected_ids;
     CHECK(selected_ids==1 && selected_ids!=s->mult[singleton]);
     x.cents=17;
-    CHECK(edit(s,0,&x) && !fetch(s,cached,&out) && out==10 && s->ref[4]!=s->ref[0]);
+    CHECK(edit(s,0,&x) && !fetch(s,cached,&out) && out.present==5 && out.amount==10 && s->ref[4]!=s->ref[0]);
     invariant(s);
-    CHECK(fetch(s,prepare(s),&out) && out==-4);
+    CHECK(fetch(s,prepare(s),&out) && out.present==5 && out.amount==-4);
     CHECK(at(s,4).cents==3 && at(s,0).cents==17 && s->mult[singleton]==1);
     CHECK(edit(s,4,&x) && s->ref[0]==s->ref[4]);
     CHECK(edit(s,8,&x) && edit(s,4,NULL));
@@ -483,7 +646,7 @@ static void mutations(Store *s)
         if (s->ref[i]>=0)
             CHECK(same(at(s,i),at(&t,i)));
     }
-    CHECK(fetch(&t,prepare(&t),&out) && out==-18);
+    CHECK(fetch(&t,prepare(&t),&out) && out.present==5 && out.amount==-18);
     Store stable=t;
     f=tmpfile();
     CHECK(f && fputs("AN1,2,9\n#\n",f)>=0);
@@ -591,8 +754,10 @@ int main(int argc, char **argv)
     nullable_tax();
     distinct_keys(&s);
     tied_limit();
+    fractions();
     mutations(&s);
     same_age_restore();
+    cached_tax();
     activity(argv[2]);
     Store unique={0};
     for (int i=0; i<CAP; ++i) {

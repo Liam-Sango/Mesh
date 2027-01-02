@@ -187,7 +187,10 @@ peak excludes these host arrays, stack, code, files and process overhead.
   cursor. The bounded host reserves eight 64-cell message arrays.
   In general at most $1+\sum_i d_i$ passes are needed
   (`recovery_work`). T03 uses the two explicit conditioned candidates
-  instead. No max-product acceleration is attributed to Mesh.
+  instead. Each of the two serial 57-pin checks imports $224+114=338$
+  entries and costs $1960+57·8=2416$ units by O03. Reuse the T04
+  state-2 denominator and scale the winning numerator by 8192 twice,
+  then divide once. No max-product acceleration is attributed to Mesh.
 - **O10.** A mask query adds a fresh pass and one division. Complement
   costs one subtraction on either route. T23 S54 takes 1,261 units
   at base and 1,510 under Y evidence including import and normalization
@@ -220,6 +223,8 @@ root product. Three serial solves and two divisions therefore take
 $4(27+2×28)+2=334$ units versus $1024(1+2)+2=3074$ for streaming the
 edge and accumulating total and one bin per tuple. Store the four
 edge entries and up to two mask entries, nine one-cell upward slots,
-two-cell largest bag scratch, three scalar exports and two outputs.
+11 sweep cells and 18 index slots (degree eight, ten axes). The largest
+residual bag visits two rows. Charge the running total and arithmetic
+temporaries separately, then three scalar exports and two outputs.
 This advantage is specific to comparison with enumeration. A direct
 count of the three admissible pairs is cheaper than either.

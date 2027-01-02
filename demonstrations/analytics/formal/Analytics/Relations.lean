@@ -224,8 +224,12 @@ structure Stats where
 
 def Stats.sum (s : Stats) := if s.present = 0 then none else some s.total
 
-/-- Exact quotient, not rounded and not necessarily reduced. -/
-def Stats.avg (s : Stats) := if s.present = 0 then none else some (s.total,s.present)
+/-- Preserve the original numerator and denominator for export. -/
+def Stats.avgPair (s : Stats) := if s.present = 0 then none else some (s.total,s.present)
+
+/-- Queries operate on mathematical values. Equal averages can have
+    different pairs, so the pair itself must never be the query key. -/
+def Stats.avg (s : Stats) : Option Rat := s.avgPair.map fun p => mkRat p.1 p.2
 
 def direct (f : α → Option Int) (xs : List α) : Stats :=
   let vs := xs.filterMap f
@@ -318,11 +322,11 @@ theorem no_values (h : Represents bs xs) (f : α → Option Int)
     simp only [List.mem_filterMap]
     grind
   rw [h.aggregate]
-  simp [direct,he,Stats.sum,Stats.avg]
+  simp [direct,he,Stats.sum,Stats.avg,Stats.avgPair]
 
-theorem avg_denominator (s : Stats) {z : Int} {n : Nat} (h : s.avg = some (z,n)) :
+theorem avg_denominator (s : Stats) {z : Int} {n : Nat} (h : s.avgPair = some (z,n)) :
     z = s.total ∧ n = s.present ∧ 0 < n := by
-  unfold Stats.avg at h
+  unfold Stats.avgPair at h
   split at h <;> simp_all <;> omega
 
 def countDistinct [DecidableEq β] (f : α → Option β) (bs : Bag α) :=
@@ -597,7 +601,7 @@ theorem witness :
     (pack facts).length = 4 ∧ mass (inner onKey (pack facts) (pack ys)) = 6 ∧
     mass joined = 9 ∧ mass (existence false onKey (pack facts) (pack ys)) = 3 ∧
     aggregate (fun x => x.1.2) joined = ⟨9,7,4,some (-3),some 6⟩ ∧
-    (aggregate (fun x => x.1.2) joined).avg = some (4,7) ∧
+    (aggregate (fun x => x.1.2) joined).avgPair = some (4,7) ∧
     expand (top signedOrder 2 totals) = [-12,10] ∧
     expand (top (byKey (fun x => x.natAbs) signedOrder) 3
       [((3 : Int),2),(-3,2)]) = [-3,-3,3] := by

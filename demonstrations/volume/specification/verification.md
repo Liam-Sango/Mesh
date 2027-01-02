@@ -74,9 +74,11 @@ and emit nothing. Also import the exact 2 × 2 × 1 diagonal from M07
 twice. At `max_rank=1` require `MESH_BUDGET`, a null result and no
 emission. At `max_rank=2` require the R01 → R08 → R09 route to return
 [1,0,0,1] in order at time zero. The rank limit is the only change.
-Each numerical trial uses a fresh default v1 context,
+Each T02–05 and T19 numerical trial uses a fresh default v1 context,
 64 MiB tracked live for T04 and 32 MiB for the other numerical trials,
-16 MiB output and 10¹² work units. Require
+16 MiB output and 10¹² work units, except for the isolated one-byte
+refusal. T20 uses 32 MiB live, 16 MiB output and the default 10⁸ work
+units per boundary, sharing that context for both signs. Require
 the initial live count after cleanup and successful destruction.
 Run the reference on a 64-bit host with a 128 MiB address-space cap
 and 10 s local timeout in the Linux verification environment. Exclude
@@ -84,17 +86,6 @@ build and sanitizer overhead from this check. A 32-bit work counter
 cannot represent this reference profile. Charges are conservative
 accounting units, not CPU instructions. The limit is explicit because
 the tiny exact outputs can incur large admission and work charges.
-
-### T20 — Exact VOL1 heat and energy
-
-Run [exact.c](../reference/exact.c) after T19 in the same executable.
-For each exterior rule evolve the signed corner pulse for one step.
-Use the actual Q total and corner tile to calculate joules for capacities
-16 and 32. Compare all 16 signed energies against independently weighted
-cells from the dense 27-tap loop. For a positive unit pulse at C = 16
-the whole volume must give 16 J with wrapping and 27/4 J with zero
-exterior. The origin gives 2 J in both. Reject 1/3 and a zero divisor
-in this fixed-denominator reader. Keep all E13 output as the E16 prefix.
 
 ### T19 — Signed physical observations
 
@@ -131,6 +122,17 @@ the dyadic numerator instead. R15 requires containment and absolute
 width at most 1e-8, including on that rescaled test. Widen the computed
 width before accepting. Use IEEE binary64 with gradual underflow and
 ordinary rounding, no fast-math. The checks cover these fixtures only.
+
+### T20 — Exact VOL1 heat and energy
+
+Run [exact.c](../reference/exact.c) after T19 in the same executable.
+For each exterior rule evolve the signed corner pulse for one step.
+Use the actual Q total and corner tile to calculate joules for capacities
+16 and 32. Compare all 16 signed energies against independently weighted
+cells from the dense 27-tap loop. For a positive unit pulse at C = 16
+the whole volume must give 16 J with wrapping and 27/4 J with zero
+exterior. The origin gives 2 J in both. Reject 1/3 and a zero divisor
+in this fixed-denominator reader. Keep all E13 output as the E16 prefix.
 
 ## Application fixtures
 

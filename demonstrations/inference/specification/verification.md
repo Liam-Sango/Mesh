@@ -90,7 +90,7 @@ application tests.
   numerators through R11. Normalize from these exports alone when
   positive. Compare against enumeration, including 24/64 and 28/64
   evidence and all six zero cells with no posterior at zero mass.
-  Also cut the first two axes of the T06 ten-axis width-two model and
+  Also cut the first two axes of the T06 ten-axis k=2 model and
   request both states of axis zero. Require 768, 512 and 256 for
   total and pinned masses, then 2/3 and 1/3 in that order. In the single-path model use 12 assignments
   and denominator 16. Removing B while observed must fail. With only

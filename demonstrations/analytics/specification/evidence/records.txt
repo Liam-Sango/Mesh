@@ -1,8 +1,10 @@
 csv_and_json=ordered_exact
 left_rows=9 present=7 sum=4 avg=4/7 min=-3 max=6 distinct=3 having_order=-12,10
 tax_settings=17 filter_rebuilds=3 empty=NULL missing=NULL known_zero=0
+avg_keys=2/2,1/1 equal=yes distinct=6 nonnull=5 joined=8 null_orders=both overflow=refused
 identity_split=pass merged=pass edits=pass reload=pass deleted_min_rebuilt=5
 same_age_reload=invalidated rebuilt=5
+cached_tax=empty_NULL missing_NULL known_zero=0 counts=2,1 reload=NULL
 activity rows=352 groups=260 exact_line_total=38992
 unique=512 ratio=1 capacity=refused invalid_csv=refused overflow=refused tied_limit=pass
-S21_pins=8 readouts=16 mesh_peak=70730 emitted=128 work=704484 restored=yes
+S21_pins=9 readouts=24 mesh_peak=70730 emitted=192 work=848778 restored=yes

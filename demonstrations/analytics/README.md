@@ -29,11 +29,11 @@ memory ratio or maximum database size.
 
 | Reference | Check |
 | --- | --- |
-| [records](reference/records.c) | Typed CSV to ordered report, exact fractions, edits, reload, grouping loss and real project activity |
+| [records](reference/records.c) | Typed CSV to ordered report, AVG keys and ties, nullable caches, edits, reload, grouping loss and real project activity |
 | [joins](reference/joins.c) | Four nullable join modes and all one billion pairs of a many-to-many aggregate |
 | [scenarios](reference/scenarios.c) | Price sweeps, derivatives, inverse targets, weighted covariance and option rollups |
 | [routes](reference/routes.c) | Three ways to sum a shared-key join, a changed filter and a budget refusal |
-| [flagship](reference/flagship.c) | 500 report groups, 256 discounts, 1,000 price settings with sensitivities, 160 tariff classes and the correction stream |
+| [flagship](reference/flagship.c) | 500 report groups, 256 discounts, 1,000 price settings with sensitivities, 160 tariff classes, the correction stream and a sparse 80-group annual report |
 
 ## Reproduce
 

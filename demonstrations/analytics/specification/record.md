@@ -2,17 +2,19 @@
 
 G6 specifies editable analytical queries preserving every record and
 the complete ordered observation sequence. This directory contains
-the specification, Lean proofs and bounded C witnesses. Independent specification review returned **ready** on 2027-01-01
-for `4c2d642470973ca93b2c7a3434dee75c2c0e447d`. Owner approval,
+the specification, Lean proofs and bounded C witnesses. The GR6
+corrections below await independent recheck. The 2027-01-01 review
+applies to its named historical revision only. Owner approval,
 application assignment, integration and publication remain pending.
 
 | Identity | Decision |
 | --- | --- |
-| Contract | Stage G0 in `demonstrations/framework` at `9fee3df7ca249d49d946bb1910a9eede53f4ab1f`. The decisions needed for export are restated locally. |
+| Contract | Stage G0 in `demonstrations/framework` at `901a2f9951897fe2abc451be94e1ccdb9ab973e4`. The decisions needed for export are restated locally. |
+| GR6 source | Corrections to `6a651cfbe7f21d2ecd98d6236577bf18cd40ece5` on `development`. The containing revision identifies the updated sources. Earlier evidence remains in the original revision. |
 | Baseline | `development` at `e105e33c2fe53c4991a7b5c980d87b3ed2ea28f5`. Mesh 1.0.0 source and headers last changed at `c76bc9d2043ff6d7c03d28a6e1cda6d357a746d8`. All built-ins, CMake Release, static, testing, examples and benchmarks off, no experimental model. |
 | Environment | x86-64 Linux, GCC 15.2.0, Clang 21.1.8, Lean 4.36.0 and bundled Std, no external Lean dependencies. Project and included data MIT. |
 | Scope | [Product F01–24 and A–E](product.md), [engineering contract](architecture.md), [mathematics M01–16](mathematics.md) including [relations](relations.md) and [scenarios](scenarios.md). |
-| Trace | [O01–23, reverse feature map and cost ledger](operations.md), [proof declarations](proofs.md), [routes R0–10](specialists.md), [T0–9 and commands](verification.md). All application tests T6–9 planned. |
+| Trace | [O01–25, reverse feature map and cost ledger](operations.md), [proof declarations](proofs.md), [routes R0–10](specialists.md), [T0–9 and commands](verification.md). All application tests T6–9 planned. |
 
 ## Evidence index
 
@@ -23,13 +25,13 @@ defines the command, envelope, data and exact acceptance rule for each.
 
 | ID | Check | Observed in the specification reference |
 | --- | --- | --- |
-| E0 | [Build](evidence/build.txt) and [trust audit](evidence/axioms.txt) | T0 passed. Seven modules and all 157 named theorems. |
-| E1 | [records](evidence/records.txt) | T1 passed. All three joined groups, 4/7, [−12,10], ID split and merge, rejected same-age cache, transactional reload, 17 tax settings at three cutoffs. Actual activity 352 records, 260 payloads. |
+| E0 | [Build](evidence/build.txt) and [trust audit](evidence/axioms.txt) | T0 passed. Eight modules and all 174 named theorems. |
+| E1 | [records](evidence/records.txt) | T1 passed. All three joined groups, 4/7, [−12,10], ID split and merge, rejected same-age cache, transactional reload, 17 tax settings at three cutoffs. Nullable cache and AVG comparison cases below. Actual activity 352 records, 260 payloads. |
 | E2 | [joins](evidence/joins.txt) | T2 passed. Tiny tuple frequencies agree. Four S14 endpoints agree with one billion matches, product sum 191,998,859,783. |
 | E3 | [scenarios](evidence/scenarios.txt) | T3 passed. Price total 23,999,880,000, tangent sum 72,000,000, tick 5 and three inverse refusals. Exact fractional covariance. |
 | E4 | [routes](evidence/routes.txt) | T4 passed. S15, S33 and S60 agree before and after restriction. One-byte cap refused cleanly. |
-| E5 | [flagship](evidence/flagship.txt) | T5 passed. 291,600,000 eligible rows, tariff numerator 10,140,565,381,440,000. Last net 3,291,804,504,736,000. 1,000 price pairs, 10,000 corrections and full final membership checked. |
-| E6 | [Process envelope](evidence/process.txt) | GCC references passed. Largest combined reference peak 53,912 KiB on this host. Plain Clang clients and address/undefined-behavior instrumented GCC clients reproduced the five stdout files. Mesh itself was an uninstrumented static release build. Leak detection disabled. |
+| E5 | [flagship](evidence/flagship.txt) | T5 passed. 291,600,000 eligible rows, tariff numerator 10,140,565,381,440,000. Last net 3,291,804,504,736,000. 1,000 price pairs, 10,000 corrections and full final membership checked. Separate G=100 sparse run gives last net 15,148,714,240,000. |
+| E6 | [Process envelope](evidence/process.txt) | GCC references passed. Largest combined reference peak 53,804 KiB on this host. Plain Clang clients and GCC ASan/UBSan clients reproduced all five stdout files. Mesh itself was an uninstrumented static release build. Leak detection disabled. |
 
 ## Claim decisions at author check
 
@@ -90,6 +92,23 @@ commit so that it can identify that commit exactly.
   invocation for the flagship used 17.18 CPU seconds and 53,948 KiB
   peak. This is a separate reproduction envelope. It includes Make
   and cannot be used as an application performance comparison.
+
+## GR6 author corrections · 2027-01-02
+
+The specification author addressed these findings against the GR6
+source identified above. Recheck each item against the revised source
+and the [updated ten-file manifest](evidence/SHA256SUMS). T0 used a
+fresh copy of the Lean sources with one worker. T1–5 used the installed
+static Mesh, CPU 2 at nice 19 and the commands and flags in
+[verification](verification.md). This is author evidence. The
+independent verdict remains pending.
+
+| Finding | Severity and contrary evidence | Correction and recheck target |
+| --- | --- | --- |
+| GR6-1 | Blocking M14, O24. Projecting AVG from [1] and [1,1] gave two DISTINCT pairs, (1,1) and (2,2), and SQL FALSE. | Keep the original pair for export and compare its exact value. Q `consumers` and `compare_avg` connect aggregate projection, checked products, join, distinct and ordering. The reproducer now returns one value and TRUE. E1 checks eight actual S21 averages, all join predicates, both NULL orders, secondary ties and refusals. |
+| GR6-2 | Blocking M06, O25. The T8 G=100 query required every bin to have a positive count and constructed two entries even for zero coefficients. | R2 omits each zero independently. E5 checks 151 coefficients and 256 settings against a cyclic raw scan and a fresh grouped pass, with 128,000 dense cells and 20,480 ordered SQL rows. K `annual_rows` covers both readouts. |
+| GR6-3 | M06, M13, O14. A cached sum alone made missing and known zero indistinguishable. | Cache present count and basis together. S `cached_basis` and E1 check NULL, known zero, edits, stale rejection and equal-age reload. |
+| GR6-4 | T7 W1. Serializing every final slot as AN2 could exceed the 1 GiB report cap. | Keep the complete table live through full streamed validation. Time publication, report output and cleanup. Record and exclude the read-only validation interval from gated time. AN2 export has a separate boundary. T7 stays planned. |
 
 ## Assignment
 

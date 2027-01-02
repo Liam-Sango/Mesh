@@ -51,6 +51,42 @@ theorem row_bound {α : Type} (p : α → Bool) (l : Bag α) :
   rw [dot]
   exact List.length_filter_le _ _
 
+theorem coefficient_count (a b : Int) :
+    (coefficients a b).length = (if a = 0 then 0 else 1) + (if b = 0 then 0 else 1) := by
+  by_cases ha : a = 0 <;> by_cases hb : b = 0 <;> simp [coefficients,ha,hb]
+
+/-- In the small cyclic case each eligible item occupies its own bin.
+    Invert the bin by category and region to rule out collisions. -/
+theorem cyclic_key (g : Nat) (hg : g < 100) (k : Nat) :
+    live k (Retail.payload g) ↔
+      20 ≤ g ∧ k = 25*(g%20)+g/20 ∧ 20*(k%25)+k/25 = g ∧ k < 500 := by
+  unfold live
+  rw [decide_eq_true_iff]
+  simp only [Retail.payload]
+  have small : g/20 < 25 := by omega
+  rw [Nat.mod_eq_of_lt (by omega : g < 400),Nat.mod_eq_of_lt small]
+  constructor
+  · rintro ⟨_,_,rfl⟩
+    rw [Nat.mul_add_mod_self_left,Nat.mod_eq_of_lt small,
+      Nat.mul_add_div (by decide),Nat.div_eq_of_lt small]
+    omega
+  · omega
+
+def cyclicLine (g : Nat) : Bag Retail.Row := [(Retail.payload g,32000)]
+
+theorem cyclic_cost :
+    let keys := (List.range 100).filter (fun g => decide (20 ≤ g))
+    let rows := keys.map fun g =>
+      let h := applyRow gross (cyclicLine g)
+      coefficients (applyRow (price 0) (cyclicLine g) - 10000*h) h
+    keys.length = 80 ∧ 500-keys.length = 420 ∧
+    (rows.filter (fun r => r.length == 1)).length = 9 ∧
+    (rows.map List.length).sum = 151 ∧
+    visits 151 256 = 38656 ∧ visits 80 256 = 20480 ∧
+    bytes 3200000 4 = 12800000 ∧ 3200000 = 100*32000 := by
+  simp only [visits_eq]
+  decide
+
 def attempts (l r : List Int) := (l.flatMap fun _ => r).length
 theorem cross (l r : List Int) : attempts l r = l.length*r.length := by
   induction l with
