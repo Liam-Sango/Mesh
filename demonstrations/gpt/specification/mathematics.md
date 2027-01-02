@@ -134,6 +134,12 @@ products and applies the sum before reading the $ce$ cells. Apply GELU
 after up and before down. Resolve residual addition after down. This
 does not assume an activation stays separable. Other blocks are ordinary.
 
+The [R-series checkpoint conversion](roundtrip.md#r2--image-and-coordinate-contract)
+is a second M06 instance. Fixed two-by-two selectors carry four free
+quadrant matrices per projection. M08 then uses zero selector tangent.
+The explicit [reindexing](roundtrip.md#r5--existing-proof-coverage-and-executable-checks)
+connects these dimensions to the same graph semantics.
+
 **M07. Differentiation.** Backpropagate from $(p-\mathrm{onehot}(y))/(Bl)$.
 A map $y=Wx$ contributes $W^T\bar y$ and $\bar y x^T$. Scatter input
 cotangents to both embedding tables, adding the output projection

@@ -15,6 +15,22 @@ Standard and the effect of changing learned components.
 The [record](record.md) distinguishes these outcomes from measured
 performance. Application acceptance remains a later decision.
 
+### Additional checkpoint experiment
+
+[R0–R6](roundtrip.md) reuses the following operations. Its
+[proof substitutions and costs](roundtrip.md#r5--existing-proof-coverage-and-executable-checks)
+include the fixed selectors, square masked products and comparison files.
+The R labels here refer to the checkpoint workflow, separate from the
+[alternative composition cases](routes.md).
+
+| Action | Existing operations and changed inputs | Executable checks |
+| --- | --- | --- |
+| R1 | O01–04, O07–09, O11–12, O23. Standard-shaped CBLAS training with two shared stores | T36, pinned corpus and final checkpoint |
+| R2 | O02, O07, O26 (weight projection only). Exact selector address map, finite little-endian weight images and inverse | T37, both directions and rejected inputs |
+| R3 | O03–04, O07–08, O13–14, O16. Two-row CP input, four terms, ordered evaluation and sampling | T38, every emitted row under the same call shapes |
+| R4 | O09, O11–12, O24. M08 with fixed selectors, independent dense gradient and canonical norm traversal | T39, complete paired updates, conventional reload and T38 |
+| R5–R6 | O18, O27. Physical work, image and trace volumes, time and memory accounting | T40, separate evidence for the small and full runs |
+
 ## Operation inventory
 
 One MAC visit means a multiplication and an accumulation from zero.

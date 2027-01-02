@@ -1,0 +1,84 @@
+stdout_sha256=7671e06e4dd932e963e6b8a57be94c8c34885e61a0bb1b2958367d21c28566f6
+pack weights=493248 reordered=73728 cpu_s=0.0297 wall_s=0.0277 peak_kib=12500
+unpack weights=493248 reordered=73728 cpu_s=0.0334 wall_s=0.0312 peak_kib=12540
+initial dense round trip matched
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=\nAnd the will the worse the words and and the will the words\nAnd the will the will the will the words and the will the will the will the will the will the will\x20
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=\nBut and in this wear man and to and and the was he\nas I will thy have is me\nsoved a perself a mornictioning me.\nGo that housed the will hears as so with\nAlk th
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=\nHe she word with a shall shall the words and and the will the words\nAnd the words and and and the will the will the words\nAnd the will the will the will the wi
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=\nThat me have so that well be to man a sir,\nAnd her is it a sir, we well but why, that in the with,\nWhen so are was is an she to the wife as in saw that of\nAnd\x20
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=\nThat is the word the words and the words a stand the with a shave a shall the will the words,\nAnd the will the will the words and and the words and and and and
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=\nWell me the when you me for me.\n\nLUCENTIO:\nHear me my say you wronger you?\n\nLUCHIO:\nGo shall she this son, more so shall me woo me a sat and he tear here\nHer s
+route=ordinary job=infer trace_bytes=11321024 cpu_s=0.5599 wall_s=0.5515 peak_kib=30012
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=\nAnd the will the worse the words and and the will the words\nAnd the will the will the will the words and the will the will the will the will the will the will\x20
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=\nBut and in this wear man and to and and the was he\nas I will thy have is me\nsoved a perself a mornictioning me.\nGo that housed the will hears as so with\nAlk th
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=\nHe she word with a shall shall the words and and the will the words\nAnd the words and and and the will the will the words\nAnd the will the will the will the wi
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=\nThat me have so that well be to man a sir,\nAnd her is it a sir, we well but why, that in the with,\nWhen so are was is an she to the wife as in saw that of\nAnd\x20
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=\nThat is the word the words and the words a stand the with a shave a shall the will the words,\nAnd the will the will the words and and the words and and and and
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=\nWell me the when you me for me.\n\nLUCENTIO:\nHear me my say you wronger you?\n\nLUCHIO:\nGo shall she this son, more so shall me woo me a sat and he tear here\nHer s
+route=mesh job=infer trace_bytes=11321024 cpu_s=109.3197 wall_s=135.4681 peak_kib=41520
+rows=1028 weight_imports=2 refined=1
+S17.apply=2056 S15.contract=0 S15.evaluate=493440 certified=493439 max_width=1.04805054e-12 peak=7848826 charged=188967202082 emitted=7895040 restored=yes
+before-infer matched 7a9fa2aa77998ff2d8423c58e0e8e4e6cd532f1f754ec3ca8023e8f4b8857fae  -
+heldout_targets=1024 validation=1.572630105382
+route=ordinary job=validate trace_bytes=11272224 cpu_s=0.3401 wall_s=0.3317 peak_kib=38268
+heldout_targets=1024 validation=1.572630105382
+route=mesh job=validate trace_bytes=11272224 cpu_s=114.6161 wall_s=210.6343 peak_kib=49308
+rows=1024 weight_imports=2 refined=1
+S17.apply=2048 S15.contract=0 S15.evaluate=491520 certified=491519 max_width=1.07291953e-12 peak=7848826 charged=188231952426 emitted=7864320 restored=yes
+before-validate matched bcc2fa5618b83536a2d67b30ce334140c1c4e79350afe9e40158031ad6b76395  -
+adapt=1 offset=1001728 loss=1.852624991049 norm=1.465918465405 clipped=1
+adapt=2 offset=1001984 loss=1.572118428393 norm=1.524007265423 clipped=1
+adapt=3 offset=1002240 loss=1.704607203559 norm=1.698918878953 clipped=1
+adapt=4 offset=1002496 loss=1.638732435821 norm=1.460482303934 clipped=1
+adapt=5 offset=1002752 loss=1.521183666760 norm=1.180367099298 clipped=1
+adapt=6 offset=1003008 loss=1.769460521498 norm=1.602729841414 clipped=1
+adapt=7 offset=1003264 loss=1.575817101863 norm=1.256635006053 clipped=1
+adapt=8 offset=1003520 loss=1.628468581184 norm=1.639386337773 clipped=1
+route=ordinary job=adapt trace_bytes=148816000 cpu_s=2.0219 wall_s=2.0340 peak_kib=52096
+adapt=1 offset=1001728 loss=1.852624991049 norm=1.465918465405 clipped=1
+adapt=2 offset=1001984 loss=1.572118428393 norm=1.524007265423 clipped=1
+adapt=3 offset=1002240 loss=1.704607203559 norm=1.698918878953 clipped=1
+adapt=4 offset=1002496 loss=1.638732435821 norm=1.460482303934 clipped=1
+adapt=5 offset=1002752 loss=1.521183666760 norm=1.180367099298 clipped=1
+adapt=6 offset=1003008 loss=1.769460521498 norm=1.602729841414 clipped=1
+adapt=7 offset=1003264 loss=1.575817101863 norm=1.256635006053 clipped=1
+adapt=8 offset=1003520 loss=1.628468581184 norm=1.639386337773 clipped=1
+route=mesh job=adapt trace_bytes=148816000 cpu_s=217.7749 wall_s=248.1515 peak_kib=61212
+rows=2048 weight_imports=16 refined=0
+S17.apply=4096 S15.contract=0 S15.evaluate=983040 certified=983040 max_width=1.08002496e-12 peak=7758970 charged=376512147792 emitted=15728640 restored=yes
+adapt matched 0cf98a1f3305a74c62f3884576b6492a1677385d90fe2964c3389c0891015a5c  -
+unpack weights=493248 reordered=73728 cpu_s=0.0293 wall_s=0.0271 peak_kib=12548
+pack weights=493248 reordered=73728 cpu_s=0.0292 wall_s=0.0270 peak_kib=12544
+updated dense and Mesh round trips matched
+changed=493248 up=36864 down=36864 prompt=[ROMEO:] before_after_logit_max=1.92558000379 probability_l1=0.0851024234104
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=\nAnd the what shall be so shall the with a shall the will the will the will be and the with a shall be and and and\nThe while the will the will the will the will
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=\nSo hear him to seech strick hearted and and to self:\nThis well in her me beath\nHave her that and for me for wife.\n\nGREMIO:\nHather what, I mise satchery of the\x20
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=\nAnd the will the will the will the will the will the will the will the will the will the will the see\nTo se the shall the will the will the will the will the w
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=\nGrad what thee sing to the so whis well.\n\nPETRUCHIO:\nGrow you suchare me his tale the well will but in more,\nAs not seemsides me an thou well tood the mision.\n
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=\nThe will me me the will the will the words,\nAnd the will the will the will be the will the with a stoodself,\nAnd the while the will the will the will be and an
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=\nHe do there to my what mand whichargest,\nAnd and my so fair shamed my shall hend,\nAnd the the welt him have you be a thanio.\n\nHORTENSIO:\nThat I tell shall be s
+route=ordinary job=infer trace_bytes=11321024 cpu_s=0.5975 wall_s=0.5903 peak_kib=30200
+prompt=[First Citizen:] temperature=0.0 seed=17 continuation=\nAnd the what shall be so shall the with a shall the will the will the will be and the with a shall be and and and\nThe while the will the will the will the will
+prompt=[First Citizen:] temperature=0.8 seed=17 continuation=\nSo hear him to seech strick hearted and and to self:\nThis well in her me beath\nHave her that and for me for wife.\n\nGREMIO:\nHather what, I mise satchery of the\x20
+prompt=[ROMEO:] temperature=0.0 seed=17 continuation=\nAnd the will the will the will the will the will the will the will the will the will the will the see\nTo se the shall the will the will the will the will the w
+prompt=[ROMEO:] temperature=0.8 seed=17 continuation=\nGrad what thee sing to the so whis well.\n\nPETRUCHIO:\nGrow you suchare me his tale the well will but in more,\nAs not seemsides me an thou well tood the mision.\n
+prompt=[KING RICHARD III:] temperature=0.0 seed=17 continuation=\nThe will me me the will the will the words,\nAnd the will the will the will be the will the with a stoodself,\nAnd the while the will the will the will be and an
+prompt=[KING RICHARD III:] temperature=0.8 seed=17 continuation=\nHe do there to my what mand whichargest,\nAnd and my so fair shamed my shall hend,\nAnd the the welt him have you be a thanio.\n\nHORTENSIO:\nThat I tell shall be s
+route=mesh job=infer trace_bytes=11321024 cpu_s=108.0630 wall_s=113.8311 peak_kib=41340
+rows=1028 weight_imports=2 refined=4
+S17.apply=2056 S15.contract=0 S15.evaluate=493440 certified=493436 max_width=1.04449782e-12 peak=7848826 charged=188967202082 emitted=7895040 restored=yes
+after-infer matched 1d61b48fba055014c50046f6b2a798d811cf48100ba6642e594133d7c7e410ff  -
+heldout_targets=1024 validation=1.576176131523
+route=ordinary job=validate trace_bytes=11272224 cpu_s=0.3462 wall_s=0.3387 peak_kib=38188
+heldout_targets=1024 validation=1.576176131523
+route=mesh job=validate trace_bytes=11272224 cpu_s=105.6433 wall_s=107.3348 peak_kib=49312
+rows=1024 weight_imports=2 refined=0
+S17.apply=2048 S15.contract=0 S15.evaluate=491520 certified=491520 max_width=1.0658141e-12 peak=7848826 charged=188231952426 emitted=7864320 restored=yes
+after-validate matched 1510b310eeed91a59e5393ef157809bdd6f48029c44447abd737e1e30dbb76ec  -
+wrong layout, short, trailing and damaged images refused
+SHA256 in order: original dense, before Mesh, after Mesh, restored updated dense
+4534d12ae6a925b8c78c926cec0ecc8141597a7550ee05931a684c712fd56f05  -
+ae2efaa698ff18265b49fbe16d8d4ff05c1f6230cd08875c4e350d846ade5728  -
+be4b2a2230487441057a958fd262cedd9d4dde6839d2bdf592c1aa3d33e5af14  -
+193c6382f67013a3e5d241d0c754947ae2ca4623c7d1fc6cd440a5bd25fa8f92  -
+820.33 real 658.62 user 1.67 sys 61212 peak

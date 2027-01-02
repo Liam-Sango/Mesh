@@ -2,6 +2,12 @@
 
 [Workloads and prior decisions](pilot.md) · [Operation map](operations.md) · [Retained outputs](record.md)
 
+The [additional interoperability tests T36–40](roundtrip.md#r5--existing-proof-coverage-and-executable-checks)
+have a separate [execution envelope](roundtrip.md#costs-and-limits).
+Use the [quick and full commands](../README.md#run-the-checkpoint-round-trip)
+to test the two file orders and continued learning. They leave all
+original tests and application gates in force.
+
 ## Reference acceptance
 
 Build and run [the commands](../README.md) from a clean export. Require

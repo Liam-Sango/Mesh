@@ -6,6 +6,12 @@ These are requirements for the separately authorized implementation.
 Only the fixed [C references](../reference/Makefile) and Lean package
 are delivered at G5. Directory markers reserve the application layout.
 
+The [R-series weight images](roundtrip.md#r2--image-and-coordinate-contract)
+belong to the standalone reference. They have no application ABI,
+optimizer or session state. The dense binary can read the initial and
+restored files with no Mesh installation. The application snapshot
+requirements below and the practice formats remain separate.
+
 ## A01. Library boundary
 
 Use C11. Public header `include/gpt/gpt.h`, project-private declarations

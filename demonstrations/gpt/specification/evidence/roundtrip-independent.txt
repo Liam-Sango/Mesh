@@ -1,0 +1,37 @@
+dense seed=17 weights=493248 targets_per_step=256 validation_targets=111360 initial=5.533266104384
+step=512 current_pass_mean=2.64001993
+step=1024 current_pass_mean=2.55888944
+step=1536 current_pass_mean=2.52715569
+step=2048 current_pass_mean=2.50742187
+step=2560 current_pass_mean=2.48971498
+step=3072 current_pass_mean=2.47640890
+step=3584 current_pass_mean=2.46345760
+pass=1 steps=3913 targets=1001728 train_mean=2.452116819088 validation=2.382520379282
+step=4096 current_pass_mean=2.36568041
+step=4608 current_pass_mean=2.28049552
+step=5120 current_pass_mean=2.23589289
+step=5632 current_pass_mean=2.20297741
+step=6144 current_pass_mean=2.17816025
+step=6656 current_pass_mean=2.13695389
+step=7168 current_pass_mean=2.11133742
+step=7680 current_pass_mean=2.07735694
+pass=2 steps=7826 targets=2003456 train_mean=2.071518224770 validation=1.963028943824
+step=8192 current_pass_mean=1.84980639
+step=8704 current_pass_mean=1.82111791
+step=9216 current_pass_mean=1.79831216
+step=9728 current_pass_mean=1.79148141
+step=10240 current_pass_mean=1.78165990
+step=10752 current_pass_mean=1.76584312
+step=11264 current_pass_mean=1.76118999
+pass=3 steps=11739 targets=3005184 train_mean=1.750973914099 validation=1.820580906634
+step=11776 current_pass_mean=1.76435033
+step=12288 current_pass_mean=1.66423022
+step=12800 current_pass_mean=1.64679441
+step=13312 current_pass_mean=1.64097161
+step=13824 current_pass_mean=1.64430781
+step=14336 current_pass_mean=1.63470955
+step=14848 current_pass_mean=1.63703961
+step=15360 current_pass_mean=1.63196214
+pass=4 steps=15652 targets=4006912 train_mean=1.629963213790 validation=1.763637031119
+cpu_s=2630.5987 wall_s=2922.5908 peak_kib=52412
+2922.60 real 2630.07 user 0.52 sys 52412 peak
