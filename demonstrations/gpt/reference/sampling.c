@@ -1,4 +1,4 @@
-#include "core.h"
+#include "numeric.h"
 
 /* Descending logit, lower byte first. Negative result means invalid.
  * ticket/2^32 is in [0,1). Intervals are half-open even at a CDF seam. */
